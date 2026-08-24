@@ -1,11 +1,19 @@
+import { Suspense } from 'react';
+import Link from 'next/link';
+import { LoginForm } from '@/components/LoginForm';
+
 export default function LoginPage() {
   return (
     <section className="px-6 py-16 max-w-sm mx-auto">
-      <h1 className="text-2xl font-semibold">Log in</h1>
-      <p className="mt-2 text-white/70 text-sm">
-        Login form goes here — on success, the backend issues a JWT with a{' '}
-        <code>role</code> claim, stored in the <code>odosms_token</code> cookie that{' '}
-        <code>middleware.ts</code> reads for route access control.
+      <h1 className="text-2xl font-semibold mb-6">Log in</h1>
+      <Suspense fallback={null}>
+        <LoginForm />
+      </Suspense>
+      <p className="mt-4 text-sm text-white/60">
+        Don&apos;t have an account? <Link href="/signup" className="underline">Sign up</Link>
+      </p>
+      <p className="mt-2 text-sm text-white/60">
+        <Link href="/forgot-password" className="underline">Forgot password?</Link>
       </p>
     </section>
   );

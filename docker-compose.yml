@@ -101,7 +101,14 @@ services:
     depends_on:
       - backend
     environment:
+      # Used by the browser directly (e.g. the dashboard's service dropdown) —
+      # must be reachable from the host machine, so localhost, not the Docker
+      # service name.
       NEXT_PUBLIC_API_URL: http://localhost:3000
+      # Used server-side by Route Handlers/Server Components (src/lib/serverApi.ts)
+      # — resolved on the Docker network, so the service name works here.
+      CORE_API_URL: http://backend:3000
+      JWT_SECRET: dev-secret-change-me
     ports:
       - "3001:3001"
     volumes:
