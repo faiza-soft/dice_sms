@@ -12,6 +12,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <Link href="/admin" className="block">Overview</Link>
         <Link href="/admin/services" className="block">Services & Pricing</Link>
         <Link href="/admin/users" className="block">Users</Link>
+        <Link href="/admin/providers" className="block">Providers</Link>
+        <Link href="/admin/payments" className="block">Payments</Link>
+        <Link href="/admin/fraud" className="block">Fraud & Risk</Link>
+        <Link href="/admin/referrals" className="block">Referral Payouts</Link>
+        <Link href="/admin/cms" className="block">Content</Link>
+        <Link href="/admin/settings" className="block">Settings</Link>
       </aside>
       <main className="flex-1 p-6">{children}</main>
     </div>
