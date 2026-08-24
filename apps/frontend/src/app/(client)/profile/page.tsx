@@ -1,4 +1,5 @@
 import { backendFetch } from '@/lib/serverApi';
+import { ApiKeyPanel } from '@/components/ApiKeyPanel';
 
 interface Me {
   email: string;
@@ -28,13 +29,13 @@ export default async function ProfilePage() {
             <dt className="text-white/50">Referral code</dt>
             <dd className="font-mono">{me.referralCode}</dd>
           </div>
+          <ApiKeyPanel />
         </dl>
       ) : (
         <p className="text-white/50 text-sm">Could not load your profile.</p>
       )}
       <p className="mt-8 text-xs text-white/40">
-        API key management, webhook config, and password change land alongside the public API
-        docs — see docs/DASHBOARD_PLAN.md §A5.
+        Webhook config and password change ship in Phase 2 — see docs/DASHBOARD_PLAN.md §A5.
       </p>
     </div>
   );
