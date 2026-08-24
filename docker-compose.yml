@@ -91,10 +91,10 @@ services:
       - ./apps/mobile-bff:/app/apps/mobile-bff
       - mobile_bff_node_modules:/app/apps/mobile-bff/node_modules
 
-  client-dashboard:
+  frontend:
     build:
       context: .
-      dockerfile: apps/client-dashboard/Dockerfile.dev
+      dockerfile: apps/frontend/Dockerfile.dev
     restart: unless-stopped
     depends_on:
       - backend
@@ -103,36 +103,8 @@ services:
     ports:
       - "3001:3001"
     volumes:
-      - ./apps/client-dashboard:/app/apps/client-dashboard
-      - client_dashboard_node_modules:/app/apps/client-dashboard/node_modules
-
-  admin-dashboard:
-    build:
-      context: .
-      dockerfile: apps/admin-dashboard/Dockerfile.dev
-    restart: unless-stopped
-    depends_on:
-      - backend
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:3000
-    ports:
-      - "3002:3002"
-    volumes:
-      - ./apps/admin-dashboard:/app/apps/admin-dashboard
-      - admin_dashboard_node_modules:/app/apps/admin-dashboard/node_modules
-
-  website:
-    build:
-      context: .
-      dockerfile: apps/website/Dockerfile.dev
-    restart: unless-stopped
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:3000
-    ports:
-      - "3003:3003"
-    volumes:
-      - ./apps/website:/app/apps/website
-      - website_node_modules:/app/apps/website/node_modules
+      - ./apps/frontend:/app/apps/frontend
+      - frontend_node_modules:/app/apps/frontend/node_modules
 
 volumes:
   postgres_data:
@@ -140,6 +112,4 @@ volumes:
   redis_data:
   backend_node_modules:
   mobile_bff_node_modules:
-  client_dashboard_node_modules:
-  admin_dashboard_node_modules:
-  website_node_modules:
+  frontend_node_modules:
