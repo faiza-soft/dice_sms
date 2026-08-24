@@ -22,11 +22,15 @@ interface SmsReceivedEvent {
  * value-add over polling the dashboard manually.
  */
 export async function startPushConsumer(): Promise<void> {
-  let connection: amqplib.Connection;
+  let connection: amqplib.ChannelModel;
   try {
     connection = await amqplib.connect(config.rabbitmqUrl);
   } catch (err) {
-    logger.error({ err }, 'could not connect to RabbitMQ — push consumer disabled');
+    // Most common at first boot: RabbitMQ's container is up but hasn't
+    // finished its own startup/healthcheck yet when this service starts.
+    // Retry instead of giving up permanently.
+    logger.error({ err }, 'could not connect to RabbitMQ — retrying in 5s');
+    setTimeout(startPushConsumer, 5000);
     return;
   }
 
