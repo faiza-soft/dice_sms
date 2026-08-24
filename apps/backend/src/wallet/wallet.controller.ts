@@ -1,0 +1,47 @@
+import { Body, Controller, Get, Headers, Post, RawBodyRequest, Req, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Request } from 'express';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { JwtPayload } from '../auth/auth.service';
+import { CreateDepositDto } from './dto/create-deposit.dto';
+import { TransferDto } from './dto/transfer.dto';
+import { WalletService } from './wallet.service';
+
+@ApiTags('wallet')
+@Controller('wallet')
+export class WalletController {
+  constructor(private readonly walletService: WalletService) {}
+
+  @Get()
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  getWallet(@CurrentUser() user: JwtPayload) {
+    return this.walletService.getWallet(user.sub);
+  }
+
+  @Post('deposit')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  createDeposit(@CurrentUser() user: JwtPayload, @Body() dto: CreateDepositDto) {
+    return this.walletService.createDeposit(user.sub, dto.amountCents);
+  }
+
+  /**
+   * Called by the payment gateway itself, not the frontend — no JWT guard.
+   * Requires `rawBody: true` in main.ts's NestFactory.create() options so
+   * the signature can be verified against the exact bytes the gateway sent.
+   */
+  @Post('deposit/webhook')
+  handleWebhook(@Req() req: RawBodyRequest<Request>, @Headers('x-nowpayments-sig') signature?: string) {
+    const rawBody = req.rawBody?.toString('utf8') ?? '';
+    return this.walletService.handleDepositWebhook(rawBody, signature);
+  }
+
+  @Post('transfer')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  transfer(@CurrentUser() user: JwtPayload, @Body() dto: TransferDto) {
+    return this.walletService.transfer(user.sub, dto.toEmail, dto.amountCents);
+  }
+}

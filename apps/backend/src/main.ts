@@ -5,7 +5,10 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // rawBody: true preserves the exact request bytes on `req.rawBody`, needed
+  // by WalletController's deposit webhook to verify the NOWPayments IPN
+  // signature (HMAC over the raw payload, not the re-serialized parsed body).
+  const app = await NestFactory.create(AppModule, { rawBody: true });
 
   app.use(helmet());
   app.enableCors();

@@ -36,6 +36,14 @@ enum PushPlatform {
   ANDROID
 }
 
+enum DepositStatus {
+  WAITING
+  CONFIRMING
+  FINISHED
+  FAILED
+  EXPIRED
+}
+
 model User {
   id                String   @id @default(uuid())
   email             String   @unique
@@ -57,6 +65,7 @@ model User {
   transactions Transaction[]
   webhooks     Webhook[]
   pushDevices  PushDevice[]
+  pendingDeposits PendingDeposit[]
   referralsAsReferrer Referral[] @relation("ReferrerRelation")
   referralAsReferred  Referral?  @relation("ReferredRelation")
 
@@ -192,6 +201,20 @@ model PushDevice {
   createdAt   DateTime     @default(now())
 
   @@map("push_devices")
+}
+
+/** Tracks a crypto payment from creation until the gateway's IPN webhook confirms it. */
+model PendingDeposit {
+  id               String        @id @default(uuid())
+  userId           String
+  user             User          @relation(fields: [userId], references: [id])
+  gatewayPaymentId String        @unique
+  amountCents      Int
+  status           DepositStatus @default(WAITING)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@map("pending_deposits")
 }
 
 model AdminAuditLog {

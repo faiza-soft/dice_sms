@@ -1,0 +1,137 @@
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { DepositStatus } from '@prisma/client';
+import { randomUUID } from 'crypto';
+import { PrismaService } from '../prisma/prisma.service';
+import { PAYMENT_GATEWAY, PaymentGateway } from './interfaces/payment-gateway.interface';
+
+const GATEWAY_TO_DEPOSIT_STATUS: Record<string, DepositStatus> = {
+  waiting: DepositStatus.WAITING,
+  confirming: DepositStatus.CONFIRMING,
+  finished: DepositStatus.FINISHED,
+  failed: DepositStatus.FAILED,
+  expired: DepositStatus.EXPIRED,
+};
+
+@Injectable()
+export class WalletService {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway,
+  ) {}
+
+  async getWallet(userId: string) {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const transactions = await this.prisma.transaction.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+    return { balanceCents: user.balanceCents, transactions };
+  }
+
+  async createDeposit(userId: string, amountCents: number) {
+    const orderId = randomUUID();
+    const payment = await this.gateway.createPayment(orderId, amountCents);
+
+    await this.prisma.pendingDeposit.create({
+      data: {
+        userId,
+        gatewayPaymentId: payment.gatewayPaymentId,
+        amountCents,
+      },
+    });
+
+    return payment;
+  }
+
+  async handleDepositWebhook(rawBody: string, signatureHeader: string | undefined) {
+    const result = this.gateway.parseWebhook(rawBody, signatureHeader);
+
+    const deposit = await this.prisma.pendingDeposit.findUnique({
+      where: { gatewayPaymentId: result.gatewayPaymentId },
+    });
+    if (!deposit) return; // unknown payment id — ignore rather than error, gateways retry IPNs
+
+    if (deposit.status === 'FINISHED') return; // already credited, webhook retries are expected
+
+    if (result.status !== 'finished') {
+      await this.prisma.pendingDeposit.update({
+        where: { id: deposit.id },
+        data: { status: GATEWAY_TO_DEPOSIT_STATUS[result.status] ?? DepositStatus.WAITING },
+      });
+      return;
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { id: deposit.userId },
+        data: { balanceCents: { increment: result.priceAmountCents } },
+      });
+
+      await tx.transaction.create({
+        data: {
+          userId: deposit.userId,
+          type: 'DEPOSIT',
+          amountCents: result.priceAmountCents,
+          balanceAfterCents: user.balanceCents,
+          meta: { gatewayPaymentId: result.gatewayPaymentId },
+        },
+      });
+
+      await tx.pendingDeposit.update({
+        where: { id: deposit.id },
+        data: { status: 'FINISHED' },
+      });
+    });
+  }
+
+  async transfer(fromUserId: string, toEmail: string, amountCents: number) {
+    const fromUser = await this.prisma.user.findUniqueOrThrow({ where: { id: fromUserId } });
+    if (!fromUser.transfersEnabled) {
+      throw new BadRequestException('TRANSFERS_DISABLED');
+    }
+    if (fromUser.email.toLowerCase() === toEmail.toLowerCase()) {
+      throw new BadRequestException('CANNOT_TRANSFER_TO_SELF');
+    }
+    if (fromUser.balanceCents < amountCents) {
+      throw new BadRequestException('NOT_ENOUGH_BALANCE');
+    }
+
+    const toUser = await this.prisma.user.findUnique({ where: { email: toEmail } });
+    if (!toUser) {
+      throw new NotFoundException('Recipient not found');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      const sender = await tx.user.update({
+        where: { id: fromUser.id },
+        data: { balanceCents: { decrement: amountCents } },
+      });
+      const recipient = await tx.user.update({
+        where: { id: toUser.id },
+        data: { balanceCents: { increment: amountCents } },
+      });
+
+      await tx.transaction.create({
+        data: {
+          userId: sender.id,
+          type: 'TRANSFER_OUT',
+          amountCents: -amountCents,
+          balanceAfterCents: sender.balanceCents,
+          meta: { toEmail },
+        },
+      });
+      await tx.transaction.create({
+        data: {
+          userId: recipient.id,
+          type: 'TRANSFER_IN',
+          amountCents,
+          balanceAfterCents: recipient.balanceCents,
+          meta: { fromEmail: fromUser.email },
+        },
+      });
+    });
+
+    return { success: true };
+  }
+}
