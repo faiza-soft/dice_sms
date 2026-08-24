@@ -1,8 +1,14 @@
-export default function AdminServicesPage() {
+import { backendFetch } from '@/lib/serverApi';
+import { AdminServicesClient } from '@/components/admin/AdminServicesClient';
+
+export default async function AdminServicesPage() {
+  const res = await backendFetch('/admin/services');
+  const services = res.ok ? await res.json() : [];
+
   return (
     <div>
-      <h1 className="text-xl font-semibold">Services & Pricing</h1>
-      <p className="mt-2 text-white/70 text-sm">Service catalog CRUD + provider-cost mapping.</p>
+      <h1 className="text-xl font-semibold mb-6">Services & Pricing</h1>
+      <AdminServicesClient initialServices={services} />
     </div>
   );
 }
