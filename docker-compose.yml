@@ -66,6 +66,8 @@ services:
       REDIS_URL: redis://redis:6379
       JWT_SECRET: dev-secret-change-me
       PORT: 3000
+      PROVIDER_MODE: mock
+      ADMIN_EMAILS: admin@odosms.local
     ports:
       - "3000:3000"
     volumes:

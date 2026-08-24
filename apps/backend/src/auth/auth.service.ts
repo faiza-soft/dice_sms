@@ -1,0 +1,98 @@
+import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import * as argon2 from 'argon2';
+import { PrismaService } from '../prisma/prisma.service';
+import { LoginDto } from './dto/login.dto';
+import { SignupDto } from './dto/signup.dto';
+
+export interface JwtPayload {
+  sub: string;
+  email: string;
+  role: 'user' | 'admin';
+}
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwt: JwtService,
+  ) {}
+
+  async signup(dto: SignupDto) {
+    const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    if (existing) {
+      throw new ConflictException('An account with this email already exists');
+    }
+
+    const passwordHash = await argon2.hash(dto.password);
+
+    const referredBy = dto.referralCode
+      ? await this.prisma.user.findUnique({ where: { referralCode: dto.referralCode } })
+      : null;
+
+    const user = await this.prisma.user.create({
+      data: {
+        email: dto.email,
+        passwordHash,
+        referredById: referredBy?.id,
+      },
+    });
+
+    return this.issueSession(user.id, user.email, this.roleOf(user));
+  }
+
+  async login(dto: LoginDto) {
+    const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    if (!user) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    const passwordValid = await argon2.verify(user.passwordHash, dto.password);
+    if (!passwordValid) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    if (user.isBanned) {
+      throw new UnauthorizedException('This account has been suspended');
+    }
+
+    return this.issueSession(user.id, user.email, this.roleOf(user));
+  }
+
+  /** Re-issues a fresh token for an already-authenticated session (sliding expiry). */
+  async refresh(payload: JwtPayload) {
+    return this.issueSession(payload.sub, payload.email, payload.role);
+  }
+
+  async me(userId: string) {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    return {
+      id: user.id,
+      email: user.email,
+      balanceCents: user.balanceCents,
+      role: this.roleOf(user),
+      rentalLimit: user.rentalLimit,
+      referralCode: user.referralCode,
+    };
+  }
+
+  /**
+   * There is no dedicated `role` column yet — the schema doesn't need one
+   * until an actual admin exists. Bootstrap admin accounts by email via
+   * ADMIN_EMAILS (comma-separated) until /admin/settings ships real admin
+   * management (see docs/DASHBOARD_PLAN.md §B9).
+   */
+  private roleOf(user: { email: string }): 'user' | 'admin' {
+    const adminEmails = (process.env.ADMIN_EMAILS ?? '')
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    return adminEmails.includes(user.email.toLowerCase()) ? 'admin' : 'user';
+  }
+
+  private issueSession(sub: string, email: string, role: 'user' | 'admin') {
+    const payload: JwtPayload = { sub, email, role };
+    const accessToken = this.jwt.sign(payload);
+    return { accessToken, user: { id: sub, email, role } };
+  }
+}

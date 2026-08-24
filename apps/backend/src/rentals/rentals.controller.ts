@@ -1,0 +1,30 @@
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { JwtPayload } from '../auth/auth.service';
+import { CreateRentalDto } from './dto/create-rental.dto';
+import { RentalsService } from './rentals.service';
+
+@ApiTags('rentals')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
+@Controller('rentals')
+export class RentalsController {
+  constructor(private readonly rentalsService: RentalsService) {}
+
+  @Post()
+  create(@CurrentUser() user: JwtPayload, @Body() dto: CreateRentalDto) {
+    return this.rentalsService.create(user.sub, dto);
+  }
+
+  @Get()
+  findAll(@CurrentUser() user: JwtPayload) {
+    return this.rentalsService.findAllForUser(user.sub);
+  }
+
+  @Post(':id/cancel')
+  cancel(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.rentalsService.cancel(user.sub, id);
+  }
+}

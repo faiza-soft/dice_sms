@@ -15,9 +15,14 @@ SMS/OTP virtual number rental platform — reseller marketplace on top of wholes
 ```
 cp .env.example .env
 docker compose up -d
+
+# first run only — create tables and seed a few reference services:
+docker compose exec backend npx prisma migrate dev --name init
+docker compose exec backend npm run db:seed
 ```
 
 Then visit:
+- Backend API docs (Swagger) → http://localhost:3000/docs
 - Frontend (public site → `/`, client dashboard → `/dashboard`, admin → `/admin`) → http://localhost:3001
 - Backend API → http://localhost:3000
 - RabbitMQ management UI → http://localhost:15672 (guest/guest)

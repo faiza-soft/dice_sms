@@ -2,7 +2,11 @@
 // Money is always stored as integer cents to avoid floating point rounding bugs.
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // node:20-alpine (Dockerfile.dev) uses musl libc, not glibc — without this,
+  // `npx prisma generate` produces an engine binary that fails at runtime
+  // inside the container with a cryptic "Unknown libssl version" error.
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
 }
 
 datasource db {
