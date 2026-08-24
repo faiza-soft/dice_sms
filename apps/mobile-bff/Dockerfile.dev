@@ -1,0 +1,16 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY package.json package-lock.json* ./
+COPY apps/mobile-bff/package.json ./apps/mobile-bff/package.json
+
+RUN npm install --workspace=@odosms/mobile-bff --include-workspace-root
+
+COPY apps/mobile-bff ./apps/mobile-bff
+
+WORKDIR /app/apps/mobile-bff
+
+EXPOSE 4001
+
+CMD ["npm", "run", "dev"]

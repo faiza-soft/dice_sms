@@ -1,0 +1,19 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Copy workspace manifests first for better layer caching
+COPY package.json package-lock.json* ./
+COPY apps/backend/package.json ./apps/backend/package.json
+
+RUN npm install --workspace=@odosms/backend --include-workspace-root
+
+COPY apps/backend ./apps/backend
+
+WORKDIR /app/apps/backend
+
+RUN npx prisma generate
+
+EXPOSE 3000
+
+CMD ["npm", "run", "start:dev"]

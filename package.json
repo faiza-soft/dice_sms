@@ -1,0 +1,15 @@
+{
+  "name": "odosms",
+  "private": true,
+  "version": "0.1.0",
+  "description": "odoSMS monorepo — backend (NestJS), client-dashboard/admin-dashboard/website (Next.js), mobile-bff (Express.js)",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "docker:build": "docker compose build"
+  }
+}

@@ -1,0 +1,145 @@
+name: odosms
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: odosms
+      POSTGRES_PASSWORD: odosms_dev_password
+      POSTGRES_DB: odosms
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odosms"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"   # AMQP
+      - "15672:15672" # Management UI: http://localhost:15672
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile.dev
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://odosms:odosms_dev_password@postgres:5432/odosms
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: dev-secret-change-me
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./apps/backend:/app/apps/backend
+      - backend_node_modules:/app/apps/backend/node_modules
+
+  mobile-bff:
+    build:
+      context: .
+      dockerfile: apps/mobile-bff/Dockerfile.dev
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - rabbitmq
+    environment:
+      CORE_API_URL: http://backend:3000
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      JWT_SECRET: dev-secret-change-me
+      PORT: 4001
+    ports:
+      - "4001:4001"
+    volumes:
+      - ./apps/mobile-bff:/app/apps/mobile-bff
+      - mobile_bff_node_modules:/app/apps/mobile-bff/node_modules
+
+  client-dashboard:
+    build:
+      context: .
+      dockerfile: apps/client-dashboard/Dockerfile.dev
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3000
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./apps/client-dashboard:/app/apps/client-dashboard
+      - client_dashboard_node_modules:/app/apps/client-dashboard/node_modules
+
+  admin-dashboard:
+    build:
+      context: .
+      dockerfile: apps/admin-dashboard/Dockerfile.dev
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3000
+    ports:
+      - "3002:3002"
+    volumes:
+      - ./apps/admin-dashboard:/app/apps/admin-dashboard
+      - admin_dashboard_node_modules:/app/apps/admin-dashboard/node_modules
+
+  website:
+    build:
+      context: .
+      dockerfile: apps/website/Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3000
+    ports:
+      - "3003:3003"
+    volumes:
+      - ./apps/website:/app/apps/website
+      - website_node_modules:/app/apps/website/node_modules
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
+  redis_data:
+  backend_node_modules:
+  mobile_bff_node_modules:
+  client_dashboard_node_modules:
+  admin_dashboard_node_modules:
+  website_node_modules:

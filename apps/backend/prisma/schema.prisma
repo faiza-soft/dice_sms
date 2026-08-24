@@ -1,0 +1,202 @@
+// odosms core data model — see docs/REQUIREMENTS.md §9 for the design rationale.
+// Money is always stored as integer cents to avoid floating point rounding bugs.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RentalStatus {
+  WAITING
+  RECEIVED
+  CANCELLED
+  EXPIRED
+  FINISHED
+}
+
+enum TransactionType {
+  DEPOSIT
+  TRANSFER_IN
+  TRANSFER_OUT
+  RENTAL_CHARGE
+  RENTAL_REFUND
+  REFERRAL_COMMISSION
+}
+
+enum PushPlatform {
+  IOS
+  ANDROID
+}
+
+model User {
+  id                String   @id @default(uuid())
+  email             String   @unique
+  passwordHash      String
+  balanceCents      Int      @default(0)
+  apiKeyHash        String?  @unique
+  rentalLimit       Int      @default(20)
+  referralCode      String   @unique @default(cuid())
+  referredById      String?
+  referredBy        User?    @relation("Referrals", fields: [referredById], references: [id])
+  referredUsers     User[]   @relation("Referrals")
+  transfersEnabled  Boolean  @default(false)
+  newIpConfirmation Boolean  @default(true)
+  isBanned          Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  rentals      Rental[]
+  transactions Transaction[]
+  webhooks     Webhook[]
+  pushDevices  PushDevice[]
+  referralsAsReferrer Referral[] @relation("ReferrerRelation")
+  referralAsReferred  Referral?  @relation("ReferredRelation")
+
+  @@map("users")
+}
+
+model Service {
+  id               String   @id @default(uuid())
+  name             String
+  code             String   @unique
+  basePriceCents   Int
+  ltrDailyPriceCents Int?
+  multipleSms      Boolean  @default(false)
+  rentMinutes      Int      @default(7)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+
+  providerMappings ProviderServiceMap[]
+  rentals          Rental[]
+
+  @@map("services")
+}
+
+model ProviderAccount {
+  id             String   @id @default(uuid())
+  providerName   String   @unique // e.g. "sms-activate", "5sim"
+  apiKeyEncrypted String
+  liveBalanceCents Int    @default(0)
+  priority       Int      @default(100) // lower = tried first
+  isActive       Boolean  @default(true)
+  healthStatus   String   @default("unknown") // healthy | degraded | down
+  createdAt      DateTime @default(now())
+
+  serviceMappings ProviderServiceMap[]
+  rentals         Rental[]
+
+  @@map("provider_accounts")
+}
+
+model ProviderServiceMap {
+  id                String   @id @default(uuid())
+  serviceId         String
+  service           Service  @relation(fields: [serviceId], references: [id])
+  providerAccountId String
+  providerAccount   ProviderAccount @relation(fields: [providerAccountId], references: [id])
+  providerServiceCode String
+  providerCostCents Int
+
+  @@unique([serviceId, providerAccountId])
+  @@map("provider_service_map")
+}
+
+model Rental {
+  id                   String       @id @default(uuid())
+  userId               String
+  user                 User         @relation(fields: [userId], references: [id])
+  serviceId            String
+  service              Service      @relation(fields: [serviceId], references: [id])
+  providerAccountId    String
+  providerAccount      ProviderAccount @relation(fields: [providerAccountId], references: [id])
+  providerActivationId String
+  phoneNumber          String
+  status               RentalStatus @default(WAITING)
+  costCents            Int
+  areaCode             String?
+  carrier              String?
+  isLtr                Boolean      @default(false)
+  autoRenew            Boolean      @default(false)
+  expiresAt            DateTime
+  createdAt            DateTime     @default(now())
+
+  smsCodes SmsCode[]
+
+  @@index([userId, status])
+  @@map("rentals")
+}
+
+model SmsCode {
+  id         String   @id @default(uuid())
+  rentalId   String
+  rental     Rental   @relation(fields: [rentalId], references: [id])
+  code       String
+  fullText   String?
+  receivedAt DateTime @default(now())
+
+  @@map("sms_codes")
+}
+
+model Transaction {
+  id              String          @id @default(uuid())
+  userId          String
+  user            User            @relation(fields: [userId], references: [id])
+  type            TransactionType
+  amountCents     Int
+  balanceAfterCents Int
+  meta            Json?
+  createdAt       DateTime        @default(now())
+
+  @@index([userId, createdAt])
+  @@map("transactions")
+}
+
+model Referral {
+  id             String   @id @default(uuid())
+  referrerId     String
+  referrer       User     @relation("ReferrerRelation", fields: [referrerId], references: [id])
+  referredId     String   @unique
+  referred       User     @relation("ReferredRelation", fields: [referredId], references: [id])
+  totalEarnedCents Int    @default(0)
+  createdAt      DateTime @default(now())
+
+  @@map("referrals")
+}
+
+model Webhook {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  url        String
+  secretHash String
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  @@map("webhooks")
+}
+
+model PushDevice {
+  id          String       @id @default(uuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id])
+  deviceToken String       @unique
+  platform    PushPlatform
+  createdAt   DateTime     @default(now())
+
+  @@map("push_devices")
+}
+
+model AdminAuditLog {
+  id        String   @id @default(uuid())
+  adminId   String
+  action    String
+  target    String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@map("admin_audit_log")
+}
