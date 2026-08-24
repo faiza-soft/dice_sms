@@ -71,6 +71,7 @@ services:
       PORT: 3000
       PROVIDER_MODE: mock
       ADMIN_EMAILS: admin@odosms.local
+      CORS_ORIGIN: http://localhost:3001
     ports:
       - "3000:3000"
     volumes:

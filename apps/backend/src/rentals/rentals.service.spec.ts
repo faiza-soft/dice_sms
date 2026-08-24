@@ -1,0 +1,157 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { RentalsService } from './rentals.service';
+
+/**
+ * Covers TESTING_STRATEGY.md §3 priority #2 (RentalsService) — the
+ * "no code, no charge" guarantee is the whole business model's trust
+ * mechanism, so every rejection path (insufficient balance, unknown
+ * service, max-price, concurrency limit) needs its own assertion, not
+ * just the happy path.
+ */
+describe('RentalsService', () => {
+  let prisma: any;
+  let providerRouter: any;
+  let pollingQueue: any;
+  let service: RentalsService;
+
+  const service_ = { id: 'svc-1', code: 'craigslist', basePriceCents: 10, isActive: true, rentMinutes: 7 };
+  const user = { id: 'user-1', balanceCents: 1000, rentalLimit: 20 };
+  const providerAccount = { id: 'provider-1', providerName: 'mock' };
+  const mapping = { providerServiceCode: 'craigslist', providerCostCents: 4 };
+
+  beforeEach(() => {
+    prisma = {
+      service: { findUnique: jest.fn() },
+      user: { findUniqueOrThrow: jest.fn() },
+      rental: {
+        count: jest.fn(),
+        create: jest.fn(),
+        findMany: jest.fn(),
+        findFirst: jest.fn(),
+        update: jest.fn(),
+      },
+      providerAccount: { findUniqueOrThrow: jest.fn() },
+      providerServiceMap: { findUnique: jest.fn() },
+    };
+    const adapter = {
+      name: 'mock',
+      getNumber: jest.fn().mockResolvedValue({ providerActivationId: 'act-1', phoneNumber: '15550001111', costCents: 0 }),
+      cancel: jest.fn().mockResolvedValue(undefined),
+    };
+    providerRouter = { getPrimary: jest.fn().mockReturnValue(adapter) };
+    pollingQueue = { add: jest.fn() };
+    service = new RentalsService(prisma, providerRouter, pollingQueue);
+  });
+
+  describe('create', () => {
+    it('rejects an unknown service code', async () => {
+      prisma.service.findUnique.mockResolvedValue(null);
+
+      await expect(service.create('user-1', { serviceCode: 'not-a-real-service' })).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('rejects an inactive service the same as an unknown one', async () => {
+      prisma.service.findUnique.mockResolvedValue({ ...service_, isActive: false });
+
+      await expect(service.create('user-1', { serviceCode: 'craigslist' })).rejects.toThrow(NotFoundException);
+    });
+
+    it('rejects when the service price exceeds the caller-supplied max_price', async () => {
+      prisma.service.findUnique.mockResolvedValue(service_); // basePriceCents: 10
+
+      await expect(
+        service.create('user-1', { serviceCode: 'craigslist', maxPriceCents: 5 }),
+      ).rejects.toThrow(new BadRequestException('MAX_PRICE_EXCEEDED'));
+    });
+
+    it('rejects when the user cannot afford the service', async () => {
+      prisma.service.findUnique.mockResolvedValue(service_);
+      prisma.user.findUniqueOrThrow.mockResolvedValue({ ...user, balanceCents: 5 });
+
+      await expect(service.create('user-1', { serviceCode: 'craigslist' })).rejects.toThrow(
+        new BadRequestException('NOT_ENOUGH_BALANCE'),
+      );
+    });
+
+    it('rejects once the user is at their concurrent-rental limit', async () => {
+      prisma.service.findUnique.mockResolvedValue(service_);
+      prisma.user.findUniqueOrThrow.mockResolvedValue({ ...user, rentalLimit: 2 });
+      prisma.rental.count.mockResolvedValue(2);
+
+      await expect(service.create('user-1', { serviceCode: 'craigslist' })).rejects.toThrow(
+        new BadRequestException('TOO_MANY_ACTIVE_RENTALS'),
+      );
+    });
+
+    it('rejects when the active provider has no mapping for this service', async () => {
+      prisma.service.findUnique.mockResolvedValue(service_);
+      prisma.user.findUniqueOrThrow.mockResolvedValue(user);
+      prisma.rental.count.mockResolvedValue(0);
+      prisma.providerAccount.findUniqueOrThrow.mockResolvedValue(providerAccount);
+      prisma.providerServiceMap.findUnique.mockResolvedValue(null);
+
+      await expect(service.create('user-1', { serviceCode: 'craigslist' })).rejects.toThrow(NotFoundException);
+    });
+
+    it('creates the rental at the service price and schedules the first poll — never charges up front', async () => {
+      prisma.service.findUnique.mockResolvedValue(service_);
+      prisma.user.findUniqueOrThrow.mockResolvedValue(user);
+      prisma.rental.count.mockResolvedValue(0);
+      prisma.providerAccount.findUniqueOrThrow.mockResolvedValue(providerAccount);
+      prisma.providerServiceMap.findUnique.mockResolvedValue(mapping);
+      prisma.rental.create.mockResolvedValue({
+        id: 'rental-1',
+        phoneNumber: '15550001111',
+        costCents: 10,
+        status: 'WAITING',
+        expiresAt: new Date(),
+        service: { name: 'Craigslist' },
+        smsCodes: [],
+      });
+
+      const result = await service.create('user-1', { serviceCode: 'craigslist' });
+
+      expect(result).toMatchObject({ id: 'rental-1', status: 'WAITING', code: null, costCents: 10 });
+      // The rental record is created with the service's retail price, not the provider's wholesale cost.
+      expect(prisma.rental.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ costCents: 10 }) }),
+      );
+      expect(pollingQueue.add).toHaveBeenCalledWith(
+        'poll',
+        { rentalId: 'rental-1' },
+        expect.objectContaining({ delay: 3000 }),
+      );
+    });
+  });
+
+  describe('cancel', () => {
+    it('throws NotFoundException for a rental that does not belong to this user', async () => {
+      prisma.rental.findFirst.mockResolvedValue(null);
+
+      await expect(service.cancel('user-1', 'rental-x')).rejects.toThrow(NotFoundException);
+    });
+
+    it('refuses to cancel a rental that already resolved (RECEIVED/EXPIRED/etc.)', async () => {
+      prisma.rental.findFirst.mockResolvedValue({ id: 'rental-1', status: 'RECEIVED', providerActivationId: 'act-1' });
+
+      await expect(service.cancel('user-1', 'rental-1')).rejects.toThrow(
+        new BadRequestException('ACCESS_READY'),
+      );
+      expect(prisma.rental.update).not.toHaveBeenCalled();
+    });
+
+    it('cancels a WAITING rental at the provider and marks it CANCELLED — no charge', async () => {
+      prisma.rental.findFirst.mockResolvedValue({ id: 'rental-1', status: 'WAITING', providerActivationId: 'act-1' });
+
+      const result = await service.cancel('user-1', 'rental-1');
+
+      expect(result).toEqual({ success: true });
+      expect(prisma.rental.update).toHaveBeenCalledWith({
+        where: { id: 'rental-1' },
+        data: { status: 'CANCELLED' },
+      });
+    });
+  });
+});
