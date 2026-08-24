@@ -27,7 +27,7 @@ interface ProviderAdapter {
 ## 23.3 SMS-Man Integration Detail
 
 - Adapter: `apps/backend/src/provider/adapters/sms-man.adapter.ts`
-- Auth: API token (`SMS_MAN_TOKEN` env var), sent as a query parameter per SMS-Man's REST API convention.
+- Auth: API token (`SMS_MAN_API_KEY` env var, sent as the `token` query parameter), per SMS-Man's REST API convention.
 - Number acquisition maps to SMS-Man's `get-number` endpoint; status polling maps to `get-status`; cancellation maps to `set-status` with the cancel code.
 - Failure handling: a non-2xx or provider-level error response is translated into the same `ProviderAdapter` promise-rejection contract the router expects — provider-specific error shapes are not leaked to calling code.
 - **Clarification Required (C-15)**: no retry/backoff policy is currently defined for transient SMS-Man API failures (e.g. a momentary 5xx) — a failed provider call today surfaces as a rental-creation failure to the end user with no automatic retry.
