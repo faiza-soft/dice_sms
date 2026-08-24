@@ -83,8 +83,10 @@ services:
       dockerfile: apps/mobile-bff/Dockerfile.dev
     restart: unless-stopped
     depends_on:
-      - backend
-      - rabbitmq
+      backend:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
     environment:
       CORE_API_URL: http://backend:3000
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672

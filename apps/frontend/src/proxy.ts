@@ -11,8 +11,12 @@ import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
  * Route groups `(public)`, `(client)`, `(admin)` in src/app only affect file
  * organization/layouts — they do not appear in the URL and do not enforce
  * anything on their own, so the actual access control lives here.
+ *
+ * Named `proxy.ts` per Next.js 16 — this file convention was renamed from
+ * `middleware.ts` (see next.js's own release notes / codemod
+ * `middleware-to-proxy`); the exported function is renamed to match.
  */
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   const isAdminRoute = pathname.startsWith('/admin');

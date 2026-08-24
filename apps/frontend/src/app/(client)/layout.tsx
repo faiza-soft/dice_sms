@@ -3,7 +3,7 @@ import { LogoutButton } from '@/components/LogoutButton';
 
 /**
  * Chrome for any logged-in user. Access to everything under this group is
- * already enforced by src/middleware.ts before this layout ever renders —
+ * already enforced by src/proxy.ts before this layout ever renders —
  * this file only needs to worry about presentation, not auth.
  */
 export default function ClientLayout({ children }: { children: React.ReactNode }) {

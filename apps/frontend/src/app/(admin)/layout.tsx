@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { LogoutButton } from '@/components/LogoutButton';
 
 /**
- * Admin chrome. src/middleware.ts already rejects any request under /admin/*
+ * Admin chrome. src/proxy.ts already rejects any request under /admin/*
  * whose JWT role claim isn't 'admin' — this layout only handles presentation.
  */
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

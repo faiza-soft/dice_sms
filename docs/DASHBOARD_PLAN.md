@@ -127,7 +127,7 @@ Even with one live provider at launch, this page exists from day one because the
 
 | Section | Content |
 |---|---|
-| Admin team | Invite additional admin users, assign the `admin` role (ties into the JWT role claim `middleware.ts` already checks) |
+| Admin team | Invite additional admin users, assign the `admin` role (ties into the JWT role claim `proxy.ts` already checks) |
 | General | Site name, support email/contact defaults |
 | *Phase 2* | Dynamic pricing engine configuration (global margin %, surge rules) |
 

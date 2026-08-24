@@ -44,7 +44,7 @@ Each page is tagged:
 |---|---|
 | Form | Email + password, "Forgot password?" link, submit |
 | Switch | "Don't have an account? Sign up" link to `/signup` |
-| Redirect handling | Honors the `?redirect=` query param set by `middleware.ts` so a user bounced from `/dashboard` lands back there after login |
+| Redirect handling | Honors the `?redirect=` query param set by `proxy.ts` so a user bounced from `/dashboard` lands back there after login |
 
 ---
 

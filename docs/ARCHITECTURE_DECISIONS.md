@@ -34,7 +34,7 @@ apps/frontend/src/app/
 └── (admin)/     → /admin, /admin/services, /admin/users   — role === 'admin' only
 ```
 
-Access control is enforced in one place, `apps/frontend/src/middleware.ts`, which:
+Access control is enforced in one place, `apps/frontend/src/proxy.ts`, which:
 1. Reads the `odosms_token` httpOnly cookie set by the backend on login.
 2. Verifies it with `jose` (edge-compatible JWT verification) against the same `JWT_SECRET` the NestJS backend signs with.
 3. Redirects to `/login` if there's no valid session on a `(client)` or `(admin)` route.
