@@ -29,6 +29,7 @@ Then visit:
 
 ## Docs
 
+- **[`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md) — start here.** One-file index of the entire SDLC (requirements → business logic → architecture → security → testing → deployment → maintenance), each section tagged ✅/⚠️/❌/📅 against what's actually built.
 - [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md) — branching strategy and local dev workflow
 - [`docs/ARCHITECTURE_DECISIONS.md`](docs/ARCHITECTURE_DECISIONS.md) — recorded decisions (single frontend + RBAC, provider abstraction, etc.)
 - [`docs/WEBSITE_PLAN.md`](docs/WEBSITE_PLAN.md) / [`docs/DASHBOARD_PLAN.md`](docs/DASHBOARD_PLAN.md) — page/section plans for the public site and client/admin dashboards
