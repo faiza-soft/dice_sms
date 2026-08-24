@@ -1,0 +1,31 @@
+import { Module } from '@nestjs/common';
+import { AdminAuditService } from './admin-audit.service';
+import { AdminOverviewController } from './admin-overview.controller';
+import { AdminOverviewService } from './admin-overview.service';
+import { AdminPaymentsController } from './admin-payments.controller';
+import { AdminPaymentsService } from './admin-payments.service';
+import { AdminProvidersController } from './admin-providers.controller';
+import { AdminProvidersService } from './admin-providers.service';
+import { AdminServicesController } from './admin-services.controller';
+import { AdminServicesService } from './admin-services.service';
+import { AdminUsersController } from './admin-users.controller';
+import { AdminUsersService } from './admin-users.service';
+
+@Module({
+  controllers: [
+    AdminOverviewController,
+    AdminServicesController,
+    AdminUsersController,
+    AdminProvidersController,
+    AdminPaymentsController,
+  ],
+  providers: [
+    AdminAuditService,
+    AdminOverviewService,
+    AdminServicesService,
+    AdminUsersService,
+    AdminProvidersService,
+    AdminPaymentsService,
+  ],
+})
+export class AdminModule {}

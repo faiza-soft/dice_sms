@@ -29,6 +29,7 @@ enum TransactionType {
   RENTAL_CHARGE
   RENTAL_REFUND
   REFERRAL_COMMISSION
+  ADMIN_ADJUSTMENT
 }
 
 enum PushPlatform {

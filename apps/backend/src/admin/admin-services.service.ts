@@ -1,0 +1,58 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateServiceDto } from './dto/create-service.dto';
+import { UpdateServiceDto } from './dto/update-service.dto';
+import { AdminAuditService } from './admin-audit.service';
+
+@Injectable()
+export class AdminServicesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AdminAuditService,
+  ) {}
+
+  findAll() {
+    return this.prisma.service.findMany({
+      include: { providerMappings: { include: { providerAccount: true } } },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  /** Maps the new service onto whichever provider is currently active — see ProviderRouterService. */
+  async create(adminId: string, dto: CreateServiceDto) {
+    const existing = await this.prisma.service.findUnique({ where: { code: dto.code } });
+    if (existing) throw new ConflictException('A service with this code already exists');
+
+    const activeProvider = await this.prisma.providerAccount.findFirst({
+      where: { isActive: true },
+      orderBy: { priority: 'asc' },
+    });
+    if (!activeProvider) throw new NotFoundException('No active provider account configured');
+
+    const service = await this.prisma.service.create({
+      data: {
+        name: dto.name,
+        code: dto.code,
+        basePriceCents: dto.basePriceCents,
+        rentMinutes: dto.rentMinutes ?? 7,
+        multipleSms: dto.multipleSms ?? false,
+        providerMappings: {
+          create: {
+            providerAccountId: activeProvider.id,
+            providerServiceCode: dto.providerServiceCode,
+            providerCostCents: dto.providerCostCents,
+          },
+        },
+      },
+    });
+
+    await this.audit.log(adminId, 'service.create', service.id, { code: service.code });
+    return service;
+  }
+
+  async update(adminId: string, serviceId: string, dto: UpdateServiceDto) {
+    const service = await this.prisma.service.update({ where: { id: serviceId }, data: dto });
+    await this.audit.log(adminId, 'service.update', serviceId, dto);
+    return service;
+  }
+}
