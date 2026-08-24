@@ -1,9 +1,17 @@
 import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
+import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
 import { SignupDto } from './dto/signup.dto';
+
+export function hashApiKey(rawKey: string): string {
+  // API keys are high-entropy random tokens, not user-chosen passwords, so a
+  // fast deterministic hash (for an O(1) unique-index lookup by hash) is the
+  // right tool here — argon2 is for passwords, not for this.
+  return createHash('sha256').update(rawKey).digest('hex');
+}
 
 export interface JwtPayload {
   sub: string;
@@ -74,6 +82,20 @@ export class AuthService {
       rentalLimit: user.rentalLimit,
       referralCode: user.referralCode,
     };
+  }
+
+  /** Returns the new key exactly once — only its hash is ever persisted. */
+  async regenerateApiKey(userId: string): Promise<{ apiKey: string }> {
+    const apiKey = `odosms_${randomBytes(24).toString('hex')}`;
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { apiKeyHash: hashApiKey(apiKey) },
+    });
+    return { apiKey };
+  }
+
+  async findByApiKey(rawKey: string) {
+    return this.prisma.user.findUnique({ where: { apiKeyHash: hashApiKey(rawKey) } });
   }
 
   /**

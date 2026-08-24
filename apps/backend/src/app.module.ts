@@ -6,6 +6,7 @@ import { AdminModule } from './admin/admin.module';
 import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
 import { EventsModule } from './events/events.module';
+import { LegacyApiModule } from './legacy-api/legacy-api.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RentalsModule } from './rentals/rentals.module';
 import { ServicesModule } from './services/services.module';
@@ -22,6 +23,7 @@ import { WalletModule } from './wallet/wallet.module';
     WalletModule,
     ServicesModule,
     AdminModule,
+    LegacyApiModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

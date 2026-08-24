@@ -33,4 +33,10 @@ export class AuthController {
   refresh(@CurrentUser() user: JwtPayload) {
     return this.authService.refresh(user);
   }
+
+  @Post('api-key/regenerate')
+  @UseGuards(JwtAuthGuard)
+  regenerateApiKey(@CurrentUser() user: JwtPayload) {
+    return this.authService.regenerateApiKey(user.sub);
+  }
 }

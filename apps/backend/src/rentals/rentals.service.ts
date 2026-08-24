@@ -97,6 +97,14 @@ export class RentalsService {
     return rentals.map((r) => this.toDto(r));
   }
 
+  async findOne(userId: string, rentalId: string) {
+    const rental = await this.prisma.rental.findFirst({
+      where: { id: rentalId, userId },
+      include: { service: true, smsCodes: true },
+    });
+    return rental ? this.toDto(rental) : null;
+  }
+
   async cancel(userId: string, rentalId: string) {
     const rental = await this.prisma.rental.findFirst({ where: { id: rentalId, userId } });
     if (!rental) throw new NotFoundException('Rental not found');

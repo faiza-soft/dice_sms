@@ -9,5 +9,6 @@ import { RentalsService } from './rentals.service';
   imports: [ProviderModule, QueueModule],
   controllers: [RentalsController],
   providers: [RentalsService, RentalPollingProcessor],
+  exports: [RentalsService],
 })
 export class RentalsModule {}
