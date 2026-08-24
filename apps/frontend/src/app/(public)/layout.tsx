@@ -6,10 +6,14 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
     <>
       <header className="border-b border-white/10 px-6 py-4 flex items-center justify-between">
         <Link href="/" className="font-semibold tracking-tight">odoSMS</Link>
-        <nav className="flex gap-4 text-sm">
+        <nav className="flex items-center gap-4 text-sm">
+          <Link href="/features">Features</Link>
           <Link href="/pricing">Pricing</Link>
+          <Link href="/api">API</Link>
           <Link href="/login">Log in</Link>
-          <Link href="/signup">Sign up</Link>
+          <Link href="/signup" className="rounded bg-white text-black px-3 py-1.5 font-medium">
+            Sign up
+          </Link>
         </nav>
       </header>
       <main className="flex-1">{children}</main>
