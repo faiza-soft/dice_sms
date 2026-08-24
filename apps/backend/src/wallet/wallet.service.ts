@@ -2,7 +2,8 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from '@nes
 import { DepositStatus } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { PAYMENT_GATEWAY, PaymentGateway } from './interfaces/payment-gateway.interface';
+import { PAYMENT_GATEWAY } from './interfaces/payment-gateway.interface';
+import type { PaymentGateway } from './interfaces/payment-gateway.interface';
 
 const GATEWAY_TO_DEPOSIT_STATUS: Record<string, DepositStatus> = {
   waiting: DepositStatus.WAITING,

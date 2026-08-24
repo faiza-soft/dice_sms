@@ -204,7 +204,7 @@ model PushDevice {
   @@map("push_devices")
 }
 
-/** Tracks a crypto payment from creation until the gateway's IPN webhook confirms it. */
+/// Tracks a crypto payment from creation until the gateway's IPN webhook confirms it.
 model PendingDeposit {
   id               String        @id @default(uuid())
   userId           String

@@ -1,5 +1,11 @@
 FROM node:20-alpine
 
+# Alpine ships no OpenSSL CLI by default — Prisma's engine-detection script
+# needs it to pick the right libquery_engine-linux-musl-openssl-3.0.x.so.node
+# binary. Without this it silently falls back to an openssl-1.1.x build,
+# which then fails at runtime with "Error loading shared library libssl.so.1.1".
+RUN apk add --no-cache openssl
+
 WORKDIR /app
 
 # Copy workspace manifests first for better layer caching

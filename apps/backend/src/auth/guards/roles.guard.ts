@@ -1,11 +1,11 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { JwtPayload } from '../auth.service';
+import type { JwtPayload } from '../auth.service';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 
 /**
  * Combine with JwtAuthGuard: `@UseGuards(JwtAuthGuard, RolesGuard)` +
- * `@Roles('admin')`. Mirrors the role check apps/frontend/src/middleware.ts
+ * `@Roles('admin')`. Mirrors the role check apps/frontend/src/proxy.ts
  * does for page routes — this is the same rule enforced server-side for the
  * API itself, since the frontend guard alone is not a security boundary.
  */

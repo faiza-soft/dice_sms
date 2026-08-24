@@ -52,7 +52,7 @@ export class AdminServicesService {
 
   async update(adminId: string, serviceId: string, dto: UpdateServiceDto) {
     const service = await this.prisma.service.update({ where: { id: serviceId }, data: dto });
-    await this.audit.log(adminId, 'service.update', serviceId, dto);
+    await this.audit.log(adminId, 'service.update', serviceId, { ...dto });
     return service;
   }
 }

@@ -54,7 +54,7 @@ export class AdminUsersService {
       return result;
     });
 
-    await this.audit.log(adminId, 'user.adjust', userId, dto as Record<string, unknown>);
+    await this.audit.log(adminId, 'user.adjust', userId, { ...dto });
     return updated;
   }
 }

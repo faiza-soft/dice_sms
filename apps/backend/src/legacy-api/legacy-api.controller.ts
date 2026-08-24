@@ -1,6 +1,6 @@
 import { BadRequestException, Controller, Get, Header, Query, UseGuards } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
-import { User } from '@prisma/client';
+import type { User } from '@prisma/client';
 import { CurrentApiUser } from '../auth/decorators/current-api-user.decorator';
 import { ApiKeyGuard } from '../auth/guards/api-key.guard';
 import { RentalsService } from '../rentals/rentals.service';

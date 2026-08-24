@@ -13,7 +13,10 @@ const EXCHANGE = 'odosms.events';
 @Injectable()
 export class EventsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(EventsService.name);
-  private connection: amqp.Connection | null = null;
+  // amqplib's connect() resolves a ChannelModel (the connection wrapper),
+  // not the lower-level Connection type — using the wrong one here is what
+  // was breaking .createChannel()/.close() at compile time.
+  private connection: amqp.ChannelModel | null = null;
   private channel: amqp.Channel | null = null;
 
   constructor(private readonly config: ConfigService) {}

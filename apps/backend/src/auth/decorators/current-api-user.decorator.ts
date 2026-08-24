@@ -1,5 +1,5 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import { User } from '@prisma/client';
+import type { User } from '@prisma/client';
 
 /** Companion to ApiKeyGuard — reads the user it already loaded onto the request. */
 export const CurrentApiUser = createParamDecorator((_data: unknown, ctx: ExecutionContext): User => {
