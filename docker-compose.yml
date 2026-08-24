@@ -39,7 +39,10 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      # Host-side 6380 avoids clashing with another project's redis on 6379 —
+      # containers still talk to each other over the Docker network as
+      # redis:6379 regardless of this host mapping.
+      - "6380:6379"
     volumes:
       - redis_data:/data
     healthcheck:
