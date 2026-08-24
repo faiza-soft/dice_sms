@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module';
 import { EventsModule } from './events/events.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RentalsModule } from './rentals/rentals.module';
+import { ServicesModule } from './services/services.module';
 import { WalletModule } from './wallet/wallet.module';
 
 @Module({
@@ -18,6 +19,7 @@ import { WalletModule } from './wallet/wallet.module';
     AuthModule,
     RentalsModule,
     WalletModule,
+    ServicesModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
