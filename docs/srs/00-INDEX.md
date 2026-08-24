@@ -8,6 +8,8 @@ This package contains 31 standalone documents plus a final Traceability Matrix, 
 
 **Priority order followed**: Business Requirement → Business Logic → System Design → Database Design → API Design → UI/UX → Development → Testing → Deployment → Maintenance.
 
+**Package status**: All 31 documents plus the Traceability Matrix are complete. `32-traceability-matrix.md` §32.10 is the single consolidated list of every open Clarification (C-01 through C-28) raised across the package.
+
 | # | Document | File |
 |---|---|---|
 | 1 | Project Overview & Scope | `01-project-overview-scope.md` |
