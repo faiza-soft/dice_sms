@@ -1,0 +1,207 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { WalletService } from './wallet.service';
+import type { PaymentGateway } from './interfaces/payment-gateway.interface';
+
+/**
+ * Covers TESTING_STRATEGY.md §3 priority #1 (WalletService) — balance
+ * arithmetic, transfer guard clauses, and deposit webhook idempotency are
+ * the highest-risk business logic in the codebase (real money).
+ */
+describe('WalletService', () => {
+  let prisma: any;
+  let gateway: jest.Mocked<PaymentGateway>;
+  let service: WalletService;
+
+  beforeEach(() => {
+    prisma = {
+      user: {
+        findUniqueOrThrow: jest.fn(),
+        findUnique: jest.fn(),
+        update: jest.fn(),
+      },
+      transaction: {
+        findMany: jest.fn(),
+        create: jest.fn(),
+      },
+      pendingDeposit: {
+        create: jest.fn(),
+        findUnique: jest.fn(),
+        update: jest.fn(),
+      },
+      $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma)),
+    };
+    gateway = {
+      createPayment: jest.fn(),
+      parseWebhook: jest.fn(),
+    };
+    service = new WalletService(prisma, gateway);
+  });
+
+  describe('getWallet', () => {
+    it('returns the balance and the 20 most recent transactions', async () => {
+      prisma.user.findUniqueOrThrow.mockResolvedValue({ balanceCents: 990 });
+      prisma.transaction.findMany.mockResolvedValue([{ id: 'tx1' }]);
+
+      const result = await service.getWallet('user-1');
+
+      expect(result).toEqual({ balanceCents: 990, transactions: [{ id: 'tx1' }] });
+      expect(prisma.transaction.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: 'user-1' }, take: 20 }),
+      );
+    });
+  });
+
+  describe('transfer', () => {
+    const fromUser = { id: 'user-1', email: 'sender@example.com', transfersEnabled: true, balanceCents: 1000 };
+
+    it('blocks the transfer when transfersEnabled is false', async () => {
+      prisma.user.findUniqueOrThrow.mockResolvedValue({ ...fromUser, transfersEnabled: false });
+
+      await expect(service.transfer('user-1', 'recipient@example.com', 100)).rejects.toThrow(
+        new BadRequestException('TRANSFERS_DISABLED'),
+      );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('blocks sending to your own email (case-insensitive)', async () => {
+      prisma.user.findUniqueOrThrow.mockResolvedValue(fromUser);
+
+      await expect(service.transfer('user-1', 'SENDER@example.com', 100)).rejects.toThrow(
+        new BadRequestException('CANNOT_TRANSFER_TO_SELF'),
+      );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('blocks the transfer when the balance is insufficient', async () => {
+      prisma.user.findUniqueOrThrow.mockResolvedValue(fromUser);
+
+      await expect(service.transfer('user-1', 'recipient@example.com', 5000)).rejects.toThrow(
+        new BadRequestException('NOT_ENOUGH_BALANCE'),
+      );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when the recipient does not exist', async () => {
+      prisma.user.findUniqueOrThrow.mockResolvedValue(fromUser);
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      await expect(service.transfer('user-1', 'ghost@example.com', 100)).rejects.toThrow(NotFoundException);
+    });
+
+    it('atomically debits the sender and credits the recipient on success', async () => {
+      const toUser = { id: 'user-2', email: 'recipient@example.com' };
+      prisma.user.findUniqueOrThrow.mockResolvedValue(fromUser);
+      prisma.user.findUnique.mockResolvedValue(toUser);
+      prisma.user.update
+        .mockResolvedValueOnce({ id: 'user-1', balanceCents: 900 }) // sender after decrement
+        .mockResolvedValueOnce({ id: 'user-2', balanceCents: 100 }); // recipient after increment
+
+      const result = await service.transfer('user-1', 'recipient@example.com', 100);
+
+      expect(result).toEqual({ success: true });
+      expect(prisma.user.update).toHaveBeenNthCalledWith(1, {
+        where: { id: 'user-1' },
+        data: { balanceCents: { decrement: 100 } },
+      });
+      expect(prisma.user.update).toHaveBeenNthCalledWith(2, {
+        where: { id: 'user-2' },
+        data: { balanceCents: { increment: 100 } },
+      });
+      expect(prisma.transaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ userId: 'user-1', type: 'TRANSFER_OUT', amountCents: -100 }),
+        }),
+      );
+      expect(prisma.transaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ userId: 'user-2', type: 'TRANSFER_IN', amountCents: 100 }),
+        }),
+      );
+    });
+  });
+
+  describe('handleDepositWebhook', () => {
+    it('rejects a webhook with an invalid signature before touching the database', async () => {
+      gateway.parseWebhook.mockImplementation(() => {
+        throw new BadRequestException('Invalid IPN signature');
+      });
+
+      await expect(service.handleDepositWebhook('{}', 'bad-sig')).rejects.toThrow('Invalid IPN signature');
+      expect(prisma.pendingDeposit.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('silently ignores a webhook for a payment id it has never seen', async () => {
+      gateway.parseWebhook.mockReturnValue({
+        gatewayPaymentId: 'unknown-payment',
+        orderId: 'order-1',
+        status: 'finished',
+        priceAmountCents: 1000,
+      });
+      prisma.pendingDeposit.findUnique.mockResolvedValue(null);
+
+      await service.handleDepositWebhook('{}', 'sig');
+
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('does not re-credit a deposit that is already FINISHED (idempotency)', async () => {
+      gateway.parseWebhook.mockReturnValue({
+        gatewayPaymentId: 'payment-1',
+        orderId: 'order-1',
+        status: 'finished',
+        priceAmountCents: 1000,
+      });
+      prisma.pendingDeposit.findUnique.mockResolvedValue({ id: 'dep-1', status: 'FINISHED', userId: 'user-1' });
+
+      await service.handleDepositWebhook('{}', 'sig');
+
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('only updates the pending status for a non-finished gateway status', async () => {
+      gateway.parseWebhook.mockReturnValue({
+        gatewayPaymentId: 'payment-1',
+        orderId: 'order-1',
+        status: 'confirming',
+        priceAmountCents: 1000,
+      });
+      prisma.pendingDeposit.findUnique.mockResolvedValue({ id: 'dep-1', status: 'WAITING', userId: 'user-1' });
+
+      await service.handleDepositWebhook('{}', 'sig');
+
+      expect(prisma.pendingDeposit.update).toHaveBeenCalledWith({
+        where: { id: 'dep-1' },
+        data: { status: 'CONFIRMING' },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('credits the balance, ledgers a DEPOSIT transaction, and marks the deposit FINISHED on success', async () => {
+      gateway.parseWebhook.mockReturnValue({
+        gatewayPaymentId: 'payment-1',
+        orderId: 'order-1',
+        status: 'finished',
+        priceAmountCents: 1000,
+      });
+      prisma.pendingDeposit.findUnique.mockResolvedValue({ id: 'dep-1', status: 'WAITING', userId: 'user-1' });
+      prisma.user.update.mockResolvedValue({ id: 'user-1', balanceCents: 1990 });
+
+      await service.handleDepositWebhook('{}', 'sig');
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { balanceCents: { increment: 1000 } },
+      });
+      expect(prisma.transaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ userId: 'user-1', type: 'DEPOSIT', amountCents: 1000, balanceAfterCents: 1990 }),
+        }),
+      );
+      expect(prisma.pendingDeposit.update).toHaveBeenCalledWith({
+        where: { id: 'dep-1' },
+        data: { status: 'FINISHED' },
+      });
+    });
+  });
+});

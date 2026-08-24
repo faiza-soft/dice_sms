@@ -31,7 +31,7 @@ Status legend: ✅ Implemented and verified · ⚠️ Partially implemented / ne
 
 ## 5. CORS
 
-- ❌ **`app.enableCors()` is called with no options — this allows every origin.** Acceptable for local Docker development only. **Must be restricted to the actual frontend domain(s) before production** (`app.enableCors({ origin: [...], credentials: true })`), otherwise any website can make authenticated-looking requests against the API from a victim's browser.
+✅ **Fixed.** `main.ts` now builds its allowlist from `CORS_ORIGIN` (comma-separated) and calls `app.enableCors({ origin: corsOrigins, credentials: true })` — no more wide-open default. In production (`NODE_ENV=production`), the app **refuses to boot** if `CORS_ORIGIN` isn't set, rather than silently falling back to permissive — a missing env var now fails loudly instead of quietly shipping this exact gap again. Local dev still defaults to `http://localhost:3001` when unset. Remaining action: set the real `CORS_ORIGIN` value (the production frontend domain) in the production secret store — see `PRODUCTION_RELEASE_CHECKLIST.md` §2.
 
 ## 6. Secure HTTP Headers
 
@@ -68,7 +68,7 @@ Not applicable yet — no file upload feature exists in the MVP. When one is add
 
 ## Action items before production (see also `PRODUCTION_RELEASE_CHECKLIST.md`)
 
-1. Restrict CORS to the real frontend origin(s).
+1. ~~Restrict CORS to the real frontend origin(s).~~ Done in code (§5) — only the real production `CORS_ORIGIN` value still needs to be set at deploy time.
 2. Replace every dev-default secret with real, rotated production values.
 3. Add dedicated rate limits on `/auth/login`, `/auth/signup`, `/wallet/transfer`.
 4. Add email verification on signup (if the business requires it before launch — currently a judgment call, not a hard blocker for a crypto-deposit-gated MVP).

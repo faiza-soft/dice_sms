@@ -1,8 +1,29 @@
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+
+/**
+ * SECURITY_REQUIREMENTS.md §5 flagged `app.enableCors()` with no options as
+ * a production blocker — it accepts every origin, so any website could make
+ * authenticated-looking requests against this API from a victim's browser.
+ * CORS_ORIGIN is a comma-separated allowlist; unset means "not configured"
+ * and is refused outright in production rather than silently falling back
+ * to wide-open, so a missing env var fails loudly instead of shipping the
+ * exact gap this was meant to close.
+ */
+function resolveCorsOrigins(): string[] | boolean {
+  const raw = process.env.CORS_ORIGIN?.trim();
+  if (!raw) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('CORS_ORIGIN must be set in production (see docs/SECURITY_REQUIREMENTS.md §5)');
+    }
+    // Local/dev fallback only — matches the frontend's default dev port.
+    return ['http://localhost:3001'];
+  }
+  return raw.split(',').map((origin) => origin.trim());
+}
 
 async function bootstrap() {
   // rawBody: true preserves the exact request bytes on `req.rawBody`, needed
@@ -11,7 +32,11 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { rawBody: true });
 
   app.use(helmet());
-  app.enableCors();
+
+  const corsOrigins = resolveCorsOrigins();
+  app.enableCors({ origin: corsOrigins, credentials: true });
+  new Logger('Bootstrap').log(`CORS restricted to: ${JSON.stringify(corsOrigins)}`);
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
