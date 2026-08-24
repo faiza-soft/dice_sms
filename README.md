@@ -31,4 +31,11 @@ Then visit:
 
 - [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md) — branching strategy and local dev workflow
 - [`docs/ARCHITECTURE_DECISIONS.md`](docs/ARCHITECTURE_DECISIONS.md) — recorded decisions (single frontend + RBAC, provider abstraction, etc.)
+- [`docs/WEBSITE_PLAN.md`](docs/WEBSITE_PLAN.md) / [`docs/DASHBOARD_PLAN.md`](docs/DASHBOARD_PLAN.md) — page/section plans for the public site and client/admin dashboards
+- **Before deploying to production**, read these in order — each has an honest "current state" section and a blocking action-items list:
+  - [`docs/SECURITY_REQUIREMENTS.md`](docs/SECURITY_REQUIREMENTS.md)
+  - [`docs/TESTING_STRATEGY.md`](docs/TESTING_STRATEGY.md)
+  - [`docs/CICD_SPECIFICATION.md`](docs/CICD_SPECIFICATION.md)
+  - [`docs/BACKUP_DISASTER_RECOVERY.md`](docs/BACKUP_DISASTER_RECOVERY.md)
+  - [`docs/PRODUCTION_RELEASE_CHECKLIST.md`](docs/PRODUCTION_RELEASE_CHECKLIST.md) — the actual go/no-go checklist, cross-referencing all four above
 - Business/product requirements and phased plan live in the parent folder: `../docs/REQUIREMENTS.md`, `../docs/PROJECT_PLAN.md`
