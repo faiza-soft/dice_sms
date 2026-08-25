@@ -1,39 +1,18 @@
 export function PasswordToggleIcon({ visible }: { visible: boolean }) {
-  if (visible) {
-    return (
-      <svg
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        className="h-5 w-5"
-        aria-hidden="true"
-      >
-        <path
-          d="M2.5 10.5c1.6-3.4 4.4-5.3 7.5-5.3s5.9 1.9 7.5 5.3c-1.6 3.4-4.4 5.3-7.5 5.3s-5.9-1.9-7.5-5.3Z"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="10" cy="10.5" r="2.3" />
-      </svg>
-    );
-  }
   return (
     <svg
-      viewBox="0 0 20 20"
+      viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       className="h-5 w-5"
       aria-hidden="true"
     >
-      <path
-        d="M2.5 10.5c1.6-3.4 4.4-5.3 7.5-5.3s5.9 1.9 7.5 5.3c-1.6 3.4-4.4 5.3-7.5 5.3s-5.9-1.9-7.5-5.3Z"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="10" cy="10.5" r="2.3" />
-      <path d="M3 17 17 4" strokeLinecap="round" />
+      <path d="M2 12S5.5 5 12 5s10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+      {visible && <path d="M4 4l16 16" />}
     </svg>
   );
 }
