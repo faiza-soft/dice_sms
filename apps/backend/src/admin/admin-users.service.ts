@@ -37,6 +37,16 @@ export class AdminUsersService {
           ...(dto.rentalLimit !== undefined && { rentalLimit: dto.rentalLimit }),
           ...(dto.balanceAdjustmentCents && { balanceCents: { increment: dto.balanceAdjustmentCents } }),
         },
+        // Never select passwordHash/apiKeyHash here — this result is
+        // returned directly in the API response (see admin-users.controller.ts).
+        select: {
+          id: true,
+          email: true,
+          balanceCents: true,
+          rentalLimit: true,
+          isBanned: true,
+          createdAt: true,
+        },
       });
 
       if (dto.balanceAdjustmentCents) {
