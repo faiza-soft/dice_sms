@@ -853,18 +853,19 @@ This is the most critical section of this document. Every rule below is extracte
 
 ### 7.4 Provider Selection
 
-**BR-030 — Single active-provider selection at request time.**
+**BR-030 — Single active-provider selection, chosen at process boot by configuration, not per-request from the database.**
 - Business purpose: Simplicity and predictability for the current stage — every rental in the current release is fulfilled by exactly one, currently-active provider, with no ambiguity about which provider serves a given request.
-- Trigger: Any rental creation (BR-020 step 5's mapping lookup depends on this resolved provider).
-- Conditions: Exactly one provider account has `isActive = true`, selected by the lowest `priority` value among active accounts if more than one is marked active.
-- Required data: The set of `ProviderAccount` rows and their `isActive`/`priority` fields.
+- Trigger: Application process startup (adapter selection happens once, at boot); each subsequent rental creation then reuses that already-selected adapter (BR-020 step 5's mapping lookup depends on it).
+- Conditions: The `PROVIDER_MODE` environment variable's value at boot (`mock`, `live`, or `tellabot` — Section 31) — **not** any database field.
+- Required data: The `PROVIDER_MODE` environment variable.
 - Calculation: N/A.
 - Validation: N/A.
-- Decision logic: A router component resolves "the active provider" (mode-selected — a mock adapter in local development, a real wholesale adapter in production) fresh at the moment of each request, never cached across requests.
+- Decision logic: The router component reads `PROVIDER_MODE` exactly once, at construction, and holds a fixed reference to the corresponding adapter for the lifetime of the process — it is never re-evaluated per request and never reads the database to decide which adapter class to use.
 - Status transition: N/A.
-- Success behavior: Every rental request resolves to exactly one concrete provider to fulfill it against.
-- Failure behavior: If no provider account is active, no service can pass BR-020 step 5's mapping check (Section 15, API-010's "no provider mapping" error).
+- Success behavior: Every rental request resolves to the one adapter selected at boot.
+- Failure behavior: If the resolved adapter's corresponding `ProviderAccount` row does not exist, or has no mapping for the requested service, rental creation fails at BR-020 step 5 (the "no provider mapping" error).
 - Exception: Automatic multi-provider failover is architecturally anticipated at the interface level but is **not implemented** — see C-02, Section 42.
+- Edge case / **discovered discrepancy (C-29)**: `ProviderAccount.isActive` and `ProviderAccount.priority` exist as schema fields (DB-003) and are exposed in the admin panel's provider-toggle screen (API-058, Section 18.4), which reads as though toggling a provider's active status changes which provider fulfills new rentals. **It does not** — the router's adapter selection is driven solely by the `PROVIDER_MODE` environment variable, read once at process boot, and never consults `isActive`/`priority` at all. Toggling `isActive` in the admin UI currently has no effect on live rental routing; it is a display/record-keeping flag only in the current implementation. See C-29, Section 42.
 - Edge case: Switching which provider is active mid-operation does not affect a rental already `WAITING` against the previously active provider — that rental continues polling against the provider it was originally created against (Section 8.6's workflow note).
 
 **BR-031 — Provider-service mapping is required, not inferred.**
@@ -2533,7 +2534,7 @@ All routes in this section require both a valid session and the ADMIN role (Sect
 
 ### 18.4 Provider Account Management Module (`/admin/providers`)
 - Data: all provider accounts, ordered by priority (API-057).
-- Actions: toggle active status (API-058) — this is the operational switch determining which provider fulfills new rentals (BR-030).
+- Actions: toggle active status (API-058). **This toggle does not currently change which provider fulfills new rentals** — that is decided solely by the `PROVIDER_MODE` environment variable at process boot (BR-030 edge case, C-29); the toggle is a record-keeping/display flag in the current implementation, not a live operational switch.
 - No UI exists to create a new provider account or edit its credentials/priority — those fields are currently a direct-database operation. `Clarification Required (C-21)`.
 
 ### 18.5 Transaction Ledger Module (`/admin/payments`)
@@ -2767,14 +2768,17 @@ No approved specification exists for: which events should trigger a notification
 
 | Integration | Purpose | Direction | Status |
 |---|---|---|---|
-| Wholesale SMS Provider (primary) | Primary SMS number provider | odoSMS → provider (outbound calls) | Implemented |
+| Wholesale SMS Provider (primary, SMS-Man) | Primary SMS number provider | odoSMS → provider (outbound calls) | Implemented |
 | Mock Provider | Local development/testing provider, no real network calls | Internal | Implemented |
+| Tell A Bot | Secondary US-numbers SMS provider | odoSMS → provider (outbound calls, polling) | **Adapter implemented** (Section 24.6) — not yet activated in any environment: no live account credentials configured, and no service-code mappings seeded (C-30) |
 | Crypto Payment Gateway | Wallet deposits | Bidirectional (odoSMS → gateway to create a payment; gateway → odoSMS webhook to confirm it) | Implemented |
-| Additional wholesale providers (secondary/niche) | Identified during prior provider research | — | **Not yet implemented** — no adapter exists for any secondary provider; referenced only in earlier planning discussions |
+| Additional wholesale providers (5sim, GrizzlySMS, etc.) | Identified during prior provider research | — | **Not yet implemented** — no adapter exists; referenced only in earlier planning discussions |
 
 ### 24.2 Provider Abstraction Layer
 
-All SMS providers implement a common adapter interface — a method to acquire a number, a method to check status, a method to cancel, a method to check the account's live balance. A router component selects which adapter instance to use based on which provider account is currently active and its priority (BR-030) — the rest of the application never talks to a concrete provider integration directly, only through this interface. This means adding a new provider later is additive (a new adapter implementing the same interface) and requires no change to rental-creation logic or the polling job.
+All SMS providers implement a common adapter interface — a method to acquire a number, a method to check status, a method to cancel, a method to check the account's live balance. Two further, optional, per-adapter fields exist to accommodate providers whose operational characteristics differ from the default: a minimum poll interval (`pollIntervalMs`) and a provider-reported rental expiry (`RentedNumber.expiresInSeconds`) — see Section 24.6 for why Tell A Bot's adapter uses both.
+
+A router component holds a fixed reference to exactly one concrete adapter, selected once at process boot from the `PROVIDER_MODE` environment variable (BR-030) — **not** from the database's `ProviderAccount.isActive`/`priority` fields, despite those fields existing and being exposed in the admin panel (see BR-030's edge case and C-29). The rest of the application never talks to a concrete provider integration directly, only through the `ProviderAdapter` interface — this means adding a new provider is additive (a new adapter implementing the same interface, registered as a new `PROVIDER_MODE` option) and requires no change to rental-creation business logic. It does, currently, require a code change and a redeploy to switch providers (since selection is env-var-and-boot-time, not live/database-driven) — this is a direct consequence of the BR-030 discrepancy above, not a separate design choice.
 
 ### 24.3 Primary Provider Integration Detail
 
@@ -2793,7 +2797,36 @@ All SMS providers implement a common adapter interface — a method to acquire a
 
 ### 24.5 Provider Account Configuration
 
-Provider accounts are managed exclusively through the admin panel (Section 18.4) — there is no environment-variable-only provider configuration path; credentials are environment-scoped, but which provider is *active* and its *priority* is data-driven, not a deploy-time decision.
+Provider account **rows** (`ProviderAccount`, DB-003) are created via a seed script or a direct database operation only — there is no admin-panel UI to create one (C-21). The admin panel's provider screen (Section 18.4) can only list existing rows and toggle their `isActive` flag, which — per BR-030's discrepancy note and C-29 — does not currently change which adapter actually serves rentals. Which adapter is live is instead a deploy-time decision (`PROVIDER_MODE`, Section 31), corrected here from an earlier, inaccurate version of this section that described it as database-driven.
+
+### 24.6 Tell A Bot Integration Detail (Secondary Provider)
+
+Tell A Bot (`tellabot.com`) is a US-phone-number OTP-receiving service with a documented developer API, added as a second concrete `ProviderAdapter` implementation alongside SMS-Man. This section records the integration exactly as reviewed against Tell A Bot's own published API reference.
+
+**Authentication**: two query parameters on every request — `user` (account username/email) and `api_key` (generated on the provider's own account/profile page).
+
+**Endpoint mapping** (all against a single base URL, `cmd` parameter selects the action):
+
+| `ProviderAdapter` method | Tell A Bot `cmd` | Notes |
+|---|---|---|
+| `getNumber` | `request` | Maps `providerServiceCode` → `service`, `areaCode` → `areacode`. Tell A Bot has no direct equivalent of `carrier` — that parameter is not sent for this adapter (consistent with REQ-011's "passed through to the provider, not independently validated" wording: an unsupported passthrough parameter is simply not forwarded, not an error). |
+| `getStatus` | `request_status`, followed by `read_sms` only when status is `Completed` | Tell A Bot splits "did a code arrive" from "what is the code" into two separate calls — this adapter makes the second call internally only after confirming the first shows `Completed`, so the rest of the system still sees a single `getStatus` call returning both status and code together, per the existing `ProviderAdapter` contract. |
+| `cancel` | `reject` | Direct 1:1 mapping — Tell A Bot's own restriction (only a `Reserved` MDN can be rejected) mirrors BR-012's own `WAITING`-only cancellation guard. |
+| `getBalanceCents` | `balance` | Returns a plain decimal-dollar string inside the JSON envelope; converted to integer cents by this adapter, consistent with every other balance-reporting integration in the system (NFR-004). |
+
+**Two deliberate adapter-level design decisions** (both scoped to this adapter only — no other adapter or shared business logic is affected):
+
+1. **Polling interval override.** Tell A Bot's own documentation recommends waiting at least 15 seconds between `request_status` polls, against this system's global 3-second default (BR-013). The `ProviderAdapter` interface now exposes an optional `pollIntervalMs` field for exactly this case; `TellabotAdapter` sets it to 15000. `RentalsService` and `RentalPollingProcessor` both use `adapter.pollIntervalMs ?? 3000` when scheduling a poll, so every other adapter's behavior is completely unchanged.
+2. **Provider-reported expiry.** Tell A Bot returns its own per-request expiry countdown (`till_expiration`, in seconds) on `request`, which can differ from this system's fixed, per-service `rentMinutes` configuration. The `ProviderAdapter` interface now exposes an optional `expiresInSeconds` field on `RentedNumber` for this; when an adapter supplies it, `RentalsService.create` uses it to compute the rental's `expiresAt` instead of `Service.rentMinutes` — avoiding the correctness risk of marking a rental `EXPIRED` locally while the provider's own number is still live (or the reverse: continuing to poll past the provider's own expiry).
+
+**Deliberately not implemented in this integration** (documented, not silently dropped):
+
+- **Webhook-based delivery.** Tell A Bot's own documentation recommends its webhook over polling `read_sms` directly, and the webhook payload conveniently includes the parsed code (`pin`) in one push. This integration uses **polling only**, not the webhook, because Tell A Bot's webhook has **no signature or shared-secret verification mechanism documented anywhere** in its API reference — unlike the payment gateway's webhook (Section 20.12, HMAC-verified), a Tell A Bot webhook call cannot be cryptographically distinguished from a forged one. Building trust in an unauthenticated webhook (e.g. by re-confirming via a `read_sms` call before ever crediting anything) is recorded as a Recommendation (Section 43), not built now.
+- **Priority/`markup` bidding.** Tell A Bot supports an optional bidding mechanism (`markup` parameter, an `Awaiting MDN` → `Reserved` state) for numbers under contention. This adapter never sends `markup`; if a request would otherwise return `Awaiting MDN` (no immediate number), the adapter treats it as a hard failure rather than tracking a new, longer-lived pending state — this keeps rental creation's existing synchronous "you get a number or an error, immediately" contract (REQ-010) intact. Adopting priority bidding would be a new business decision, not an adapter-level detail.
+- **Multi-service single-MDN requests.** Tell A Bot supports requesting one phone number usable across up to five services at once. This does not fit the current data model (one `Rental` row maps to exactly one service, DB-005) and is not used.
+- **Service-code and pricing sync.** Tell A Bot's `list_services` action returns live service names, prices, and availability counts. No code currently calls it — the `provider_service_map` rows linking odoSMS's own services to Tell A Bot's service codes must be created manually once a real account exists to query `list_services` against (C-30) — none are fabricated here.
+
+**Provider account status**: an inactive `tellabot` `ProviderAccount` row is seeded (Section 13, DB-003) so the row structurally exists, but it carries a placeholder credential and zero service mappings — activating it for real traffic requires: real `TELLABOT_USER`/`TELLABOT_API_KEY` values (Section 31), setting `PROVIDER_MODE=tellabot`, and populating real `provider_service_map` rows against actual Tell A Bot service codes.
 
 ---
 
@@ -3113,10 +3146,12 @@ No real password, API key, token, or secret is written anywhere in this document
 | Admin email list | Backend | Comma-separated list bootstrapping the admin role at login (BR-060) | Real admin emails |
 | CORS allowed origins | Backend | Comma-separated allowlist of frontend origins | Real production frontend origin(s) — boot fails without this set in production (Section 20.6) |
 | Backend port | Backend, mobile backend-for-frontend | Bind port | Typically unchanged unless the deploy target requires otherwise |
-| Provider mode | Backend | Selects the mock adapter (no real calls) vs. the live adapter | `live` in production |
+| Provider mode | Backend | Selects which concrete adapter the router holds for the process lifetime: `mock` (no real calls), `live` (SMS-Man), or `tellabot` (Tell A Bot) — read once at boot, not re-evaluated per request (BR-030) | `live` or `tellabot` in production, chosen deliberately, not both at once |
 | Primary provider API key | Backend | Authenticates to the wholesale SMS provider | Real provider token |
 | Primary provider country/region id | Backend | Configures which market's numbers to source | Confirm correct value for the target market |
-| Secondary provider API keys (reserved) | — | **No adapter implementation consumes these yet** (Section 24.1) | Setting them currently has no effect |
+| Tell A Bot username | Backend (`TellabotAdapter`) | Account username/email for Tell A Bot's `user` query parameter | Real Tell A Bot account username, only when `PROVIDER_MODE=tellabot` |
+| Tell A Bot API key | Backend (`TellabotAdapter`) | Account API key for Tell A Bot's `api_key` query parameter | Real Tell A Bot API key, only when `PROVIDER_MODE=tellabot` |
+| Other secondary provider API keys (reserved) | — | **No adapter implementation consumes these yet** (Section 24.1) | Setting them currently has no effect |
 | Payment gateway API key | Backend | Authenticates outbound calls to the payment gateway | Real gateway API key |
 | Payment gateway webhook secret | Backend | HMAC key verifying webhook authenticity (Section 20.12) | Real secret — a blank/weak value here is a critical production blocker |
 | Payment gateway webhook callback URL | Backend (passed to the gateway when creating a payment) | Where the gateway calls back | Must be a real, internet-reachable HTTPS URL — a local-only address does not work even in development, since the gateway calls this from the public internet |
@@ -3708,6 +3743,9 @@ Nothing in this section was invented — each item is an ambiguity, gap, or unde
 | C-26 | Whether zero-downtime deploys are a launch requirement | Section 32.5 |
 | C-27 | No agreed documentation review cadence or owner | Section 39.8 |
 | C-28 | No admin-log viewer UI (audit trail is write-only from the interface) | Section 5.5 (REQ-055), Section 40.5 |
+| C-29 | The admin panel's provider active/inactive toggle (API-058) has no effect on which adapter actually serves rentals — selection is solely the `PROVIDER_MODE` environment variable, read once at boot. This is a discrepancy between the admin UI's implied behavior and the actual routing mechanism, discovered while integrating a second real provider (Section 24.6) | Section 7.4 (BR-030), Section 18.4, Section 24.5 |
+| C-30 | Tell A Bot's real service-code-to-price mapping (`provider_service_map` rows) is not seeded — it requires calling Tell A Bot's own `list_services` action against a real, funded account, which does not exist yet. No mapping has been fabricated | Section 24.6 |
+| C-31 | Whether Tell A Bot's US-numbers-only coverage is acceptable as a secondary provider, or whether non-US coverage is a requirement this integration must also satisfy | Section 24.6 |
 
 **None of these are resolved by this document.** Each requires an explicit decision from the Project Manager / Business Analyst / business owner (Section 3) before the corresponding section can move from "documented gap" to "closed."
 
@@ -3732,6 +3770,9 @@ Every item below is a suggested technical improvement or optional consideration.
 13. **A written PR checklist / Definition of Done**, formalizing the currently-observed-but-unwritten pattern: implement → verify against a running instance → fix any surfaced bugs → add/extend tests for the highest-business-risk logic touched → commit on the correct branch → merge → sync sibling branches.
 14. **Automated dependency-vulnerability scanning**, integrated once CI/CD exists (Section 33), to catch known-vulnerable packages proactively rather than only reactively.
 15. **A CI check flagging (not blocking) a pull request that touches a controller file or the database schema without a corresponding update to this document** — a visible reminder supporting Section 39's change-management process, not a hard gate (which would be too blunt for the many changes that don't need a documentation update).
+16. **Make the admin provider-toggle (API-058) actually control routing**, once C-29 is resolved — either by having `ProviderRouterService` read `ProviderAccount.isActive`/`priority` from the database instead of (or in addition to) `PROVIDER_MODE`, or by relabeling the admin toggle so it doesn't imply a live effect it doesn't have. Either fixes the current mismatch between what the UI suggests and what the code does; picking which is a product decision, not a technical one.
+17. **Build a re-verification step before trusting Tell A Bot's webhook** (Section 24.6): call `read_sms` to confirm a code is genuinely present before crediting/displaying it to a user, rather than trusting the unauthenticated webhook payload outright — this would let the integration adopt the provider's own recommended push model without inheriting its lack of signature verification.
+18. **Query Tell A Bot's `list_services` once real account credentials exist**, to build the real `provider_service_map` rows (closing C-30) with actual service names, prices, and availability rather than guessed values.
 
 ---
 
