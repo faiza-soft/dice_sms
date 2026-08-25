@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { PasswordToggleIcon } from './PasswordToggleIcon';
 
 export function SignupForm() {
   const router = useRouter();
@@ -60,15 +61,16 @@ export function SignupForm() {
             minLength={8}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded border border-white/20 bg-transparent px-3 py-2 pr-16"
+            className="w-full rounded border border-white/20 bg-transparent px-3 py-2 pr-10"
           />
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            className="absolute inset-y-0 right-0 px-3 text-xs text-white/60 hover:text-white"
+            className="absolute inset-y-0 right-0 flex items-center px-3 text-white/60 hover:text-white"
             tabIndex={-1}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
           >
-            {showPassword ? 'Hide' : 'Show'}
+            <PasswordToggleIcon visible={showPassword} />
           </button>
         </div>
       </div>
