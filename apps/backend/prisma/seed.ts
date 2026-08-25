@@ -55,6 +55,25 @@ async function main() {
     });
   }
 
+  // Structural row only — no real credentials, no service mappings, and
+  // isActive stays false. Activating this provider for real traffic
+  // requires: real TELLABOT_USER/TELLABOT_API_KEY, PROVIDER_MODE=tellabot,
+  // and real provider_service_map rows built from Tell A Bot's own
+  // list_services response (see docs/COMPLETE_SOFTWARE_DOCUMENTATION.md
+  // §24.6, Clarification C-30 — nothing is fabricated here).
+  await prisma.providerAccount.upsert({
+    where: { providerName: 'tellabot' },
+    update: {},
+    create: {
+      providerName: 'tellabot',
+      apiKeyEncrypted: 'not-configured',
+      liveBalanceCents: 0,
+      priority: 200,
+      isActive: false,
+      healthStatus: 'unknown',
+    },
+  });
+
   console.log(`Seeded ${services.length} services against provider "${mockProvider.providerName}".`);
 }
 

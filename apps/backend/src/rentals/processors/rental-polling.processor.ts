@@ -88,11 +88,13 @@ export class RentalPollingProcessor extends WorkerHost {
       return;
     }
 
-    // Still waiting and not yet expired — check again in ~3 seconds.
+    // Still waiting and not yet expired — check again after this provider's
+    // own minimum interval (defaults to ~3 seconds; some providers, e.g.
+    // Tell A Bot, require a longer minimum — see adapter.pollIntervalMs).
     await this.pollingQueue.add(
       'poll',
       { rentalId: rental.id },
-      { delay: POLL_INTERVAL_MS, removeOnComplete: true, removeOnFail: true },
+      { delay: adapter.pollIntervalMs ?? POLL_INTERVAL_MS, removeOnComplete: true, removeOnFail: true },
     );
   }
 }

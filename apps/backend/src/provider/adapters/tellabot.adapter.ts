@@ -1,0 +1,132 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import axios, { AxiosInstance } from 'axios';
+import {
+  ProviderAdapter,
+  ProviderStatusResult,
+  RentNumberParams,
+  RentedNumber,
+} from '../interfaces/provider-adapter.interface';
+
+/**
+ * Tell A Bot adapter (tellabot.com) — secondary US-numbers provider.
+ * Reference: https://www.tellabot.com/api_command_reference.php, reviewed
+ * against the full published reference (see
+ * docs/COMPLETE_SOFTWARE_DOCUMENTATION.md §24.6 for the complete comparison
+ * and the design decisions below).
+ *
+ * Two deliberate departures from a plain 1:1 translation, both scoped to
+ * this adapter only:
+ *  1. `pollIntervalMs` is set to Tell A Bot's own documented minimum
+ *     (>=15s between `request_status` polls) — the global 3s default would
+ *     risk rate-limiting against this provider specifically.
+ *  2. `getNumber` reports `expiresInSeconds` from the provider's own
+ *     `till_expiration`, since it can differ from this system's configured
+ *     per-service rentMinutes.
+ *
+ * Deliberately NOT implemented (see §24.6): Tell A Bot's webhook (no
+ * signature/HMAC verification exists in their API, so it cannot be trusted
+ * the way the payment-gateway webhook is — polling is used instead);
+ * priority/`markup` bidding; multi-service single-MDN requests.
+ */
+@Injectable()
+export class TellabotAdapter implements ProviderAdapter {
+  readonly name = 'tellabot';
+  readonly pollIntervalMs = 15_000;
+  private readonly logger = new Logger(TellabotAdapter.name);
+  private readonly http: AxiosInstance;
+
+  constructor(private readonly config: ConfigService) {
+    this.http = axios.create({
+      baseURL: 'https://www.tellabot.com/api_command.php',
+      timeout: 10_000,
+      params: {
+        user: this.config.get<string>('TELLABOT_USER'),
+        api_key: this.config.get<string>('TELLABOT_API_KEY'),
+      },
+    });
+  }
+
+  async getBalanceCents(): Promise<number> {
+    const { data } = await this.http.get('', { params: { cmd: 'balance' } });
+    if (data.status !== 'ok') {
+      throw new Error(`Tell A Bot getBalance failed: ${data.message}`);
+    }
+    return Math.round(Number(data.message) * 100);
+  }
+
+  async getNumber(params: RentNumberParams): Promise<RentedNumber> {
+    const { data } = await this.http.get('', {
+      params: {
+        cmd: 'request',
+        service: params.providerServiceCode,
+        areacode: params.areaCode,
+        // No `carrier` equivalent in Tell A Bot's API — intentionally not sent.
+      },
+    });
+
+    if (data.status !== 'ok') {
+      throw new Error(`Tell A Bot getNumber failed: ${data.message}`);
+    }
+
+    const entry = data.message[0];
+    if (!entry?.mdn) {
+      // This adapter never sends `markup`, so a normal request should
+      // resolve to "Reserved" with a number immediately, or fail outright.
+      // An empty mdn here means it was queued as "Awaiting MDN" instead —
+      // treated as a hard failure rather than tracking a new pending state,
+      // to keep rental creation's synchronous contract (REQ-010) intact.
+      throw new Error('Tell A Bot getNumber returned no number (unexpected "Awaiting MDN" state)');
+    }
+
+    return {
+      providerActivationId: String(entry.id),
+      phoneNumber: String(entry.mdn),
+      // Tell A Bot echoes its own per-request price; ignored, same rationale
+      // as sms-man.adapter.ts — RentalsService prices from
+      // ProviderServiceMap.providerCostCents, never a wholesale echo.
+      costCents: 0,
+      expiresInSeconds: entry.till_expiration !== undefined ? Number(entry.till_expiration) : undefined,
+    };
+  }
+
+  async getStatus(providerActivationId: string): Promise<ProviderStatusResult> {
+    const { data } = await this.http.get('', {
+      params: { cmd: 'request_status', id: providerActivationId },
+    });
+
+    if (data.status !== 'ok') {
+      // e.g. "Invalid request ID" — treat as resolved/gone rather than stuck waiting forever.
+      return { status: 'cancelled', code: null };
+    }
+
+    const entry = data.message[0];
+
+    if (entry.status === 'Completed') {
+      const sms = await this.http.get('', {
+        params: { cmd: 'read_sms', id: providerActivationId },
+      });
+      const smsEntry = sms.data.status === 'ok' ? sms.data.message[0] : null;
+      return {
+        status: 'received',
+        code: smsEntry?.pin ?? null,
+        fullText: smsEntry?.reply,
+      };
+    }
+
+    if (entry.status === 'Rejected' || entry.status === 'Timed Out') {
+      return { status: 'cancelled', code: null };
+    }
+
+    // "Awaiting MDN" or "Reserved" — still waiting.
+    return { status: 'waiting', code: null };
+  }
+
+  async cancel(providerActivationId: string): Promise<void> {
+    try {
+      await this.http.get('', { params: { cmd: 'reject', id: providerActivationId } });
+    } catch (err) {
+      this.logger.warn(`Failed to reject Tell A Bot MDN ${providerActivationId}: ${err}`);
+    }
+  }
+}

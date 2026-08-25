@@ -61,7 +61,10 @@ export class RentalsService {
       carrier: dto.carrier,
     });
 
-    const expiresAt = new Date(Date.now() + service.rentMinutes * 60_000);
+    const expiresAt =
+      rented.expiresInSeconds !== undefined
+        ? new Date(Date.now() + rented.expiresInSeconds * 1_000)
+        : new Date(Date.now() + service.rentMinutes * 60_000);
 
     const rental = await this.prisma.rental.create({
       data: {
@@ -81,7 +84,7 @@ export class RentalsService {
     await this.pollingQueue.add(
       'poll',
       { rentalId: rental.id },
-      { delay: POLL_INTERVAL_MS, removeOnComplete: true, removeOnFail: true },
+      { delay: adapter.pollIntervalMs ?? POLL_INTERVAL_MS, removeOnComplete: true, removeOnFail: true },
     );
 
     return this.toDto(rental);
