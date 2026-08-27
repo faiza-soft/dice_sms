@@ -1,12 +1,9 @@
-import { AdminEmptyState } from '@/components/admin/AdminEmptyState';
-import { TrendingUpIcon } from '@/components/icons';
+import { backendFetch } from '@/lib/serverApi';
+import { AdminReferralsClient } from '@/components/admin/AdminReferralsClient';
 
-export default function AdminReferralsPage() {
-  return (
-    <AdminEmptyState
-      icon={TrendingUpIcon}
-      title="Referral Payouts"
-      body="Phase 2 — per-referrer earnings (pending vs. paid), abuse review queue for flagged self-referrals. Ships alongside the client-side referral feature. See docs/DASHBOARD_PLAN.md §B7."
-    />
-  );
+export default async function AdminReferralsPage() {
+  const res = await backendFetch('/admin/referrals');
+  const referrals = res.ok ? await res.json() : [];
+
+  return <AdminReferralsClient referrals={referrals} />;
 }

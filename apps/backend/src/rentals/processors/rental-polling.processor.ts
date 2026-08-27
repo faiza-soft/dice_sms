@@ -89,6 +89,44 @@ export class RentalPollingProcessor extends WorkerHost {
             meta: { rentalId: rental.id, service: rental.service.name },
           },
         });
+
+        // Referral commission — 5% of the charge, capped at $1,000 lifetime
+        // per referral (both figures are already publicly documented on the
+        // /referral marketing page). Credited the instant the referred
+        // user's rental is actually charged — there's no separate
+        // pending/paid payout step, same real-time model as every other
+        // transaction in this app.
+        if (user.referredById) {
+          const referral = await tx.referral.findUnique({ where: { referredId: user.id } });
+          if (referral) {
+            const REFERRAL_RATE = 0.05;
+            const REFERRAL_CAP_CENTS = 100_000; // $1,000
+            const commissionCents = Math.min(
+              Math.round(rental.costCents * REFERRAL_RATE),
+              REFERRAL_CAP_CENTS - referral.totalEarnedCents,
+            );
+
+            if (commissionCents > 0) {
+              const referrer = await tx.user.update({
+                where: { id: referral.referrerId },
+                data: { balanceCents: { increment: commissionCents } },
+              });
+              await tx.transaction.create({
+                data: {
+                  userId: referral.referrerId,
+                  type: 'REFERRAL_COMMISSION',
+                  amountCents: commissionCents,
+                  balanceAfterCents: referrer.balanceCents,
+                  meta: { rentalId: rental.id, referredUserId: user.id },
+                },
+              });
+              await tx.referral.update({
+                where: { id: referral.id },
+                data: { totalEarnedCents: { increment: commissionCents } },
+              });
+            }
+          }
+        }
       });
 
       await this.events.publishSmsReceived({

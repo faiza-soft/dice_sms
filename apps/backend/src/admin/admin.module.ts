@@ -16,6 +16,8 @@ import { AdminPaymentsController } from './admin-payments.controller';
 import { AdminPaymentsService } from './admin-payments.service';
 import { AdminProvidersController } from './admin-providers.controller';
 import { AdminProvidersService } from './admin-providers.service';
+import { AdminReferralsController } from './admin-referrals.controller';
+import { AdminReferralsService } from './admin-referrals.service';
 import { AdminServicesController } from './admin-services.controller';
 import { AdminServicesService } from './admin-services.service';
 import { AdminSettingsController } from './admin-settings.controller';
@@ -36,6 +38,7 @@ import { AdminUsersService } from './admin-users.service';
     AdminFeaturesController,
     AdminPagesController,
     AdminBlogController,
+    AdminReferralsController,
   ],
   providers: [
     AdminAuditService,
@@ -50,6 +53,7 @@ import { AdminUsersService } from './admin-users.service';
     AdminFeaturesService,
     AdminPagesService,
     AdminBlogService,
+    AdminReferralsService,
   ],
 })
 export class AdminModule {}

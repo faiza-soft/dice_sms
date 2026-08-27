@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CopyIcon, TrendingUpIcon, UsersIcon } from './icons';
+import { CopyIcon, TrendingUpIcon, UsersIcon, WalletIcon } from './icons';
+import { formatPrice } from '@/lib/format';
 
 export interface ReferralsMe {
   referralCode: string;
   referredCount: number;
+  totalReferralEarningsCents: number;
 }
 
 const TERMS = [
@@ -52,7 +54,7 @@ export function ReferralsClient({ initialMe: me }: { initialMe: ReferralsMe | nu
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-start justify-between">
             <p className="text-sm text-slate-500">People referred</p>
@@ -62,6 +64,18 @@ export function ReferralsClient({ initialMe: me }: { initialMe: ReferralsMe | nu
           </div>
           <p className="mt-3 text-3xl font-bold text-slate-900">{me?.referredCount ?? '—'}</p>
           <p className="mt-1 text-xs text-slate-400">Signed up with your link</p>
+        </div>
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm">
+          <div className="flex items-start justify-between">
+            <p className="text-sm text-emerald-700">Total earned</p>
+            <span className="rounded-lg bg-white p-2 text-emerald-600">
+              <WalletIcon />
+            </span>
+          </div>
+          <p className="mt-3 text-3xl font-bold text-emerald-700">
+            {me ? formatPrice(me.totalReferralEarningsCents) : '—'}
+          </p>
+          <p className="mt-1 text-xs text-emerald-600">Credited to your balance automatically</p>
         </div>
         {TERMS.map((t) => (
           <div key={t.label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -75,11 +89,6 @@ export function ReferralsClient({ initialMe: me }: { initialMe: ReferralsMe | nu
             <p className="mt-1 text-xs text-slate-400">{t.body}</p>
           </div>
         ))}
-      </div>
-
-      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
-        Commission earnings tracking is coming in a future update — for now this page shows your referral link and
-        signup count only.
       </div>
     </div>
   );

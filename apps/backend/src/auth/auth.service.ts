@@ -44,12 +44,25 @@ export class AuthService {
       ? await this.prisma.user.findUnique({ where: { referralCode: dto.referralCode } })
       : null;
 
-    const user = await this.prisma.user.create({
-      data: {
-        email: dto.email,
-        passwordHash,
-        referredById: referredBy?.id,
-      },
+    const user = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          email: dto.email,
+          passwordHash,
+          referredById: referredBy?.id,
+        },
+      });
+
+      // The Referral row is what admin-referrals.service.ts and
+      // rental-polling.processor.ts's commission crediting both read —
+      // referredById alone (set above) isn't enough on its own.
+      if (referredBy) {
+        await tx.referral.create({
+          data: { referrerId: referredBy.id, referredId: created.id },
+        });
+      }
+
+      return created;
     });
 
     return this.issueSession(user.id, user.email, this.roleOf(user));
@@ -91,6 +104,10 @@ export class AuthService {
   async me(userId: string) {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
     const referredCount = await this.prisma.user.count({ where: { referredById: userId } });
+    const earnings = await this.prisma.referral.aggregate({
+      where: { referrerId: userId },
+      _sum: { totalEarnedCents: true },
+    });
     return {
       id: user.id,
       email: user.email,
@@ -100,6 +117,7 @@ export class AuthService {
       referralCode: user.referralCode,
       createdAt: user.createdAt,
       referredCount,
+      totalReferralEarningsCents: earnings._sum.totalEarnedCents ?? 0,
     };
   }
 
