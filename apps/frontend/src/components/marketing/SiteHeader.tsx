@@ -8,6 +8,7 @@ const NAV_LINKS = [
   { href: '/features', label: 'Features' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/api', label: 'API' },
+  { href: '/blog', label: 'Blog' },
 ];
 
 export function SiteHeader() {

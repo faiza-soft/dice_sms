@@ -33,6 +33,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
                 <Link href="/features" className="block hover:text-white">Features</Link>
                 <Link href="/pricing" className="block hover:text-white">Pricing</Link>
                 <Link href="/api" className="block hover:text-white">API</Link>
+                <Link href="/blog" className="block hover:text-white">Blog</Link>
                 <Link href="/status" className="block hover:text-white">Status</Link>
               </div>
             </div>

@@ -6,6 +6,7 @@ import { AdminModule } from './admin/admin.module';
 import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
 import { BannerModule } from './banner/banner.module';
+import { BlogModule } from './blog/blog.module';
 import { EventsModule } from './events/events.module';
 import { FaqModule } from './faq/faq.module';
 import { FeaturesModule } from './features/features.module';
@@ -27,6 +28,7 @@ import { WalletModule } from './wallet/wallet.module';
     WalletModule,
     ServicesModule,
     BannerModule,
+    BlogModule,
     FaqModule,
     FeaturesModule,
     PagesModule,

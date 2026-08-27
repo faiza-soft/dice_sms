@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AdminAuditService } from './admin-audit.service';
+import { AdminBlogController } from './admin-blog.controller';
+import { AdminBlogService } from './admin-blog.service';
 import { AdminCmsController } from './admin-cms.controller';
 import { AdminCmsService } from './admin-cms.service';
 import { AdminFaqController } from './admin-faq.controller';
@@ -33,6 +35,7 @@ import { AdminUsersService } from './admin-users.service';
     AdminFaqController,
     AdminFeaturesController,
     AdminPagesController,
+    AdminBlogController,
   ],
   providers: [
     AdminAuditService,
@@ -46,6 +49,7 @@ import { AdminUsersService } from './admin-users.service';
     AdminFaqService,
     AdminFeaturesService,
     AdminPagesService,
+    AdminBlogService,
   ],
 })
 export class AdminModule {}
