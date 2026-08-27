@@ -8,6 +8,8 @@ import { AdminFeaturesController } from './admin-features.controller';
 import { AdminFeaturesService } from './admin-features.service';
 import { AdminOverviewController } from './admin-overview.controller';
 import { AdminOverviewService } from './admin-overview.service';
+import { AdminPagesController } from './admin-pages.controller';
+import { AdminPagesService } from './admin-pages.service';
 import { AdminPaymentsController } from './admin-payments.controller';
 import { AdminPaymentsService } from './admin-payments.service';
 import { AdminProvidersController } from './admin-providers.controller';
@@ -30,6 +32,7 @@ import { AdminUsersService } from './admin-users.service';
     AdminSettingsController,
     AdminFaqController,
     AdminFeaturesController,
+    AdminPagesController,
   ],
   providers: [
     AdminAuditService,
@@ -42,6 +45,7 @@ import { AdminUsersService } from './admin-users.service';
     AdminSettingsService,
     AdminFaqService,
     AdminFeaturesService,
+    AdminPagesService,
   ],
 })
 export class AdminModule {}

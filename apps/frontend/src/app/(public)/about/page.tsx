@@ -1,28 +1,16 @@
 import Link from 'next/link';
+import DOMPurify from 'isomorphic-dompurify';
 import { PageHeader } from '@/components/marketing/PageHeader';
 import { MagneticButton } from '@/components/marketing/MagneticButton';
 import { Reveal } from '@/components/Reveal';
-import { LayersIcon, LockIcon, ShieldIcon } from '@/components/icons';
 
-const VALUES = [
-  {
-    icon: ShieldIcon,
-    title: 'Trust by design',
-    body: 'The billing model itself is the proof: you are only ever charged for a number that actually delivered a code. We don’t ask you to trust our word — the ledger enforces it.',
-  },
-  {
-    icon: LockIcon,
-    title: 'Privacy by default',
-    body: 'Your real phone number is yours. DiceSMS exists so it never has to touch a form field it doesn’t need to.',
-  },
-  {
-    icon: LayersIcon,
-    title: 'Reliability first',
-    body: 'One upstream provider going dark shouldn’t take the platform down with it. Rentals route through a provider-abstraction layer built to fail over, not fail.',
-  },
-];
+const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const res = await fetch(`${CORE_API_URL}/pages/about`, { cache: 'no-store' });
+  const page = res.ok ? await res.json() : { content: '' };
+  const html = DOMPurify.sanitize(page.content);
+
   return (
     <>
       <PageHeader
@@ -30,40 +18,14 @@ export default function AboutPage() {
         title="A number you can rent, not a number you have to give up."
         subtitle="DiceSMS is a virtual phone number rental platform built around one rule: pay only when the code actually arrives."
       />
-      <section className="px-6 pb-24">
-        <Reveal className="mx-auto max-w-3xl">
-          <p className="text-2xl font-medium leading-snug text-slate-300 sm:text-3xl">
-            Every signup form on the internet wants a phone number. Handing over your real one — to test an
-            integration, try a service once, or just avoid another source of spam — is a small decision with a
-            long tail.{' '}
-            <span className="text-slate-500">
-              DiceSMS gives that form a number that works, receives the code, and then stops mattering.
-            </span>
-          </p>
-        </Reveal>
-      </section>
 
       <section className="border-t border-white/10 bg-white/[0.03] px-6 py-24">
-        <div className="mx-auto max-w-5xl">
-          <Reveal>
-            <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400">Principles</span>
-            <h2 className="mt-3 text-3xl font-semibold text-white sm:text-4xl">What we build around.</h2>
-          </Reveal>
-          <div className="mt-14 grid gap-x-8 gap-y-12 sm:grid-cols-3">
-            {VALUES.map((v, i) => (
-              <Reveal key={v.title} delayMs={i * 100} className={i === 1 ? 'sm:mt-10' : ''}>
-                <span aria-hidden="true" className="text-sm font-semibold text-cyan-400/40">
-                  {String(i + 1).padStart(2, '0')}
-                </span>
-                <span className="mt-3 flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-400">
-                  <v.icon width={20} height={20} />
-                </span>
-                <h3 className="mt-4 text-lg font-semibold text-white">{v.title}</h3>
-                <p className="mt-1.5 text-sm text-slate-400">{v.body}</p>
-              </Reveal>
-            ))}
-          </div>
-        </div>
+        <Reveal className="mx-auto max-w-3xl">
+          <div
+            className="text-lg leading-relaxed text-slate-300 [&_a]:text-cyan-400 [&_a]:underline [&_h2]:mt-6 [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:text-white [&_h3]:mt-4 [&_h3]:font-semibold [&_h3]:text-white [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_p]:mt-3 first:[&_*]:mt-0"
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+        </Reveal>
       </section>
 
       <section className="relative overflow-hidden px-6 py-28 text-center">

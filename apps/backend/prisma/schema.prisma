@@ -252,6 +252,18 @@ model Feature {
   @@map("features")
 }
 
+/// A fixed small set of rows — one per public static page (about, terms,
+/// privacy-policy) — seeded on first read via upsert against `slug`.
+model StaticPage {
+  id        String   @id @default(uuid())
+  slug      String   @unique
+  title     String
+  content   String   @default("")
+  updatedAt DateTime @updatedAt
+
+  @@map("static_pages")
+}
+
 /// Site-wide announcement banner — a single fixed row (id always "singleton"),
 /// so admin writes and public reads both just target where: { id: 'singleton' }.
 model AnnouncementBanner {

@@ -1,39 +1,24 @@
+import DOMPurify from 'isomorphic-dompurify';
 import { PageHeader } from '@/components/marketing/PageHeader';
 import { Reveal } from '@/components/Reveal';
 
-const SECTIONS = [
-  'Introduction',
-  'Consent',
-  'Information We Collect',
-  'How We Use Your Information',
-  'Log Files',
-  'Cookies & Web Beacons',
-  "Children's Information",
-  'Contact Us',
-];
+const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
-export default function PrivacyPolicyPage() {
+export default async function PrivacyPolicyPage() {
+  const res = await fetch(`${CORE_API_URL}/pages/privacy-policy`, { cache: 'no-store' });
+  const page = res.ok ? await res.json() : { title: 'Privacy Policy', content: '' };
+  const html = DOMPurify.sanitize(page.content);
+
   return (
     <>
-      <PageHeader eyebrow="Legal" title="Privacy Policy" />
+      <PageHeader eyebrow="Legal" title={page.title || 'Privacy Policy'} />
       <section className="px-6 pb-24">
         <div className="mx-auto max-w-2xl">
           <Reveal>
-            <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 p-4 text-sm text-amber-300">
-              Final legal copy is pending review. The sections below outline what this document will cover.
-            </div>
-          </Reveal>
-          <Reveal delayMs={100}>
-            <ol className="mt-6 divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/5 shadow-lg shadow-black/20 backdrop-blur-sm">
-              {SECTIONS.map((s, i) => (
-                <li key={s} className="flex items-center gap-3 px-5 py-3.5 text-sm text-slate-300">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-medium text-slate-400">
-                    {i + 1}
-                  </span>
-                  {s}
-                </li>
-              ))}
-            </ol>
+            <div
+              className="rounded-2xl border border-white/10 bg-white/5 p-6 text-sm leading-relaxed text-slate-300 shadow-lg shadow-black/20 backdrop-blur-sm [&_a]:text-cyan-400 [&_a]:underline [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-white [&_h3]:mt-3 [&_h3]:font-semibold [&_h3]:text-white [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_p]:mt-2 first:[&_*]:mt-0"
+              dangerouslySetInnerHTML={{ __html: html }}
+            />
           </Reveal>
         </div>
       </section>

@@ -1,0 +1,79 @@
+'use client';
+
+import { useEditor, EditorContent } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import Link from '@tiptap/extension-link';
+
+export function RichTextEditor({ value, onChange }: { value: string; onChange: (html: string) => void }) {
+  const editor = useEditor({
+    extensions: [StarterKit, Link.configure({ openOnClick: false })],
+    content: value,
+    immediatelyRender: false,
+    editorProps: {
+      attributes: {
+        class:
+          'prose-like min-h-[200px] rounded-b-lg border border-t-0 border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:text-base [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-indigo-600 [&_a]:underline',
+      },
+    },
+    onUpdate: ({ editor }) => onChange(editor.getHTML()),
+  });
+
+  if (!editor) return null;
+
+  function toolbarBtn(active: boolean) {
+    return `rounded px-2 py-1 text-xs font-medium ${active ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`;
+  }
+
+  return (
+    <div>
+      <div className="flex flex-wrap gap-1 rounded-t-lg border border-slate-200 bg-slate-50 p-1.5">
+        <button
+          type="button"
+          onClick={() => editor.chain().focus().toggleBold().run()}
+          className={toolbarBtn(editor.isActive('bold'))}
+        >
+          Bold
+        </button>
+        <button
+          type="button"
+          onClick={() => editor.chain().focus().toggleItalic().run()}
+          className={toolbarBtn(editor.isActive('italic'))}
+        >
+          Italic
+        </button>
+        <button
+          type="button"
+          onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+          className={toolbarBtn(editor.isActive('heading', { level: 2 }))}
+        >
+          H2
+        </button>
+        <button
+          type="button"
+          onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
+          className={toolbarBtn(editor.isActive('heading', { level: 3 }))}
+        >
+          H3
+        </button>
+        <button
+          type="button"
+          onClick={() => editor.chain().focus().toggleBulletList().run()}
+          className={toolbarBtn(editor.isActive('bulletList'))}
+        >
+          List
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const url = window.prompt('Link URL');
+            if (url) editor.chain().focus().setLink({ href: url }).run();
+          }}
+          className={toolbarBtn(editor.isActive('link'))}
+        >
+          Link
+        </button>
+      </div>
+      <EditorContent editor={editor} />
+    </div>
+  );
+}
