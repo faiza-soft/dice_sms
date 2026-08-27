@@ -3,8 +3,13 @@ import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { MailService } from '../mail/mail.service';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { SignupDto } from './dto/signup.dto';
+
+const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 export function hashApiKey(rawKey: string): string {
   // API keys are high-entropy random tokens, not user-chosen passwords, so a
@@ -24,6 +29,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly mail: MailService,
   ) {}
 
   async signup(dto: SignupDto) {
@@ -109,6 +115,54 @@ export class AuthService {
 
   async findByApiKey(rawKey: string) {
     return this.prisma.user.findUnique({ where: { apiKeyHash: hashApiKey(rawKey) } });
+  }
+
+  /**
+   * Always resolves the same way whether or not the email has an account —
+   * a differing response would let an attacker enumerate registered emails.
+   * Only sends a real email (and only creates a token) when the account
+   * exists.
+   */
+  async forgotPassword(dto: ForgotPasswordDto): Promise<{ message: string }> {
+    const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    const message = 'If an account with that email exists, a reset link has been sent.';
+    if (!user) return { message };
+
+    const rawToken = randomBytes(32).toString('hex');
+    await this.prisma.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        tokenHash: hashApiKey(rawToken),
+        expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
+      },
+    });
+
+    const siteUrl = process.env.CORS_ORIGIN ?? 'http://localhost:3001';
+    const resetLink = `${siteUrl}/reset-password?token=${rawToken}`;
+    await this.mail.sendMail(
+      user.email,
+      'Reset your DiceSMS password',
+      `Click the link below to set a new password. This link expires in 1 hour and can only be used once.\n\n${resetLink}\n\nIf you didn't request this, you can safely ignore this email.`,
+    );
+
+    return { message };
+  }
+
+  async resetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
+    const tokenHash = hashApiKey(dto.token);
+    const record = await this.prisma.passwordResetToken.findUnique({ where: { tokenHash } });
+
+    if (!record || record.usedAt || record.expiresAt.getTime() < Date.now()) {
+      throw new UnauthorizedException('This reset link is invalid or has expired');
+    }
+
+    const passwordHash = await argon2.hash(dto.newPassword);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: record.userId }, data: { passwordHash } }),
+      this.prisma.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
+    ]);
+
+    return { message: 'Password updated — you can now log in with your new password.' };
   }
 
   /**

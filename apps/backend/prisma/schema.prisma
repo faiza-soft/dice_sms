@@ -77,6 +77,7 @@ model User {
   pendingDeposits PendingDeposit[]
   referralsAsReferrer Referral[] @relation("ReferrerRelation")
   referralAsReferred  Referral?  @relation("ReferredRelation")
+  passwordResetTokens PasswordResetToken[]
 
   @@map("users")
 }
@@ -262,6 +263,18 @@ model StaticPage {
   updatedAt DateTime @updatedAt
 
   @@map("static_pages")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@map("password_reset_tokens")
 }
 
 model BlogPost {
