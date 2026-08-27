@@ -9,7 +9,11 @@ services:
       POSTGRES_PASSWORD: odosms_dev_password
       POSTGRES_DB: odosms
     ports:
-      - "5432:5432"
+      # Host-side 5434 avoids clashing with a native PostgreSQL install on
+      # the host (which owns 5432) and another project's container (which
+      # owns 5433) — containers still talk to each other over the Docker
+      # network as postgres:5432 regardless of this mapping.
+      - "5434:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
