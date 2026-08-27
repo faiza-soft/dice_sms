@@ -226,6 +226,19 @@ model PendingDeposit {
   @@map("pending_deposits")
 }
 
+model FaqItem {
+  id        String   @id @default(uuid())
+  category  String
+  question  String
+  answer    String
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("faq_items")
+}
+
 /// Site-wide announcement banner — a single fixed row (id always "singleton"),
 /// so admin writes and public reads both just target where: { id: 'singleton' }.
 model AnnouncementBanner {

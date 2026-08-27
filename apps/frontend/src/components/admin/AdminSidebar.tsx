@@ -3,9 +3,12 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  CodeIcon,
   DashboardIcon,
   FileIcon,
+  HistoryIcon,
   LayersIcon,
+  MessageSquareIcon,
   SettingsIcon,
   ShieldIcon,
   TagIcon,
@@ -43,10 +46,19 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     ],
   },
   {
+    label: 'Content',
+    items: [
+      { href: '/admin/cms', label: 'Announcement Banner', icon: FileIcon, exact: true },
+      { href: '/admin/cms/faq', label: 'FAQ', icon: MessageSquareIcon },
+      { href: '/admin/cms/features', label: 'Features', icon: LayersIcon },
+      { href: '/admin/cms/pages', label: 'Pages', icon: CodeIcon },
+      { href: '/admin/cms/blog', label: 'Blog', icon: HistoryIcon },
+    ],
+  },
+  {
     label: 'Operations',
     items: [
       { href: '/admin/fraud', label: 'Fraud & Risk', icon: ShieldIcon },
-      { href: '/admin/cms', label: 'Content', icon: FileIcon },
       { href: '/admin/settings', label: 'Settings', icon: SettingsIcon },
     ],
   },

@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { AdminAuditService } from './admin-audit.service';
 import { AdminCmsController } from './admin-cms.controller';
 import { AdminCmsService } from './admin-cms.service';
+import { AdminFaqController } from './admin-faq.controller';
+import { AdminFaqService } from './admin-faq.service';
 import { AdminOverviewController } from './admin-overview.controller';
 import { AdminOverviewService } from './admin-overview.service';
 import { AdminPaymentsController } from './admin-payments.controller';
@@ -24,6 +26,7 @@ import { AdminUsersService } from './admin-users.service';
     AdminPaymentsController,
     AdminCmsController,
     AdminSettingsController,
+    AdminFaqController,
   ],
   providers: [
     AdminAuditService,
@@ -34,6 +37,7 @@ import { AdminUsersService } from './admin-users.service';
     AdminPaymentsService,
     AdminCmsService,
     AdminSettingsService,
+    AdminFaqService,
   ],
 })
 export class AdminModule {}
