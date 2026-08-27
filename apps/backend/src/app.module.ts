@@ -5,6 +5,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { AdminModule } from './admin/admin.module';
 import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
+import { BannerModule } from './banner/banner.module';
 import { EventsModule } from './events/events.module';
 import { LegacyApiModule } from './legacy-api/legacy-api.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -22,6 +23,7 @@ import { WalletModule } from './wallet/wallet.module';
     RentalsModule,
     WalletModule,
     ServicesModule,
+    BannerModule,
     AdminModule,
     LegacyApiModule,
   ],

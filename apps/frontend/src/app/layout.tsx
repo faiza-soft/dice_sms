@@ -1,6 +1,19 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { SiteBanner } from "@/components/SiteBanner";
 import "./globals.css";
+
+const CORE_API_URL = process.env.CORE_API_URL ?? "http://backend:3000";
+
+async function getBanner(): Promise<{ message: string; isEnabled: boolean }> {
+  try {
+    const res = await fetch(`${CORE_API_URL}/banner`, { cache: "no-store" });
+    if (!res.ok) return { message: "", isEnabled: false };
+    return await res.json();
+  } catch {
+    return { message: "", isEnabled: false };
+  }
+}
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -38,13 +51,18 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const banner = await getBanner();
+
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <SiteBanner message={banner.message} isEnabled={banner.isEnabled} />
+        {children}
+      </body>
     </html>
   );
 }

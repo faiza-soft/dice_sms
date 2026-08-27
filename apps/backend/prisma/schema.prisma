@@ -218,6 +218,17 @@ model PendingDeposit {
   @@map("pending_deposits")
 }
 
+/// Site-wide announcement banner — a single fixed row (id always "singleton"),
+/// so admin writes and public reads both just target where: { id: 'singleton' }.
+model AnnouncementBanner {
+  id        String   @id @default("singleton")
+  message   String   @default("")
+  isEnabled Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  @@map("announcement_banner")
+}
+
 model AdminAuditLog {
   id        String   @id @default(uuid())
   adminId   String

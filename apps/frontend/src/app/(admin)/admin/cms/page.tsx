@@ -1,12 +1,9 @@
-import { AdminEmptyState } from '@/components/admin/AdminEmptyState';
-import { FileIcon } from '@/components/icons';
+import { backendFetch } from '@/lib/serverApi';
+import { AdminCmsClient } from '@/components/admin/AdminCmsClient';
 
-export default function AdminCmsPage() {
-  return (
-    <AdminEmptyState
-      icon={FileIcon}
-      title="Content"
-      body="MVP-lite: a single announcement-banner text field + on/off toggle (the DaisySMS shutdown-notice pattern) for site-wide comms without a deploy. Full static-page editor and news/blog management are Phase 2. See docs/DASHBOARD_PLAN.md §B8."
-    />
-  );
+export default async function AdminCmsPage() {
+  const res = await backendFetch('/admin/cms/banner');
+  const banner = res.ok ? await res.json() : { message: '', isEnabled: false };
+
+  return <AdminCmsClient initialBanner={banner} />;
 }

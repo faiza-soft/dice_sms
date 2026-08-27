@@ -1,0 +1,80 @@
+'use client';
+
+import { useState } from 'react';
+
+interface Banner {
+  message: string;
+  isEnabled: boolean;
+}
+
+export function AdminCmsClient({ initialBanner }: { initialBanner: Banner }) {
+  const [message, setMessage] = useState(initialBanner.message);
+  const [isEnabled, setIsEnabled] = useState(initialBanner.isEnabled);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setStatus(null);
+    try {
+      const res = await fetch('/api/admin/cms/banner', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message, isEnabled }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatus(data.message ?? 'Could not save the banner.');
+        return;
+      }
+      setStatus('Saved.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 className="text-sm font-semibold text-slate-900">Announcement banner</h2>
+      <p className="mt-1 text-xs text-slate-500">
+        Shown at the top of every page — public site, dashboard, and admin — while enabled. Use it for
+        incident/maintenance notices.
+      </p>
+
+      <form onSubmit={handleSave} className="mt-4 space-y-4">
+        <div>
+          <label className="mb-1 block text-sm text-slate-600">Message</label>
+          <textarea
+            rows={3}
+            maxLength={500}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder="e.g. Scheduled maintenance tonight 11pm–1am UTC — rentals may be briefly unavailable."
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+          />
+        </div>
+
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={isEnabled}
+            onChange={(e) => setIsEnabled(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300"
+          />
+          Show this banner site-wide
+        </label>
+
+        {status && <p className="text-sm text-slate-600">{status}</p>}
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+        >
+          {saving ? 'Saving…' : 'Save'}
+        </button>
+      </form>
+    </div>
+  );
+}
