@@ -12,8 +12,23 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  * token. No third-party webhook hits a /api/** route (the NOWPayments IPN
  * lands directly on the NestJS backend), so this can apply uniformly.
  */
+/**
+ * Behind a reverse proxy (Coolify/Traefik, Nginx, ...) the app only ever
+ * sees the proxy's internal plain-HTTP connection, so `request.nextUrl.origin`
+ * reports the wrong protocol (http instead of https) even though the
+ * browser's real Origin header is https — X-Forwarded-Proto/-Host is how the
+ * proxy tells the app what the client actually connected with.
+ */
+function getSelfOrigin(request: NextRequest): string {
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  if (!forwardedHost) return request.nextUrl.origin;
+  const forwardedProto =
+    request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ?? request.nextUrl.protocol.replace(':', '');
+  return `${forwardedProto}://${forwardedHost}`;
+}
+
 function isTrustedOrigin(request: NextRequest): boolean {
-  const selfOrigin = request.nextUrl.origin;
+  const selfOrigin = getSelfOrigin(request);
   const originHeader = request.headers.get('origin');
   if (originHeader) return originHeader === selfOrigin;
 
