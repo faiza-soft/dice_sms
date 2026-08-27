@@ -1,7 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdjustUserDto } from './dto/adjust-user.dto';
 import { AdminAuditService } from './admin-audit.service';
+import { ListQueryDto, paginate } from './dto/list-query.dto';
 
 @Injectable()
 export class AdminUsersService {
@@ -10,19 +12,30 @@ export class AdminUsersService {
     private readonly audit: AdminAuditService,
   ) {}
 
-  findAll() {
-    return this.prisma.user.findMany({
-      select: {
-        id: true,
-        email: true,
-        balanceCents: true,
-        rentalLimit: true,
-        isBanned: true,
-        createdAt: true,
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 200,
-    });
+  async findAll({ page = 1, limit = 10, search = '' }: ListQueryDto) {
+    const where: Prisma.UserWhereInput = search
+      ? { email: { contains: search, mode: 'insensitive' } }
+      : {};
+
+    const [items, total] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        select: {
+          id: true,
+          email: true,
+          balanceCents: true,
+          rentalLimit: true,
+          isBanned: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+
+    return paginate(items, total, page, limit);
   }
 
   async adjust(adminId: string, userId: string, dto: AdjustUserDto) {

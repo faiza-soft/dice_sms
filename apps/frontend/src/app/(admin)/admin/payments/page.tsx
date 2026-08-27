@@ -1,18 +1,11 @@
 import { backendFetch } from '@/lib/serverApi';
 import { AdminPaymentsClient } from '@/components/admin/AdminPaymentsClient';
 
-interface AdminTransaction {
-  id: string;
-  type: string;
-  amountCents: number;
-  balanceAfterCents: number;
-  createdAt: string;
-  user: { email: string };
-}
+const EMPTY_PAGE = { items: [], total: 0, page: 1, limit: 10, pageCount: 1 };
 
 export default async function AdminPaymentsPage() {
-  const res = await backendFetch('/admin/payments');
-  const transactions: AdminTransaction[] = res.ok ? await res.json() : [];
+  const res = await backendFetch('/admin/payments?page=1&limit=10');
+  const initialData = res.ok ? await res.json() : EMPTY_PAGE;
 
-  return <AdminPaymentsClient transactions={transactions} />;
+  return <AdminPaymentsClient initialData={initialData} />;
 }

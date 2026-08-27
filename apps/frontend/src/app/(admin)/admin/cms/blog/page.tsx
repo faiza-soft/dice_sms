@@ -1,9 +1,11 @@
 import { backendFetch } from '@/lib/serverApi';
 import { AdminBlogClient } from '@/components/admin/AdminBlogClient';
 
-export default async function AdminBlogPage() {
-  const res = await backendFetch('/admin/blog');
-  const posts = res.ok ? await res.json() : [];
+const EMPTY_PAGE = { items: [], total: 0, page: 1, limit: 10, pageCount: 1 };
 
-  return <AdminBlogClient initialPosts={posts} />;
+export default async function AdminBlogPage() {
+  const res = await backendFetch('/admin/blog?page=1&limit=10');
+  const initialData = res.ok ? await res.json() : EMPTY_PAGE;
+
+  return <AdminBlogClient initialData={initialData} />;
 }

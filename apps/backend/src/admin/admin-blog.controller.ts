@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AdminOnly } from '../auth/decorators/admin-only.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/auth.service';
 import { AdminBlogService } from './admin-blog.service';
 import { CreateBlogPostDto } from './dto/create-blog-post.dto';
+import { ListQueryDto } from './dto/list-query.dto';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
 
 @ApiTags('admin-blog')
@@ -14,8 +15,8 @@ export class AdminBlogController {
   constructor(private readonly adminBlogService: AdminBlogService) {}
 
   @Get()
-  findAll() {
-    return this.adminBlogService.findAll();
+  findAll(@Query() query: ListQueryDto) {
+    return this.adminBlogService.findAll(query);
   }
 
   @Post()

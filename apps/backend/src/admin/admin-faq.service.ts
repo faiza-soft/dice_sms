@@ -1,7 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminAuditService } from './admin-audit.service';
 import { CreateFaqItemDto } from './dto/create-faq-item.dto';
+import { ListQueryDto, paginate } from './dto/list-query.dto';
 import { UpdateFaqItemDto } from './dto/update-faq-item.dto';
 
 @Injectable()
@@ -11,10 +13,28 @@ export class AdminFaqService {
     private readonly audit: AdminAuditService,
   ) {}
 
-  findAll() {
-    return this.prisma.faqItem.findMany({
-      orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }],
-    });
+  async findAll({ page = 1, limit = 10, search = '' }: ListQueryDto) {
+    const where: Prisma.FaqItemWhereInput = search
+      ? {
+          OR: [
+            { category: { contains: search, mode: 'insensitive' } },
+            { question: { contains: search, mode: 'insensitive' } },
+            { answer: { contains: search, mode: 'insensitive' } },
+          ],
+        }
+      : {};
+
+    const [items, total] = await Promise.all([
+      this.prisma.faqItem.findMany({
+        where,
+        orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.faqItem.count({ where }),
+    ]);
+
+    return paginate(items, total, page, limit);
   }
 
   async create(adminId: string, dto: CreateFaqItemDto) {

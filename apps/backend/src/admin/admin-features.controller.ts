@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AdminOnly } from '../auth/decorators/admin-only.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/auth.service';
 import { AdminFeaturesService } from './admin-features.service';
 import { CreateFeatureDto } from './dto/create-feature.dto';
+import { ListQueryDto } from './dto/list-query.dto';
 import { UpdateFeatureDto } from './dto/update-feature.dto';
 
 @ApiTags('admin-features')
@@ -14,8 +15,8 @@ export class AdminFeaturesController {
   constructor(private readonly adminFeaturesService: AdminFeaturesService) {}
 
   @Get()
-  findAll() {
-    return this.adminFeaturesService.findAll();
+  findAll(@Query() query: ListQueryDto) {
+    return this.adminFeaturesService.findAll(query);
   }
 
   @Post()

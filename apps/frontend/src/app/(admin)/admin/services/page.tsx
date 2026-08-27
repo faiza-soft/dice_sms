@@ -1,9 +1,11 @@
 import { backendFetch } from '@/lib/serverApi';
 import { AdminServicesClient } from '@/components/admin/AdminServicesClient';
 
-export default async function AdminServicesPage() {
-  const res = await backendFetch('/admin/services');
-  const services = res.ok ? await res.json() : [];
+const EMPTY_PAGE = { items: [], total: 0, page: 1, limit: 10, pageCount: 1 };
 
-  return <AdminServicesClient initialServices={services} />;
+export default async function AdminServicesPage() {
+  const res = await backendFetch('/admin/services?page=1&limit=10');
+  const initialData = res.ok ? await res.json() : EMPTY_PAGE;
+
+  return <AdminServicesClient initialData={initialData} />;
 }

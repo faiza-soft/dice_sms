@@ -1,6 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Modal } from '@/components/Modal';
+import { TablePagination } from '@/components/TablePagination';
+import { PlusIcon, SearchIcon } from '@/components/icons';
 import { formatPrice } from '@/lib/format';
 
 interface AdminService {
@@ -11,20 +14,59 @@ interface AdminService {
   isActive: boolean;
 }
 
-export function AdminServicesClient({ initialServices }: { initialServices: AdminService[] }) {
-  const [services, setServices] = useState(initialServices);
-  const [form, setForm] = useState({
-    name: '',
-    code: '',
-    basePriceCents: '',
-    providerServiceCode: '',
-    providerCostCents: '',
-  });
+interface PaginatedServices {
+  items: AdminService[];
+  total: number;
+  page: number;
+  limit: number;
+  pageCount: number;
+}
+
+const EMPTY_FORM = { name: '', code: '', basePriceCents: '', providerServiceCode: '', providerCostCents: '' };
+
+export function AdminServicesClient({ initialData }: { initialData: PaginatedServices }) {
+  const [services, setServices] = useState(initialData.items);
+  const [total, setTotal] = useState(initialData.total);
+  const [pageCount, setPageCount] = useState(initialData.pageCount);
+  const [page, setPage] = useState(initialData.page);
+  const [limit, setLimit] = useState(initialData.limit);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearch(searchInput);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  useEffect(() => {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (search) params.set('search', search);
+    fetch(`/api/admin/services?${params.toString()}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: PaginatedServices | null) => {
+        if (!data) return;
+        setServices(data.items);
+        setTotal(data.total);
+        setPageCount(data.pageCount);
+      });
+  }, [page, limit, search]);
+
   async function refresh() {
-    const res = await fetch('/api/admin/services', { cache: 'no-store' });
-    if (res.ok) setServices(await res.json());
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (search) params.set('search', search);
+    const res = await fetch(`/api/admin/services?${params.toString()}`, { cache: 'no-store' });
+    if (res.ok) {
+      const data: PaginatedServices = await res.json();
+      setServices(data.items);
+      setTotal(data.total);
+      setPageCount(data.pageCount);
+    }
   }
 
   async function handleCreate(e: React.FormEvent) {
@@ -46,7 +88,8 @@ export function AdminServicesClient({ initialServices }: { initialServices: Admi
       setError(data.message ?? 'Could not create the service.');
       return;
     }
-    setForm({ name: '', code: '', basePriceCents: '', providerServiceCode: '', providerCostCents: '' });
+    setForm(EMPTY_FORM);
+    setModalOpen(false);
     refresh();
   }
 
@@ -60,10 +103,34 @@ export function AdminServicesClient({ initialServices }: { initialServices: Admi
   }
 
   return (
-    <div>
-      <div className="mb-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-4 text-sm font-semibold text-slate-900">Services &amp; Pricing</h2>
-        <div className="overflow-x-auto">
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-slate-900">Services &amp; Pricing</h2>
+        <div className="flex items-center gap-3">
+          <div className="relative w-64">
+            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width={14} height={14} />
+            <input
+              type="text"
+              placeholder="Search services..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            />
+          </div>
+          <button
+            onClick={() => {
+              setForm(EMPTY_FORM);
+              setError(null);
+              setModalOpen(true);
+            }}
+            className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+          >
+            <PlusIcon width={14} height={14} /> Add Service
+          </button>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-xs uppercase tracking-wide text-slate-400">
             <tr>
@@ -96,59 +163,83 @@ export function AdminServicesClient({ initialServices }: { initialServices: Admi
                 </td>
               </tr>
             ))}
+            {services.length === 0 && (
+              <tr>
+                <td colSpan={5} className="py-6 text-center text-sm text-slate-400">
+                  No services found.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
-        </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-3 text-sm font-semibold text-slate-900">Add New Service</h2>
-        <form onSubmit={handleCreate} className="grid grid-cols-2 gap-3 max-w-xl text-sm">
-          <input
-            placeholder="Name (e.g. WhatsApp)"
-            required
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
-          />
-          <input
-            placeholder="Code (e.g. wa)"
-            required
-            value={form.code}
-            onChange={(e) => setForm({ ...form, code: e.target.value })}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
-          />
-          <input
-            placeholder="Retail price (USD)"
-            type="number"
-            step="0.01"
-            required
-            value={form.basePriceCents}
-            onChange={(e) => setForm({ ...form, basePriceCents: e.target.value })}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
-          />
-          <input
-            placeholder="Provider's native service code"
-            required
-            value={form.providerServiceCode}
-            onChange={(e) => setForm({ ...form, providerServiceCode: e.target.value })}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
-          />
-          <input
-            placeholder="Provider wholesale cost (USD)"
-            type="number"
-            step="0.01"
-            required
-            value={form.providerCostCents}
-            onChange={(e) => setForm({ ...form, providerCostCents: e.target.value })}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
-          />
-          <button type="submit" className="rounded-lg bg-indigo-600 text-white px-4 py-2 font-medium hover:bg-indigo-500">
-            Add Service
-          </button>
-        </form>
-        {error && <p className="text-rose-600 text-sm mt-2">{error}</p>}
+      <div className="mt-3">
+        <TablePagination
+          page={page}
+          pageCount={pageCount}
+          totalItems={total}
+          onPageChange={setPage}
+          pageSize={limit}
+          onPageSizeChange={(size) => {
+            setLimit(size);
+            setPage(1);
+          }}
+        />
       </div>
+
+      {modalOpen && (
+        <Modal title="Add Service" onClose={() => setModalOpen(false)}>
+          <form onSubmit={handleCreate} className="grid grid-cols-2 gap-3 text-sm">
+            <input
+              placeholder="Name (e.g. WhatsApp)"
+              required
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+            />
+            <input
+              placeholder="Code (e.g. wa)"
+              required
+              value={form.code}
+              onChange={(e) => setForm({ ...form, code: e.target.value })}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+            />
+            <input
+              placeholder="Retail price (USD)"
+              type="number"
+              step="0.01"
+              required
+              value={form.basePriceCents}
+              onChange={(e) => setForm({ ...form, basePriceCents: e.target.value })}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+            />
+            <input
+              placeholder="Provider's native service code"
+              required
+              value={form.providerServiceCode}
+              onChange={(e) => setForm({ ...form, providerServiceCode: e.target.value })}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+            />
+            <input
+              placeholder="Provider wholesale cost (USD)"
+              type="number"
+              step="0.01"
+              required
+              value={form.providerCostCents}
+              onChange={(e) => setForm({ ...form, providerCostCents: e.target.value })}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+            />
+            <button
+              type="submit"
+              className="col-span-2 rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500"
+            >
+              Add Service
+            </button>
+            {error && <p className="col-span-2 text-sm text-rose-600">{error}</p>}
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

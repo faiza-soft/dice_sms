@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminAuditService } from './admin-audit.service';
+import { ListQueryDto, paginate } from './dto/list-query.dto';
 
 @Injectable()
 export class AdminProvidersService {
@@ -21,11 +23,23 @@ export class AdminProvidersService {
     createdAt: true,
   } as const;
 
-  findAll() {
-    return this.prisma.providerAccount.findMany({
-      orderBy: { priority: 'asc' },
-      select: this.safeSelect,
-    });
+  async findAll({ page = 1, limit = 10, search = '' }: ListQueryDto) {
+    const where: Prisma.ProviderAccountWhereInput = search
+      ? { providerName: { contains: search, mode: 'insensitive' } }
+      : {};
+
+    const [items, total] = await Promise.all([
+      this.prisma.providerAccount.findMany({
+        where,
+        orderBy: { priority: 'asc' },
+        select: this.safeSelect,
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.providerAccount.count({ where }),
+    ]);
+
+    return paginate(items, total, page, limit);
   }
 
   /** Manual failover: flip which provider(s) are active while automated failover (Phase 2) isn't proven yet. */

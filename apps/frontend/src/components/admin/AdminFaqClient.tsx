@@ -1,6 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Modal } from '@/components/Modal';
+import { TablePagination } from '@/components/TablePagination';
+import { PlusIcon, SearchIcon } from '@/components/icons';
 
 interface FaqItem {
   id: string;
@@ -11,14 +14,59 @@ interface FaqItem {
   isActive: boolean;
 }
 
-export function AdminFaqClient({ initialItems }: { initialItems: FaqItem[] }) {
-  const [items, setItems] = useState(initialItems);
-  const [form, setForm] = useState({ category: '', question: '', answer: '' });
+interface PaginatedFaq {
+  items: FaqItem[];
+  total: number;
+  page: number;
+  limit: number;
+  pageCount: number;
+}
+
+const EMPTY_FORM = { category: '', question: '', answer: '' };
+
+export function AdminFaqClient({ initialData }: { initialData: PaginatedFaq }) {
+  const [items, setItems] = useState(initialData.items);
+  const [total, setTotal] = useState(initialData.total);
+  const [pageCount, setPageCount] = useState(initialData.pageCount);
+  const [page, setPage] = useState(initialData.page);
+  const [limit, setLimit] = useState(initialData.limit);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearch(searchInput);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  useEffect(() => {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (search) params.set('search', search);
+    fetch(`/api/admin/faq?${params.toString()}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: PaginatedFaq | null) => {
+        if (!data) return;
+        setItems(data.items);
+        setTotal(data.total);
+        setPageCount(data.pageCount);
+      });
+  }, [page, limit, search]);
+
   async function refresh() {
-    const res = await fetch('/api/admin/faq', { cache: 'no-store' });
-    if (res.ok) setItems(await res.json());
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (search) params.set('search', search);
+    const res = await fetch(`/api/admin/faq?${params.toString()}`, { cache: 'no-store' });
+    if (res.ok) {
+      const data: PaginatedFaq = await res.json();
+      setItems(data.items);
+      setTotal(data.total);
+      setPageCount(data.pageCount);
+    }
   }
 
   async function handleCreate(e: React.FormEvent) {
@@ -34,7 +82,8 @@ export function AdminFaqClient({ initialItems }: { initialItems: FaqItem[] }) {
       setError(data.message ?? 'Could not add the FAQ item.');
       return;
     }
-    setForm({ category: '', question: '', answer: '' });
+    setForm(EMPTY_FORM);
+    setModalOpen(false);
     refresh();
   }
 
@@ -53,89 +102,127 @@ export function AdminFaqClient({ initialItems }: { initialItems: FaqItem[] }) {
   }
 
   return (
-    <div>
-      <div className="mb-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-4 text-sm font-semibold text-slate-900">FAQ</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-slate-400">
-              <tr>
-                <th className="pb-2 font-medium">Category</th>
-                <th className="pb-2 font-medium">Question</th>
-                <th className="pb-2 font-medium">Active</th>
-                <th className="pb-2 font-medium" />
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <tr key={item.id} className="border-t border-slate-100 align-top">
-                  <td className="py-2 text-slate-600">{item.category}</td>
-                  <td className="py-2 max-w-md text-slate-900">{item.question}</td>
-                  <td className="py-2">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        item.isActive ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
-                      }`}
-                    >
-                      {item.isActive ? 'Active' : 'Disabled'}
-                    </span>
-                  </td>
-                  <td className="py-2 text-right whitespace-nowrap">
-                    <button onClick={() => toggleActive(item)} className="text-xs font-medium text-indigo-600 hover:underline">
-                      {item.isActive ? 'Disable' : 'Enable'}
-                    </button>
-                    <button
-                      onClick={() => handleDelete(item)}
-                      className="ml-3 text-xs font-medium text-slate-400 hover:text-rose-600"
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {items.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="py-6 text-center text-sm text-slate-400">
-                    No FAQ items yet.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-slate-900">FAQ</h2>
+        <div className="flex items-center gap-3">
+          <div className="relative w-64">
+            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width={14} height={14} />
+            <input
+              type="text"
+              placeholder="Search FAQ..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            />
+          </div>
+          <button
+            onClick={() => {
+              setForm(EMPTY_FORM);
+              setError(null);
+              setModalOpen(true);
+            }}
+            className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+          >
+            <PlusIcon width={14} height={14} /> Add FAQ Item
+          </button>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-3 text-sm font-semibold text-slate-900">Add FAQ Item</h2>
-        <form onSubmit={handleCreate} className="max-w-xl space-y-3 text-sm">
-          <input
-            placeholder="Category (e.g. Billing)"
-            required
-            value={form.category}
-            onChange={(e) => setForm({ ...form, category: e.target.value })}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
-          />
-          <input
-            placeholder="Question"
-            required
-            value={form.question}
-            onChange={(e) => setForm({ ...form, question: e.target.value })}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
-          />
-          <textarea
-            placeholder="Answer"
-            required
-            rows={3}
-            value={form.answer}
-            onChange={(e) => setForm({ ...form, answer: e.target.value })}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
-          />
-          <button type="submit" className="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500">
-            Add FAQ Item
-          </button>
-        </form>
-        {error && <p className="mt-2 text-sm text-rose-600">{error}</p>}
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs uppercase tracking-wide text-slate-400">
+            <tr>
+              <th className="pb-2 font-medium">Category</th>
+              <th className="pb-2 font-medium">Question</th>
+              <th className="pb-2 font-medium">Active</th>
+              <th className="pb-2 font-medium" />
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <tr key={item.id} className="border-t border-slate-100 align-top">
+                <td className="py-2 text-slate-600">{item.category}</td>
+                <td className="py-2 max-w-md text-slate-900">{item.question}</td>
+                <td className="py-2">
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                      item.isActive ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {item.isActive ? 'Active' : 'Disabled'}
+                  </span>
+                </td>
+                <td className="py-2 text-right whitespace-nowrap">
+                  <button onClick={() => toggleActive(item)} className="text-xs font-medium text-indigo-600 hover:underline">
+                    {item.isActive ? 'Disable' : 'Enable'}
+                  </button>
+                  <button
+                    onClick={() => handleDelete(item)}
+                    className="ml-3 text-xs font-medium text-slate-400 hover:text-rose-600"
+                  >
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {items.length === 0 && (
+              <tr>
+                <td colSpan={4} className="py-6 text-center text-sm text-slate-400">
+                  No FAQ items found.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
+
+      <div className="mt-3">
+        <TablePagination
+          page={page}
+          pageCount={pageCount}
+          totalItems={total}
+          onPageChange={setPage}
+          pageSize={limit}
+          onPageSizeChange={(size) => {
+            setLimit(size);
+            setPage(1);
+          }}
+        />
+      </div>
+
+      {modalOpen && (
+        <Modal title="Add FAQ Item" onClose={() => setModalOpen(false)}>
+          <form onSubmit={handleCreate} className="space-y-3 text-sm">
+            <input
+              placeholder="Category (e.g. Billing)"
+              required
+              value={form.category}
+              onChange={(e) => setForm({ ...form, category: e.target.value })}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+            />
+            <input
+              placeholder="Question"
+              required
+              value={form.question}
+              onChange={(e) => setForm({ ...form, question: e.target.value })}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+            />
+            <textarea
+              placeholder="Answer"
+              required
+              rows={3}
+              value={form.answer}
+              onChange={(e) => setForm({ ...form, answer: e.target.value })}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+            />
+            <button type="submit" className="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500">
+              Add FAQ Item
+            </button>
+            {error && <p className="text-sm text-rose-600">{error}</p>}
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

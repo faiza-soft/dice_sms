@@ -1,9 +1,11 @@
 import { backendFetch } from '@/lib/serverApi';
 import { AdminReferralsClient } from '@/components/admin/AdminReferralsClient';
 
-export default async function AdminReferralsPage() {
-  const res = await backendFetch('/admin/referrals');
-  const referrals = res.ok ? await res.json() : [];
+const EMPTY_PAGE = { items: [], total: 0, page: 1, limit: 10, pageCount: 1 };
 
-  return <AdminReferralsClient referrals={referrals} />;
+export default async function AdminReferralsPage() {
+  const res = await backendFetch('/admin/referrals?page=1&limit=10');
+  const initialData = res.ok ? await res.json() : EMPTY_PAGE;
+
+  return <AdminReferralsClient initialData={initialData} />;
 }

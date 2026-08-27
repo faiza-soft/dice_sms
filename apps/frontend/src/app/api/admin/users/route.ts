@@ -1,5 +1,6 @@
+import { NextRequest } from 'next/server';
 import { proxyToBackend } from '@/lib/serverApi';
 
-export async function GET() {
-  return proxyToBackend('/admin/users');
+export async function GET(request: NextRequest) {
+  return proxyToBackend(`/admin/users${new URL(request.url).search}`);
 }

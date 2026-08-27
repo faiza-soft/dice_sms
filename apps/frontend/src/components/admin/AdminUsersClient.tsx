@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SearchIcon } from '../icons';
 import { TablePagination } from '../TablePagination';
 import { formatPrice } from '@/lib/format';
@@ -14,17 +14,55 @@ interface AdminUser {
   createdAt: string;
 }
 
-const PAGE_SIZE = 10;
+interface PaginatedUsers {
+  items: AdminUser[];
+  total: number;
+  page: number;
+  limit: number;
+  pageCount: number;
+}
 
-export function AdminUsersClient({ initialUsers }: { initialUsers: AdminUser[] }) {
-  const [users, setUsers] = useState(initialUsers);
-  const [adjustAmount, setAdjustAmount] = useState<Record<string, string>>({});
+export function AdminUsersClient({ initialData }: { initialData: PaginatedUsers }) {
+  const [users, setUsers] = useState(initialData.items);
+  const [total, setTotal] = useState(initialData.total);
+  const [pageCount, setPageCount] = useState(initialData.pageCount);
+  const [page, setPage] = useState(initialData.page);
+  const [limit, setLimit] = useState(initialData.limit);
+  const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const [adjustAmount, setAdjustAmount] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearch(searchInput);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  useEffect(() => {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (search) params.set('search', search);
+    fetch(`/api/admin/users?${params.toString()}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: PaginatedUsers | null) => {
+        if (!data) return;
+        setUsers(data.items);
+        setTotal(data.total);
+        setPageCount(data.pageCount);
+      });
+  }, [page, limit, search]);
 
   async function refresh() {
-    const res = await fetch('/api/admin/users', { cache: 'no-store' });
-    if (res.ok) setUsers(await res.json());
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (search) params.set('search', search);
+    const res = await fetch(`/api/admin/users?${params.toString()}`, { cache: 'no-store' });
+    if (res.ok) {
+      const data: PaginatedUsers = await res.json();
+      setUsers(data.items);
+      setTotal(data.total);
+      setPageCount(data.pageCount);
+    }
   }
 
   async function toggleBan(user: AdminUser) {
@@ -48,16 +86,6 @@ export function AdminUsersClient({ initialUsers }: { initialUsers: AdminUser[] }
     refresh();
   }
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter((u) => u.email.toLowerCase().includes(q));
-  }, [users, search]);
-
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage = Math.min(page, pageCount);
-  const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="mb-4 flex items-center justify-between">
@@ -67,11 +95,8 @@ export function AdminUsersClient({ initialUsers }: { initialUsers: AdminUser[] }
           <input
             type="text"
             placeholder="Search by email..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
           />
         </div>
@@ -90,7 +115,7 @@ export function AdminUsersClient({ initialUsers }: { initialUsers: AdminUser[] }
             </tr>
           </thead>
           <tbody>
-            {pageItems.map((u) => (
+            {users.map((u) => (
               <tr key={u.id} className="border-t border-slate-100">
                 <td className="py-2 text-slate-900">{u.email}</td>
                 <td className="py-2 text-slate-600">{formatPrice(u.balanceCents)}</td>
@@ -126,11 +151,21 @@ export function AdminUsersClient({ initialUsers }: { initialUsers: AdminUser[] }
             ))}
           </tbody>
         </table>
-        {pageItems.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No users found.</p>}
+        {users.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No users found.</p>}
       </div>
 
       <div className="mt-3">
-        <TablePagination page={safePage} pageCount={pageCount} totalItems={filtered.length} onPageChange={setPage} />
+        <TablePagination
+          page={page}
+          pageCount={pageCount}
+          totalItems={total}
+          onPageChange={setPage}
+          pageSize={limit}
+          onPageSizeChange={(size) => {
+            setLimit(size);
+            setPage(1);
+          }}
+        />
       </div>
     </div>
   );

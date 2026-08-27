@@ -1,7 +1,8 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AdminOnly } from '../auth/decorators/admin-only.decorator';
 import { AdminPaymentsService } from './admin-payments.service';
+import { ListQueryDto } from './dto/list-query.dto';
 
 @ApiTags('admin-payments')
 @AdminOnly()
@@ -10,7 +11,7 @@ export class AdminPaymentsController {
   constructor(private readonly adminPaymentsService: AdminPaymentsService) {}
 
   @Get()
-  findAll() {
-    return this.adminPaymentsService.findAll();
+  findAll(@Query() query: ListQueryDto) {
+    return this.adminPaymentsService.findAll(query);
   }
 }

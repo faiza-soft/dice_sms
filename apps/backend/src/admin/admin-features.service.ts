@@ -1,7 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminAuditService } from './admin-audit.service';
 import { CreateFeatureDto } from './dto/create-feature.dto';
+import { ListQueryDto, paginate } from './dto/list-query.dto';
 import { UpdateFeatureDto } from './dto/update-feature.dto';
 
 @Injectable()
@@ -11,8 +13,27 @@ export class AdminFeaturesService {
     private readonly audit: AdminAuditService,
   ) {}
 
-  findAll() {
-    return this.prisma.feature.findMany({ orderBy: { sortOrder: 'asc' } });
+  async findAll({ page = 1, limit = 10, search = '' }: ListQueryDto) {
+    const where: Prisma.FeatureWhereInput = search
+      ? {
+          OR: [
+            { title: { contains: search, mode: 'insensitive' } },
+            { body: { contains: search, mode: 'insensitive' } },
+          ],
+        }
+      : {};
+
+    const [items, total] = await Promise.all([
+      this.prisma.feature.findMany({
+        where,
+        orderBy: { sortOrder: 'asc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.feature.count({ where }),
+    ]);
+
+    return paginate(items, total, page, limit);
   }
 
   async create(adminId: string, dto: CreateFeatureDto) {

@@ -1,7 +1,9 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminAuditService } from './admin-audit.service';
 import { CreateBlogPostDto } from './dto/create-blog-post.dto';
+import { ListQueryDto, paginate } from './dto/list-query.dto';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
 
 @Injectable()
@@ -11,8 +13,27 @@ export class AdminBlogService {
     private readonly audit: AdminAuditService,
   ) {}
 
-  findAll() {
-    return this.prisma.blogPost.findMany({ orderBy: { createdAt: 'desc' } });
+  async findAll({ page = 1, limit = 10, search = '' }: ListQueryDto) {
+    const where: Prisma.BlogPostWhereInput = search
+      ? {
+          OR: [
+            { title: { contains: search, mode: 'insensitive' } },
+            { slug: { contains: search, mode: 'insensitive' } },
+          ],
+        }
+      : {};
+
+    const [items, total] = await Promise.all([
+      this.prisma.blogPost.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.blogPost.count({ where }),
+    ]);
+
+    return paginate(items, total, page, limit);
   }
 
   async create(adminId: string, dto: CreateBlogPostDto) {

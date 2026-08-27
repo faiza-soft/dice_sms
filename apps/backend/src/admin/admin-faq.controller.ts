@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AdminOnly } from '../auth/decorators/admin-only.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/auth.service';
 import { AdminFaqService } from './admin-faq.service';
 import { CreateFaqItemDto } from './dto/create-faq-item.dto';
+import { ListQueryDto } from './dto/list-query.dto';
 import { UpdateFaqItemDto } from './dto/update-faq-item.dto';
 
 @ApiTags('admin-faq')
@@ -14,8 +15,8 @@ export class AdminFaqController {
   constructor(private readonly adminFaqService: AdminFaqService) {}
 
   @Get()
-  findAll() {
-    return this.adminFaqService.findAll();
+  findAll(@Query() query: ListQueryDto) {
+    return this.adminFaqService.findAll(query);
   }
 
   @Post()

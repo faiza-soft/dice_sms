@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { proxyToBackend, readJsonBody } from '@/lib/serverApi';
 
-export async function GET() {
-  return proxyToBackend('/admin/blog');
+export async function GET(request: NextRequest) {
+  return proxyToBackend(`/admin/blog${new URL(request.url).search}`);
 }
 
 export async function POST(request: NextRequest) {

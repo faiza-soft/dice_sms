@@ -1,6 +1,8 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateServiceDto } from './dto/create-service.dto';
+import { ListQueryDto, paginate } from './dto/list-query.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
 import { AdminAuditService } from './admin-audit.service';
 
@@ -11,30 +13,47 @@ export class AdminServicesService {
     private readonly audit: AdminAuditService,
   ) {}
 
-  findAll() {
-    return this.prisma.service.findMany({
-      include: {
-        providerMappings: {
-          include: {
-            // Never select apiKeyEncrypted here — see admin-providers.service.ts,
-            // which was fixed for the same leak (commit db2baa5); this include
-            // was the instance that got missed.
-            providerAccount: {
-              select: {
-                id: true,
-                providerName: true,
-                liveBalanceCents: true,
-                priority: true,
-                isActive: true,
-                healthStatus: true,
-                createdAt: true,
+  async findAll({ page = 1, limit = 10, search = '' }: ListQueryDto) {
+    const where: Prisma.ServiceWhereInput = search
+      ? {
+          OR: [
+            { name: { contains: search, mode: 'insensitive' } },
+            { code: { contains: search, mode: 'insensitive' } },
+          ],
+        }
+      : {};
+
+    const [items, total] = await Promise.all([
+      this.prisma.service.findMany({
+        where,
+        include: {
+          providerMappings: {
+            include: {
+              // Never select apiKeyEncrypted here — see admin-providers.service.ts,
+              // which was fixed for the same leak (commit db2baa5); this include
+              // was the instance that got missed.
+              providerAccount: {
+                select: {
+                  id: true,
+                  providerName: true,
+                  liveBalanceCents: true,
+                  priority: true,
+                  isActive: true,
+                  healthStatus: true,
+                  createdAt: true,
+                },
               },
             },
           },
         },
-      },
-      orderBy: { name: 'asc' },
-    });
+        orderBy: { name: 'asc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.service.count({ where }),
+    ]);
+
+    return paginate(items, total, page, limit);
   }
 
   /** Maps the new service onto whichever provider is currently active — see ProviderRouterService. */

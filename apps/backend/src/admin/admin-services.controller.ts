@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AdminOnly } from '../auth/decorators/admin-only.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/auth.service';
 import { AdminServicesService } from './admin-services.service';
 import { CreateServiceDto } from './dto/create-service.dto';
+import { ListQueryDto } from './dto/list-query.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
 
 @ApiTags('admin-services')
@@ -14,8 +15,8 @@ export class AdminServicesController {
   constructor(private readonly adminServicesService: AdminServicesService) {}
 
   @Get()
-  findAll() {
-    return this.adminServicesService.findAll();
+  findAll(@Query() query: ListQueryDto) {
+    return this.adminServicesService.findAll(query);
   }
 
   @Post()
