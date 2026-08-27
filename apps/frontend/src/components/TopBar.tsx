@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Avatar } from './Avatar';
-import { BellIcon, ChevronDownIcon, LogoutIcon, SearchIcon } from './icons';
+import { BellIcon, ChevronDownIcon, LogoutIcon, SearchIcon, ShieldIcon } from './icons';
 import { formatPrice } from '@/lib/format';
 import { useWalletPolling, useWalletStore } from '@/stores/walletStore';
 
@@ -19,6 +19,7 @@ export function TopBar() {
   const balanceCents = useWalletStore((s) => s.balanceCents);
   useWalletPolling();
   const [email, setEmail] = useState<string | null>(null);
+  const [role, setRole] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -28,8 +29,14 @@ export function TopBar() {
   useEffect(() => {
     fetch('/api/me', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => setEmail(data?.email ?? null))
-      .catch(() => setEmail(null));
+      .then((data) => {
+        setEmail(data?.email ?? null);
+        setRole(data?.role ?? null);
+      })
+      .catch(() => {
+        setEmail(null);
+        setRole(null);
+      });
   }, []);
 
   async function handleLogout() {
@@ -89,6 +96,15 @@ export function TopBar() {
               <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
               <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
                 <p className="truncate px-2 py-1.5 text-xs text-slate-500">{email ?? '—'}</p>
+                {role === 'admin' && (
+                  <Link
+                    href="/admin"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-50"
+                  >
+                    <ShieldIcon width={16} height={16} /> Admin Panel
+                  </Link>
+                )}
                 <button
                   onClick={handleLogout}
                   className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-50"
