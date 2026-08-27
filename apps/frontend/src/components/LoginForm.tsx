@@ -28,7 +28,11 @@ export function LoginForm() {
         setError(data.message ?? 'Invalid email or password');
         return;
       }
-      router.push(searchParams.get('redirect') ?? '/dashboard');
+      // An explicit ?redirect= (set by proxy.ts when it bounced someone to
+      // /login from a specific protected page) always wins; otherwise land
+      // admins on /admin and everyone else on /dashboard.
+      const fallback = data.user?.role === 'admin' ? '/admin' : '/dashboard';
+      router.push(searchParams.get('redirect') ?? fallback);
     } catch {
       setError('Could not reach the server. Please try again.');
     } finally {
