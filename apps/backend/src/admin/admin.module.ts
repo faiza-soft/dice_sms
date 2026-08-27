@@ -10,6 +10,8 @@ import { AdminProvidersController } from './admin-providers.controller';
 import { AdminProvidersService } from './admin-providers.service';
 import { AdminServicesController } from './admin-services.controller';
 import { AdminServicesService } from './admin-services.service';
+import { AdminSettingsController } from './admin-settings.controller';
+import { AdminSettingsService } from './admin-settings.service';
 import { AdminUsersController } from './admin-users.controller';
 import { AdminUsersService } from './admin-users.service';
 
@@ -21,6 +23,7 @@ import { AdminUsersService } from './admin-users.service';
     AdminProvidersController,
     AdminPaymentsController,
     AdminCmsController,
+    AdminSettingsController,
   ],
   providers: [
     AdminAuditService,
@@ -30,6 +33,7 @@ import { AdminUsersService } from './admin-users.service';
     AdminProvidersService,
     AdminPaymentsService,
     AdminCmsService,
+    AdminSettingsService,
   ],
 })
 export class AdminModule {}

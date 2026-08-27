@@ -112,12 +112,14 @@ export class AuthService {
   }
 
   /**
-   * There is no dedicated `role` column yet — the schema doesn't need one
-   * until an actual admin exists. Bootstrap admin accounts by email via
-   * ADMIN_EMAILS (comma-separated) until /admin/settings ships real admin
-   * management (see docs/DASHBOARD_PLAN.md §B9).
+   * `User.role` (DB) is the day-to-day way admins are managed, via
+   * /admin/settings — see admin-settings.service.ts. ADMIN_EMAILS stays as a
+   * permanent break-glass fallback on top of it (OR'd in below): a bad DB
+   * state or an accidentally-revoked account can never fully lock out
+   * whoever controls the deployment's env vars.
    */
-  private roleOf(user: { email: string }): 'user' | 'admin' {
+  private roleOf(user: { email: string; role: 'user' | 'admin' }): 'user' | 'admin' {
+    if (user.role === 'admin') return 'admin';
     const adminEmails = (process.env.ADMIN_EMAILS ?? '')
       .split(',')
       .map((e) => e.trim().toLowerCase())

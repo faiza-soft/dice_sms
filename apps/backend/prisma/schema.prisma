@@ -37,6 +37,11 @@ enum PushPlatform {
   ANDROID
 }
 
+enum Role {
+  user
+  admin
+}
+
 enum DepositStatus {
   WAITING
   CONFIRMING
@@ -59,6 +64,9 @@ model User {
   transfersEnabled  Boolean  @default(false)
   newIpConfirmation Boolean  @default(true)
   isBanned          Boolean  @default(false)
+  /// Primary source of admin status — ADMIN_EMAILS env var remains a
+  /// permanent break-glass fallback on top of this (see auth.service.ts).
+  role              Role     @default(user)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -227,6 +235,16 @@ model AnnouncementBanner {
   updatedAt DateTime @updatedAt
 
   @@map("announcement_banner")
+}
+
+/// General site settings — same fixed-PK singleton pattern as AnnouncementBanner.
+model SiteSetting {
+  id           String   @id @default("singleton")
+  siteName     String   @default("DiceSMS")
+  supportEmail String   @default("")
+  updatedAt    DateTime @updatedAt
+
+  @@map("site_settings")
 }
 
 model AdminAuditLog {

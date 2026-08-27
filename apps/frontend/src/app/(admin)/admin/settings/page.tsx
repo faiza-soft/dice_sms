@@ -1,12 +1,12 @@
-import { AdminEmptyState } from '@/components/admin/AdminEmptyState';
-import { SettingsIcon } from '@/components/icons';
+import { backendFetch } from '@/lib/serverApi';
+import { AdminSettingsClient } from '@/components/admin/AdminSettingsClient';
 
-export default function AdminSettingsPage() {
-  return (
-    <AdminEmptyState
-      icon={SettingsIcon}
-      title="Settings"
-      body="Admin team management (invite admins, assign the 'admin' role used by proxy.ts), general site settings. Dynamic pricing engine config is Phase 2. See docs/DASHBOARD_PLAN.md §B9."
-    />
-  );
+export default async function AdminSettingsPage() {
+  const [settingsRes, meRes] = await Promise.all([backendFetch('/admin/settings'), backendFetch('/auth/me')]);
+  const settings = settingsRes.ok
+    ? await settingsRes.json()
+    : { siteName: 'DiceSMS', supportEmail: '', admins: [] };
+  const me = meRes.ok ? await meRes.json() : null;
+
+  return <AdminSettingsClient initialSettings={settings} currentAdminId={me?.id ?? null} />;
 }
