@@ -1,13 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { PlusIcon, XIcon } from '@/components/icons';
+import { ChevronDownIcon, PlusIcon, XIcon } from '@/components/icons';
 import { formatPrice, type ServiceOption } from '@/lib/dashboardFormat';
 import { useRentalsStore } from '@/stores/rentalsStore';
 
 export function RentNumberButton({ services }: { services: ServiceOption[] }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedCode, setSelectedCode] = useState(services[0]?.code ?? '');
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [areaCode, setAreaCode] = useState('');
+  const [carrier, setCarrier] = useState('');
   const [renting, setRenting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,7 +22,11 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
       const res = await fetch('/api/rentals', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ serviceCode: selectedCode }),
+        body: JSON.stringify({
+          serviceCode: selectedCode,
+          ...(areaCode.trim() && { areaCode: areaCode.trim() }),
+          ...(carrier.trim() && { carrier: carrier.trim() }),
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -71,6 +78,45 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
               {selectedService && (
                 <p className="text-sm text-slate-500">Renting cost: {formatPrice(selectedService.priceCents)}</p>
               )}
+
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setAdvancedOpen((v) => !v)}
+                  className="flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-700"
+                >
+                  <ChevronDownIcon
+                    width={13}
+                    height={13}
+                    className={`transition-transform ${advancedOpen ? 'rotate-180' : ''}`}
+                  />
+                  Advanced options
+                </button>
+                {advancedOpen && (
+                  <div className="mt-2 space-y-3 rounded-lg bg-slate-50 p-3">
+                    <div>
+                      <label className="mb-1 block text-xs text-slate-600">Area code (optional)</label>
+                      <input
+                        value={areaCode}
+                        onChange={(e) => setAreaCode(e.target.value)}
+                        placeholder="e.g. 212"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs text-slate-600">Carrier (optional)</label>
+                      <input
+                        value={carrier}
+                        onChange={(e) => setCarrier(e.target.value)}
+                        placeholder="e.g. verizon"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900"
+                      />
+                    </div>
+                    <p className="text-xs text-slate-400">Support for these filters depends on the active provider.</p>
+                  </div>
+                )}
+              </div>
+
               {error && <p className="text-sm text-rose-600">{error}</p>}
               <button
                 type="submit"
