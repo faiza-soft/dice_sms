@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { BannerModule } from './banner/banner.module';
 import { EventsModule } from './events/events.module';
 import { FaqModule } from './faq/faq.module';
+import { FeaturesModule } from './features/features.module';
 import { LegacyApiModule } from './legacy-api/legacy-api.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RentalsModule } from './rentals/rentals.module';
@@ -26,6 +27,7 @@ import { WalletModule } from './wallet/wallet.module';
     ServicesModule,
     BannerModule,
     FaqModule,
+    FeaturesModule,
     AdminModule,
     LegacyApiModule,
   ],

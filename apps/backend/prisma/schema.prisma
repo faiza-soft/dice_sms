@@ -239,6 +239,19 @@ model FaqItem {
   @@map("faq_items")
 }
 
+model Feature {
+  id        String   @id @default(uuid())
+  icon      String
+  title     String
+  body      String
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("features")
+}
+
 /// Site-wide announcement banner — a single fixed row (id always "singleton"),
 /// so admin writes and public reads both just target where: { id: 'singleton' }.
 model AnnouncementBanner {

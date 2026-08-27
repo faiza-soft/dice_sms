@@ -4,6 +4,8 @@ import { AdminCmsController } from './admin-cms.controller';
 import { AdminCmsService } from './admin-cms.service';
 import { AdminFaqController } from './admin-faq.controller';
 import { AdminFaqService } from './admin-faq.service';
+import { AdminFeaturesController } from './admin-features.controller';
+import { AdminFeaturesService } from './admin-features.service';
 import { AdminOverviewController } from './admin-overview.controller';
 import { AdminOverviewService } from './admin-overview.service';
 import { AdminPaymentsController } from './admin-payments.controller';
@@ -27,6 +29,7 @@ import { AdminUsersService } from './admin-users.service';
     AdminCmsController,
     AdminSettingsController,
     AdminFaqController,
+    AdminFeaturesController,
   ],
   providers: [
     AdminAuditService,
@@ -38,6 +41,7 @@ import { AdminUsersService } from './admin-users.service';
     AdminCmsService,
     AdminSettingsService,
     AdminFaqService,
+    AdminFeaturesService,
   ],
 })
 export class AdminModule {}
