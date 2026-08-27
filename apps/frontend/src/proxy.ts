@@ -1,6 +1,37 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
 
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * CSRF defense for every /api/** route handler (which all rely on the
+ * httpOnly session cookie for auth — SameSite=Lax alone was the only
+ * defense before this). Verifying Origin/Referer against the app's own
+ * origin is OWASP's standard alternative to a token-based CSRF scheme, and
+ * doesn't require touching every fetch call across the app to attach a
+ * token. No third-party webhook hits a /api/** route (the NOWPayments IPN
+ * lands directly on the NestJS backend), so this can apply uniformly.
+ */
+function isTrustedOrigin(request: NextRequest): boolean {
+  const selfOrigin = request.nextUrl.origin;
+  const originHeader = request.headers.get('origin');
+  if (originHeader) return originHeader === selfOrigin;
+
+  const refererHeader = request.headers.get('referer');
+  if (refererHeader) {
+    try {
+      return new URL(refererHeader).origin === selfOrigin;
+    } catch {
+      return false;
+    }
+  }
+
+  // Neither header present — every real browser sends at least one on a
+  // same-origin fetch/form POST, so treat this as untrusted rather than
+  // silently allowing it through.
+  return false;
+}
+
 /**
  * Single frontend, three access tiers, guarded here instead of via separate
  * deployable apps:
@@ -18,8 +49,18 @@ import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const isApiRoute = pathname.startsWith('/api/');
 
-  const isAdminRoute = pathname.startsWith('/admin');
+  if (isApiRoute && !SAFE_METHODS.has(request.method) && !isTrustedOrigin(request)) {
+    return NextResponse.json({ message: 'Cross-site request blocked' }, { status: 403 });
+  }
+
+  // /api/admin/** route handlers only ever forward to the NestJS backend,
+  // which already enforces @AdminOnly() on every admin controller — but
+  // that shouldn't be the only line of defense. This is defense-in-depth,
+  // not the API's primary authorization boundary.
+  const isAdminApiRoute = pathname.startsWith('/api/admin');
+  const isAdminRoute = isAdminApiRoute || pathname.startsWith('/admin');
   const isClientRoute = ['/dashboard', '/wallet', '/history', '/referrals', '/profile'].some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
@@ -32,12 +73,18 @@ export async function proxy(request: NextRequest) {
   const session = token ? await verifySessionToken(token) : null;
 
   if (!session) {
+    if (isAdminApiRoute) {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    }
     const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set('redirect', pathname);
     return NextResponse.redirect(loginUrl);
   }
 
   if (isAdminRoute && session.role !== 'admin') {
+    if (isAdminApiRoute) {
+      return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
+    }
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
@@ -45,5 +92,13 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/wallet/:path*', '/history/:path*', '/referrals/:path*', '/profile/:path*', '/admin/:path*'],
+  matcher: [
+    '/dashboard/:path*',
+    '/wallet/:path*',
+    '/history/:path*',
+    '/referrals/:path*',
+    '/profile/:path*',
+    '/admin/:path*',
+    '/api/:path*',
+  ],
 };

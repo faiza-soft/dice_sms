@@ -1,0 +1,86 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { ActiveRentalsBadge } from './ActiveRentalsBadge';
+import { DashboardIcon, HistoryIcon, UserCircleIcon, UsersIcon, WalletIcon } from './icons';
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: ReactNode;
+  badge?: ReactNode;
+}
+
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Main',
+    items: [{ href: '/dashboard', label: 'Dashboard', icon: <DashboardIcon />, badge: <ActiveRentalsBadge /> }],
+  },
+  {
+    label: 'Wallet',
+    items: [{ href: '/wallet', label: 'Wallet', icon: <WalletIcon /> }],
+  },
+  {
+    label: 'History',
+    items: [{ href: '/history', label: 'History', icon: <HistoryIcon /> }],
+  },
+  {
+    label: 'Other',
+    items: [
+      { href: '/referrals', label: 'Referrals', icon: <UsersIcon /> },
+      { href: '/profile', label: 'Profile', icon: <UserCircleIcon /> },
+    ],
+  },
+];
+
+export function Sidebar() {
+  const pathname = usePathname();
+
+  return (
+    <aside className="flex h-full w-60 shrink-0 flex-col overflow-y-auto border-r border-slate-800/60 bg-slate-950 px-3 py-4">
+      <div className="mb-6 flex items-center gap-2 px-2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo-mark.png" alt="" width={36} height={36} className="shrink-0 object-contain" />
+        <div>
+          <p className="text-sm font-semibold leading-tight text-white">DiceSMS</p>
+          <p className="text-[11px] leading-tight text-slate-500">Virtual Number Hub</p>
+        </div>
+      </div>
+
+      <nav className="flex-1 space-y-5">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.label}>
+            <p className="mb-1.5 px-2 text-[11px] font-medium uppercase tracking-wider text-slate-500">
+              {group.label}
+            </p>
+            <div className="space-y-0.5">
+              {group.items.map((item) => {
+                const active = pathname === item.href || pathname?.startsWith(`${item.href}/`);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+                      active ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+                    }`}
+                  >
+                    {item.icon}
+                    {item.label}
+                    {item.badge}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+    </aside>
+  );
+}

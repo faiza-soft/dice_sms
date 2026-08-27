@@ -94,9 +94,6 @@ export class WalletService {
     if (fromUser.email.toLowerCase() === toEmail.toLowerCase()) {
       throw new BadRequestException('CANNOT_TRANSFER_TO_SELF');
     }
-    if (fromUser.balanceCents < amountCents) {
-      throw new BadRequestException('NOT_ENOUGH_BALANCE');
-    }
 
     const toUser = await this.prisma.user.findUnique({ where: { email: toEmail } });
     if (!toUser) {
@@ -104,10 +101,18 @@ export class WalletService {
     }
 
     await this.prisma.$transaction(async (tx) => {
-      const sender = await tx.user.update({
-        where: { id: fromUser.id },
+      // Conditional on the WHERE clause, not a separate read-then-write —
+      // two concurrent transfers racing the same balance can no longer both
+      // pass a stale check and overdraft the sender.
+      const debited = await tx.user.updateMany({
+        where: { id: fromUser.id, balanceCents: { gte: amountCents } },
         data: { balanceCents: { decrement: amountCents } },
       });
+      if (debited.count === 0) {
+        throw new BadRequestException('NOT_ENOUGH_BALANCE');
+      }
+
+      const sender = await tx.user.findUniqueOrThrow({ where: { id: fromUser.id } });
       const recipient = await tx.user.update({
         where: { id: toUser.id },
         data: { balanceCents: { increment: amountCents } },

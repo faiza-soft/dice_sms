@@ -1,5 +1,7 @@
 import 'dotenv/config';
 
+const DEV_JWT_SECRET = 'dev-secret-change-me';
+
 function required(name: string, fallback?: string): string {
   const value = process.env[name] ?? fallback;
   if (value === undefined) {
@@ -8,10 +10,24 @@ function required(name: string, fallback?: string): string {
   return value;
 }
 
+/**
+ * Same shared secret as the NestJS backend and Next.js frontend — if it's
+ * ever left unset (or equal to the well-known default) in production,
+ * anyone can forge a token with role: 'admin' that this BFF then forwards
+ * as authenticated. Fails loudly at boot instead of silently trusting it.
+ */
+function resolveJwtSecret(): string {
+  const secret = required('JWT_SECRET', DEV_JWT_SECRET);
+  if (process.env.NODE_ENV === 'production' && secret === DEV_JWT_SECRET) {
+    throw new Error('JWT_SECRET must be set to a non-default value in production');
+  }
+  return secret;
+}
+
 export const config = {
   port: Number(process.env.PORT ?? 4001),
   coreApiUrl: required('CORE_API_URL', 'http://backend:3000'),
-  jwtSecret: required('JWT_SECRET', 'dev-secret-change-me'),
+  jwtSecret: resolveJwtSecret(),
   rabbitmqUrl: required('RABBITMQ_URL', 'amqp://guest:guest@rabbitmq:5672'),
   minAppVersion: process.env.MIN_APP_VERSION ?? '1.0.0',
   firebase: {

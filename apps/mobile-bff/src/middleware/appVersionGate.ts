@@ -18,13 +18,20 @@ function isOlder(a: number[], b: number[]): boolean {
  * Rejects requests from mobile app builds older than MIN_APP_VERSION.
  * The React Native client is expected to send its build version in
  * the `X-App-Version` header on every request.
+ *
+ * Fails closed: no header is treated the same as too-old, not as
+ * grandfathered-in. No mobile client has shipped yet (Phase 2), so there is
+ * no legacy population that predates this header to accommodate — the only
+ * effect of a missing header today is a spoofable client bypassing the gate.
  */
 export function appVersionGate(req: Request, res: Response, next: NextFunction) {
   const clientVersion = req.header('x-app-version');
   if (!clientVersion) {
-    // Older clients that predate this header are allowed through for now;
-    // tighten this once the header rollout is complete.
-    return next();
+    return res.status(426).json({
+      error: 'UPGRADE_REQUIRED',
+      message: 'This client is missing a required X-App-Version header. Please update the app.',
+      minVersion: config.minAppVersion,
+    });
   }
 
   if (isOlder(parseVersion(clientVersion), parseVersion(config.minAppVersion))) {

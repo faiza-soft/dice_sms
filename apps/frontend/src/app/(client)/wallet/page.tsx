@@ -1,10 +1,10 @@
+import { backendFetch } from '@/lib/serverApi';
 import { WalletClient } from '@/components/WalletClient';
+import type { WalletData } from '@/lib/dashboardFormat';
 
-export default function WalletPage() {
-  return (
-    <div>
-      <h1 className="text-xl font-semibold mb-6">Wallet</h1>
-      <WalletClient />
-    </div>
-  );
+export default async function WalletPage() {
+  const res = await backendFetch('/wallet');
+  const wallet: WalletData | null = res.ok ? await res.json() : null;
+
+  return <WalletClient initialWallet={wallet} />;
 }

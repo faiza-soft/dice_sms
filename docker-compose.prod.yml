@@ -1,0 +1,119 @@
+name: dicesms
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-odosms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-odosms}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-odosms}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-dicesms}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-odosms}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-odosms}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-dicesms}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET}
+      PORT: 3000
+      NODE_ENV: production
+      PROVIDER_MODE: ${PROVIDER_MODE:-mock}
+      ADMIN_EMAILS: ${ADMIN_EMAILS}
+      CORS_ORIGIN: ${CORS_ORIGIN}
+      SMS_MAN_API_KEY: ${SMS_MAN_API_KEY:-}
+      SMS_MAN_COUNTRY_ID: ${SMS_MAN_COUNTRY_ID:-12}
+      TELLABOT_USER: ${TELLABOT_USER:-}
+      TELLABOT_API_KEY: ${TELLABOT_API_KEY:-}
+      FIVESIM_API_KEY: ${FIVESIM_API_KEY:-}
+      GRIZZLYSMS_API_KEY: ${GRIZZLYSMS_API_KEY:-}
+      NOWPAYMENTS_API_KEY: ${NOWPAYMENTS_API_KEY:-}
+      NOWPAYMENTS_IPN_SECRET: ${NOWPAYMENTS_IPN_SECRET:-}
+      NOWPAYMENTS_IPN_URL: ${NOWPAYMENTS_IPN_URL:-}
+      POSTMARK_API_KEY: ${POSTMARK_API_KEY:-}
+    ports:
+      - "3000:3000"
+
+  mobile-bff:
+    build:
+      context: .
+      dockerfile: apps/mobile-bff/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      CORE_API_URL: http://backend:3000
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-dicesms}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+      JWT_SECRET: ${JWT_SECRET}
+      PORT: 4001
+      NODE_ENV: production
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+      FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-}
+      FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY:-}
+    ports:
+      - "4001:4001"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      CORE_API_URL: http://backend:3000
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "3001:3001"
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
+  redis_data:

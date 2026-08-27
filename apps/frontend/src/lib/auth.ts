@@ -8,6 +8,22 @@ export interface SessionClaims {
   role: Role;
 }
 
+const DEV_JWT_SECRET = 'dev-secret-change-me';
+
+/**
+ * Same shared secret as the NestJS backend and mobile BFF — if it's ever
+ * left unset (or equal to the well-known default) in production, anyone
+ * can forge a token with role: 'admin' and pass this check. Fails loudly at
+ * request time instead of silently trusting the default.
+ */
+function resolveJwtSecret(): string {
+  const secret = process.env.JWT_SECRET ?? DEV_JWT_SECRET;
+  if (process.env.NODE_ENV === 'production' && secret === DEV_JWT_SECRET) {
+    throw new Error('JWT_SECRET must be set to a non-default value in production');
+  }
+  return secret;
+}
+
 /**
  * The NestJS backend issues this JWT on login (see apps/backend AuthModule) and
  * the frontend stores it in an httpOnly `odosms_token` cookie. Verification here
@@ -15,8 +31,10 @@ export interface SessionClaims {
  * claim without a round-trip to the API on every request.
  */
 export async function verifySessionToken(token: string): Promise<SessionClaims | null> {
+  // Deliberately outside the try/catch below: a misconfigured secret must
+  // surface as a hard error, not get swallowed into "treat as logged out".
+  const secret = new TextEncoder().encode(resolveJwtSecret());
   try {
-    const secret = new TextEncoder().encode(process.env.JWT_SECRET ?? 'dev-secret-change-me');
     const { payload } = await jwtVerify(token, secret);
     if (typeof payload.sub !== 'string' || typeof payload.email !== 'string') return null;
     if (payload.role !== 'user' && payload.role !== 'admin') return null;

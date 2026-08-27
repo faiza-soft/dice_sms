@@ -1,8 +1,9 @@
-export default function ReferralsPage() {
-  return (
-    <div>
-      <h1 className="text-xl font-semibold">Referrals</h1>
-      <p className="mt-2 text-white/70 text-sm">Referral link + earnings (Phase 2 — see docs/PROJECT_PLAN.md).</p>
-    </div>
-  );
+import { backendFetch } from '@/lib/serverApi';
+import { ReferralsClient, type ReferralsMe } from '@/components/ReferralsClient';
+
+export default async function ReferralsPage() {
+  const res = await backendFetch('/auth/me');
+  const me: ReferralsMe | null = res.ok ? await res.json() : null;
+
+  return <ReferralsClient initialMe={me} />;
 }

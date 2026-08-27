@@ -1,5 +1,5 @@
-import Link from 'next/link';
-import { LogoutButton } from '@/components/LogoutButton';
+import { Sidebar } from '@/components/Sidebar';
+import { TopBar } from '@/components/TopBar';
 
 /**
  * Chrome for any logged-in user. Access to everything under this group is
@@ -8,18 +8,12 @@ import { LogoutButton } from '@/components/LogoutButton';
  */
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-full">
-      <aside className="w-56 border-r border-white/10 p-4 flex flex-col justify-between text-sm">
-        <nav className="space-y-2">
-          <Link href="/dashboard" className="block">Dashboard</Link>
-          <Link href="/wallet" className="block">Wallet</Link>
-          <Link href="/history" className="block">History</Link>
-          <Link href="/referrals" className="block">Referrals</Link>
-          <Link href="/profile" className="block">Profile</Link>
-        </nav>
-        <LogoutButton />
-      </aside>
-      <main className="flex-1 p-6">{children}</main>
+    <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-900">
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar />
+        <main className="flex-1 overflow-y-auto p-6">{children}</main>
+      </div>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { formatPrice } from '@/lib/format';
 
 interface AdminService {
   id: string;
@@ -8,10 +9,6 @@ interface AdminService {
   code: string;
   basePriceCents: number;
   isActive: boolean;
-}
-
-function formatPrice(cents: number) {
-  return `$${(cents / 100).toFixed(2)}`;
 }
 
 export function AdminServicesClient({ initialServices }: { initialServices: AdminService[] }) {
@@ -64,79 +61,94 @@ export function AdminServicesClient({ initialServices }: { initialServices: Admi
 
   return (
     <div>
-      <table className="w-full text-sm mb-8">
-        <thead className="text-left text-white/50">
-          <tr>
-            <th className="pb-2">Name</th>
-            <th className="pb-2">Code</th>
-            <th className="pb-2">Price</th>
-            <th className="pb-2">Active</th>
-            <th className="pb-2" />
-          </tr>
-        </thead>
-        <tbody>
-          {services.map((s) => (
-            <tr key={s.id} className="border-t border-white/10">
-              <td className="py-2">{s.name}</td>
-              <td className="py-2 font-mono">{s.code}</td>
-              <td className="py-2">{formatPrice(s.basePriceCents)}</td>
-              <td className="py-2">{s.isActive ? 'Yes' : 'No'}</td>
-              <td className="py-2 text-right">
-                <button onClick={() => toggleActive(s)} className="underline text-white/60">
-                  {s.isActive ? 'Disable' : 'Enable'}
-                </button>
-              </td>
+      <div className="mb-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-4 text-sm font-semibold text-slate-900">Services &amp; Pricing</h2>
+        <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs uppercase tracking-wide text-slate-400">
+            <tr>
+              <th className="pb-2 font-medium">Name</th>
+              <th className="pb-2 font-medium">Code</th>
+              <th className="pb-2 font-medium">Price</th>
+              <th className="pb-2 font-medium">Active</th>
+              <th className="pb-2 font-medium" />
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {services.map((s) => (
+              <tr key={s.id} className="border-t border-slate-100">
+                <td className="py-2 text-slate-900">{s.name}</td>
+                <td className="py-2 font-mono text-slate-600">{s.code}</td>
+                <td className="py-2 text-slate-600">{formatPrice(s.basePriceCents)}</td>
+                <td className="py-2">
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                      s.isActive ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {s.isActive ? 'Active' : 'Disabled'}
+                  </span>
+                </td>
+                <td className="py-2 text-right">
+                  <button onClick={() => toggleActive(s)} className="text-xs font-medium text-indigo-600 hover:underline">
+                    {s.isActive ? 'Disable' : 'Enable'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        </div>
+      </div>
 
-      <h2 className="text-lg font-semibold mb-3">Add New Service</h2>
-      <form onSubmit={handleCreate} className="grid grid-cols-2 gap-3 max-w-xl text-sm">
-        <input
-          placeholder="Name (e.g. WhatsApp)"
-          required
-          value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
-          className="rounded border border-white/20 bg-transparent px-3 py-2"
-        />
-        <input
-          placeholder="Code (e.g. wa)"
-          required
-          value={form.code}
-          onChange={(e) => setForm({ ...form, code: e.target.value })}
-          className="rounded border border-white/20 bg-transparent px-3 py-2"
-        />
-        <input
-          placeholder="Retail price (USD)"
-          type="number"
-          step="0.01"
-          required
-          value={form.basePriceCents}
-          onChange={(e) => setForm({ ...form, basePriceCents: e.target.value })}
-          className="rounded border border-white/20 bg-transparent px-3 py-2"
-        />
-        <input
-          placeholder="Provider's native service code"
-          required
-          value={form.providerServiceCode}
-          onChange={(e) => setForm({ ...form, providerServiceCode: e.target.value })}
-          className="rounded border border-white/20 bg-transparent px-3 py-2"
-        />
-        <input
-          placeholder="Provider wholesale cost (USD)"
-          type="number"
-          step="0.01"
-          required
-          value={form.providerCostCents}
-          onChange={(e) => setForm({ ...form, providerCostCents: e.target.value })}
-          className="rounded border border-white/20 bg-transparent px-3 py-2"
-        />
-        <button type="submit" className="rounded bg-white text-black px-4 py-2 font-medium">
-          Add Service
-        </button>
-      </form>
-      {error && <p className="text-red-400 text-sm mt-2">{error}</p>}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-3 text-sm font-semibold text-slate-900">Add New Service</h2>
+        <form onSubmit={handleCreate} className="grid grid-cols-2 gap-3 max-w-xl text-sm">
+          <input
+            placeholder="Name (e.g. WhatsApp)"
+            required
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+          />
+          <input
+            placeholder="Code (e.g. wa)"
+            required
+            value={form.code}
+            onChange={(e) => setForm({ ...form, code: e.target.value })}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+          />
+          <input
+            placeholder="Retail price (USD)"
+            type="number"
+            step="0.01"
+            required
+            value={form.basePriceCents}
+            onChange={(e) => setForm({ ...form, basePriceCents: e.target.value })}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+          />
+          <input
+            placeholder="Provider's native service code"
+            required
+            value={form.providerServiceCode}
+            onChange={(e) => setForm({ ...form, providerServiceCode: e.target.value })}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+          />
+          <input
+            placeholder="Provider wholesale cost (USD)"
+            type="number"
+            step="0.01"
+            required
+            value={form.providerCostCents}
+            onChange={(e) => setForm({ ...form, providerCostCents: e.target.value })}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+          />
+          <button type="submit" className="rounded-lg bg-indigo-600 text-white px-4 py-2 font-medium hover:bg-indigo-500">
+            Add Service
+          </button>
+        </form>
+        {error && <p className="text-rose-600 text-sm mt-2">{error}</p>}
+      </div>
     </div>
   );
 }

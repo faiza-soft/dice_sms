@@ -1,8 +1,5 @@
-import { NextResponse } from 'next/server';
-import { backendFetch } from '@/lib/serverApi';
+import { proxyToBackend } from '@/lib/serverApi';
 
 export async function POST() {
-  const res = await backendFetch('/auth/api-key/regenerate', { method: 'POST' });
-  const data = await res.json();
-  return NextResponse.json(data, { status: res.status });
+  return proxyToBackend('/auth/api-key/regenerate', { method: 'POST' });
 }

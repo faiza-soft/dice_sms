@@ -1,0 +1,105 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { Avatar } from './Avatar';
+import { BellIcon, ChevronDownIcon, LogoutIcon, SearchIcon } from './icons';
+import { formatPrice } from '@/lib/format';
+import { useWalletPolling, useWalletStore } from '@/stores/walletStore';
+
+function breadcrumbLabel(pathname: string | null) {
+  const segment = pathname?.split('/').filter(Boolean).at(-1) ?? 'dashboard';
+  return segment.charAt(0).toUpperCase() + segment.slice(1);
+}
+
+export function TopBar() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const balanceCents = useWalletStore((s) => s.balanceCents);
+  useWalletPolling();
+  const [email, setEmail] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    useWalletStore.getState().refresh();
+  }, []);
+
+  useEffect(() => {
+    fetch('/api/me', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => setEmail(data?.email ?? null))
+      .catch(() => setEmail(null));
+  }, []);
+
+  async function handleLogout() {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    router.push('/login');
+  }
+
+  return (
+    <header className="flex shrink-0 items-center gap-4 border-b border-slate-200 bg-white px-6 py-3">
+      <p className="hidden shrink-0 text-sm text-slate-400 lg:block">
+        Platform / <span className="font-medium text-slate-900">{breadcrumbLabel(pathname)}</span>
+      </p>
+
+      <div className="ml-auto flex min-w-0 items-center gap-3">
+        <div className="relative hidden md:block md:w-48 lg:w-64">
+          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width={16} height={16} />
+          <input
+            type="text"
+            placeholder="Search service, code..."
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+          />
+        </div>
+
+        <button
+          type="button"
+          aria-label="Notifications"
+          className="shrink-0 rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50"
+        >
+          <BellIcon width={18} height={18} />
+        </button>
+
+        <div className="hidden shrink-0 items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-sm sm:flex">
+          <span className="text-slate-500">Balance</span>
+          <span className="font-semibold tabular-nums text-slate-900">
+            {balanceCents !== null ? formatPrice(balanceCents) : '—'}
+          </span>
+        </div>
+
+        <Link
+          href="/wallet"
+          className="shrink-0 whitespace-nowrap rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+        >
+          + Add Funds
+        </Link>
+
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            className="flex items-center gap-1.5 rounded-lg p-1 text-slate-500 hover:bg-slate-50"
+          >
+            <Avatar name={email ?? '?'} size={28} />
+            <ChevronDownIcon width={14} height={14} />
+          </button>
+          {menuOpen && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
+              <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+                <p className="truncate px-2 py-1.5 text-xs text-slate-500">{email ?? '—'}</p>
+                <button
+                  onClick={handleLogout}
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-50"
+                >
+                  <LogoutIcon width={16} height={16} /> Log out
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

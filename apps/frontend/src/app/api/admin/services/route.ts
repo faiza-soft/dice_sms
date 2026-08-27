@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { backendFetch } from '@/lib/serverApi';
+import { proxyToBackend, readJsonBody } from '@/lib/serverApi';
 
 export async function GET() {
-  const res = await backendFetch('/admin/services');
-  const data = await res.json();
-  return NextResponse.json(data, { status: res.status });
+  return proxyToBackend('/admin/services');
 }
 
 export async function POST(request: NextRequest) {
-  const body = await request.json();
-  const res = await backendFetch('/admin/services', { method: 'POST', body: JSON.stringify(body) });
-  const data = await res.json();
-  return NextResponse.json(data, { status: res.status });
+  const body = await readJsonBody(request);
+  if (body === null) {
+    return NextResponse.json({ message: 'Invalid request body' }, { status: 400 });
+  }
+  return proxyToBackend('/admin/services', { method: 'POST', body: JSON.stringify(body) });
 }

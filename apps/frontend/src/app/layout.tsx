@@ -12,9 +12,30 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://dicesms.com";
+const TITLE = "DiceSMS — Rent a number. Get the code.";
+const DESCRIPTION =
+  "Rent a disposable phone number for SMS/OTP verification — WhatsApp, Telegram, banks, and hundreds more. Pay only if the code actually arrives.";
+
 export const metadata: Metadata = {
-  title: "odoSMS",
-  description: "Rent a number. Get the code. Done.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: TITLE, template: "%s · DiceSMS" },
+  description: DESCRIPTION,
+  keywords: ["virtual phone number", "SMS verification", "OTP", "temporary number", "sms-activate alternative"],
+  openGraph: {
+    type: "website",
+    siteName: "DiceSMS",
+    title: TITLE,
+    description: DESCRIPTION,
+    url: SITE_URL,
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "DiceSMS" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+    images: ["/og-image.png"],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

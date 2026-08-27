@@ -1,4 +1,22 @@
 import Link from 'next/link';
+import { Reveal } from '@/components/Reveal';
+import { HeroVisual } from '@/components/marketing/HeroVisual';
+import { MagneticButton } from '@/components/marketing/MagneticButton';
+import { FaqAccordion } from '@/components/marketing/FaqAccordion';
+import { CodeSnippet } from '@/components/marketing/CodeSnippet';
+import { ScrollParallax } from '@/components/marketing/ScrollParallax';
+import { SectionDivider } from '@/components/marketing/SectionDivider';
+import {
+  CodeIcon,
+  HistoryIcon,
+  LayersIcon,
+  LockIcon,
+  MessageSquareIcon,
+  PhoneIcon,
+  ShieldIcon,
+  WalletIcon,
+} from '@/components/icons';
+import { formatPrice } from '@/lib/format';
 
 interface ServiceOption {
   code: string;
@@ -8,148 +26,370 @@ interface ServiceOption {
 
 const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
-function formatPrice(cents: number) {
-  return `$${(cents / 100).toFixed(2)}`;
-}
-
 const HOW_IT_WORKS = [
-  { step: '1', title: 'Search a service', body: 'Pick from a growing catalog — WhatsApp, Telegram, banks, delivery apps, and more.' },
-  { step: '2', title: 'Rent a number', body: 'Instant assignment, real phone number, no signup friction on the provider side.' },
-  { step: '3', title: 'Get the code live', body: 'Your dashboard updates the moment an SMS code arrives — no manual refreshing.' },
-  { step: '4', title: 'Pay only on success', body: 'Balance is debited only if a code is actually received. No code, no charge.' },
+  { step: '01', title: 'Search a service', body: 'Pick from a growing catalog — WhatsApp, Telegram, banks, delivery apps, and more.', icon: PhoneIcon },
+  { step: '02', title: 'Rent a number', body: 'Instant assignment, real phone number, no signup friction on the provider side.', icon: LayersIcon },
+  { step: '03', title: 'Get the code live', body: 'Your dashboard updates the moment an SMS code arrives — no manual refreshing.', icon: MessageSquareIcon },
+  { step: '04', title: 'Pay only on success', body: 'Balance is debited only if a code is actually received. No code, no charge.', icon: ShieldIcon },
 ];
 
 const FEATURES = [
-  { title: 'Short & long-term rentals', body: 'A quick 7-minute rental for one-time signups, or keep a number alive for repeated codes.' },
-  { title: 'Crypto-first wallet', body: 'Fast deposits, peer-to-peer transfers, full payment history with invoices.' },
-  { title: 'sms-activate-compatible API', body: 'Existing automation scripts work against odoSMS with zero code changes.' },
-  { title: 'Multi-provider reliability', body: 'Built on a provider-abstraction layer from day one — no single point of failure.' },
+  { title: 'No code, no charge', body: 'The whole trust model in one rule — your balance is only ever debited the instant a real verification code lands. Nothing arrives, nothing is charged, automatically, every time.', icon: ShieldIcon, featured: true },
+  { title: 'Short & long-term rentals', body: 'A quick 7-minute rental for one-time signups, or keep a number alive for repeated codes.', icon: HistoryIcon, featured: false },
+  { title: 'Crypto-first wallet', body: 'Fast deposits, peer-to-peer transfers, full payment history with invoices.', icon: WalletIcon, featured: false },
+  { title: 'sms-activate-compatible API', body: 'Existing automation scripts work against DiceSMS with zero code changes.', icon: CodeIcon, featured: false },
 ];
 
 const FAQ_PREVIEW = [
-  { q: 'Do I get charged if I don’t receive a code?', a: 'No — credits are only used if you receive the SMS code.' },
-  { q: 'Can I use my own automation scripts?', a: 'Yes, the public API mirrors the sms-activate contract.' },
-  { q: 'How do I add funds?', a: 'Deposits are crypto-first — see the Wallet page after signing up.' },
+  { q: 'Do I get charged if I don’t receive a code?', a: 'No — credits are only used if you receive the SMS code. If the rental expires with nothing delivered, your balance is untouched.' },
+  { q: 'Can I use my own automation scripts?', a: 'Yes, the public API mirrors the sms-activate contract, so existing bots and scripts work with zero code changes.' },
+  { q: 'How do I add funds?', a: 'Deposits are crypto-first — generate an address from the Wallet page after signing up and top up in a couple of minutes.' },
 ];
+
+const API_SNIPPET = [
+  '# Rent a number for Telegram, then poll for the code',
+  'curl "https://api.dicesms.com/stubs/handler_api.php \\',
+  '  ?api_key=YOUR_KEY&action=getNumber&service=tg"',
+  '# → ACCESS_NUMBER:8241109:12025550148',
+  '',
+  'curl "https://api.dicesms.com/stubs/handler_api.php \\',
+  '  ?api_key=YOUR_KEY&action=getStatus&id=8241109"',
+  '# → STATUS_OK:482913',
+];
+
+const CHIP_SIZE = ['text-base px-5 py-3', 'text-sm px-4 py-2.5', 'text-lg px-6 py-3.5', 'text-sm px-4 py-2.5'];
 
 export default async function LandingPage() {
   const res = await fetch(`${CORE_API_URL}/services`, { cache: 'no-store' }).catch(() => null);
-  const services: ServiceOption[] = res?.ok ? (await res.json()).slice(0, 8) : [];
+  const allServices: ServiceOption[] = res?.ok ? await res.json() : [];
+  const services = allServices.slice(0, 10);
+  const serviceCountLabel = allServices.length > 0 ? `${allServices.length}+ services` : 'A growing service catalog';
 
   return (
-    <>
-      {/* Hero */}
-      <section className="px-6 py-24 max-w-3xl mx-auto text-center">
-        <h1 className="text-4xl md:text-5xl font-bold tracking-tight">
-          Rent a number. Get the code. Done.
-        </h1>
-        <p className="mt-4 text-white/70 text-lg">
-          odoSMS is a virtual phone number rental platform for SMS/OTP verification — pay only
-          when a code actually arrives.
-        </p>
-        <div className="mt-8 flex justify-center gap-4">
-          <Link href="/signup" className="rounded bg-white text-black px-6 py-3 font-medium">
-            Get Started
-          </Link>
-          <Link href="/pricing" className="rounded border border-white/20 px-6 py-3 font-medium">
-            See Pricing
-          </Link>
-        </div>
-      </section>
+    <div className="bg-slate-950 text-slate-100">
+      {/* ================= HERO ================= */}
+      <section className="relative overflow-hidden px-6 pb-24 pt-20 sm:pt-28">
+        <ScrollParallax strength={80} className="pointer-events-none absolute inset-0 -z-10">
+          <div
+            aria-hidden="true"
+            className="animate-aurora absolute -top-32 left-1/2 h-[36rem] w-[56rem] -translate-x-1/2 rounded-full bg-gradient-to-br from-cyan-500/30 via-violet-500/25 to-cyan-400/15 blur-3xl"
+          />
+        </ScrollParallax>
+        <div
+          aria-hidden="true"
+          className="bg-dot-grid absolute inset-0 -z-10 text-slate-700/40 [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,black,transparent)]"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3 top-1/2 hidden -translate-y-1/2 -rotate-90 select-none whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.3em] text-slate-700 xl:block"
+        >
+          Virtual Number Hub
+        </span>
 
-      {/* Trust bar */}
-      <section className="border-y border-white/10 py-6">
-        <div className="max-w-3xl mx-auto px-6 flex flex-wrap justify-center gap-x-10 gap-y-2 text-sm text-white/60">
-          <span>{services.length > 0 ? `${services.length}+ services (growing)` : 'A growing service catalog'}</span>
-          <span>No code, no charge</span>
-          <span>API-ready for automation</span>
-        </div>
-      </section>
-
-      {/* How It Works */}
-      <section className="px-6 py-16 max-w-4xl mx-auto">
-        <h2 className="text-2xl font-semibold text-center mb-10">How It Works</h2>
-        <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-6">
-          {HOW_IT_WORKS.map((s) => (
-            <div key={s.step}>
-              <div className="text-white/40 text-sm mb-1">Step {s.step}</div>
-              <h3 className="font-medium mb-1">{s.title}</h3>
-              <p className="text-sm text-white/60">{s.body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Feature highlights */}
-      <section className="px-6 py-16 max-w-4xl mx-auto">
-        <h2 className="text-2xl font-semibold text-center mb-10">Built for reliability</h2>
-        <div className="grid sm:grid-cols-2 gap-6">
-          {FEATURES.map((f) => (
-            <div key={f.title} className="rounded border border-white/10 p-5">
-              <h3 className="font-medium mb-1">{f.title}</h3>
-              <p className="text-sm text-white/60">{f.body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Popular services preview */}
-      {services.length > 0 && (
-        <section className="px-6 py-16 max-w-4xl mx-auto">
-          <h2 className="text-2xl font-semibold text-center mb-10">Popular services</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            {services.map((s) => (
-              <div key={s.code} className="rounded border border-white/10 p-4 text-center">
-                <p className="font-medium">{s.name}</p>
-                <p className="text-sm text-white/60 mt-1">{formatPrice(s.priceCents)}</p>
+        <div className="mx-auto grid max-w-6xl items-center gap-16 lg:grid-cols-[1.15fr_1fr]">
+          <div className="text-center lg:text-left">
+            <Reveal>
+              <span className="inline-flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1 text-xs font-medium text-cyan-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" /> {serviceCountLabel} and counting
+              </span>
+            </Reveal>
+            <Reveal delayMs={80}>
+              <h1 className="mt-6 text-5xl font-bold leading-[0.98] tracking-tight text-white sm:text-7xl lg:text-8xl">
+                Rent a
+                <br />
+                number.
+                <br />
+                <span className="bg-gradient-to-r from-cyan-400 to-violet-400 bg-clip-text text-transparent">
+                  Get the code.
+                </span>
+              </h1>
+            </Reveal>
+            <Reveal delayMs={160}>
+              <p className="mx-auto mt-6 max-w-md text-lg text-slate-400 lg:mx-0">
+                Pay only if it arrives. DiceSMS gives you a disposable phone number for any signup — WhatsApp,
+                Telegram, banks, hundreds more. No SMS, no charge. That&apos;s the whole deal.
+              </p>
+            </Reveal>
+            <Reveal delayMs={240}>
+              <div className="mt-9 flex flex-wrap justify-center gap-4 lg:justify-start">
+                <MagneticButton
+                  href="/signup"
+                  className="inline-block rounded-lg bg-gradient-to-r from-cyan-500 to-violet-600 px-7 py-3.5 font-medium text-white shadow-lg shadow-cyan-500/25 hover:shadow-xl hover:shadow-cyan-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/50"
+                >
+                  Start Free
+                </MagneticButton>
+                <Link
+                  href="/pricing"
+                  className="rounded-lg border border-white/15 bg-white/5 px-7 py-3.5 font-medium text-slate-200 backdrop-blur-sm transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/30"
+                >
+                  See Pricing
+                </Link>
               </div>
+            </Reveal>
+            <Reveal delayMs={320}>
+              <div className="mt-10 flex flex-wrap justify-center gap-3 lg:justify-start">
+                {['No code, no charge', 'API-ready', 'Crypto deposits'].map((label) => (
+                  <span
+                    key={label}
+                    className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-400 backdrop-blur-sm"
+                  >
+                    {label}
+                  </span>
+                ))}
+              </div>
+            </Reveal>
+          </div>
+
+          <Reveal delayMs={200} variant="scale" className="lg:pl-4">
+            <HeroVisual />
+          </Reveal>
+        </div>
+      </section>
+
+      <SectionDivider fill="#0f172a" />
+
+      {/* ================= PROBLEM → SOLUTION ================= */}
+      <section className="relative bg-slate-900 px-6 py-24">
+        <div className="relative mx-auto grid max-w-5xl items-center gap-10 md:grid-cols-[1fr_auto_1fr]">
+          <Reveal>
+            <span className="text-xs font-semibold uppercase tracking-wider text-rose-400">The problem</span>
+            <h2 className="mt-3 text-3xl font-semibold leading-tight text-white sm:text-4xl">
+              Every signup wants your real number.
+            </h2>
+            <p className="mt-4 text-slate-400">
+              Hand it over enough times and it ends up in spam lists, gets tied to accounts you don&apos;t control,
+              or becomes a liability the moment you need to test, automate, or simply stay private.
+            </p>
+          </Reveal>
+
+          <div aria-hidden="true" className="hidden select-none text-6xl font-bold text-slate-800 md:block">
+            →
+          </div>
+
+          <Reveal delayMs={120}>
+            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">The fix</span>
+            <h2 className="mt-3 text-3xl font-semibold leading-tight text-white sm:text-4xl">
+              A disposable number that still gets the code.
+            </h2>
+            <p className="mt-4 text-slate-400">
+              DiceSMS rents you a real, working number for exactly as long as you need it. The verification SMS
+              lands in your dashboard in seconds — your real number never enters the picture.
+            </p>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ================= HOW IT WORKS ================= */}
+      <section className="px-6 py-28">
+        <div className="mx-auto max-w-5xl">
+          <Reveal>
+            <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400">Process</span>
+            <h2 className="mt-3 max-w-md text-3xl font-semibold leading-tight text-white sm:text-4xl">
+              How it works — four steps, no risk at any of them.
+            </h2>
+          </Reveal>
+          <div className="relative mt-16 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            <div aria-hidden="true" className="absolute left-0 right-0 top-9 hidden h-px bg-white/10 lg:block" />
+            {HOW_IT_WORKS.map((s, i) => (
+              <Reveal key={s.step} delayMs={i * 100} className={i % 2 === 1 ? 'lg:mt-14' : ''}>
+                <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-5 shadow-sm transition-shadow hover:shadow-lg hover:shadow-cyan-500/5">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-2 -top-6 select-none text-7xl font-bold text-white/5"
+                  >
+                    {s.step}
+                  </span>
+                  {i === 1 && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -bottom-3 -right-3 h-14 w-20 rotate-6 rounded-xl border border-cyan-400/20 bg-gradient-to-br from-cyan-500/10 to-transparent opacity-70"
+                    />
+                  )}
+                  <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-violet-600 text-sm font-semibold text-white">
+                    {i + 1}
+                  </span>
+                  <s.icon className="relative mt-4 text-cyan-400" width={20} height={20} />
+                  <h3 className="relative mt-3 font-medium text-white">{s.title}</h3>
+                  <p className="relative mt-1 text-sm text-slate-400">{s.body}</p>
+                </div>
+              </Reveal>
             ))}
           </div>
-          <p className="text-center mt-6">
-            <Link href="/pricing" className="underline text-sm text-white/70">
-              See full pricing →
-            </Link>
-          </p>
+        </div>
+      </section>
+
+      {/* ================= FEATURE PILLARS (editorial split) ================= */}
+      <section className="border-t border-white/5 bg-slate-900 px-6 py-28">
+        <div className="mx-auto max-w-5xl">
+          <Reveal>
+            <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400">Why DiceSMS</span>
+            <h2 className="mt-3 max-w-md text-3xl font-semibold leading-tight text-white sm:text-4xl">
+              Built for reliability.
+            </h2>
+          </Reveal>
+          <div className="mt-14 grid gap-6 lg:grid-cols-5">
+            {FEATURES.filter((f) => f.featured).map((f) => (
+              <Reveal key={f.title} variant="scale" className="lg:col-span-3">
+                <div className="flex h-full flex-col justify-center rounded-3xl border border-cyan-400/20 bg-gradient-to-br from-cyan-500/10 via-slate-900 to-violet-500/10 p-8 shadow-sm">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-violet-600 text-white">
+                    <f.icon width={24} height={24} />
+                  </span>
+                  <h3 className="mt-5 text-2xl font-semibold text-white">{f.title}</h3>
+                  <p className="mt-2 max-w-sm text-slate-300">{f.body}</p>
+                </div>
+              </Reveal>
+            ))}
+            <div className="flex flex-col gap-4 lg:col-span-2">
+              {FEATURES.filter((f) => !f.featured).map((f, i) => (
+                <Reveal key={f.title} delayMs={i * 80}>
+                  <div className="flex gap-4 rounded-2xl border border-white/10 bg-white/5 p-5 shadow-sm">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-400">
+                      <f.icon width={18} height={18} />
+                    </span>
+                    <div>
+                      <h3 className="font-medium text-white">{f.title}</h3>
+                      <p className="mt-1 text-sm text-slate-400">{f.body}</p>
+                    </div>
+                  </div>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= POPULAR SERVICES (tag cloud) ================= */}
+      {services.length > 0 && (
+        <section className="px-6 py-28">
+          <div className="mx-auto max-w-4xl text-center">
+            <Reveal>
+              <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400">Catalog</span>
+              <h2 className="mt-3 text-3xl font-semibold leading-tight text-white sm:text-4xl">
+                Popular services
+              </h2>
+              <p className="mt-3 text-slate-400">A preview of the {serviceCountLabel.toLowerCase()} on DiceSMS.</p>
+            </Reveal>
+            <div className="mt-12 flex flex-wrap items-center justify-center gap-3">
+              {services.map((s, i) => (
+                <Reveal key={s.code} delayMs={i * 50} variant="scale">
+                  <div
+                    className={`group flex items-center gap-2 rounded-full border border-white/10 bg-white/5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-cyan-400/30 hover:bg-white/10 ${CHIP_SIZE[i % CHIP_SIZE.length]}`}
+                  >
+                    <span className="font-medium text-slate-100 group-hover:text-cyan-300">{s.name}</span>
+                    <span className="text-slate-500">{formatPrice(s.priceCents)}</span>
+                  </div>
+                </Reveal>
+              ))}
+            </div>
+            <p className="mt-10">
+              <Link href="/pricing" className="text-sm font-medium text-cyan-400 hover:underline">
+                See full pricing →
+              </Link>
+            </p>
+          </div>
         </section>
       )}
 
-      {/* Developer callout */}
-      <section className="px-6 py-16 max-w-2xl mx-auto text-center border-t border-white/10">
-        <h2 className="text-xl font-semibold mb-2">Building automation?</h2>
-        <p className="text-white/60 text-sm mb-4">
-          odoSMS ships an sms-activate-compatible public API — existing scripts and bots work
-          without modification.
-        </p>
-        <Link href="/api" className="underline text-sm">
-          Read the API docs →
-        </Link>
+      {/* ================= DEVELOPER / API ================= */}
+      <section className="relative overflow-hidden border-t border-white/5 bg-black px-6 py-28">
+        <div
+          aria-hidden="true"
+          className="absolute -bottom-32 -left-32 -z-0 h-96 w-96 rounded-full bg-cyan-500/10 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute -top-24 -right-24 -z-0 h-80 w-80 rounded-full bg-violet-500/10 blur-3xl"
+        />
+        <div className="relative mx-auto grid max-w-5xl items-center gap-14 lg:grid-cols-2">
+          <Reveal>
+            <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400">For developers</span>
+            <h2 className="mt-3 text-3xl font-semibold leading-tight text-white sm:text-4xl">
+              Building automation?
+            </h2>
+            <p className="mt-4 max-w-md text-slate-400">
+              DiceSMS ships an sms-activate-compatible public API alongside a fully documented REST API. Point
+              your existing scripts at it and they work without modification.
+            </p>
+            <Link
+              href="/api"
+              className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-cyan-400 hover:text-cyan-300"
+            >
+              Read the API docs →
+            </Link>
+          </Reveal>
+          <Reveal delayMs={120} className="relative">
+            <div className="[transform:perspective(1000px)_rotateY(-4deg)_rotateX(2deg)]">
+              <CodeSnippet lines={API_SNIPPET} />
+            </div>
+            <div
+              aria-hidden="true"
+              className="absolute -bottom-5 -right-5 hidden items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-950/80 px-3.5 py-2.5 text-xs font-mono text-emerald-400 shadow-xl backdrop-blur-sm sm:flex"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> 200 OK · code delivered
+            </div>
+          </Reveal>
+        </div>
       </section>
 
-      {/* FAQ preview */}
-      <section className="px-6 py-16 max-w-2xl mx-auto">
-        <h2 className="text-2xl font-semibold text-center mb-8">Frequently asked</h2>
-        <div className="space-y-4">
-          {FAQ_PREVIEW.map((item) => (
-            <div key={item.q} className="border-b border-white/10 pb-4">
-              <p className="font-medium">{item.q}</p>
-              <p className="text-sm text-white/60 mt-1">{item.a}</p>
+      {/* ================= TRUST STRIP (calm interlude) ================= */}
+      <section className="px-6 py-16">
+        <div className="mx-auto flex max-w-4xl flex-wrap justify-center gap-x-12 gap-y-6 text-center">
+          {[
+            { icon: ShieldIcon, label: 'No code, no charge' },
+            { icon: LayersIcon, label: 'Multi-provider failover' },
+            { icon: LockIcon, label: 'Your real number stays private' },
+            { icon: WalletIcon, label: 'Crypto-first deposits' },
+          ].map((t) => (
+            <div key={t.label} className="flex flex-col items-center gap-2">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-400">
+                <t.icon width={18} height={18} />
+              </span>
+              <p className="max-w-[9rem] text-xs font-medium text-slate-400">{t.label}</p>
             </div>
           ))}
         </div>
-        <p className="text-center mt-6">
-          <Link href="/faq" className="underline text-sm text-white/70">
-            See all FAQs →
-          </Link>
-        </p>
       </section>
 
-      {/* Final CTA */}
-      <section className="px-6 py-20 text-center border-t border-white/10">
-        <h2 className="text-2xl font-semibold mb-4">Ready to get your first number?</h2>
-        <Link href="/signup" className="rounded bg-white text-black px-6 py-3 font-medium">
-          Create your account
-        </Link>
+      {/* ================= FAQ ================= */}
+      <section className="border-t border-white/5 bg-slate-900 px-6 py-28">
+        <div className="mx-auto grid max-w-5xl gap-10 lg:grid-cols-[1fr_1.4fr]">
+          <Reveal>
+            <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400">FAQ</span>
+            <h2 className="mt-3 text-3xl font-semibold leading-tight text-white sm:text-4xl">
+              Frequently asked.
+            </h2>
+            <p className="mt-4 text-slate-400">
+              Read the <Link href="/faq" className="font-medium text-cyan-400 hover:underline">full FAQ</Link> for
+              billing, security, and API details.
+            </p>
+          </Reveal>
+          <Reveal delayMs={100}>
+            <FaqAccordion items={FAQ_PREVIEW} dark />
+          </Reveal>
+        </div>
       </section>
-    </>
+
+      {/* ================= FINAL CTA ================= */}
+      <section className="relative overflow-hidden px-6 py-32 text-center">
+        <div
+          aria-hidden="true"
+          className="animate-aurora absolute inset-x-0 top-1/2 -z-10 mx-auto h-96 w-full max-w-4xl -translate-y-1/2 rounded-full bg-gradient-to-br from-cyan-500/25 via-violet-500/20 to-cyan-400/10 blur-3xl"
+        />
+        <Reveal variant="scale">
+          <h2 className="mx-auto max-w-2xl text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl">
+            Ready to get your first number?
+          </h2>
+          <p className="mx-auto mt-4 max-w-md text-slate-400">
+            Sign up in under a minute — deposit only when you&apos;re ready to rent.
+          </p>
+          <MagneticButton
+            href="/signup"
+            className="mt-8 inline-block rounded-lg bg-gradient-to-r from-cyan-500 to-violet-600 px-9 py-4 font-medium text-white shadow-lg shadow-cyan-500/25 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/50"
+          >
+            Create your account
+          </MagneticButton>
+        </Reveal>
+      </section>
+    </div>
   );
 }

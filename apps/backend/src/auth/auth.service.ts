@@ -67,13 +67,24 @@ export class AuthService {
     return this.issueSession(user.id, user.email, this.roleOf(user));
   }
 
-  /** Re-issues a fresh token for an already-authenticated session (sliding expiry). */
+  /**
+   * Re-issues a fresh token for an already-authenticated session (sliding
+   * expiry). Re-derives role and re-checks ban status from the database
+   * rather than carrying the old payload forward — otherwise an account
+   * removed from ADMIN_EMAILS, or banned after login, keeps its stale
+   * privileges for as long as it keeps refreshing before the 7-day expiry.
+   */
   async refresh(payload: JwtPayload) {
-    return this.issueSession(payload.sub, payload.email, payload.role);
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: payload.sub } });
+    if (user.isBanned) {
+      throw new UnauthorizedException('This account has been suspended');
+    }
+    return this.issueSession(user.id, user.email, this.roleOf(user));
   }
 
   async me(userId: string) {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const referredCount = await this.prisma.user.count({ where: { referredById: userId } });
     return {
       id: user.id,
       email: user.email,
@@ -81,6 +92,8 @@ export class AuthService {
       role: this.roleOf(user),
       rentalLimit: user.rentalLimit,
       referralCode: user.referralCode,
+      createdAt: user.createdAt,
+      referredCount,
     };
   }
 

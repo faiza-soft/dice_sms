@@ -1,42 +1,32 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { SearchIcon } from './icons';
+import { TablePagination } from './TablePagination';
+import { formatPrice } from '@/lib/format';
+import type { WalletData } from '@/lib/dashboardFormat';
+import { useWalletPolling, useWalletStore } from '@/stores/walletStore';
 
-interface Transaction {
-  id: string;
-  type: string;
-  amountCents: number;
-  balanceAfterCents: number;
-  createdAt: string;
-}
+const PAGE_SIZE = 10;
 
-interface WalletData {
-  balanceCents: number;
-  transactions: Transaction[];
-}
+export function WalletClient({ initialWallet }: { initialWallet: WalletData | null }) {
+  const balanceCents = useWalletStore((s) => s.balanceCents);
+  const transactions = useWalletStore((s) => s.transactions);
+  useWalletPolling();
 
-function formatPrice(cents: number) {
-  const sign = cents < 0 ? '-' : '';
-  return `${sign}$${(Math.abs(cents) / 100).toFixed(2)}`;
-}
+  useEffect(() => {
+    if (initialWallet) useWalletStore.getState().hydrate(initialWallet);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-export function WalletClient() {
-  const [wallet, setWallet] = useState<WalletData | null>(null);
   const [tab, setTab] = useState<'deposit' | 'transfer'>('deposit');
   const [depositAmount, setDepositAmount] = useState('10');
   const [payAddress, setPayAddress] = useState<string | null>(null);
   const [toEmail, setToEmail] = useState('');
   const [transferAmount, setTransferAmount] = useState('');
   const [message, setMessage] = useState<string | null>(null);
-
-  async function refresh() {
-    const res = await fetch('/api/wallet', { cache: 'no-store' });
-    if (res.ok) setWallet(await res.json());
-  }
-
-  useEffect(() => {
-    refresh();
-  }, []);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
 
   async function handleDeposit(e: React.FormEvent) {
     e.preventDefault();
@@ -71,100 +61,139 @@ export function WalletClient() {
     setMessage('Transfer sent.');
     setToEmail('');
     setTransferAmount('');
-    refresh();
+    useWalletStore.getState().refresh();
   }
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return transactions;
+    return transactions.filter((tx) => tx.type.toLowerCase().includes(q));
+  }, [transactions, search]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
     <div>
-      <div className="inline-block rounded-lg bg-green-500/10 border border-green-500/30 px-6 py-4 mb-6">
-        <p className="text-2xl font-bold text-green-300">
-          {wallet ? formatPrice(wallet.balanceCents) : '—'}
+      <div className="inline-block rounded-2xl border border-emerald-200 bg-emerald-50 px-6 py-4 mb-6">
+        <p className="text-2xl font-bold text-emerald-600">
+          {balanceCents !== null ? formatPrice(balanceCents) : '—'}
         </p>
-        <p className="text-xs text-white/50">Current balance</p>
+        <p className="text-xs text-slate-500">Current balance</p>
       </div>
 
-      <div className="flex gap-4 border-b border-white/10 mb-4 text-sm">
-        <button
-          onClick={() => setTab('deposit')}
-          className={tab === 'deposit' ? 'border-b-2 border-white pb-2' : 'text-white/50 pb-2'}
-        >
-          Deposit money
-        </button>
-        <button
-          onClick={() => setTab('transfer')}
-          className={tab === 'transfer' ? 'border-b-2 border-white pb-2' : 'text-white/50 pb-2'}
-        >
-          Transfer
-        </button>
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm mb-6">
+        <div className="flex gap-4 border-b border-slate-200 mb-4 text-sm">
+          <button
+            onClick={() => setTab('deposit')}
+            className={tab === 'deposit' ? 'border-b-2 border-indigo-600 pb-2 font-medium text-slate-900' : 'text-slate-500 pb-2'}
+          >
+            Deposit money
+          </button>
+          <button
+            onClick={() => setTab('transfer')}
+            className={tab === 'transfer' ? 'border-b-2 border-indigo-600 pb-2 font-medium text-slate-900' : 'text-slate-500 pb-2'}
+          >
+            Transfer
+          </button>
+        </div>
+
+        {tab === 'deposit' && (
+          <form onSubmit={handleDeposit} className="space-y-3 max-w-sm">
+            <label className="block text-sm text-slate-600">Amount (USD)</label>
+            <input
+              type="number"
+              min={1}
+              step="0.01"
+              value={depositAmount}
+              onChange={(e) => setDepositAmount(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+            />
+            <button type="submit" className="rounded-lg bg-indigo-600 text-white px-4 py-2 font-medium hover:bg-indigo-500">
+              Deposit via crypto
+            </button>
+            {payAddress && <p className="text-sm text-slate-600 break-all">{payAddress}</p>}
+          </form>
+        )}
+
+        {tab === 'transfer' && (
+          <form onSubmit={handleTransfer} className="space-y-3 max-w-sm">
+            <label className="block text-sm text-slate-600">Recipient email</label>
+            <input
+              type="email"
+              required
+              value={toEmail}
+              onChange={(e) => setToEmail(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+            />
+            <label className="block text-sm text-slate-600">Amount (USD)</label>
+            <input
+              type="number"
+              min={0.01}
+              step="0.01"
+              required
+              value={transferAmount}
+              onChange={(e) => setTransferAmount(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+            />
+            <button type="submit" className="rounded-lg bg-indigo-600 text-white px-4 py-2 font-medium hover:bg-indigo-500">
+              Transfer money
+            </button>
+          </form>
+        )}
+
+        {message && <p className="mt-3 text-sm text-slate-600">{message}</p>}
       </div>
 
-      {tab === 'deposit' && (
-        <form onSubmit={handleDeposit} className="space-y-3 max-w-sm">
-          <label className="block text-sm">Amount (USD)</label>
-          <input
-            type="number"
-            min={1}
-            step="0.01"
-            value={depositAmount}
-            onChange={(e) => setDepositAmount(e.target.value)}
-            className="w-full rounded border border-white/20 bg-transparent px-3 py-2"
-          />
-          <button type="submit" className="rounded bg-white text-black px-4 py-2 font-medium">
-            Deposit via crypto
-          </button>
-          {payAddress && <p className="text-sm text-white/70 break-all">{payAddress}</p>}
-        </form>
-      )}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-900">Payment History</h2>
+          <div className="relative w-56">
+            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width={14} height={14} />
+            <input
+              type="text"
+              placeholder="Search by type..."
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            />
+          </div>
+        </div>
 
-      {tab === 'transfer' && (
-        <form onSubmit={handleTransfer} className="space-y-3 max-w-sm">
-          <label className="block text-sm">Recipient email</label>
-          <input
-            type="email"
-            required
-            value={toEmail}
-            onChange={(e) => setToEmail(e.target.value)}
-            className="w-full rounded border border-white/20 bg-transparent px-3 py-2"
-          />
-          <label className="block text-sm">Amount (USD)</label>
-          <input
-            type="number"
-            min={0.01}
-            step="0.01"
-            required
-            value={transferAmount}
-            onChange={(e) => setTransferAmount(e.target.value)}
-            className="w-full rounded border border-white/20 bg-transparent px-3 py-2"
-          />
-          <button type="submit" className="rounded bg-white text-black px-4 py-2 font-medium">
-            Transfer money
-          </button>
-        </form>
-      )}
+        <div className="max-h-[60vh] overflow-y-auto">
+          <table className="w-full text-sm">
+            <thead className="sticky top-0 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
+              <tr>
+                <th className="pb-2 font-medium">Type</th>
+                <th className="pb-2 font-medium">Amount</th>
+                <th className="pb-2 font-medium">Balance</th>
+                <th className="pb-2 font-medium">Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pageItems.map((tx) => (
+                <tr key={tx.id} className="border-t border-slate-100">
+                  <td className="py-2 text-slate-900">{tx.type}</td>
+                  <td className={`py-2 font-medium ${tx.amountCents >= 0 ? 'text-emerald-600' : 'text-slate-900'}`}>
+                    {formatPrice(tx.amountCents)}
+                  </td>
+                  <td className="py-2 text-slate-600">{formatPrice(tx.balanceAfterCents)}</td>
+                  <td className="py-2 text-slate-500">{new Date(tx.createdAt).toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {pageItems.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No transactions found.</p>}
+        </div>
 
-      {message && <p className="mt-3 text-sm text-white/70">{message}</p>}
-
-      <h2 className="text-lg font-semibold mt-10 mb-3">Payment History</h2>
-      <table className="w-full text-sm">
-        <thead className="text-left text-white/50">
-          <tr>
-            <th className="pb-2">Type</th>
-            <th className="pb-2">Amount</th>
-            <th className="pb-2">Balance</th>
-            <th className="pb-2">Date</th>
-          </tr>
-        </thead>
-        <tbody>
-          {wallet?.transactions.map((tx) => (
-            <tr key={tx.id} className="border-t border-white/10">
-              <td className="py-2">{tx.type}</td>
-              <td className="py-2">{formatPrice(tx.amountCents)}</td>
-              <td className="py-2">{formatPrice(tx.balanceAfterCents)}</td>
-              <td className="py-2">{new Date(tx.createdAt).toLocaleString()}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+        <div className="mt-3">
+          <TablePagination page={safePage} pageCount={pageCount} totalItems={filtered.length} onPageChange={setPage} />
+        </div>
+      </div>
     </div>
   );
 }

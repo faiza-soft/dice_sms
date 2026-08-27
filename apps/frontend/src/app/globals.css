@@ -1,8 +1,13 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* DiceSMS is now a fixed dark-mode product (brand pivot to match the
+     cyan/violet neon logo) — this is the page-level fallback background;
+     each route-group layout also sets its own explicit bg/text classes on
+     its wrapper div, so pages convert to dark independently as they're
+     migrated (see docs/plan history) without this root flip breaking them. */
+  --background: #05070f;
+  --foreground: #e2e8f0;
 }
 
 @theme inline {
@@ -12,15 +17,50 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Marketing-page ambient effects (homepage hero/section backgrounds). Kept
+   here rather than inline so the keyframes are defined once and reused. */
+@keyframes aurora-drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(3%, -4%) scale(1.08); }
+}
+
+@keyframes aurora-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.85; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes idle-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+.animate-idle-float {
+  animation: idle-float 4.5s ease-in-out infinite;
+}
+
+.animate-aurora {
+  animation: aurora-drift 18s ease-in-out infinite, aurora-pulse 9s ease-in-out infinite;
+}
+
+.bg-dot-grid {
+  background-image: radial-gradient(circle, currentColor 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-aurora,
+  .animate-idle-float {
+    animation: none;
+  }
 }

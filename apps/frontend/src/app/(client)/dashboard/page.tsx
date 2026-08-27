@@ -1,13 +1,39 @@
-import { DashboardClient } from '@/components/DashboardClient';
+import { backendFetch } from '@/lib/serverApi';
+import { RentNumberButton } from '@/components/dashboard/RentNumberButton';
+import { DashboardStats } from '@/components/dashboard/DashboardStats';
+import { ActiveRentalsTable } from '@/components/dashboard/ActiveRentalsTable';
+import { RecentActivity } from '@/components/dashboard/RecentActivity';
+import type { Rental, ServiceOption, WalletData } from '@/lib/dashboardFormat';
 
-export default function DashboardPage() {
+const CORE_API_URL_PUBLIC = process.env.CORE_API_URL ?? 'http://backend:3000';
+
+/**
+ * Server Component: fetches everything the dashboard needs once, up front,
+ * then hands it to focused Client Components as initial state — each owns
+ * only the polling it actually needs (rentals table + stats poll rentals,
+ * recent activity + stats poll wallet), instead of one large client
+ * component doing all the fetching, state, and rendering itself.
+ */
+export default async function DashboardPage() {
+  const [rentalsRes, walletRes, servicesRes] = await Promise.all([
+    backendFetch('/rentals'),
+    backendFetch('/wallet'),
+    fetch(`${CORE_API_URL_PUBLIC}/services`, { cache: 'no-store' }),
+  ]);
+
+  const rentals: Rental[] = rentalsRes.ok ? await rentalsRes.json() : [];
+  const wallet: WalletData | null = walletRes.ok ? await walletRes.json() : null;
+  const services: ServiceOption[] = servicesRes.ok ? await servicesRes.json() : [];
+
   return (
     <div>
-      <h1 className="text-xl font-semibold mb-1">SMS Verifications</h1>
-      <p className="text-white/60 text-sm mb-6">
-        Rent a phone number for 7min. Credits are only used if you receive the SMS code.
-      </p>
-      <DashboardClient />
+      <div className="mb-6 flex justify-end">
+        <RentNumberButton services={services} />
+      </div>
+
+      <DashboardStats initialRentals={rentals} initialWallet={wallet} />
+      <ActiveRentalsTable initialRentals={rentals} />
+      <RecentActivity initialWallet={wallet} />
     </div>
   );
 }

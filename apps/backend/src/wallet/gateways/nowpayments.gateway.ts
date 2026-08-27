@@ -62,7 +62,12 @@ export class NowPaymentsGateway implements PaymentGateway {
       .update(sortedBody)
       .digest('hex');
 
-    if (expectedSignature !== signatureHeader) {
+    const expectedBuf = Buffer.from(expectedSignature, 'hex');
+    const receivedBuf = Buffer.from(signatureHeader, 'hex');
+    if (
+      expectedBuf.length !== receivedBuf.length ||
+      !crypto.timingSafeEqual(expectedBuf, receivedBuf)
+    ) {
       throw new UnauthorizedException('Invalid IPN signature');
     }
 

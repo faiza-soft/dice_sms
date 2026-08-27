@@ -53,16 +53,33 @@ export class RentalPollingProcessor extends WorkerHost {
 
     if (result.status === 'received' && result.code) {
       await this.prisma.$transaction(async (tx) => {
+        // The code has genuinely arrived — it's shown to the user regardless
+        // of what happens with billing below. "No code, no charge" is a
+        // promise about charging, not about withholding a code that exists.
         await tx.smsCode.create({
           data: { rentalId: rental.id, code: result.code!, fullText: result.fullText },
         });
         await tx.rental.update({ where: { id: rental.id }, data: { status: 'RECEIVED' } });
 
-        const user = await tx.user.update({
-          where: { id: rental.userId },
+        // Conditional on the WHERE clause so a concurrent charge (another
+        // rental resolving for this user at the same instant) can't push
+        // the balance negative. On the rare loss of that race, the code
+        // still stands — the charge is simply skipped rather than the
+        // rental being left in an inconsistent state.
+        const debited = await tx.user.updateMany({
+          where: { id: rental.userId, balanceCents: { gte: rental.costCents } },
           data: { balanceCents: { decrement: rental.costCents } },
         });
 
+        if (debited.count === 0) {
+          this.logger.warn(
+            `Skipped RENTAL_CHARGE for rental ${rental.id} (user ${rental.userId}) — ` +
+              'balance was insufficient at charge time, likely a concurrent-rental race. Code was still delivered.',
+          );
+          return;
+        }
+
+        const user = await tx.user.findUniqueOrThrow({ where: { id: rental.userId } });
         await tx.transaction.create({
           data: {
             userId: rental.userId,

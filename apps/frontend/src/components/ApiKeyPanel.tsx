@@ -19,19 +19,19 @@ export function ApiKeyPanel() {
 
   return (
     <div>
-      <dt className="text-white/50">API key</dt>
+      <dt className="text-slate-500">API key</dt>
       <dd className="mt-1">
         {apiKey ? (
-          <p className="font-mono text-xs break-all bg-white/5 rounded p-2">{apiKey}</p>
+          <p className="font-mono text-xs break-all bg-slate-50 border border-slate-200 rounded-lg p-2 text-slate-900">{apiKey}</p>
         ) : (
-          <p className="text-white/40 text-xs mb-2">
+          <p className="text-slate-400 text-xs mb-2">
             Regenerating shows the key once — copy it immediately, it can&apos;t be viewed again.
           </p>
         )}
         <button
           onClick={handleGenerate}
           disabled={loading}
-          className="mt-2 rounded border border-white/20 px-3 py-1.5 text-xs disabled:opacity-50"
+          className="mt-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-50"
         >
           {loading ? 'Generating…' : apiKey ? 'Regenerate' : 'Generate API key'}
         </button>

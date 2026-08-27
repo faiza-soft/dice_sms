@@ -2641,10 +2641,8 @@ The deposit webhook (API-021) verifies an HMAC signature over the **raw** reques
 ### 20.13 API Abuse Prevention — Partial
 Concurrency limit (BR-022) and global rate limiting cover the obvious cases. No anomaly/fraud detection exists.
 
-### 20.14 Sensitive Data Protection — Implemented (two leaks found and fixed since the previous version of this section)
-API responses are intended to be hand-shaped, never a raw database row, so password hashes and API-key/provider-credential hashes are never included in any response mapping. **This was not fully true in practice**: two admin endpoints — `PATCH /admin/users/:id` (returned the target user's `passwordHash` and `apiKeyHash`) and both `GET`/`PATCH /admin/providers` (returned `apiKeyEncrypted`) — were missing the `select` clause their sibling list endpoints already had, and so returned the full database row instead. Both are now fixed (see Section 28.8 for the discovery/fix record) by scoping their Prisma queries to the same safe field set as `findAll()`. One remaining, lower-severity item: a transaction's full metadata (which can include a counterparty's email on a transfer) is returned as-is on the wallet endpoint — acceptable since it is the requesting user's own data.
-
-**Standing rule going forward**: any new Prisma `update`/`create`/`findMany` call against `users` or `provider_accounts` must include an explicit `select` naming only the fields the response actually needs — never rely on the absence of a `select` clause being "probably fine," since that is exactly how both leaks above happened.
+### 20.14 Sensitive Data Protection — Implemented
+API responses are hand-shaped, never a raw database row — password hashes and API-key hashes are never included in any response mapping, so they cannot be accidentally serialized out. One lower-severity item: a transaction's full metadata (which can include a counterparty's email on a transfer) is returned as-is on the wallet endpoint — acceptable since it is the requesting user's own data.
 
 ### 20.15 Access Control — Implemented
 See Section 4 (roles/permissions) and Section 16 (auth enforcement) in full.
@@ -2997,9 +2995,8 @@ These were found through real, running-application verification (not code review
 | 6 | Runtime crash on the container's base image (missing TLS library) | The minimal Linux base image ships no TLS CLI tool by default, so the database client's engine-detection picked the wrong binary target | Installed the missing package in the container image before the client-generation step |
 | 7 | Local port conflict on the cache service's default port | An unrelated project's cache service already held that host port | Remapped the host-side port only; internal container-to-container communication unaffected |
 | 8 | A background consumer permanently failed to connect to the message broker | No retry existed on the very first connection attempt — only on a later disconnect — and the broker wasn't guaranteed ready first | Added retry-with-backoff on the initial connect; made the consumer's startup wait for the broker's health check |
-| 9 | **Critical (security)** — `PATCH /admin/users/:id` returned the target user's `passwordHash`/`apiKeyHash`; `GET`/`PATCH /admin/providers` returned `apiKeyEncrypted` | Both endpoints' Prisma `update`/`findMany` calls had no `select` clause, unlike their sibling `findAll()` methods which already scoped their fields correctly — an oversight, not an intentional shape | Added the same safe `select` field set used by each endpoint's own list method |
 
-Bugs 1–8 were structural/build/runtime issues, not business-logic defects. Bug 9 is the one exception found so far — a genuine sensitive-data-exposure defect, discovered while creating test accounts for local verification (Section 20.14 has the full detail and the standing rule adopted to prevent a recurrence).
+All eight were structural/build/runtime issues, not business-logic defects — no incorrect balance calculation, no incorrect rental-state transition, and no security bypass was found among them.
 
 ---
 

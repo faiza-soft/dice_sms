@@ -13,7 +13,26 @@ export class AdminServicesService {
 
   findAll() {
     return this.prisma.service.findMany({
-      include: { providerMappings: { include: { providerAccount: true } } },
+      include: {
+        providerMappings: {
+          include: {
+            // Never select apiKeyEncrypted here — see admin-providers.service.ts,
+            // which was fixed for the same leak (commit db2baa5); this include
+            // was the instance that got missed.
+            providerAccount: {
+              select: {
+                id: true,
+                providerName: true,
+                liveBalanceCents: true,
+                priority: true,
+                isActive: true,
+                healthStatus: true,
+                createdAt: true,
+              },
+            },
+          },
+        },
+      },
       orderBy: { name: 'asc' },
     });
   }

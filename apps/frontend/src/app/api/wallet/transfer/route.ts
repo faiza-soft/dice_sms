@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { backendFetch } from '@/lib/serverApi';
+import { proxyToBackend, readJsonBody } from '@/lib/serverApi';
 
 export async function POST(request: NextRequest) {
-  const body = await request.json();
-  const res = await backendFetch('/wallet/transfer', { method: 'POST', body: JSON.stringify(body) });
-  const data = await res.json();
-  return NextResponse.json(data, { status: res.status });
+  const body = await readJsonBody(request);
+  if (body === null) {
+    return NextResponse.json({ message: 'Invalid request body' }, { status: 400 });
+  }
+  return proxyToBackend('/wallet/transfer', { method: 'POST', body: JSON.stringify(body) });
 }

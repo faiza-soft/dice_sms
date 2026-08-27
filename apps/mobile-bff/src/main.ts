@@ -15,10 +15,15 @@ import { startPushConsumer } from './services/pushConsumer';
 
 const app = express();
 
+// This service sits behind a reverse proxy in every real deployment — without
+// this, req.ip resolves to the proxy's address for every request, collapsing
+// the per-IP rate limiters below into one shared bucket across all clients.
+app.set('trust proxy', 1);
+
 app.use(helmet());
 app.use(cors());
 app.use(express.json());
-app.use(pinoHttp({ logger }));
+app.use(pinoHttp({ logger, redact: ['req.headers.authorization'] }));
 app.use(
   rateLimit({
     windowMs: 60_000,
@@ -30,6 +35,10 @@ app.use(
 
 app.use(healthRouter);
 app.use(appVersionGate);
+app.use(
+  '/auth',
+  rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false }),
+);
 app.use(authRouter);
 app.use(rentalsRouter);
 app.use(pushRouter);

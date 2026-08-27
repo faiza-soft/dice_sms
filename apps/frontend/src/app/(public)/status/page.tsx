@@ -1,11 +1,74 @@
-export default function StatusPage() {
+import { PageHeader } from '@/components/marketing/PageHeader';
+import { Reveal } from '@/components/Reveal';
+
+const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
+
+async function checkCoreApi(): Promise<boolean> {
+  try {
+    const res = await fetch(`${CORE_API_URL}/health`, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export default async function StatusPage() {
+  const coreApiUp = await checkCoreApi();
+  const checkedAt = new Date().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+  const components = [
+    { name: 'Core API & Dashboard', up: coreApiUp, detail: coreApiUp ? 'Responding normally' : 'Not responding — retry shortly' },
+    { name: 'Web app', up: true, detail: 'You\'re looking at it — it rendered this page' },
+  ];
+  const allUp = components.every((c) => c.up);
+
   return (
-    <section className="px-6 py-16 max-w-2xl mx-auto">
-      <h1 className="text-2xl font-semibold">System Status</h1>
-      <p className="mt-2 text-white/70 text-sm">
-        Phase 2 page — public uptime/provider-health page, meaningful once there is real uptime
-        history to show. See docs/WEBSITE_PLAN.md §15.
-      </p>
-    </section>
+    <>
+      <PageHeader
+        eyebrow="Status"
+        title="System status"
+        subtitle="A live check against the core API — not a historical uptime record, which we'll publish once there's enough data to be meaningful."
+      />
+      <section className="px-6 pb-24">
+        <div className="mx-auto max-w-xl">
+          <Reveal>
+            <div
+              className={`flex items-center gap-3 rounded-2xl border p-4 shadow-lg shadow-black/20 backdrop-blur-sm ${
+                allUp ? 'border-emerald-400/20 bg-emerald-500/10' : 'border-amber-400/20 bg-amber-500/10'
+              }`}
+            >
+              <span className={`h-2.5 w-2.5 rounded-full ${allUp ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+              <p className={`text-sm font-medium ${allUp ? 'text-emerald-300' : 'text-amber-300'}`}>
+                {allUp ? 'All systems operational' : 'Degraded — one or more systems not responding'}
+              </p>
+            </div>
+          </Reveal>
+
+          <div className="mt-4 space-y-3">
+            {components.map((c, i) => (
+              <Reveal key={c.name} delayMs={(i + 1) * 80}>
+                <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 p-4 shadow-lg shadow-black/20 backdrop-blur-sm">
+                  <div>
+                    <p className="text-sm font-medium text-white">{c.name}</p>
+                    <p className="text-xs text-slate-400">{c.detail}</p>
+                  </div>
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                      c.up ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'
+                    }`}
+                  >
+                    {c.up ? 'Operational' : 'Down'}
+                  </span>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+
+          <Reveal delayMs={300}>
+            <p className="mt-6 text-center text-xs text-slate-500">Checked at {checkedAt}, on every page load.</p>
+          </Reveal>
+        </div>
+      </section>
+    </>
   );
 }
