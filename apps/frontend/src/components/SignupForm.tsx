@@ -60,7 +60,7 @@ export function SignupForm() {
           <input
             type={showPassword ? 'text' : 'password'}
             required
-            minLength={8}
+            minLength={6}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 pr-10 text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
