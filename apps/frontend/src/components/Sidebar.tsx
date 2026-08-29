@@ -45,7 +45,10 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'History',
     items: [
       { href: '/stats', label: 'Stats', icon: <BarChartIcon /> },
-      { href: '/payments', label: 'Payments', icon: <CreditCardIcon /> },
+      // The Wallet page already holds the full transaction ledger — this
+      // links to the same page rather than fragmenting that data across
+      // two separate routes.
+      { href: '/wallet', label: 'Payments', icon: <CreditCardIcon /> },
     ],
   },
   {

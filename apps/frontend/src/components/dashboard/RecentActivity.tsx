@@ -20,7 +20,7 @@ export function RecentActivity({ initialWallet }: { initialWallet: WalletData | 
           <h2 className="text-sm font-semibold text-slate-900">Recent Activity</h2>
           <p className="text-xs text-slate-500">Latest transactions and account movements</p>
         </div>
-        <a href="/payments" className="text-xs font-medium text-indigo-600 hover:underline">
+        <a href="/wallet" className="text-xs font-medium text-indigo-600 hover:underline">
           All Transactions
         </a>
       </div>
