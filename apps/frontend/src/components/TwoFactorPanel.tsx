@@ -1,12 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import QRCode from 'qrcode';
 
 export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
   const [enabled, setEnabled] = useState(initialEnabled);
   const [step, setStep] = useState<'idle' | 'setup' | 'disable'>('idle');
   const [secret, setSecret] = useState<string | null>(null);
   const [otpauthUrl, setOtpauthUrl] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -24,6 +26,14 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
       }
       setSecret(data.secret);
       setOtpauthUrl(data.otpauthUrl);
+      // Rendered entirely client-side — the secret never leaves the browser
+      // to a third-party QR service, which is what most "paste your secret
+      // into a QR generator" approaches would otherwise require.
+      try {
+        setQrDataUrl(await QRCode.toDataURL(data.otpauthUrl, { width: 176, margin: 1 }));
+      } catch {
+        setQrDataUrl(null); // manual-entry fallback (secret text) still works below
+      }
       setStep('setup');
     } finally {
       setLoading(false);
@@ -50,6 +60,7 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
       setCode('');
       setSecret(null);
       setOtpauthUrl(null);
+      setQrDataUrl(null);
     } finally {
       setLoading(false);
     }
@@ -104,9 +115,14 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
         {step === 'setup' && secret && (
           <form onSubmit={confirmEnable} className="space-y-2 text-xs">
             <p className="text-slate-500">
-              Add this key to your authenticator app (Google Authenticator, Authy, 1Password, ...), then enter the
-              6-digit code it shows.
+              Scan this QR code with your authenticator app (Google Authenticator, Authy, 1Password, ...), then enter
+              the 6-digit code it shows.
             </p>
+            {qrDataUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={qrDataUrl} alt="Two-factor setup QR code" width={176} height={176} className="rounded-lg border border-slate-200" />
+            )}
+            <p className="text-slate-500">Can&apos;t scan? Enter this key manually instead:</p>
             <p className="break-all rounded-lg border border-slate-200 bg-slate-50 p-2 font-mono text-slate-900">{secret}</p>
             {otpauthUrl && <p className="break-all text-slate-400">{otpauthUrl}</p>}
             <input
@@ -133,6 +149,9 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
                   setStep('idle');
                   setCode('');
                   setError(null);
+                  setSecret(null);
+                  setOtpauthUrl(null);
+                  setQrDataUrl(null);
                 }}
                 className="rounded-lg border border-slate-200 px-3 py-1.5 text-slate-700 hover:bg-slate-50"
               >

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useCurrentRole } from '@/hooks/useCurrentRole';
 import {
   CodeIcon,
   DashboardIcon,
@@ -24,12 +25,14 @@ interface NavItem {
   label: string;
   icon: (props: IconProps) => React.ReactElement;
   exact?: boolean;
+  /** Matches the backend's StaffOrAdmin()/AdminOnly() split — see admin-*.controller.ts. Defaults to admin-only. */
+  staffVisible?: boolean;
 }
 
 const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Main',
-    items: [{ href: '/admin', label: 'Overview', icon: DashboardIcon, exact: true }],
+    items: [{ href: '/admin', label: 'Overview', icon: DashboardIcon, exact: true, staffVisible: true }],
   },
   {
     label: 'Catalog',
@@ -42,9 +45,9 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Accounts',
     items: [
-      { href: '/admin/users', label: 'Users', icon: UsersIcon },
-      { href: '/admin/payments', label: 'Payments', icon: WalletIcon },
-      { href: '/admin/referrals', label: 'Referral Payouts', icon: TrendingUpIcon },
+      { href: '/admin/users', label: 'Users', icon: UsersIcon, staffVisible: true },
+      { href: '/admin/payments', label: 'Payments', icon: WalletIcon, staffVisible: true },
+      { href: '/admin/referrals', label: 'Referral Payouts', icon: TrendingUpIcon, staffVisible: true },
     ],
   },
   {
@@ -61,7 +64,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: 'Operations',
     items: [
       { href: '/admin/fraud', label: 'Fraud & Risk', icon: ShieldIcon },
-      { href: '/admin/audit-log', label: 'Audit Log', icon: LockIcon },
+      { href: '/admin/audit-log', label: 'Audit Log', icon: LockIcon, staffVisible: true },
       { href: '/admin/settings', label: 'Settings', icon: SettingsIcon },
     ],
   },
@@ -69,6 +72,17 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
 
 export function AdminSidebar() {
   const pathname = usePathname();
+  const role = useCurrentRole();
+  // While role is still loading (null), show everything — admin is the
+  // common case and shouldn't see a flash of a half-empty sidebar; staff
+  // sees the list narrow down a moment after it loads, same trade-off
+  // RoleGuard makes elsewhere for the same reason.
+  const isStaff = role === 'staff';
+
+  const visibleGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !isStaff || item.staffVisible),
+  })).filter((group) => group.items.length > 0);
 
   return (
     <aside className="flex h-full w-60 shrink-0 flex-col overflow-y-auto border-r border-slate-800/60 bg-slate-950 px-3 py-4">
@@ -82,7 +96,7 @@ export function AdminSidebar() {
       </div>
 
       <nav className="flex-1 space-y-5">
-        {NAV_GROUPS.map((group) => (
+        {visibleGroups.map((group) => (
           <div key={group.label}>
             <p className="mb-1.5 px-2 text-[11px] font-medium uppercase tracking-wider text-slate-500">
               {group.label}

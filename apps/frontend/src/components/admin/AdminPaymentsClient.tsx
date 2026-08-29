@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { SearchIcon, XIcon } from '../icons';
 import { TablePagination } from '../TablePagination';
+import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { formatPrice } from '@/lib/format';
 
 interface AdminTransaction {
@@ -24,6 +25,8 @@ interface PaginatedTransactions {
 }
 
 export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTransactions }) {
+  const role = useCurrentRole();
+  const canMutate = role !== 'staff';
   const [transactions, setTransactions] = useState(initialData.items);
   const [total, setTotal] = useState(initialData.total);
   const [pageCount, setPageCount] = useState(initialData.pageCount);
@@ -153,7 +156,7 @@ export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTra
                 <td className="py-2 text-slate-600">{formatPrice(tx.balanceAfterCents)}</td>
                 <td className="py-2 text-slate-500">{new Date(tx.createdAt).toLocaleString()}</td>
                 <td className="py-2 text-right">
-                  {tx.type === 'RENTAL_CHARGE' && tx.meta?.rentalId && (
+                  {canMutate && tx.type === 'RENTAL_CHARGE' && tx.meta?.rentalId && (
                     <button
                       onClick={() => refund(tx.meta!.rentalId!)}
                       disabled={refundingId === tx.meta.rentalId}

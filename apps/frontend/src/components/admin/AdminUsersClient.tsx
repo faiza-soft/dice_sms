@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { SearchIcon, XIcon } from '../icons';
 import { TablePagination } from '../TablePagination';
+import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { formatPrice } from '@/lib/format';
 
 interface AdminUser {
@@ -23,6 +24,8 @@ interface PaginatedUsers {
 }
 
 export function AdminUsersClient({ initialData }: { initialData: PaginatedUsers }) {
+  const role = useCurrentRole();
+  const canMutate = role !== 'staff';
   const [users, setUsers] = useState(initialData.items);
   const [total, setTotal] = useState(initialData.total);
   const [pageCount, setPageCount] = useState(initialData.pageCount);
@@ -159,22 +162,30 @@ export function AdminUsersClient({ initialData }: { initialData: PaginatedUsers 
                   </span>
                 </td>
                 <td className="py-2">
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="+/- USD"
-                    value={adjustAmount[u.id] ?? ''}
-                    onChange={(e) => setAdjustAmount((prev) => ({ ...prev, [u.id]: e.target.value }))}
-                    className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-900"
-                  />
-                  <button onClick={() => adjustBalance(u)} className="ml-2 text-xs font-medium text-indigo-600 hover:underline">
-                    Apply
-                  </button>
+                  {canMutate ? (
+                    <>
+                      <input
+                        type="number"
+                        step="0.01"
+                        placeholder="+/- USD"
+                        value={adjustAmount[u.id] ?? ''}
+                        onChange={(e) => setAdjustAmount((prev) => ({ ...prev, [u.id]: e.target.value }))}
+                        className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-900"
+                      />
+                      <button onClick={() => adjustBalance(u)} className="ml-2 text-xs font-medium text-indigo-600 hover:underline">
+                        Apply
+                      </button>
+                    </>
+                  ) : (
+                    <span className="text-xs text-slate-400">View only</span>
+                  )}
                 </td>
                 <td className="py-2 text-right">
-                  <button onClick={() => toggleBan(u)} className="text-xs font-medium text-slate-500 hover:text-rose-600">
-                    {u.isBanned ? 'Unban' : 'Ban'}
-                  </button>
+                  {canMutate && (
+                    <button onClick={() => toggleBan(u)} className="text-xs font-medium text-slate-500 hover:text-rose-600">
+                      {u.isBanned ? 'Unban' : 'Ban'}
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
