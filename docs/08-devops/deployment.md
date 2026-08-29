@@ -1,0 +1,32 @@
+# Deployment Documentation
+
+## Current Status
+
+**The platform is not yet deployed to a production domain.** All verification to date has happened in a local Docker Compose environment. This document describes what the codebase is built to support, not a confirmed live deployment.
+
+## What the Code Supports
+
+- **Containerized deployment** — production `Dockerfile`s exist for all three apps (see [`docker.md`](docker.md)), suitable for any container host (a plain Docker host, Coolify, a Kubernetes cluster, etc.). **No specific hosting platform's configuration (e.g. a Coolify app definition, an ECS task definition, a Vercel project) was found in the repository** — the choice of platform is an infrastructure decision made outside this codebase.
+- **Database migrations** — `npx prisma migrate deploy` (not `migrate dev`) is baked into the backend's production container startup command, applying pending migrations automatically and safely (no-op if already current) on every boot.
+
+## Deployment Checklist (derived from the codebase's own guardrails)
+
+1. **Secrets** — every dev-default value (`JWT_SECRET`, DB password, `NOWPAYMENTS_*`, `GOOGLE_CLIENT_ID`) must be replaced with real, rotated production values, sourced from a real secret manager, not committed anywhere. The backend **refuses to boot** in `NODE_ENV=production` if `CORS_ORIGIN` is unset, or if `JWT_SECRET` is left at its known dev-default — these are hard-coded safety checks in `main.ts`/`auth.ts`, not just documentation reminders.
+2. **Database** — provision PostgreSQL reachable only from the application's own network (not publicly exposed); take a backup immediately before the first `migrate deploy` run against real data.
+3. **Domain &amp; TLS** — a reverse proxy terminating TLS in front of both the frontend (port 3001) and backend (port 3000) containers; `NEXT_PUBLIC_API_URL` (browser-facing) and `CORE_API_URL` (server-to-server) must resolve correctly for the chosen topology — these are deliberately different values.
+4. **NOWPayments** — `NOWPAYMENTS_IPN_URL` must be a real, internet-reachable HTTPS URL (never `localhost`) for deposit webhooks to arrive.
+5. **Smoke test after deploy** — signup → login → rent a number against a real (or seeded) service → confirm `RECEIVED` and a balance debit; confirm a deposit request returns a real pay address; confirm `/admin` is reachable only by an `ADMIN_EMAILS`/`role: admin` account.
+
+## Environment-Specific Configuration
+
+`NEXT_PUBLIC_API_URL` and `CORE_API_URL` are intentionally different — the former must be reachable from a user's **browser** (a public domain), the latter is used **server-side only** (can be an internal Docker-network hostname or a private URL). Getting these swapped is a common misconfiguration to check first if the deployed frontend can't reach its backend.
+
+## Rollback
+
+**Not automated.** No blue/green or automated rollback mechanism was found. A rollback in practice means redeploying the previous container image tag and, if a migration needs reversing, restoring the pre-migration database backup (see [`backup-recovery.md`](backup-recovery.md)) — there is no down-migration tooling.
+
+## Not Found in Repository
+
+- Infrastructure-as-code (Terraform, Pulumi, CloudFormation, etc.)
+- A specific hosting platform's config file
+- A production `.env` or secret-manager integration (correctly excluded — see [`environment.md`](environment.md))
