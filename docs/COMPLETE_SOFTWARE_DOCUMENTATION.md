@@ -689,8 +689,8 @@ Every requirement is verified against the implemented system unless marked `TBD`
 | NFR-005 | Availability | The application stack shall run as a fully self-contained containerized environment requiring no locally installed database/broker/cache. |
 | NFR-006 | Data Integrity | Every balance-changing operation shall be wrapped in an atomic database transaction. |
 | NFR-007 | Maintainability | Business logic shall live in the service layer, not in controllers, so the same logic is reused across the session API and the legacy API. |
-| NFR-008 (TBD) | Performance | Target API response time (p95). `Clarification Required` — no formal SLO has been approved. |
-| NFR-009 (TBD) | Scalability | Target concurrent user / rental volume. `Clarification Required` — current defaults (20 concurrent rentals/user, 120 requests/minute/IP) are engineering defaults, not business-approved capacity targets. |
+| NFR-008 | Performance | p95 API response time < 300ms for read endpoints (GET); < 800ms for rental creation (POST /rentals — includes one synchronous network round-trip to the active SMS provider, which dominates the latency budget). Proposed default, not backed by load-test data — revisit once real traffic/APM data exists. |
+| NFR-009 | Scalability | 20 concurrent WAITING rentals per user (`User.rentalLimit`, admin-adjustable per account) and 120 requests/minute/IP (global `ThrottlerModule` in app.module.ts) remain the enforced capacity limits — proposed as the approved targets for the current single-instance modular-monolith deployment (Section 9.3), not just engineering defaults. Revisit alongside any move to horizontal scaling (C-14). |
 
 Additional non-functional characteristics, documented in full in their dedicated sections rather than repeated here: usability and accessibility (Section 17), compatibility (Section 10–11), maintainability conventions (Section 30), and security posture in full (Section 20).
 

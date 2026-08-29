@@ -5,7 +5,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/auth.service';
 import { AdminFaqService } from './admin-faq.service';
 import { CreateFaqItemDto } from './dto/create-faq-item.dto';
-import { ListQueryDto } from './dto/list-query.dto';
+import { ListQueryDto } from '../common/dto/list-query.dto';
 import { UpdateFaqItemDto } from './dto/update-faq-item.dto';
 
 @ApiTags('admin-faq')

@@ -42,6 +42,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
               <div className="space-y-2 text-sm text-slate-400">
                 <Link href="/faq" className="block hover:text-white">FAQ</Link>
                 <Link href="/contact" className="block hover:text-white">Contact Us</Link>
+                <Link href="/suggest-service" className="block hover:text-white">Suggest a Service</Link>
               </div>
             </div>
           </div>

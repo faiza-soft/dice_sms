@@ -1,6 +1,6 @@
 import { jwtVerify } from 'jose';
 
-export type Role = 'user' | 'admin';
+export type Role = 'user' | 'staff' | 'admin';
 
 export interface SessionClaims {
   sub: string; // user id
@@ -37,7 +37,7 @@ export async function verifySessionToken(token: string): Promise<SessionClaims |
   try {
     const { payload } = await jwtVerify(token, secret);
     if (typeof payload.sub !== 'string' || typeof payload.email !== 'string') return null;
-    if (payload.role !== 'user' && payload.role !== 'admin') return null;
+    if (payload.role !== 'user' && payload.role !== 'staff' && payload.role !== 'admin') return null;
     return { sub: payload.sub, email: payload.email, role: payload.role };
   } catch {
     return null;

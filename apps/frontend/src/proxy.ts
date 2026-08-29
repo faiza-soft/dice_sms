@@ -96,17 +96,22 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (isAdminRoute && session.role !== 'admin') {
+  // staff is a lower-privilege, read-only sibling of admin (Role.staff) —
+  // it belongs in the same admin area, just without mutate access, which
+  // the backend enforces per-endpoint (see StaffOrAdmin()/AdminOnly()).
+  const isAdminArea = session.role === 'admin' || session.role === 'staff';
+
+  if (isAdminRoute && !isAdminArea) {
     if (isAdminApiRoute) {
       return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
     }
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
-  // Symmetric to the block above: an admin has no reason to be in the
+  // Symmetric to the block above: admin/staff have no reason to be in the
   // client area — send them back to /admin instead of letting them sit on
   // a dashboard meant for regular users.
-  if (isClientRoute && session.role === 'admin') {
+  if (isClientRoute && isAdminArea) {
     return NextResponse.redirect(new URL('/admin', request.url));
   }
 

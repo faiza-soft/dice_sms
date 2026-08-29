@@ -8,3 +8,11 @@ import { Roles } from './roles.decorator';
 export function AdminOnly() {
   return applyDecorators(UseGuards(JwtAuthGuard, RolesGuard), Roles('admin'), ApiBearerAuth());
 }
+
+/**
+ * For read-only admin endpoints staff is also allowed to call — see
+ * Role.staff in schema.prisma. Never use this on a mutating endpoint.
+ */
+export function StaffOrAdmin() {
+  return applyDecorators(UseGuards(JwtAuthGuard, RolesGuard), Roles('staff', 'admin'), ApiBearerAuth());
+}

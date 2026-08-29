@@ -39,7 +39,17 @@ enum PushPlatform {
 
 enum Role {
   user
+  /// Read-only admin access — can view Overview/Users/Payments/Referrals but
+  /// cannot mutate anything (ban/adjust/grant-admin, CMS, provider/service
+  /// changes). See admin/decorators/roles.decorator.ts.
+  staff
   admin
+}
+
+enum SuggestionStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum DepositStatus {
@@ -67,6 +77,19 @@ model User {
   /// Primary source of admin status — ADMIN_EMAILS env var remains a
   /// permanent break-glass fallback on top of this (see auth.service.ts).
   role              Role     @default(user)
+  /// Bumped on explicit logout / "log out everywhere" — every issued JWT
+  /// carries the tokenVersion it was signed with, so bumping this instantly
+  /// invalidates every previously-issued token without needing a session
+  /// store (see auth.service.ts / jwt.strategy.ts).
+  tokenVersion      Int      @default(0)
+  emailVerifiedAt   DateTime?
+  twoFactorSecret   String?
+  twoFactorEnabled  Boolean  @default(false)
+  /// Soft delete: financial history (rentals/transactions) must survive
+  /// account deletion for audit purposes, so this never hard-deletes a User
+  /// row — it sets deletedAt + isBanned (reusing the existing login gate)
+  /// and leaves everything else, including email, intact.
+  deletedAt         DateTime?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -78,6 +101,8 @@ model User {
   referralsAsReferrer Referral[] @relation("ReferrerRelation")
   referralAsReferred  Referral?  @relation("ReferredRelation")
   passwordResetTokens PasswordResetToken[]
+  emailVerificationTokens EmailVerificationToken[]
+  serviceSuggestions ServiceSuggestion[]
 
   @@map("users")
 }
@@ -144,6 +169,9 @@ model Rental {
   carrier              String?
   isLtr                Boolean      @default(false)
   autoRenew            Boolean      @default(false)
+  /// Set once an admin issues a manual refund for this rental (guards
+  /// against double-refunding the same complaint) — see admin-payments.
+  refundedAt           DateTime?
   expiresAt            DateTime
   createdAt            DateTime     @default(now())
 
@@ -278,6 +306,18 @@ model PasswordResetToken {
   @@map("password_reset_tokens")
 }
 
+model EmailVerificationToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@map("email_verification_tokens")
+}
+
 model BlogPost {
   id          String    @id @default(uuid())
   slug        String    @unique
@@ -322,4 +362,22 @@ model AdminAuditLog {
   createdAt DateTime @default(now())
 
   @@map("admin_audit_log")
+}
+
+/// Public "suggest a service" submissions — reviewed by an admin, never
+/// auto-applied (approving one is a manual decision to actually go add the
+/// service, not an automated action).
+model ServiceSuggestion {
+  id             String           @id @default(uuid())
+  name           String
+  note           String?
+  submittedEmail String?
+  userId         String?
+  user           User?            @relation(fields: [userId], references: [id])
+  status         SuggestionStatus @default(PENDING)
+  createdAt      DateTime         @default(now())
+  reviewedAt     DateTime?
+
+  @@index([status, createdAt])
+  @@map("service_suggestions")
 }

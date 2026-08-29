@@ -1,7 +1,8 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { DepositStatus } from '@prisma/client';
+import { DepositStatus, Prisma, TransactionType } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
 import { PAYMENT_GATEWAY } from './interfaces/payment-gateway.interface';
 import type { PaymentGateway } from './interfaces/payment-gateway.interface';
 
@@ -28,6 +29,33 @@ export class WalletService {
       take: 20,
     });
     return { balanceCents: user.balanceCents, transactions };
+  }
+
+  /** Real pagination for the Wallet page's Payment History table (docs C-09: previously capped at the 20 most recent, no way to page further back). */
+  async getTransactionHistory(userId: string, { page = 1, limit = 10, search = '' }: ListQueryDto) {
+    // TransactionType is an enum column — Prisma has no `contains` for
+    // enums, so "search by type" (e.g. typing "referral") is resolved to
+    // the matching enum members in application code first.
+    const matchingTypes = search
+      ? Object.values(TransactionType).filter((t) => t.toLowerCase().includes(search.toLowerCase()))
+      : undefined;
+
+    const where: Prisma.TransactionWhereInput = {
+      userId,
+      ...(matchingTypes && { type: { in: matchingTypes } }),
+    };
+
+    const [items, total] = await Promise.all([
+      this.prisma.transaction.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.transaction.count({ where }),
+    ]);
+
+    return paginate(items, total, page, limit);
   }
 
   async createDeposit(userId: string, amountCents: number) {

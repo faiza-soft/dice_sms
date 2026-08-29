@@ -12,6 +12,7 @@ interface AdminTransaction {
   balanceAfterCents: number;
   createdAt: string;
   user: { email: string };
+  meta: { rentalId?: string } | null;
 }
 
 interface PaginatedTransactions {
@@ -31,20 +32,29 @@ export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTra
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
+  const [refundError, setRefundError] = useState<string | null>(null);
+  const [refundingId, setRefundingId] = useState<string | null>(null);
 
-  useEffect(() => {
+  async function fetchList() {
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (search) params.set('search', search);
     setLoading(true);
-    fetch(`/api/admin/payments?${params.toString()}`, { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: PaginatedTransactions | null) => {
-        if (!data) return;
+    try {
+      const res = await fetch(`/api/admin/payments?${params.toString()}`, { cache: 'no-store' });
+      if (res.ok) {
+        const data: PaginatedTransactions = await res.json();
         setTransactions(data.items);
         setTotal(data.total);
         setPageCount(data.pageCount);
-      })
-      .finally(() => setLoading(false));
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    fetchList();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, limit, search]);
 
   function handleSearchSubmit(e: React.FormEvent) {
@@ -59,9 +69,25 @@ export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTra
     setPage(1);
   }
 
+  async function refund(rentalId: string) {
+    setRefundError(null);
+    setRefundingId(rentalId);
+    try {
+      const res = await fetch(`/api/admin/payments/rentals/${rentalId}/refund`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        setRefundError(data.message ?? 'Could not refund this rental.');
+        return;
+      }
+      fetchList();
+    } finally {
+      setRefundingId(null);
+    }
+  }
+
   return (
     <div className="flex h-[calc(100vh-104px)] flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex shrink-0 items-center">
+      <div className="mb-4 flex shrink-0 items-center justify-between">
         <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
           <div className="relative w-64">
             <input
@@ -89,7 +115,15 @@ export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTra
             <SearchIcon width={14} height={14} /> Search
           </button>
         </form>
+        <a
+          href={`/api/admin/payments/export${search ? `?search=${encodeURIComponent(search)}` : ''}`}
+          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          Export CSV
+        </a>
       </div>
+
+      {refundError && <p className="mb-2 shrink-0 text-xs text-rose-600">{refundError}</p>}
 
       <div className="relative min-h-0 flex-1 overflow-auto">
         {loading && (
@@ -105,6 +139,7 @@ export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTra
               <th className="pb-2 font-medium">Amount</th>
               <th className="pb-2 font-medium">Balance After</th>
               <th className="pb-2 font-medium">Date</th>
+              <th className="pb-2 font-medium" />
             </tr>
           </thead>
           <tbody>
@@ -117,6 +152,17 @@ export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTra
                 </td>
                 <td className="py-2 text-slate-600">{formatPrice(tx.balanceAfterCents)}</td>
                 <td className="py-2 text-slate-500">{new Date(tx.createdAt).toLocaleString()}</td>
+                <td className="py-2 text-right">
+                  {tx.type === 'RENTAL_CHARGE' && tx.meta?.rentalId && (
+                    <button
+                      onClick={() => refund(tx.meta!.rentalId!)}
+                      disabled={refundingId === tx.meta.rentalId}
+                      className="text-xs font-medium text-indigo-600 hover:underline disabled:opacity-50"
+                    >
+                      {refundingId === tx.meta.rentalId ? 'Refunding…' : 'Refund'}
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

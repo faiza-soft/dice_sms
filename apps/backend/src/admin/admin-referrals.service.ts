@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { ListQueryDto, paginate } from './dto/list-query.dto';
+import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
 
 @Injectable()
 export class AdminReferralsService {

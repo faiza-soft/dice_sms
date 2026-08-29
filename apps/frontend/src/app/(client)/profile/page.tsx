@@ -2,12 +2,16 @@ import Link from 'next/link';
 import { backendFetch } from '@/lib/serverApi';
 import { ApiKeyPanel } from '@/components/ApiKeyPanel';
 import { Avatar } from '@/components/Avatar';
+import { DeleteAccountPanel } from '@/components/DeleteAccountPanel';
+import { TwoFactorPanel } from '@/components/TwoFactorPanel';
 
 interface Me {
   email: string;
   rentalLimit: number;
   referralCode: string;
   createdAt: string;
+  emailVerified: boolean;
+  twoFactorEnabled: boolean;
 }
 
 interface Rental {
@@ -59,12 +63,28 @@ export default async function ProfilePage() {
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="mb-3 text-sm font-semibold text-slate-900">Security</h2>
-        <dl className="text-sm">
+        <dl className="space-y-4 text-sm">
+          <div>
+            <dt className="text-slate-500">Email verification</dt>
+            <dd className="mt-1">
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                  me.emailVerified ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
+                }`}
+              >
+                {me.emailVerified ? 'Verified' : 'Unverified — check your inbox for a verification link'}
+              </span>
+            </dd>
+          </div>
+          <TwoFactorPanel initialEnabled={me.twoFactorEnabled} />
           <ApiKeyPanel />
         </dl>
-        <p className="mt-4 text-xs text-slate-400">
-          Webhook config and password change ship in Phase 2 — see docs/DASHBOARD_PLAN.md §A5.
-        </p>
+        <p className="mt-4 text-xs text-slate-400">Webhook config ships in Phase 2 — see docs/DASHBOARD_PLAN.md §A5.</p>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-3 text-sm font-semibold text-slate-900">Danger zone</h2>
+        <DeleteAccountPanel />
       </div>
     </div>
   );

@@ -8,6 +8,7 @@ import {
   FileIcon,
   HistoryIcon,
   LayersIcon,
+  LockIcon,
   MessageSquareIcon,
   SettingsIcon,
   ShieldIcon,
@@ -35,6 +36,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: '/admin/services', label: 'Services & Pricing', icon: TagIcon },
       { href: '/admin/providers', label: 'Providers', icon: LayersIcon },
+      { href: '/admin/suggestions', label: 'Service Suggestions', icon: MessageSquareIcon },
     ],
   },
   {
@@ -59,6 +61,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: 'Operations',
     items: [
       { href: '/admin/fraud', label: 'Fraud & Risk', icon: ShieldIcon },
+      { href: '/admin/audit-log', label: 'Audit Log', icon: LockIcon },
       { href: '/admin/settings', label: 'Settings', icon: SettingsIcon },
     ],
   },

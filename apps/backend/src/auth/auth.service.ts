@@ -2,14 +2,25 @@ import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/co
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'crypto';
+import { OTP } from 'otplib';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
+import { DisableTwoFactorDto } from './dto/disable-two-factor.dto';
+import { EnableTwoFactorDto } from './dto/enable-two-factor.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
+import { DeleteAccountDto } from './dto/delete-account.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { SignupDto } from './dto/signup.dto';
+import { VerifyEmailDto } from './dto/verify-email.dto';
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
+const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+// ±30s tolerance for ordinary clock drift between the server and the
+// authenticator app — RFC 6238 explicitly recommends allowing some skew.
+const TOTP_EPOCH_TOLERANCE_S = 30;
+
+const totp = new OTP({ strategy: 'totp' });
 
 export function hashApiKey(rawKey: string): string {
   // API keys are high-entropy random tokens, not user-chosen passwords, so a
@@ -18,10 +29,17 @@ export function hashApiKey(rawKey: string): string {
   return createHash('sha256').update(rawKey).digest('hex');
 }
 
+export type UserRole = 'user' | 'staff' | 'admin';
+
 export interface JwtPayload {
   sub: string;
   email: string;
-  role: 'user' | 'admin';
+  role: UserRole;
+  /// Must match the User row's current tokenVersion or the token is treated
+  /// as revoked — see JwtStrategy.validate(). Bumped by logout() and
+  /// deleteAccount() so a stolen/old token stops working immediately instead
+  /// of staying valid until its natural 7-day expiry.
+  tokenVersion: number;
 }
 
 @Injectable()
@@ -65,7 +83,13 @@ export class AuthService {
       return created;
     });
 
-    return this.issueSession(user.id, user.email, this.roleOf(user));
+    // Best-effort — a verification email failing to send shouldn't block
+    // signup itself (matches forgotPassword's mail.sendMail usage elsewhere,
+    // and the "verification is not required for basic usage" scoping
+    // decision — see docs C-XX on email verification).
+    this.sendVerificationEmail(user.id, user.email).catch(() => undefined);
+
+    return this.issueSession(user.id, user.email, this.roleOf(user), user.tokenVersion);
   }
 
   async login(dto: LoginDto) {
@@ -83,7 +107,24 @@ export class AuthService {
       throw new UnauthorizedException('This account has been suspended');
     }
 
-    return this.issueSession(user.id, user.email, this.roleOf(user));
+    if (user.twoFactorEnabled) {
+      if (!dto.code) {
+        throw new UnauthorizedException('TWO_FACTOR_REQUIRED');
+      }
+      if (!user.twoFactorSecret) {
+        throw new UnauthorizedException('Invalid two-factor code');
+      }
+      const result = await totp.verify({
+        secret: user.twoFactorSecret,
+        token: dto.code,
+        epochTolerance: TOTP_EPOCH_TOLERANCE_S,
+      });
+      if (!result.valid) {
+        throw new UnauthorizedException('Invalid two-factor code');
+      }
+    }
+
+    return this.issueSession(user.id, user.email, this.roleOf(user), user.tokenVersion);
   }
 
   /**
@@ -98,7 +139,13 @@ export class AuthService {
     if (user.isBanned) {
       throw new UnauthorizedException('This account has been suspended');
     }
-    return this.issueSession(user.id, user.email, this.roleOf(user));
+    return this.issueSession(user.id, user.email, this.roleOf(user), user.tokenVersion);
+  }
+
+  /** Bumps tokenVersion so every previously-issued token (this device and any other) stops validating immediately. */
+  async logout(userId: string): Promise<{ success: true }> {
+    await this.prisma.user.update({ where: { id: userId }, data: { tokenVersion: { increment: 1 } } });
+    return { success: true };
   }
 
   async me(userId: string) {
@@ -118,6 +165,8 @@ export class AuthService {
       createdAt: user.createdAt,
       referredCount,
       totalReferralEarningsCents: earnings._sum.totalEarnedCents ?? 0,
+      emailVerified: user.emailVerifiedAt !== null,
+      twoFactorEnabled: user.twoFactorEnabled,
     };
   }
 
@@ -176,7 +225,10 @@ export class AuthService {
 
     const passwordHash = await argon2.hash(dto.newPassword);
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: record.userId }, data: { passwordHash } }),
+      this.prisma.user.update({
+        where: { id: record.userId },
+        data: { passwordHash, tokenVersion: { increment: 1 } }, // resetting the password also invalidates any existing sessions
+      }),
       this.prisma.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
     ]);
 
@@ -184,14 +236,115 @@ export class AuthService {
   }
 
   /**
+   * Best-effort, called from signup — not exposed as its own endpoint on
+   * purpose (a "resend" endpoint would need its own rate limiting, and no
+   * flow currently needs one; add it if that becomes a real request).
+   */
+  private async sendVerificationEmail(userId: string, email: string): Promise<void> {
+    const rawToken = randomBytes(32).toString('hex');
+    await this.prisma.emailVerificationToken.create({
+      data: {
+        userId,
+        tokenHash: hashApiKey(rawToken),
+        expiresAt: new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS),
+      },
+    });
+
+    const siteUrl = process.env.CORS_ORIGIN ?? 'http://localhost:3001';
+    const verifyLink = `${siteUrl}/verify-email?token=${rawToken}`;
+    await this.mail.sendMail(
+      email,
+      'Verify your DiceSMS email address',
+      `Click the link below to verify your email. This link expires in 24 hours.\n\n${verifyLink}\n\nYour account is already usable — verifying your email is optional but recommended.`,
+    );
+  }
+
+  async verifyEmail(dto: VerifyEmailDto): Promise<{ message: string }> {
+    const tokenHash = hashApiKey(dto.token);
+    const record = await this.prisma.emailVerificationToken.findUnique({ where: { tokenHash } });
+
+    if (!record || record.usedAt || record.expiresAt.getTime() < Date.now()) {
+      throw new UnauthorizedException('This verification link is invalid or has expired');
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: record.userId }, data: { emailVerifiedAt: new Date() } }),
+      this.prisma.emailVerificationToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
+    ]);
+
+    return { message: 'Email verified.' };
+  }
+
+  /** Generates (but does not yet enable) a TOTP secret for this account. */
+  async setupTwoFactor(userId: string): Promise<{ secret: string; otpauthUrl: string }> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const secret = totp.generateSecret();
+    await this.prisma.user.update({ where: { id: userId }, data: { twoFactorSecret: secret } });
+    const otpauthUrl = totp.generateURI({ issuer: 'DiceSMS', label: user.email, secret });
+    return { secret, otpauthUrl };
+  }
+
+  /** Confirms the authenticator app is actually working before turning 2FA on. */
+  async enableTwoFactor(userId: string, dto: EnableTwoFactorDto): Promise<{ enabled: true }> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    if (!user.twoFactorSecret) {
+      throw new UnauthorizedException('Call /auth/2fa/setup first');
+    }
+    const result = await totp.verify({
+      secret: user.twoFactorSecret,
+      token: dto.code,
+      epochTolerance: TOTP_EPOCH_TOLERANCE_S,
+    });
+    if (!result.valid) {
+      throw new UnauthorizedException('Invalid two-factor code');
+    }
+    await this.prisma.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
+    return { enabled: true };
+  }
+
+  async disableTwoFactor(userId: string, dto: DisableTwoFactorDto): Promise<{ enabled: false }> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const passwordValid = await argon2.verify(user.passwordHash, dto.password);
+    if (!passwordValid) {
+      throw new UnauthorizedException('Incorrect password');
+    }
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { twoFactorEnabled: false, twoFactorSecret: null },
+    });
+    return { enabled: false };
+  }
+
+  /**
+   * Soft delete — financial history (rentals/transactions) must survive for
+   * audit purposes, so this never removes the User row. It reuses the
+   * existing isBanned login gate (so a "deleted" account simply can't log
+   * back in) and bumps tokenVersion to kill the current session too.
+   */
+  async deleteAccount(userId: string, dto: DeleteAccountDto): Promise<{ success: true }> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const passwordValid = await argon2.verify(user.passwordHash, dto.password);
+    if (!passwordValid) {
+      throw new UnauthorizedException('Incorrect password');
+    }
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { deletedAt: new Date(), isBanned: true, tokenVersion: { increment: 1 } },
+    });
+    return { success: true };
+  }
+
+  /**
    * `User.role` (DB) is the day-to-day way admins are managed, via
    * /admin/settings — see admin-settings.service.ts. ADMIN_EMAILS stays as a
    * permanent break-glass fallback on top of it (OR'd in below): a bad DB
    * state or an accidentally-revoked account can never fully lock out
-   * whoever controls the deployment's env vars.
+   * whoever controls the deployment's env vars. Staff has no such
+   * fallback — it's a lower-privilege, DB-only role.
    */
-  private roleOf(user: { email: string; role: 'user' | 'admin' }): 'user' | 'admin' {
+  private roleOf(user: { email: string; role: UserRole }): UserRole {
     if (user.role === 'admin') return 'admin';
+    if (user.role === 'staff') return 'staff';
     const adminEmails = (process.env.ADMIN_EMAILS ?? '')
       .split(',')
       .map((e) => e.trim().toLowerCase())
@@ -199,8 +352,8 @@ export class AuthService {
     return adminEmails.includes(user.email.toLowerCase()) ? 'admin' : 'user';
   }
 
-  private issueSession(sub: string, email: string, role: 'user' | 'admin') {
-    const payload: JwtPayload = { sub, email, role };
+  private issueSession(sub: string, email: string, role: UserRole, tokenVersion: number) {
+    const payload: JwtPayload = { sub, email, role, tokenVersion };
     const accessToken = this.jwt.sign(payload);
     return { accessToken, user: { id: sub, email, role } };
   }

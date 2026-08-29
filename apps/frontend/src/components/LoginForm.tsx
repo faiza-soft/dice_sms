@@ -9,6 +9,8 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [needsTwoFactor, setNeedsTwoFactor] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -21,27 +23,72 @@ export function LoginForm() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(needsTwoFactor ? { email, password, code } : { email, password }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.message ?? 'Invalid email or password');
+        if (data.message === 'TWO_FACTOR_REQUIRED') {
+          setNeedsTwoFactor(true);
+          return;
+        }
+        setError(needsTwoFactor ? 'Invalid two-factor code' : (data.message ?? 'Invalid email or password'));
         return;
       }
       // An explicit ?redirect= (set by proxy.ts when it bounced someone to
       // /login from a specific protected page) wins — but only if it's in
-      // the area this role is actually allowed into; otherwise land admins
-      // on /admin and everyone else on /dashboard.
-      const isAdmin = data.user?.role === 'admin';
-      const fallback = isAdmin ? '/admin' : '/dashboard';
+      // the area this role is actually allowed into; otherwise land
+      // admin/staff on /admin and everyone else on /dashboard.
+      const isAdminArea = data.user?.role === 'admin' || data.user?.role === 'staff';
+      const fallback = isAdminArea ? '/admin' : '/dashboard';
       const redirect = searchParams.get('redirect');
-      const redirectAllowed = redirect && (isAdmin ? redirect.startsWith('/admin') : !redirect.startsWith('/admin'));
+      const redirectAllowed = redirect && (isAdminArea ? redirect.startsWith('/admin') : !redirect.startsWith('/admin'));
       router.push(redirectAllowed ? redirect : fallback);
     } catch {
       setError('Could not reach the server. Please try again.');
     } finally {
       setLoading(false);
     }
+  }
+
+  if (needsTwoFactor) {
+    return (
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="block text-sm mb-1 text-slate-400">Two-factor code</label>
+          <input
+            type="text"
+            inputMode="numeric"
+            autoFocus
+            required
+            maxLength={6}
+            placeholder="123456"
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+            className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 tracking-[0.3em] text-center text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+          />
+          <p className="mt-1 text-xs text-slate-500">Enter the 6-digit code from your authenticator app.</p>
+        </div>
+        {error && <p className="text-rose-400 text-sm">{error}</p>}
+        <button
+          type="submit"
+          disabled={loading || code.length !== 6}
+          className="w-full rounded-lg bg-gradient-to-r from-cyan-500 to-violet-600 text-white py-2 font-medium shadow-md shadow-cyan-500/20 transition-shadow hover:shadow-lg hover:shadow-cyan-500/30 disabled:opacity-50"
+        >
+          {loading ? 'Verifying…' : 'Verify & log in'}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setNeedsTwoFactor(false);
+            setCode('');
+            setError(null);
+          }}
+          className="w-full text-center text-xs text-slate-500 hover:text-slate-300"
+        >
+          Back to password
+        </button>
+      </form>
+    );
   }
 
   return (

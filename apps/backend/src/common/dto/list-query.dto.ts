@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, Min } from 'class-validator';
 
-/** Shared shape for every paginated+searchable admin list endpoint. */
+/** Shared shape for every paginated+searchable list endpoint (admin and client-facing alike). */
 export class ListQueryDto {
   @IsOptional()
   @Type(() => Number)

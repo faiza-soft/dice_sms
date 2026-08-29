@@ -27,7 +27,7 @@ export function RoleGuard({ area, children }: { area: Area; children: React.Reac
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled) return;
-        const actualArea: Area = data?.role === 'admin' ? 'admin' : 'client';
+        const actualArea: Area = data?.role === 'admin' || data?.role === 'staff' ? 'admin' : 'client';
         if (actualArea !== area) {
           setRedirecting(true);
           toast.info(`Redirecting you to your ${actualArea} dashboard…`);

@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminAuditService } from './admin-audit.service';
 import { CreateFaqItemDto } from './dto/create-faq-item.dto';
-import { ListQueryDto, paginate } from './dto/list-query.dto';
+import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
 import { UpdateFaqItemDto } from './dto/update-faq-item.dto';
 
 @Injectable()

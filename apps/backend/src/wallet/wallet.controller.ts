@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Headers, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { JwtPayload } from '../auth/auth.service';
+import { ListQueryDto } from '../common/dto/list-query.dto';
 import { CreateDepositDto } from './dto/create-deposit.dto';
 import { TransferDto } from './dto/transfer.dto';
 import { WalletService } from './wallet.service';
@@ -19,6 +20,13 @@ export class WalletController {
   @UseGuards(JwtAuthGuard)
   getWallet(@CurrentUser() user: JwtPayload) {
     return this.walletService.getWallet(user.sub);
+  }
+
+  @Get('transactions')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  getTransactionHistory(@CurrentUser() user: JwtPayload, @Query() query: ListQueryDto) {
+    return this.walletService.getTransactionHistory(user.sub, query);
   }
 
   @Post('deposit')

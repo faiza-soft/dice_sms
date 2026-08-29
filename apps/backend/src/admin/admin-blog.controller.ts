@@ -5,7 +5,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/auth.service';
 import { AdminBlogService } from './admin-blog.service';
 import { CreateBlogPostDto } from './dto/create-blog-post.dto';
-import { ListQueryDto } from './dto/list-query.dto';
+import { ListQueryDto } from '../common/dto/list-query.dto';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
 
 @ApiTags('admin-blog')

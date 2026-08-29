@@ -4,8 +4,10 @@ import { Queue } from 'bullmq';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProviderRouterService } from '../provider/provider-router.service';
+import type { ProviderAdapter } from '../provider/interfaces/provider-adapter.interface';
 import { RENTAL_POLLING_QUEUE } from '../queue/queue.module';
 import { CreateRentalDto } from './dto/create-rental.dto';
+import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
 
 const POLL_INTERVAL_MS = 3_000;
 
@@ -34,36 +36,50 @@ export class RentalsService {
       throw new BadRequestException('NOT_ENOUGH_BALANCE');
     }
 
-    const adapter = this.providerRouter.getPrimary();
-    const providerAccount = await this.prisma.providerAccount.findUniqueOrThrow({
-      where: { providerName: adapter.name },
-    });
+    // Automatic failover: try each active ProviderAccount in priority
+    // order, moving to the next only if the current one's own getNumber()
+    // call throws (network error, out of numbers, etc.) — a provider simply
+    // not carrying this service is not a failure worth logging, just skip it.
+    const candidates = await this.providerRouter.getAvailable();
+    let mappingFound = false;
+    let rented: Awaited<ReturnType<ProviderAdapter['getNumber']>> | undefined;
+    let usedAdapter: ProviderAdapter | undefined;
+    let usedProviderAccountId: string | undefined;
+    const failures: string[] = [];
 
-    const mapping = await this.prisma.providerServiceMap.findUnique({
-      where: {
-        serviceId_providerAccountId: {
-          serviceId: service.id,
-          providerAccountId: providerAccount.id,
+    for (const candidate of candidates) {
+      const mapping = await this.prisma.providerServiceMap.findUnique({
+        where: {
+          serviceId_providerAccountId: {
+            serviceId: service.id,
+            providerAccountId: candidate.account.id,
+          },
         },
-      },
-    });
-    if (!mapping) {
-      throw new NotFoundException('Service not available from the active provider');
+      });
+      if (!mapping) continue;
+      mappingFound = true;
+
+      try {
+        rented = await candidate.adapter.getNumber({
+          providerServiceCode: mapping.providerServiceCode,
+          areaCode: dto.areaCode,
+          carrier: dto.carrier,
+        });
+        usedAdapter = candidate.adapter;
+        usedProviderAccountId = candidate.account.id;
+        break;
+      } catch (err) {
+        failures.push(`${candidate.adapter.name}: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.warn(`Provider "${candidate.adapter.name}" failed to fulfil a number, trying the next one: ${err}`);
+      }
     }
 
-    // The concurrent-rental-limit check below has to run in the same
-    // transaction as the insert to actually close the race (two requests
-    // reading the same stale count and both passing) — and that means it
-    // must happen AFTER the provider call, since getNumber() is a network
-    // round-trip that has no business running inside a Serializable
-    // transaction. So: reserve the number first, then validate+insert
-    // atomically, and release the number back to the provider if the
-    // reservation loses.
-    const rented = await adapter.getNumber({
-      providerServiceCode: mapping.providerServiceCode,
-      areaCode: dto.areaCode,
-      carrier: dto.carrier,
-    });
+    if (!mappingFound) {
+      throw new NotFoundException('Service not available from any active provider');
+    }
+    if (!rented || !usedAdapter || !usedProviderAccountId) {
+      throw new BadRequestException(`NO_NUMBERS_AVAILABLE: every active provider failed (${failures.join('; ')})`);
+    }
 
     const expiresAt =
       rented.expiresInSeconds !== undefined
@@ -71,6 +87,14 @@ export class RentalsService {
         : new Date(Date.now() + service.rentMinutes * 60_000);
 
     try {
+      // The concurrent-rental-limit check below has to run in the same
+      // transaction as the insert to actually close the race (two requests
+      // reading the same stale count and both passing) — and that means it
+      // must happen AFTER the provider call, since getNumber() is a network
+      // round-trip that has no business running inside a Serializable
+      // transaction. So: reserve the number first, then validate+insert
+      // atomically, and release the number back to the provider if the
+      // reservation loses.
       const rental = await this.prisma.$transaction(
         async (tx) => {
           const activeCount = await tx.rental.count({ where: { userId, status: 'WAITING' } });
@@ -81,9 +105,9 @@ export class RentalsService {
             data: {
               userId,
               serviceId: service.id,
-              providerAccountId: providerAccount.id,
-              providerActivationId: rented.providerActivationId,
-              phoneNumber: rented.phoneNumber,
+              providerAccountId: usedProviderAccountId!,
+              providerActivationId: rented!.providerActivationId,
+              phoneNumber: rented!.phoneNumber,
               costCents: service.basePriceCents,
               areaCode: dto.areaCode,
               carrier: dto.carrier,
@@ -98,7 +122,7 @@ export class RentalsService {
       await this.pollingQueue.add(
         'poll',
         { rentalId: rental.id },
-        { delay: adapter.pollIntervalMs ?? POLL_INTERVAL_MS, removeOnComplete: true, removeOnFail: true },
+        { delay: usedAdapter.pollIntervalMs ?? POLL_INTERVAL_MS, removeOnComplete: true, removeOnFail: true },
       );
 
       return this.toDto(rental);
@@ -107,9 +131,9 @@ export class RentalsService {
       // transaction for a serialization conflict (two concurrent creates
       // racing the same count) — either way a real number is already
       // allocated from the provider, so release it before erroring out.
-      await adapter.cancel(rented.providerActivationId).catch((cancelErr) => {
+      await usedAdapter.cancel(rented.providerActivationId).catch((cancelErr) => {
         this.logger.warn(
-          `Failed to release provider number ${rented.providerActivationId} after a failed rental create: ${cancelErr}`,
+          `Failed to release provider number ${rented!.providerActivationId} after a failed rental create: ${cancelErr}`,
         );
       });
 
@@ -120,6 +144,14 @@ export class RentalsService {
     }
   }
 
+  /**
+   * Unchanged contract (flat array, most-recent-50) — this backs the live
+   * polling store shared by DashboardStats/ActiveRentalsTable/RecentActivity,
+   * which all expect a plain array. Deep history browsing is a different
+   * concern with different needs (search, paging further back than 50) —
+   * see findHistoryForUser below, which is what the History page actually
+   * calls.
+   */
   async findAllForUser(userId: string) {
     const rentals = await this.prisma.rental.findMany({
       where: { userId },
@@ -128,6 +160,27 @@ export class RentalsService {
       take: 50,
     });
     return rentals.map((r) => this.toDto(r));
+  }
+
+  /** Real pagination for the History page (docs C-09: previously no way to page further back than the fixed 50-row cap). */
+  async findHistoryForUser(userId: string, { page = 1, limit = 20, search = '' }: ListQueryDto) {
+    const where: Prisma.RentalWhereInput = {
+      userId,
+      ...(search ? { service: { name: { contains: search, mode: 'insensitive' } } } : {}),
+    };
+
+    const [rentals, total] = await Promise.all([
+      this.prisma.rental.findMany({
+        where,
+        include: { service: true, smsCodes: true },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.rental.count({ where }),
+    ]);
+
+    return paginate(rentals.map((r) => this.toDto(r)), total, page, limit);
   }
 
   async findOne(userId: string, rentalId: string) {
@@ -139,13 +192,18 @@ export class RentalsService {
   }
 
   async cancel(userId: string, rentalId: string) {
-    const rental = await this.prisma.rental.findFirst({ where: { id: rentalId, userId } });
+    const rental = await this.prisma.rental.findFirst({
+      where: { id: rentalId, userId },
+      include: { providerAccount: true },
+    });
     if (!rental) throw new NotFoundException('Rental not found');
     if (rental.status !== 'WAITING') {
       throw new BadRequestException('ACCESS_READY'); // mirrors sms-activate's "already got the code" error
     }
 
-    const adapter = this.providerRouter.getPrimary();
+    // Must be the provider that actually fulfilled this rental, not
+    // "whatever is primary right now" — see ProviderRouterService docstring.
+    const adapter = this.providerRouter.getByProviderName(rental.providerAccount.providerName);
     await adapter.cancel(rental.providerActivationId);
 
     await this.prisma.rental.update({

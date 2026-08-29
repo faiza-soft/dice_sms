@@ -7,6 +7,7 @@ import { EventsService } from '../../events/events.service';
 import { RENTAL_POLLING_QUEUE } from '../../queue/queue.module';
 
 const POLL_INTERVAL_MS = 3_000;
+const REFERRAL_ATTRIBUTION_WINDOW_MS = 40 * 24 * 60 * 60 * 1000; // 40 days — see /referral marketing page
 
 interface PollJobData {
   rentalId: string;
@@ -36,7 +37,7 @@ export class RentalPollingProcessor extends WorkerHost {
   async process(job: Job<PollJobData>): Promise<void> {
     const rental = await this.prisma.rental.findUnique({
       where: { id: job.data.rentalId },
-      include: { service: true },
+      include: { service: true, providerAccount: true },
     });
 
     if (!rental || rental.status !== 'WAITING') {
@@ -48,8 +49,31 @@ export class RentalPollingProcessor extends WorkerHost {
       return;
     }
 
-    const adapter = this.providerRouter.getPrimary();
-    const result = await adapter.getStatus(rental.providerActivationId);
+    // Must be the provider that actually fulfilled this rental (see
+    // ProviderRouterService docstring) — resolving this never itself makes a
+    // network call, so it isn't part of the retry/backoff below.
+    const adapter = this.providerRouter.getByProviderName(rental.providerAccount.providerName);
+
+    let result: Awaited<ReturnType<typeof adapter.getStatus>>;
+    try {
+      result = await adapter.getStatus(rental.providerActivationId);
+    } catch (err) {
+      // No retry/backoff policy previously existed here (docs C-15) — a
+      // single transient provider error would throw out of process(),
+      // BullMQ would drop the job (removeOnFail: true, default attempts: 1),
+      // and the rental would silently stop being polled until it just timed
+      // out via expiresAt on a check that would now never run. Treating a
+      // failed status check the same as "still waiting" — just try again
+      // next cycle — means expiresAt (already checked above, every cycle)
+      // remains the only ceiling, without needing a separate retry counter.
+      this.logger.warn(`Provider status check failed for rental ${rental.id}, retrying next cycle: ${err}`);
+      await this.pollingQueue.add(
+        'poll',
+        { rentalId: rental.id },
+        { delay: adapter.pollIntervalMs ?? POLL_INTERVAL_MS, removeOnComplete: true, removeOnFail: true },
+      );
+      return;
+    }
 
     if (result.status === 'received' && result.code) {
       await this.prisma.$transaction(async (tx) => {
@@ -91,14 +115,18 @@ export class RentalPollingProcessor extends WorkerHost {
         });
 
         // Referral commission — 5% of the charge, capped at $1,000 lifetime
-        // per referral (both figures are already publicly documented on the
-        // /referral marketing page). Credited the instant the referred
-        // user's rental is actually charged — there's no separate
-        // pending/paid payout step, same real-time model as every other
-        // transaction in this app.
+        // per referral, and only within the 40-day attribution window from
+        // the referred user's signup (all three figures are publicly
+        // documented on the /referral marketing page). Credited the instant
+        // the referred user's rental is actually charged — there's no
+        // separate pending/paid payout step, same real-time model as every
+        // other transaction in this app.
         if (user.referredById) {
           const referral = await tx.referral.findUnique({ where: { referredId: user.id } });
-          if (referral) {
+          const withinAttributionWindow =
+            referral && Date.now() - referral.createdAt.getTime() <= REFERRAL_ATTRIBUTION_WINDOW_MS;
+
+          if (referral && withinAttributionWindow) {
             const REFERRAL_RATE = 0.05;
             const REFERRAL_CAP_CENTS = 100_000; // $1,000
             const commissionCents = Math.min(
@@ -125,6 +153,10 @@ export class RentalPollingProcessor extends WorkerHost {
                 data: { totalEarnedCents: { increment: commissionCents } },
               });
             }
+          } else if (referral && !withinAttributionWindow) {
+            this.logger.log(
+              `Skipped referral commission for rental ${rental.id} — referral ${referral.id} is outside the 40-day attribution window`,
+            );
           }
         }
       });

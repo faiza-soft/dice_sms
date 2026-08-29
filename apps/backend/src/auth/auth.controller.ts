@@ -3,10 +3,14 @@ import { ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import type { JwtPayload } from './auth.service';
 import { CurrentUser } from './decorators/current-user.decorator';
+import { DeleteAccountDto } from './dto/delete-account.dto';
+import { DisableTwoFactorDto } from './dto/disable-two-factor.dto';
+import { EnableTwoFactorDto } from './dto/enable-two-factor.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { SignupDto } from './dto/signup.dto';
+import { VerifyEmailDto } from './dto/verify-email.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
 @ApiTags('auth')
@@ -23,6 +27,13 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  logout(@CurrentUser() user: JwtPayload) {
+    return this.authService.logout(user.sub);
   }
 
   @Get('me')
@@ -53,5 +64,35 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto);
+  }
+
+  @Post('verify-email')
+  @HttpCode(HttpStatus.OK)
+  verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.authService.verifyEmail(dto);
+  }
+
+  @Post('2fa/setup')
+  @UseGuards(JwtAuthGuard)
+  setupTwoFactor(@CurrentUser() user: JwtPayload) {
+    return this.authService.setupTwoFactor(user.sub);
+  }
+
+  @Post('2fa/enable')
+  @UseGuards(JwtAuthGuard)
+  enableTwoFactor(@CurrentUser() user: JwtPayload, @Body() dto: EnableTwoFactorDto) {
+    return this.authService.enableTwoFactor(user.sub, dto);
+  }
+
+  @Post('2fa/disable')
+  @UseGuards(JwtAuthGuard)
+  disableTwoFactor(@CurrentUser() user: JwtPayload, @Body() dto: DisableTwoFactorDto) {
+    return this.authService.disableTwoFactor(user.sub, dto);
+  }
+
+  @Post('delete-account')
+  @UseGuards(JwtAuthGuard)
+  deleteAccount(@CurrentUser() user: JwtPayload, @Body() dto: DeleteAccountDto) {
+    return this.authService.deleteAccount(user.sub, dto);
   }
 }

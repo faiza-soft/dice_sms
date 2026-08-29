@@ -5,7 +5,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/auth.service';
 import { AdminFeaturesService } from './admin-features.service';
 import { CreateFeatureDto } from './dto/create-feature.dto';
-import { ListQueryDto } from './dto/list-query.dto';
+import { ListQueryDto } from '../common/dto/list-query.dto';
 import { UpdateFeatureDto } from './dto/update-feature.dto';
 
 @ApiTags('admin-features')

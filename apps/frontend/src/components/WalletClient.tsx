@@ -1,17 +1,28 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { SearchIcon } from './icons';
+import { useEffect, useState } from 'react';
+import { SearchIcon, XIcon } from './icons';
 import { TablePagination } from './TablePagination';
 import { formatPrice } from '@/lib/format';
-import type { WalletData } from '@/lib/dashboardFormat';
+import type { Transaction, WalletData } from '@/lib/dashboardFormat';
 import { useWalletPolling, useWalletStore } from '@/stores/walletStore';
 
-const PAGE_SIZE = 10;
+interface PaginatedTransactions {
+  items: Transaction[];
+  total: number;
+  page: number;
+  limit: number;
+  pageCount: number;
+}
 
-export function WalletClient({ initialWallet }: { initialWallet: WalletData | null }) {
+export function WalletClient({
+  initialWallet,
+  initialHistory,
+}: {
+  initialWallet: WalletData | null;
+  initialHistory: PaginatedTransactions;
+}) {
   const balanceCents = useWalletStore((s) => s.balanceCents);
-  const transactions = useWalletStore((s) => s.transactions);
   useWalletPolling();
 
   useEffect(() => {
@@ -25,8 +36,42 @@ export function WalletClient({ initialWallet }: { initialWallet: WalletData | nu
   const [toEmail, setToEmail] = useState('');
   const [transferAmount, setTransferAmount] = useState('');
   const [message, setMessage] = useState<string | null>(null);
+
+  const [history, setHistory] = useState<PaginatedTransactions>(initialHistory);
+  const [page, setPage] = useState(initialHistory.page);
+  const [limit, setLimit] = useState(initialHistory.limit);
+  const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  async function fetchHistory() {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (search) params.set('search', search);
+    setHistoryLoading(true);
+    try {
+      const res = await fetch(`/api/wallet/transactions?${params.toString()}`, { cache: 'no-store' });
+      if (res.ok) setHistory(await res.json());
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    fetchHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, limit, search]);
+
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSearch(searchInput);
+    setPage(1);
+  }
+
+  function handleClearSearch() {
+    setSearchInput('');
+    setSearch('');
+    setPage(1);
+  }
 
   async function handleDeposit(e: React.FormEvent) {
     e.preventDefault();
@@ -62,17 +107,8 @@ export function WalletClient({ initialWallet }: { initialWallet: WalletData | nu
     setToEmail('');
     setTransferAmount('');
     useWalletStore.getState().refresh();
+    fetchHistory();
   }
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return transactions;
-    return transactions.filter((tx) => tx.type.toLowerCase().includes(q));
-  }, [transactions, search]);
-
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage = Math.min(page, pageCount);
-  const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
     <div>
@@ -149,22 +185,41 @@ export function WalletClient({ initialWallet }: { initialWallet: WalletData | nu
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-900">Payment History</h2>
-          <div className="relative w-56">
-            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width={14} height={14} />
-            <input
-              type="text"
-              placeholder="Search by type..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-            />
-          </div>
+          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
+            <div className="relative w-56">
+              <input
+                type="text"
+                placeholder="Search by type..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-3 pr-8 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                >
+                  <XIcon width={14} height={14} />
+                </button>
+              )}
+            </div>
+            <button
+              type="submit"
+              className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <SearchIcon width={14} height={14} /> Search
+            </button>
+          </form>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto">
+        <div className="relative max-h-[60vh] overflow-y-auto">
+          {historyLoading && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/60">
+              <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600" />
+            </div>
+          )}
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
               <tr>
@@ -175,7 +230,7 @@ export function WalletClient({ initialWallet }: { initialWallet: WalletData | nu
               </tr>
             </thead>
             <tbody>
-              {pageItems.map((tx) => (
+              {history.items.map((tx) => (
                 <tr key={tx.id} className="border-t border-slate-100">
                   <td className="py-2 text-slate-900">{tx.type}</td>
                   <td className={`py-2 font-medium ${tx.amountCents >= 0 ? 'text-emerald-600' : 'text-slate-900'}`}>
@@ -187,11 +242,21 @@ export function WalletClient({ initialWallet }: { initialWallet: WalletData | nu
               ))}
             </tbody>
           </table>
-          {pageItems.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No transactions found.</p>}
+          {history.items.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No transactions found.</p>}
         </div>
 
         <div className="mt-3">
-          <TablePagination page={safePage} pageCount={pageCount} totalItems={filtered.length} onPageChange={setPage} />
+          <TablePagination
+            page={history.page}
+            pageCount={history.pageCount}
+            totalItems={history.total}
+            onPageChange={setPage}
+            pageSize={limit}
+            onPageSizeChange={(size) => {
+              setLimit(size);
+              setPage(1);
+            }}
+          />
         </div>
       </div>
     </div>

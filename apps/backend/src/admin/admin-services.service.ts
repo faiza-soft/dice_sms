@@ -2,7 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateServiceDto } from './dto/create-service.dto';
-import { ListQueryDto, paginate } from './dto/list-query.dto';
+import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
 import { AdminAuditService } from './admin-audit.service';
 

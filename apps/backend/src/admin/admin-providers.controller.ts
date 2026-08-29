@@ -4,7 +4,7 @@ import { AdminOnly } from '../auth/decorators/admin-only.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/auth.service';
 import { AdminProvidersService } from './admin-providers.service';
-import { ListQueryDto } from './dto/list-query.dto';
+import { ListQueryDto } from '../common/dto/list-query.dto';
 import { SetProviderActiveDto } from './dto/set-provider-active.dto';
 
 @ApiTags('admin-providers')

@@ -90,7 +90,7 @@ export function AdminUsersClient({ initialData }: { initialData: PaginatedUsers 
 
   return (
     <div className="flex h-[calc(100vh-104px)] flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex shrink-0 items-center">
+      <div className="mb-4 flex shrink-0 items-center justify-between">
         <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
           <div className="relative w-64">
             <input
@@ -118,6 +118,12 @@ export function AdminUsersClient({ initialData }: { initialData: PaginatedUsers 
             <SearchIcon width={14} height={14} /> Search
           </button>
         </form>
+        <a
+          href={`/api/admin/users/export${search ? `?search=${encodeURIComponent(search)}` : ''}`}
+          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          Export CSV
+        </a>
       </div>
 
       <div className="relative min-h-0 flex-1 overflow-auto">

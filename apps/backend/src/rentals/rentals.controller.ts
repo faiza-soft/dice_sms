@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/auth.service';
+import { ListQueryDto } from '../common/dto/list-query.dto';
 import { CreateRentalDto } from './dto/create-rental.dto';
 import { RentalsService } from './rentals.service';
 
@@ -21,6 +22,11 @@ export class RentalsController {
   @Get()
   findAll(@CurrentUser() user: JwtPayload) {
     return this.rentalsService.findAllForUser(user.sub);
+  }
+
+  @Get('history')
+  findHistory(@CurrentUser() user: JwtPayload, @Query() query: ListQueryDto) {
+    return this.rentalsService.findHistoryForUser(user.sub, query);
   }
 
   @Post(':id/cancel')

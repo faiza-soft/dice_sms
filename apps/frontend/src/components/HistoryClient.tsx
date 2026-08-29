@@ -1,12 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { SearchIcon } from './icons';
+import { SearchIcon, XIcon } from './icons';
 import { TablePagination } from './TablePagination';
 import { CHARGED_STATUSES, formatPrice, type Rental } from '@/lib/dashboardFormat';
 import { useRentalsPolling, useRentalsStore } from '@/stores/rentalsStore';
-
-const PAGE_SIZE = 10;
 
 interface ServiceStat {
   serviceName: string;
@@ -16,7 +14,25 @@ interface ServiceStat {
   avgCents: number;
 }
 
-export function HistoryClient({ initialRentals }: { initialRentals: Rental[] }) {
+interface PaginatedRentals {
+  items: Rental[];
+  total: number;
+  page: number;
+  limit: number;
+  pageCount: number;
+}
+
+export function HistoryClient({
+  initialRentals,
+  initialHistory,
+}: {
+  initialRentals: Rental[];
+  initialHistory: PaginatedRentals;
+}) {
+  // Stats stays derived from the shared live-polling store (recent activity,
+  // capped at 50) — a different concern from the Rentals table below, which
+  // needs to page arbitrarily far back through real history and so fetches
+  // its own paginated slice directly from the backend instead.
   const rentals = useRentalsStore((s) => s.rentals);
   useRentalsPolling();
 
@@ -26,8 +42,37 @@ export function HistoryClient({ initialRentals }: { initialRentals: Rental[] }) 
   }, []);
 
   const [tab, setTab] = useState<'rentals' | 'stats'>('rentals');
+
+  const [history, setHistory] = useState<PaginatedRentals>(initialHistory);
+  const [page, setPage] = useState(initialHistory.page);
+  const [limit, setLimit] = useState(initialHistory.limit);
+  const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (search) params.set('search', search);
+    setLoading(true);
+    fetch(`/api/rentals/history?${params.toString()}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: PaginatedRentals | null) => {
+        if (data) setHistory(data);
+      })
+      .finally(() => setLoading(false));
+  }, [page, limit, search]);
+
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSearch(searchInput);
+    setPage(1);
+  }
+
+  function handleClearSearch() {
+    setSearchInput('');
+    setSearch('');
+    setPage(1);
+  }
 
   const stats = useMemo<ServiceStat[]>(() => {
     const bySvc = new Map<string, ServiceStat>();
@@ -51,43 +96,41 @@ export function HistoryClient({ initialRentals }: { initialRentals: Rental[] }) 
       .sort((a, b) => b.count - a.count);
   }, [rentals]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return rentals;
-    return rentals.filter(
-      (r) =>
-        r.serviceName.toLowerCase().includes(q) ||
-        r.phoneNumber.includes(q) ||
-        r.status.toLowerCase().includes(q) ||
-        (r.code ?? '').toLowerCase().includes(q),
-    );
-  }, [rentals, search]);
-
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage = Math.min(page, pageCount);
-  const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-
   return (
     <div className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="mb-3 flex shrink-0 items-center justify-between">
         <div>
           <h2 className="text-sm font-semibold text-slate-900">Rental History</h2>
-          <p className="text-xs text-slate-500">The last 50 rentals on this account.</p>
+          <p className="text-xs text-slate-500">Search across your full rental history.</p>
         </div>
         {tab === 'rentals' && (
-          <div className="relative w-64">
-            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width={14} height={14} />
-            <input
-              type="text"
-              placeholder="Search service, phone, code..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-            />
-          </div>
+          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
+            <div className="relative w-64">
+              <input
+                type="text"
+                placeholder="Search service..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-3 pr-8 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                >
+                  <XIcon width={14} height={14} />
+                </button>
+              )}
+            </div>
+            <button
+              type="submit"
+              className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <SearchIcon width={14} height={14} /> Search
+            </button>
+          </form>
         )}
       </div>
 
@@ -108,7 +151,12 @@ export function HistoryClient({ initialRentals }: { initialRentals: Rental[] }) 
 
       {tab === 'rentals' ? (
         <>
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="relative min-h-0 flex-1 overflow-y-auto">
+            {loading && (
+              <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/60">
+                <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600" />
+              </div>
+            )}
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
                 <tr>
@@ -121,7 +169,7 @@ export function HistoryClient({ initialRentals }: { initialRentals: Rental[] }) 
                 </tr>
               </thead>
               <tbody>
-                {pageItems.map((r) => (
+                {history.items.map((r) => (
                   <tr key={r.id} className="border-t border-slate-100">
                     <td className="py-2 text-slate-900">{r.serviceName}</td>
                     <td className="py-2 text-slate-600">+{r.phoneNumber}</td>
@@ -133,11 +181,21 @@ export function HistoryClient({ initialRentals }: { initialRentals: Rental[] }) 
                 ))}
               </tbody>
             </table>
-            {pageItems.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No rentals found.</p>}
+            {history.items.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No rentals found.</p>}
           </div>
 
           <div className="mt-3 shrink-0">
-            <TablePagination page={safePage} pageCount={pageCount} totalItems={filtered.length} onPageChange={setPage} />
+            <TablePagination
+              page={history.page}
+              pageCount={history.pageCount}
+              totalItems={history.total}
+              onPageChange={setPage}
+              pageSize={limit}
+              onPageSizeChange={(size) => {
+                setLimit(size);
+                setPage(1);
+              }}
+            />
           </div>
         </>
       ) : (
