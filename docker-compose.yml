@@ -76,6 +76,9 @@ services:
       PROVIDER_MODE: mock
       ADMIN_EMAILS: admin@odosms.local
       CORS_ORIGIN: http://localhost:3001
+      # Same OAuth client ID as the frontend's NEXT_PUBLIC_GOOGLE_CLIENT_ID —
+      # used as the expected `audience` when verifying Google ID tokens.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     ports:
       - "3000:3000"
     volumes:
@@ -119,6 +122,9 @@ services:
       # — resolved on the Docker network, so the service name works here.
       CORE_API_URL: http://backend:3000
       JWT_SECRET: dev-secret-change-me
+      # Public by design (it's an OAuth client ID, meant to ship to the
+      # browser) — must match the backend's GOOGLE_CLIENT_ID above.
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     ports:
       - "3001:3001"
     volumes:

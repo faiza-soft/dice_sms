@@ -3,11 +3,13 @@ import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'crypto';
 import { OTP } from 'otplib';
+import { OAuth2Client } from 'google-auth-library';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { DisableTwoFactorDto } from './dto/disable-two-factor.dto';
 import { EnableTwoFactorDto } from './dto/enable-two-factor.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { GoogleLoginDto } from './dto/google-login.dto';
 import { LoginDto } from './dto/login.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
@@ -44,6 +46,11 @@ export interface JwtPayload {
 
 @Injectable()
 export class AuthService {
+  // Verifies the ID token's signature/audience against Google's own keys —
+  // undefined GOOGLE_CLIENT_ID is fine here, loginWithGoogle() checks for
+  // that itself before ever calling verifyIdToken.
+  private readonly googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
@@ -122,6 +129,47 @@ export class AuthService {
       if (!result.valid) {
         throw new UnauthorizedException('Invalid two-factor code');
       }
+    }
+
+    return this.issueSession(user.id, user.email, this.roleOf(user), user.tokenVersion);
+  }
+
+  /**
+   * Verifies a Google Identity Services ID token server-side and either logs
+   * in the matching account or creates one — Google has already confirmed
+   * the email, so there's no separate verification step. An account created
+   * this way gets a random, never-shared password hash (the column is
+   * required) so it can only ever be signed into via Google.
+   */
+  async loginWithGoogle(dto: GoogleLoginDto) {
+    if (!process.env.GOOGLE_CLIENT_ID) {
+      throw new UnauthorizedException('Google sign-in is not configured');
+    }
+
+    let payload;
+    try {
+      const ticket = await this.googleClient.verifyIdToken({
+        idToken: dto.idToken,
+        audience: process.env.GOOGLE_CLIENT_ID,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      throw new UnauthorizedException('Invalid Google credential');
+    }
+    if (!payload?.email || !payload.email_verified) {
+      throw new UnauthorizedException('This Google account has no verified email');
+    }
+
+    let user = await this.prisma.user.findUnique({ where: { email: payload.email } });
+    if (user) {
+      if (user.isBanned) {
+        throw new UnauthorizedException('This account has been suspended');
+      }
+    } else {
+      const passwordHash = await argon2.hash(randomBytes(32).toString('hex'));
+      user = await this.prisma.user.create({
+        data: { email: payload.email, passwordHash, emailVerifiedAt: new Date() },
+      });
     }
 
     return this.issueSession(user.id, user.email, this.roleOf(user), user.tokenVersion);
