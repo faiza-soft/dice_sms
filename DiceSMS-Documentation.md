@@ -1986,19 +1986,19 @@ No local PostgreSQL/RabbitMQ/Redis installation is required — Docker Compose p
 ### Setup
 
 ```bash
-## 1. Clone
+# 1. Clone
 git clone <repository-url>
 cd odosms
 
-## 2. Configure environment
+# 2. Configure environment
 cp .env.example .env
-## edit .env — see docs/08-devops/environment.md for what each variable does
+# edit .env — see docs/08-devops/environment.md for what each variable does
 
-## 3. Start everything
+# 3. Start everything
 docker compose up -d
-## or: npm run docker:up
+# or: npm run docker:up
 
-## 4. First run only — create tables and seed reference data
+# 4. First run only — create tables and seed reference data
 docker compose exec backend npx prisma migrate dev --name init
 docker compose exec backend npm run db:seed
 ```
@@ -2154,7 +2154,7 @@ No `.github/workflows/` directory, no other CI configuration file (`.gitlab-ci.y
 Given what already exists and passes manually:
 
 ```yaml
-## Illustrative only — no such file exists in the repository today.
+# Illustrative only — no such file exists in the repository today.
 on: [pull_request]
 jobs:
   backend:
@@ -2494,26 +2494,26 @@ All requests are `GET`, all parameters in the query string, `action` selecting t
 ### Typical Integration Flow
 
 ```bash
-## 1. Check balance
+# 1. Check balance
 curl "https://api.example.com/stubs/handler_api.php?action=getBalance&api_key=$KEY"
-## → ACCESS_BALANCE:12.50
+# → ACCESS_BALANCE:12.50
 
-## 2. Rent a number
+# 2. Rent a number
 curl "https://api.example.com/stubs/handler_api.php?action=getNumber&service=wa&api_key=$KEY"
-## → ACCESS_NUMBER:<rental-id>:<phone-number>
+# → ACCESS_NUMBER:<rental-id>:<phone-number>
 
-## 3. Poll for the code — every 3 seconds or more
+# 3. Poll for the code — every 3 seconds or more
 curl "https://api.example.com/stubs/handler_api.php?action=getStatus&id=<rental-id>&api_key=$KEY"
-## → STATUS_WAIT_CODE   (keep polling)
-## → STATUS_OK:<code>   (done)
+# → STATUS_WAIT_CODE   (keep polling)
+# → STATUS_OK:<code>   (done)
 
-## 4. Optional — cancel if you no longer need it (only while still waiting)
+# 4. Optional — cancel if you no longer need it (only while still waiting)
 curl "https://api.example.com/stubs/handler_api.php?action=setStatus&id=<rental-id>&status=8&api_key=$KEY"
 ```
 
 ### Full Action Reference
 
-See the Legacy API section under Part 5 — API for every supported `action` and its exact response format, and the Error Handling section for error codes.
+See `../05-api/endpoints.md#legacy-api` for every supported `action` and its exact response format, and `../05-api/errors.md` for error codes.
 
 ### Pagination, Rate Limits
 
@@ -2841,21 +2841,21 @@ Active development across 4 calendar days, Aug 24–29, 2026, ~73 commits total,
 ### Format Recommendation Going Forward
 
 ```markdown
-### [Unreleased]
+## [Unreleased]
 
-#### Added
+### Added
 - ...
 
-#### Changed
+### Changed
 - ...
 
-#### Fixed
+### Fixed
 - ...
 
-#### Removed
+### Removed
 - ...
 
-#### Security
+### Security
 - ...
 ```
 
