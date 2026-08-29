@@ -9,7 +9,7 @@ export class BlogService {
     return this.prisma.blogPost.findMany({
       where: { isPublished: true },
       orderBy: { publishedAt: 'desc' },
-      select: { id: true, slug: true, title: true, excerpt: true, publishedAt: true },
+      select: { id: true, slug: true, title: true, excerpt: true, coverImageUrl: true, publishedAt: true },
     });
   }
 

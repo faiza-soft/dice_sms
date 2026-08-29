@@ -1,12 +1,6 @@
-import { IsBoolean, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, IsUrl, MaxLength } from 'class-validator';
 
 export class UpdateBlogPostDto {
-  @IsOptional()
-  @IsString()
-  @MaxLength(150)
-  @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/, { message: 'slug must be lowercase, hyphen-separated (e.g. my-post-title)' })
-  slug?: string;
-
   @IsOptional()
   @IsString()
   @MaxLength(200)
@@ -22,6 +16,12 @@ export class UpdateBlogPostDto {
   @MaxLength(50000)
   content?: string;
 
+  @IsOptional()
+  @IsUrl()
+  @MaxLength(2000)
+  coverImageUrl?: string;
+
+  /** The admin table's on/off toggle PATCHes just this field. */
   @IsOptional()
   @IsBoolean()
   isPublished?: boolean;

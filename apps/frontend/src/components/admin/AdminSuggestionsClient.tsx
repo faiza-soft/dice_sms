@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { SearchIcon, XIcon } from '../icons';
+import { CheckIcon, SearchIcon, XIcon } from '../icons';
 import { TablePagination } from '../TablePagination';
 
 interface Suggestion {
@@ -147,15 +147,19 @@ export function AdminSuggestionsClient({ initialData }: { initialData: Paginated
                     <>
                       <button
                         onClick={() => review(s.id, 'APPROVED')}
-                        className="text-xs font-medium text-emerald-600 hover:underline"
+                        title="Approve"
+                        aria-label="Approve"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-600"
                       >
-                        Approve
+                        <CheckIcon width={15} height={15} />
                       </button>
                       <button
                         onClick={() => review(s.id, 'REJECTED')}
-                        className="ml-3 text-xs font-medium text-rose-600 hover:underline"
+                        title="Reject"
+                        aria-label="Reject"
+                        className="ml-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
                       >
-                        Reject
+                        <XIcon width={15} height={15} />
                       </button>
                     </>
                   )}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { SearchIcon, XIcon } from '../icons';
+import { PowerIcon, SearchIcon, XIcon } from '../icons';
 import { TablePagination } from '../TablePagination';
 import { formatPrice } from '@/lib/format';
 
@@ -153,8 +153,13 @@ export function AdminProvidersClient({ initialData }: { initialData: PaginatedPr
                   </span>
                 </td>
                 <td className="py-2 text-right">
-                  <button onClick={() => toggleActive(p)} className="text-xs font-medium text-indigo-600 hover:underline">
-                    {p.isActive ? 'Deactivate' : 'Activate'}
+                  <button
+                    onClick={() => toggleActive(p)}
+                    title={p.isActive ? 'Deactivate' : 'Activate'}
+                    aria-label={p.isActive ? 'Deactivate' : 'Activate'}
+                    className={`rounded-lg p-1.5 hover:bg-slate-100 ${p.isActive ? 'text-slate-400 hover:text-rose-600' : 'text-slate-400 hover:text-emerald-600'}`}
+                  >
+                    <PowerIcon width={15} height={15} />
                   </button>
                 </td>
               </tr>

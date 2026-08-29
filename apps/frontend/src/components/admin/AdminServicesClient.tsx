@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
-import { PlusIcon, SearchIcon, XIcon } from '@/components/icons';
+import { PlusIcon, PowerIcon, SearchIcon, XIcon } from '@/components/icons';
 import { formatPrice } from '@/lib/format';
 
 interface AdminService {
@@ -178,8 +178,13 @@ export function AdminServicesClient({ initialData }: { initialData: PaginatedSer
                   </span>
                 </td>
                 <td className="py-2 text-right">
-                  <button onClick={() => toggleActive(s)} className="text-xs font-medium text-indigo-600 hover:underline">
-                    {s.isActive ? 'Disable' : 'Enable'}
+                  <button
+                    onClick={() => toggleActive(s)}
+                    title={s.isActive ? 'Disable' : 'Enable'}
+                    aria-label={s.isActive ? 'Disable' : 'Enable'}
+                    className={`rounded-lg p-1.5 hover:bg-slate-100 ${s.isActive ? 'text-slate-400 hover:text-rose-600' : 'text-slate-400 hover:text-emerald-600'}`}
+                  >
+                    <PowerIcon width={15} height={15} />
                   </button>
                 </td>
               </tr>

@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminAuditService } from './admin-audit.service';
@@ -36,12 +36,35 @@ export class AdminBlogService {
     return paginate(items, total, page, limit);
   }
 
+  /** Lowercase, hyphen-separated, ASCII-only — matches the format the old manual-entry field used to require. */
+  private slugify(title: string): string {
+    const base = title
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 150);
+    return base || 'post';
+  }
+
+  private async uniqueSlug(title: string): Promise<string> {
+    const base = this.slugify(title);
+    let slug = base;
+    let suffix = 2;
+    // Collision loop bounded by real matching rows, not an arbitrary cap —
+    // fine at this table's size (admin-authored blog posts, not user input).
+    while (await this.prisma.blogPost.findUnique({ where: { slug }, select: { id: true } })) {
+      slug = `${base}-${suffix++}`;
+    }
+    return slug;
+  }
+
+  /** New posts go live immediately — no draft step in the create modal (see docstring on BlogPost.isPublished). */
   async create(adminId: string, dto: CreateBlogPostDto) {
-    const existing = await this.prisma.blogPost.findUnique({ where: { slug: dto.slug } });
-    if (existing) throw new ConflictException('A post with this slug already exists');
+    const slug = await this.uniqueSlug(dto.title);
 
     const post = await this.prisma.blogPost.create({
-      data: { ...dto, publishedAt: dto.isPublished ? new Date() : null },
+      data: { ...dto, slug, isPublished: true, publishedAt: new Date() },
     });
     await this.audit.log(adminId, 'blog.create', post.id, { slug: post.slug });
     return post;
@@ -50,11 +73,6 @@ export class AdminBlogService {
   async update(adminId: string, id: string, dto: UpdateBlogPostDto) {
     const existing = await this.prisma.blogPost.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Post not found');
-
-    if (dto.slug && dto.slug !== existing.slug) {
-      const slugTaken = await this.prisma.blogPost.findUnique({ where: { slug: dto.slug } });
-      if (slugTaken) throw new ConflictException('A post with this slug already exists');
-    }
 
     // Stamp publishedAt only the first time a post goes live — later edits
     // (including unpublish/republish) shouldn't bump its original publish date.

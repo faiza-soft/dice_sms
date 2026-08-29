@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { SearchIcon, XIcon } from '../icons';
+import { BanIcon, CheckIcon, SearchIcon, XIcon } from '../icons';
 import { TablePagination } from '../TablePagination';
 import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { formatPrice } from '@/lib/format';
@@ -172,8 +172,13 @@ export function AdminUsersClient({ initialData }: { initialData: PaginatedUsers 
                         onChange={(e) => setAdjustAmount((prev) => ({ ...prev, [u.id]: e.target.value }))}
                         className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-900"
                       />
-                      <button onClick={() => adjustBalance(u)} className="ml-2 text-xs font-medium text-indigo-600 hover:underline">
-                        Apply
+                      <button
+                        onClick={() => adjustBalance(u)}
+                        title="Apply"
+                        aria-label="Apply balance adjustment"
+                        className="ml-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-600"
+                      >
+                        <CheckIcon width={15} height={15} />
                       </button>
                     </>
                   ) : (
@@ -182,8 +187,13 @@ export function AdminUsersClient({ initialData }: { initialData: PaginatedUsers 
                 </td>
                 <td className="py-2 text-right">
                   {canMutate && (
-                    <button onClick={() => toggleBan(u)} className="text-xs font-medium text-slate-500 hover:text-rose-600">
-                      {u.isBanned ? 'Unban' : 'Ban'}
+                    <button
+                      onClick={() => toggleBan(u)}
+                      title={u.isBanned ? 'Unban' : 'Ban'}
+                      aria-label={u.isBanned ? 'Unban' : 'Ban'}
+                      className={`rounded-lg p-1.5 hover:bg-slate-100 ${u.isBanned ? 'text-slate-400 hover:text-emerald-600' : 'text-slate-400 hover:text-rose-600'}`}
+                    >
+                      <BanIcon width={15} height={15} />
                     </button>
                   )}
                 </td>

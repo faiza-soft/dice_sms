@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CopyIcon } from '@/components/icons';
+import { CopyIcon, XIcon } from '@/components/icons';
 import { countryFromPhoneNumber } from '@/lib/phoneCountry';
 import { STATUS_STYLES, type Rental } from '@/lib/dashboardFormat';
 import { formatTimeLeft } from '@/lib/dashboardFormat';
@@ -100,8 +100,13 @@ export function ActiveRentalsTable({ initialRentals }: { initialRentals: Rental[
                     </td>
                     <td className="py-2.5 text-amber-600">{formatTimeLeft(r.expiresAt, now)}</td>
                     <td className="py-2.5 text-right">
-                      <button onClick={() => handleCancel(r.id)} className="text-xs font-medium text-slate-400 hover:text-rose-600">
-                        Cancel
+                      <button
+                        onClick={() => handleCancel(r.id)}
+                        title="Cancel"
+                        aria-label="Cancel rental"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                      >
+                        <XIcon width={15} height={15} />
                       </button>
                     </td>
                   </tr>

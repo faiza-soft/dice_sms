@@ -319,15 +319,21 @@ model EmailVerificationToken {
 }
 
 model BlogPost {
-  id          String    @id @default(uuid())
-  slug        String    @unique
-  title       String
-  excerpt     String
-  content     String
-  isPublished Boolean   @default(false)
-  publishedAt DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id            String    @id @default(uuid())
+  /// Generated server-side from title at creation (see admin-blog.service.ts)
+  /// — never user-entered, and never regenerated on later title edits so
+  /// published links keep working.
+  slug          String    @unique
+  title         String
+  excerpt       String
+  content       String
+  coverImageUrl String?
+  /// New posts are live immediately (no draft step in the create modal) —
+  /// the admin table's on/off toggle is what takes a post down afterward.
+  isPublished   Boolean   @default(true)
+  publishedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@map("blog_posts")
 }

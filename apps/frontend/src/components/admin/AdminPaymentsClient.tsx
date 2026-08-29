@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { SearchIcon, XIcon } from '../icons';
+import { SearchIcon, UndoIcon, XIcon } from '../icons';
 import { TablePagination } from '../TablePagination';
 import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { formatPrice } from '@/lib/format';
@@ -160,9 +160,11 @@ export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTra
                     <button
                       onClick={() => refund(tx.meta!.rentalId!)}
                       disabled={refundingId === tx.meta.rentalId}
-                      className="text-xs font-medium text-indigo-600 hover:underline disabled:opacity-50"
+                      title={refundingId === tx.meta.rentalId ? 'Refunding…' : 'Refund'}
+                      aria-label="Refund"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 disabled:opacity-50"
                     >
-                      {refundingId === tx.meta.rentalId ? 'Refunding…' : 'Refund'}
+                      <UndoIcon width={15} height={15} className={refundingId === tx.meta.rentalId ? 'animate-spin' : ''} />
                     </button>
                   )}
                 </td>

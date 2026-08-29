@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
-import { PlusIcon, SearchIcon, XIcon } from '@/components/icons';
+import { PlusIcon, PowerIcon, SearchIcon, TrashIcon, XIcon } from '@/components/icons';
 
 const ICON_OPTIONS = [
   'ShieldIcon',
@@ -187,14 +187,21 @@ export function AdminFeaturesClient({ initialData }: { initialData: PaginatedFea
                   </span>
                 </td>
                 <td className="py-2 text-right whitespace-nowrap">
-                  <button onClick={() => toggleActive(item)} className="text-xs font-medium text-indigo-600 hover:underline">
-                    {item.isActive ? 'Disable' : 'Enable'}
+                  <button
+                    onClick={() => toggleActive(item)}
+                    title={item.isActive ? 'Disable' : 'Enable'}
+                    aria-label={item.isActive ? 'Disable' : 'Enable'}
+                    className={`rounded-lg p-1.5 hover:bg-slate-100 ${item.isActive ? 'text-slate-400 hover:text-rose-600' : 'text-slate-400 hover:text-emerald-600'}`}
+                  >
+                    <PowerIcon width={15} height={15} />
                   </button>
                   <button
                     onClick={() => handleDelete(item)}
-                    className="ml-3 text-xs font-medium text-slate-400 hover:text-rose-600"
+                    title="Delete"
+                    aria-label="Delete"
+                    className="ml-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
                   >
-                    Delete
+                    <TrashIcon width={15} height={15} />
                   </button>
                 </td>
               </tr>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
-import { PlusIcon, SearchIcon, XIcon } from '@/components/icons';
+import { EditIcon, PlusIcon, PowerIcon, SearchIcon, TrashIcon, XIcon } from '@/components/icons';
 import { RichTextEditor } from './RichTextEditor';
 
 interface BlogPost {
@@ -12,6 +12,7 @@ interface BlogPost {
   title: string;
   excerpt: string;
   content: string;
+  coverImageUrl: string | null;
   isPublished: boolean;
   publishedAt: string | null;
   createdAt: string;
@@ -25,7 +26,7 @@ interface PaginatedBlog {
   pageCount: number;
 }
 
-const EMPTY_FORM = { slug: '', title: '', excerpt: '', content: '', isPublished: false };
+const EMPTY_FORM = { title: '', excerpt: '', content: '', coverImageUrl: '' };
 
 export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog }) {
   const [posts, setPosts] = useState(initialData.items);
@@ -86,11 +87,10 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
   function openEdit(post: BlogPost) {
     setEditingId(post.id);
     setForm({
-      slug: post.slug,
       title: post.title,
       excerpt: post.excerpt,
       content: post.content,
-      isPublished: post.isPublished,
+      coverImageUrl: post.coverImageUrl ?? '',
     });
     setError(null);
     setModalOpen(true);
@@ -101,10 +101,16 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
     setSaving(true);
     setError(null);
     try {
+      // coverImageUrl is validated as a URL server-side when present — an
+      // empty string isn't a valid URL, so omit it entirely rather than
+      // sending "".
+      const { coverImageUrl, ...rest } = form;
+      const body = { ...rest, ...(coverImageUrl && { coverImageUrl }) };
+
       const res = await fetch(editingId ? `/api/admin/blog/${editingId}` : '/api/admin/blog', {
         method: editingId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify(body),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -120,6 +126,15 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
 
   async function handleDelete(post: BlogPost) {
     await fetch(`/api/admin/blog/${post.id}`, { method: 'DELETE' });
+    fetchList();
+  }
+
+  async function togglePublished(post: BlogPost) {
+    await fetch(`/api/admin/blog/${post.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isPublished: !post.isPublished }),
+    });
     fetchList();
   }
 
@@ -187,18 +202,33 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
                       post.isPublished ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
                     }`}
                   >
-                    {post.isPublished ? 'Published' : 'Draft'}
+                    {post.isPublished ? 'Active' : 'Inactive'}
                   </span>
                 </td>
                 <td className="py-2 text-right whitespace-nowrap">
-                  <button onClick={() => openEdit(post)} className="text-xs font-medium text-indigo-600 hover:underline">
-                    Edit
+                  <button
+                    onClick={() => togglePublished(post)}
+                    title={post.isPublished ? 'Deactivate' : 'Activate'}
+                    aria-label={post.isPublished ? 'Deactivate' : 'Activate'}
+                    className={`rounded-lg p-1.5 hover:bg-slate-100 ${post.isPublished ? 'text-slate-400 hover:text-rose-600' : 'text-slate-400 hover:text-emerald-600'}`}
+                  >
+                    <PowerIcon width={15} height={15} />
+                  </button>
+                  <button
+                    onClick={() => openEdit(post)}
+                    title="Edit"
+                    aria-label="Edit"
+                    className="ml-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
+                  >
+                    <EditIcon width={15} height={15} />
                   </button>
                   <button
                     onClick={() => handleDelete(post)}
-                    className="ml-3 text-xs font-medium text-slate-400 hover:text-rose-600"
+                    title="Delete"
+                    aria-label="Delete"
+                    className="ml-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
                   >
-                    Delete
+                    <TrashIcon width={15} height={15} />
                   </button>
                 </td>
               </tr>
@@ -239,11 +269,11 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
             />
             <input
-              placeholder="slug-in-kebab-case"
-              required
-              value={form.slug}
-              onChange={(e) => setForm({ ...form, slug: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900"
+              placeholder="Cover image URL (optional)"
+              type="url"
+              value={form.coverImageUrl}
+              onChange={(e) => setForm({ ...form, coverImageUrl: e.target.value })}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
             />
             <textarea
               placeholder="Short excerpt (shown on the blog list page)"
@@ -257,22 +287,19 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
               <label className="mb-1 block text-sm text-slate-600">Content</label>
               <RichTextEditor value={form.content} onChange={(html) => setForm((f) => ({ ...f, content: html }))} />
             </div>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={form.isPublished}
-                onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
-                className="h-4 w-4 rounded border-slate-300"
-              />
-              Published
-            </label>
+            {!editingId && (
+              <p className="text-xs text-slate-400">
+                The URL slug is generated automatically from the title, and the post goes live immediately — use the
+                on/off button in the table to take it down later.
+              </p>
+            )}
             {error && <p className="text-sm text-rose-600">{error}</p>}
             <button
               type="submit"
               disabled={saving}
               className="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
             >
-              {saving ? 'Saving…' : editingId ? 'Save Changes' : 'Create Post'}
+              {saving ? 'Saving…' : editingId ? 'Save Changes' : 'Publish Post'}
             </button>
           </form>
         </Modal>
