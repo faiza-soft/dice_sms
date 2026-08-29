@@ -23,6 +23,16 @@ body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Tailwind's preflight resets button cursor to the browser default
+   (not pointer) — override site-wide so every clickable button reads as
+   clickable, without needing cursor-pointer on each one individually. */
+button:not(:disabled),
+[type='button']:not(:disabled),
+[type='submit']:not(:disabled),
+[role='button']:not(:disabled) {
+  cursor: pointer;
+}
+
 /* Marketing-page ambient effects (homepage hero/section backgrounds). Kept
    here rather than inline so the keyframes are defined once and reused. */
 @keyframes aurora-drift {

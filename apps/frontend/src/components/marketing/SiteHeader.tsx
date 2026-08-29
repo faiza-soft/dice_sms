@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { Avatar } from '../Avatar';
 import { Logo } from './Logo';
 
 const NAV_LINKS = [
@@ -11,14 +12,27 @@ const NAV_LINKS = [
   { href: '/blog', label: 'Blog' },
 ];
 
+interface CurrentUser {
+  email: string;
+  role: 'user' | 'staff' | 'admin';
+}
+
 export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
+  const [user, setUser] = useState<CurrentUser | null>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    fetch('/api/me', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => setUser(data ? { email: data.email, role: data.role } : null))
+      .catch(() => setUser(null));
   }, []);
 
   return (
@@ -38,15 +52,27 @@ export function SiteHeader() {
               {link.label}
             </Link>
           ))}
-          <Link href="/login" className="hover:text-white">
-            Log in
-          </Link>
-          <Link
-            href="/signup"
-            className="rounded-lg bg-gradient-to-r from-cyan-500 to-violet-600 px-3.5 py-2 font-medium text-white shadow-md shadow-cyan-500/20 transition-shadow hover:shadow-lg hover:shadow-cyan-500/30"
-          >
-            Sign up
-          </Link>
+          {user ? (
+            <Link
+              href={user.role === 'admin' || user.role === 'staff' ? '/admin' : '/dashboard'}
+              title={user.email}
+              className="flex items-center gap-2 rounded-lg p-1 hover:bg-white/5"
+            >
+              <Avatar name={user.email} size={32} />
+            </Link>
+          ) : (
+            <>
+              <Link href="/login" className="hover:text-white">
+                Log in
+              </Link>
+              <Link
+                href="/signup"
+                className="rounded-lg bg-gradient-to-r from-cyan-500 to-violet-600 px-3.5 py-2 font-medium text-white shadow-md shadow-cyan-500/20 transition-shadow hover:shadow-lg hover:shadow-cyan-500/30"
+              >
+                Sign up
+              </Link>
+            </>
+          )}
         </nav>
       </div>
     </header>
