@@ -76,7 +76,7 @@ export async function proxy(request: NextRequest) {
   // not the API's primary authorization boundary.
   const isAdminApiRoute = pathname.startsWith('/api/admin');
   const isAdminRoute = isAdminApiRoute || pathname.startsWith('/admin');
-  const isClientRoute = ['/dashboard', '/wallet', '/history', '/stats', '/referrals', '/profile'].some(
+  const isClientRoute = ['/dashboard', '/wallet', '/payments', '/history', '/stats', '/referrals', '/profile'].some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
 
@@ -122,6 +122,7 @@ export const config = {
   matcher: [
     '/dashboard/:path*',
     '/wallet/:path*',
+    '/payments/:path*',
     '/history/:path*',
     '/stats/:path*',
     '/referrals/:path*',
