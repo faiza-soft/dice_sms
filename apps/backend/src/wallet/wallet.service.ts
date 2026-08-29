@@ -126,9 +126,9 @@ export class WalletService {
     return paginate(items, total, page, limit);
   }
 
-  async createDeposit(userId: string, amountCents: number) {
+  async createDeposit(userId: string, amountCents: number, payCurrency?: string) {
     const orderId = randomUUID();
-    const payment = await this.gateway.createPayment(orderId, amountCents);
+    const payment = await this.gateway.createPayment(orderId, amountCents, payCurrency);
 
     await this.prisma.pendingDeposit.create({
       data: {

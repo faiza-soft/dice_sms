@@ -19,7 +19,7 @@ export interface PaymentWebhookResult {
  * WalletService. Only one implementation exists at MVP (NOWPayments).
  */
 export interface PaymentGateway {
-  createPayment(orderId: string, priceAmountCents: number): Promise<CreatePaymentResult>;
+  createPayment(orderId: string, priceAmountCents: number, payCurrency?: string): Promise<CreatePaymentResult>;
   /** Verifies the webhook signature and parses the payload — throws if the signature is invalid. */
   parseWebhook(rawBody: string, signatureHeader: string | undefined): PaymentWebhookResult;
 }

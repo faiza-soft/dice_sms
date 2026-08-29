@@ -32,11 +32,15 @@ export class NowPaymentsGateway implements PaymentGateway {
     this.ipnSecret = this.config.get<string>('NOWPAYMENTS_IPN_SECRET', '');
   }
 
-  async createPayment(orderId: string, priceAmountCents: number): Promise<CreatePaymentResult> {
+  async createPayment(
+    orderId: string,
+    priceAmountCents: number,
+    payCurrency: string = 'usdttrc20',
+  ): Promise<CreatePaymentResult> {
     const { data } = await this.http.post('/payment', {
       price_amount: priceAmountCents / 100,
       price_currency: 'usd',
-      pay_currency: 'usdttrc20', // TODO(verify): confirm the currency code odoSMS wants to default to
+      pay_currency: payCurrency, // 'usdttrc20' or 'btc' — see CreateDepositDto.DEPOSIT_CURRENCIES
       order_id: orderId,
       ipn_callback_url: this.config.get<string>('NOWPAYMENTS_IPN_URL', ''),
     });

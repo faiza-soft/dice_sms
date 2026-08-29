@@ -335,3 +335,11 @@ export function GridIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function BoltIcon(props: IconProps) {
+  return (
+    <svg {...base(props)} fill="currentColor" stroke="none">
+      <path d="M12.5 2 4 13.5h6l-1 8.5L20 10.5h-6.5Z" />
+    </svg>
+  );
+}

@@ -33,7 +33,7 @@ export class WalletController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   createDeposit(@CurrentUser() user: JwtPayload, @Body() dto: CreateDepositDto) {
-    return this.walletService.createDeposit(user.sub, dto.amountCents);
+    return this.walletService.createDeposit(user.sub, dto.amountCents, dto.payCurrency);
   }
 
   /**
