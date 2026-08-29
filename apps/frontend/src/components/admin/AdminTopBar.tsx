@@ -1,10 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Avatar } from '../Avatar';
-import { ChevronDownIcon, DashboardIcon, LogoutIcon } from '../icons';
+import { ChevronDownIcon, LogoutIcon } from '../icons';
 
 function breadcrumbLabel(pathname: string | null) {
   const segment = pathname?.split('/').filter(Boolean).at(-1) ?? 'admin';
@@ -50,13 +49,6 @@ export function AdminTopBar() {
             <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
             <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
               <p className="truncate px-2 py-1.5 text-xs text-slate-500">{email ?? '—'}</p>
-              <Link
-                href="/dashboard"
-                onClick={() => setMenuOpen(false)}
-                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-50"
-              >
-                <DashboardIcon width={16} height={16} /> Client Dashboard
-              </Link>
               <button
                 onClick={handleLogout}
                 className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-50"
