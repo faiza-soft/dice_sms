@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
-import { PlusIcon, SearchIcon } from '@/components/icons';
+import { PlusIcon, SearchIcon, XIcon } from '@/components/icons';
 
 interface FaqItem {
   id: string;
@@ -32,41 +32,43 @@ export function AdminFaqClient({ initialData }: { initialData: PaginatedFaq }) {
   const [limit, setLimit] = useState(initialData.limit);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setSearch(searchInput);
-      setPage(1);
-    }, 300);
-    return () => clearTimeout(t);
-  }, [searchInput]);
-
-  useEffect(() => {
+  async function fetchList() {
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (search) params.set('search', search);
-    fetch(`/api/admin/faq?${params.toString()}`, { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: PaginatedFaq | null) => {
-        if (!data) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/admin/faq?${params.toString()}`, { cache: 'no-store' });
+      if (res.ok) {
+        const data: PaginatedFaq = await res.json();
         setItems(data.items);
         setTotal(data.total);
         setPageCount(data.pageCount);
-      });
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    fetchList();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, limit, search]);
 
-  async function refresh() {
-    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
-    if (search) params.set('search', search);
-    const res = await fetch(`/api/admin/faq?${params.toString()}`, { cache: 'no-store' });
-    if (res.ok) {
-      const data: PaginatedFaq = await res.json();
-      setItems(data.items);
-      setTotal(data.total);
-      setPageCount(data.pageCount);
-    }
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSearch(searchInput);
+    setPage(1);
+  }
+
+  function handleClearSearch() {
+    setSearchInput('');
+    setSearch('');
+    setPage(1);
   }
 
   async function handleCreate(e: React.FormEvent) {
@@ -84,7 +86,7 @@ export function AdminFaqClient({ initialData }: { initialData: PaginatedFaq }) {
     }
     setForm(EMPTY_FORM);
     setModalOpen(false);
-    refresh();
+    fetchList();
   }
 
   async function toggleActive(item: FaqItem) {
@@ -93,43 +95,62 @@ export function AdminFaqClient({ initialData }: { initialData: PaginatedFaq }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ isActive: !item.isActive }),
     });
-    refresh();
+    fetchList();
   }
 
   async function handleDelete(item: FaqItem) {
     await fetch(`/api/admin/faq/${item.id}`, { method: 'DELETE' });
-    refresh();
+    fetchList();
   }
 
   return (
     <div className="flex h-[calc(100vh-104px)] flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="mb-4 flex shrink-0 items-center justify-between">
-        <h2 className="text-sm font-semibold text-slate-900">FAQ</h2>
-        <div className="flex items-center gap-3">
+        <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
           <div className="relative w-64">
-            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width={14} height={14} />
             <input
               type="text"
               placeholder="Search FAQ..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-3 pr-8 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
             />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                <XIcon width={14} height={14} />
+              </button>
+            )}
           </div>
           <button
-            onClick={() => {
-              setForm(EMPTY_FORM);
-              setError(null);
-              setModalOpen(true);
-            }}
-            className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+            type="submit"
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
-            <PlusIcon width={14} height={14} /> Add FAQ Item
+            <SearchIcon width={14} height={14} /> Search
           </button>
-        </div>
+        </form>
+        <button
+          onClick={() => {
+            setForm(EMPTY_FORM);
+            setError(null);
+            setModalOpen(true);
+          }}
+          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+        >
+          <PlusIcon width={14} height={14} /> Add FAQ Item
+        </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="relative min-h-0 flex-1 overflow-auto">
+        {loading && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/60">
+            <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600" />
+          </div>
+        )}
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
             <tr>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { SearchIcon } from '../icons';
+import { SearchIcon, XIcon } from '../icons';
 import { TablePagination } from '../TablePagination';
 import { formatPrice } from '@/lib/format';
 
@@ -29,18 +29,12 @@ export function AdminReferralsClient({ initialData }: { initialData: PaginatedRe
   const [limit, setLimit] = useState(initialData.limit);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setSearch(searchInput);
-      setPage(1);
-    }, 300);
-    return () => clearTimeout(t);
-  }, [searchInput]);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (search) params.set('search', search);
+    setLoading(true);
     fetch(`/api/admin/referrals?${params.toString()}`, { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: PaginatedReferrals | null) => {
@@ -48,32 +42,64 @@ export function AdminReferralsClient({ initialData }: { initialData: PaginatedRe
         setReferrals(data.items);
         setTotal(data.total);
         setPageCount(data.pageCount);
-      });
+      })
+      .finally(() => setLoading(false));
   }, [page, limit, search]);
+
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSearch(searchInput);
+    setPage(1);
+  }
+
+  function handleClearSearch() {
+    setSearchInput('');
+    setSearch('');
+    setPage(1);
+  }
 
   return (
     <div className="flex h-[calc(100vh-104px)] flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex shrink-0 items-center justify-between">
-        <div>
-          <h2 className="text-sm font-semibold text-slate-900">Referral Payouts</h2>
-          <p className="text-xs text-slate-500">
-            5% commission per charged rental, credited instantly to the referrer&apos;s balance — capped at $1,000
-            lifetime per referral.
-          </p>
-        </div>
-        <div className="relative w-64">
-          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width={14} height={14} />
-          <input
-            type="text"
-            placeholder="Search by email..."
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-          />
-        </div>
+      <p className="mb-3 shrink-0 text-xs text-slate-500">
+        5% commission per charged rental, credited instantly to the referrer&apos;s balance — capped at $1,000
+        lifetime per referral.
+      </p>
+      <div className="mb-4 flex shrink-0 items-center">
+        <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
+          <div className="relative w-64">
+            <input
+              type="text"
+              placeholder="Search by email..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-3 pr-8 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                <XIcon width={14} height={14} />
+              </button>
+            )}
+          </div>
+          <button
+            type="submit"
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <SearchIcon width={14} height={14} /> Search
+          </button>
+        </form>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="relative min-h-0 flex-1 overflow-auto">
+        {loading && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/60">
+            <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600" />
+          </div>
+        )}
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
             <tr>
