@@ -23,11 +23,23 @@ export interface Transaction {
   amountCents: number;
   balanceAfterCents: number;
   createdAt: string;
+  meta?: { service?: string; rentalId?: string; toEmail?: string; fromEmail?: string } | null;
+}
+
+export interface TransactionCounts {
+  all: number;
+  deposits: number;
+  rentals: number;
+  refunds: number;
+  referrals: number;
 }
 
 export interface WalletData {
   balanceCents: number;
   transactions: Transaction[];
+  totalDepositedCents: number;
+  totalSpentCents: number;
+  transactionCounts: TransactionCounts;
 }
 
 export const CHARGED_STATUSES = new Set(['RECEIVED', 'FINISHED']);

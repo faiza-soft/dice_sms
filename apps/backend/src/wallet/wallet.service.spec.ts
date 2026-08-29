@@ -23,6 +23,8 @@ describe('WalletService', () => {
       transaction: {
         findMany: jest.fn(),
         create: jest.fn(),
+        aggregate: jest.fn().mockResolvedValue({ _sum: { amountCents: 0 } }),
+        groupBy: jest.fn().mockResolvedValue([]),
       },
       pendingDeposit: {
         create: jest.fn(),
@@ -39,13 +41,28 @@ describe('WalletService', () => {
   });
 
   describe('getWallet', () => {
-    it('returns the balance and the 20 most recent transactions', async () => {
+    it('returns the balance, the 20 most recent transactions, and real aggregate totals/counts', async () => {
       prisma.user.findUniqueOrThrow.mockResolvedValue({ balanceCents: 990 });
       prisma.transaction.findMany.mockResolvedValue([{ id: 'tx1' }]);
+      prisma.transaction.aggregate
+        .mockResolvedValueOnce({ _sum: { amountCents: 5000 } }) // DEPOSIT
+        .mockResolvedValueOnce({ _sum: { amountCents: -3200 } }); // RENTAL_CHARGE (stored negative)
+      prisma.transaction.groupBy.mockResolvedValue([
+        { type: 'DEPOSIT', _count: { _all: 2 } },
+        { type: 'RENTAL_CHARGE', _count: { _all: 3 } },
+        { type: 'RENTAL_REFUND', _count: { _all: 1 } },
+        { type: 'REFERRAL_COMMISSION', _count: { _all: 1 } },
+      ]);
 
       const result = await service.getWallet('user-1');
 
-      expect(result).toEqual({ balanceCents: 990, transactions: [{ id: 'tx1' }] });
+      expect(result).toEqual({
+        balanceCents: 990,
+        transactions: [{ id: 'tx1' }],
+        totalDepositedCents: 5000,
+        totalSpentCents: 3200,
+        transactionCounts: { all: 7, deposits: 2, rentals: 3, refunds: 1, referrals: 1 },
+      });
       expect(prisma.transaction.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { userId: 'user-1' }, take: 20 }),
       );

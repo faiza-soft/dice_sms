@@ -14,6 +14,14 @@ const GATEWAY_TO_DEPOSIT_STATUS: Record<string, DepositStatus> = {
   expired: DepositStatus.EXPIRED,
 };
 
+/** Wallet page tab strip → the exact transaction type(s) each tab shows. */
+const TAB_TYPE_MAP: Record<string, TransactionType[]> = {
+  deposits: [TransactionType.DEPOSIT],
+  rentals: [TransactionType.RENTAL_CHARGE],
+  refunds: [TransactionType.RENTAL_REFUND],
+  referrals: [TransactionType.REFERRAL_COMMISSION],
+};
+
 @Injectable()
 export class WalletService {
   constructor(
@@ -21,28 +29,88 @@ export class WalletService {
     @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway,
   ) {}
 
+  /**
+   * totalDepositedCents/totalSpentCents/transactionCounts are real
+   * aggregates over this user's full transaction history (not just the 20
+   * most recent rows returned in `transactions`) — the Wallet page's stat
+   * cards and tab-strip counts read directly off these.
+   */
   async getWallet(userId: string) {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    const transactions = await this.prisma.transaction.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-      take: 20,
-    });
-    return { balanceCents: user.balanceCents, transactions };
+    const [user, transactions, deposited, spent, byType] = await Promise.all([
+      this.prisma.user.findUniqueOrThrow({ where: { id: userId } }),
+      this.prisma.transaction.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 20 }),
+      this.prisma.transaction.aggregate({
+        where: { userId, type: TransactionType.DEPOSIT },
+        _sum: { amountCents: true },
+      }),
+      this.prisma.transaction.aggregate({
+        where: { userId, type: TransactionType.RENTAL_CHARGE },
+        _sum: { amountCents: true },
+      }),
+      this.prisma.transaction.groupBy({ by: ['type'], where: { userId }, _count: { _all: true } }),
+    ]);
+
+    const countOf = (types: TransactionType[]) =>
+      byType.filter((row) => types.includes(row.type)).reduce((sum, row) => sum + row._count._all, 0);
+
+    return {
+      balanceCents: user.balanceCents,
+      transactions,
+      totalDepositedCents: deposited._sum.amountCents ?? 0,
+      // RENTAL_CHARGE rows are stored negative (they debit the balance).
+      totalSpentCents: Math.abs(spent._sum.amountCents ?? 0),
+      transactionCounts: {
+        all: byType.reduce((sum, row) => sum + row._count._all, 0),
+        deposits: countOf(TAB_TYPE_MAP.deposits),
+        rentals: countOf(TAB_TYPE_MAP.rentals),
+        refunds: countOf(TAB_TYPE_MAP.refunds),
+        referrals: countOf(TAB_TYPE_MAP.referrals),
+      },
+    };
   }
 
-  /** Real pagination for the Wallet page's Payment History table (docs C-09: previously capped at the 20 most recent, no way to page further back). */
-  async getTransactionHistory(userId: string, { page = 1, limit = 10, search = '' }: ListQueryDto) {
-    // TransactionType is an enum column — Prisma has no `contains` for
-    // enums, so "search by type" (e.g. typing "referral") is resolved to
-    // the matching enum members in application code first.
-    const matchingTypes = search
-      ? Object.values(TransactionType).filter((t) => t.toLowerCase().includes(search.toLowerCase()))
+  /**
+   * Real pagination for the Wallet page's transaction table (docs C-09:
+   * previously capped at the 20 most recent, no way to page further back).
+   * `tab` pins an exact transaction type (the Wallet page's tab strip);
+   * `search` is free text, matched against either the type's name (so
+   * typing "refund" works even on the "All" tab) or the rental's service
+   * name stored in meta (e.g. "telegram") — there's no single description
+   * column, since each transaction type carries a different meta shape.
+   */
+  async getTransactionHistory(userId: string, { page = 1, limit = 10, search = '' }: ListQueryDto, tab?: string) {
+    const explicitTypes = tab ? TAB_TYPE_MAP[tab] : undefined;
+    const trimmedSearch = search.trim();
+
+    const matchingTypes = !explicitTypes && trimmedSearch
+      ? Object.values(TransactionType).filter((t) => t.toLowerCase().includes(trimmedSearch.toLowerCase()))
       : undefined;
+
+    // meta.service is stored with the Service table's own casing (e.g.
+    // "WhatsApp") and Prisma's JSON string_contains has no case-insensitive
+    // mode in this schema's generated types — so resolve the search term
+    // against Service.name (a plain string column, where insensitive
+    // `contains` does work) first, then match transactions against each
+    // real, correctly-cased name that came back.
+    let serviceNameFilter: Prisma.TransactionWhereInput | undefined;
+    if (trimmedSearch) {
+      const matchingServices = await this.prisma.service.findMany({
+        where: { name: { contains: trimmedSearch, mode: 'insensitive' } },
+        select: { name: true },
+      });
+      serviceNameFilter = matchingServices.length
+        ? { OR: matchingServices.map(({ name }) => ({ meta: { path: ['service'], string_contains: name } })) }
+        : { meta: { path: ['service'], string_contains: trimmedSearch } }; // no service matched — fall back to a literal (case-sensitive) match
+    }
 
     const where: Prisma.TransactionWhereInput = {
       userId,
-      ...(matchingTypes && { type: { in: matchingTypes } }),
+      ...(explicitTypes && { type: { in: explicitTypes } }),
+      ...(trimmedSearch &&
+        serviceNameFilter &&
+        (explicitTypes
+          ? serviceNameFilter
+          : { OR: [...(matchingTypes?.length ? [{ type: { in: matchingTypes } }] : []), serviceNameFilter] })),
     };
 
     const [items, total] = await Promise.all([

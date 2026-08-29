@@ -4,7 +4,17 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { ActiveRentalsBadge } from './ActiveRentalsBadge';
-import { DashboardIcon, HistoryIcon, UserCircleIcon, UsersIcon, WalletIcon } from './icons';
+import {
+  BarChartIcon,
+  CreditCardIcon,
+  DashboardIcon,
+  GridIcon,
+  HistoryIcon,
+  NewspaperIcon,
+  UserCircleIcon,
+  UsersIcon,
+  WalletIcon,
+} from './icons';
 
 interface NavItem {
   href: string;
@@ -24,17 +34,29 @@ const NAV_GROUPS: NavGroup[] = [
     items: [{ href: '/dashboard', label: 'Dashboard', icon: <DashboardIcon />, badge: <ActiveRentalsBadge /> }],
   },
   {
+    label: 'Rentals',
+    items: [{ href: '/history', label: 'Rentals', icon: <HistoryIcon /> }],
+  },
+  {
     label: 'Wallet',
     items: [{ href: '/wallet', label: 'Wallet', icon: <WalletIcon /> }],
   },
   {
     label: 'History',
-    items: [{ href: '/history', label: 'History', icon: <HistoryIcon /> }],
+    items: [
+      { href: '/stats', label: 'Stats', icon: <BarChartIcon /> },
+      // The Wallet page already holds the full transaction ledger — this
+      // links to the same page rather than fragmenting that data across
+      // two separate routes.
+      { href: '/wallet', label: 'Payments', icon: <CreditCardIcon /> },
+    ],
   },
   {
     label: 'Other',
     items: [
       { href: '/referrals', label: 'Referrals', icon: <UsersIcon /> },
+      { href: '/blog', label: 'News', icon: <NewspaperIcon /> },
+      { href: '/pricing', label: 'Services', icon: <GridIcon /> },
       { href: '/profile', label: 'Profile', icon: <UserCircleIcon /> },
     ],
   },

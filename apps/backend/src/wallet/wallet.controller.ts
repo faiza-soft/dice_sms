@@ -5,8 +5,8 @@ import type { Request } from 'express';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { JwtPayload } from '../auth/auth.service';
-import { ListQueryDto } from '../common/dto/list-query.dto';
 import { CreateDepositDto } from './dto/create-deposit.dto';
+import { GetTransactionsQueryDto } from './dto/get-transactions-query.dto';
 import { TransferDto } from './dto/transfer.dto';
 import { WalletService } from './wallet.service';
 
@@ -25,8 +25,8 @@ export class WalletController {
   @Get('transactions')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  getTransactionHistory(@CurrentUser() user: JwtPayload, @Query() query: ListQueryDto) {
-    return this.walletService.getTransactionHistory(user.sub, query);
+  getTransactionHistory(@CurrentUser() user: JwtPayload, @Query() query: GetTransactionsQueryDto) {
+    return this.walletService.getTransactionHistory(user.sub, query, query.tab);
   }
 
   @Post('deposit')
