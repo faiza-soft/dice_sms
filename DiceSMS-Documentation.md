@@ -1,29 +1,30 @@
-# DiceSMS — Complete Software Documentation
+# DiceSMS - Complete Software Documentation
 
-A complete, code-verified documentation set for DiceSMS — a virtual phone-number rental marketplace. Every claim was checked directly against the running codebase (routes, DTOs, guards, schema, env vars, tests, Dockerfiles) as of **Aug 29, 2026**, on branch `infra/mahbub`. Where something could not be confirmed, it is marked **Not implemented**, **Not found in repository**, or **Requires confirmation** rather than assumed.
+A complete, code-verified documentation set for DiceSMS - a virtual phone-number rental marketplace. Every claim was checked directly against the running codebase (routes, DTOs, guards, schema, env vars, tests, Dockerfiles) as of **Aug 29, 2026**, on branch `infra/mahbub`. Where something could not be confirmed, it is marked **Not implemented**, **Not found in repository**, or **Requires confirmation** rather than assumed.
 
-> **Relationship to the older `docs/` files** (`MASTER_PLAN.md`, `srs/`, `COMPLETE_SOFTWARE_DOCUMENTATION.md`, etc.): those were written earlier in the project and have drifted from the current codebase in several places (see the FAQ section near the end). This document supersedes them as the source of truth going forward.
+> **Relationship to the older `docs/` files** (`MASTER_PLAN.md`, `srs/`, `COMPLETE_SOFTWARE_DOCUMENTATION.md`, etc.): those were written earlier in the project and have drifted from the current codebase in several places (see the FAQ near the end). This document supersedes them as the source of truth going forward.
+
+> **Note for Notion:** after importing, use Notion's own **Table of Contents** block (type `/table of contents`) right under the title for clickable in-page navigation - it auto-builds from the headings below. The Mermaid diagrams (search "ERD" and "Architecture") import as plain code blocks in Notion; paste their content into a native Notion **Mermaid diagram** block if you want them rendered visually there.
 
 ## Table of Contents
 
-1. [Part 1 — Overview](#part-1-overview)
-2. [Part 2 — Business](#part-2-business)
-3. [Part 3 — Architecture](#part-3-architecture)
-4. [Part 4 — Database](#part-4-database)
-5. [Part 5 — API](#part-5-api)
-6. [Part 6 — Frontend](#part-6-frontend)
-7. [Part 7 — Security](#part-7-security)
-8. [Part 8 — DevOps](#part-8-devops)
-9. [Part 9 — Testing](#part-9-testing)
-10. [Part 10 — Guides](#part-10-guides)
-11. [Part 11 — Maintenance](#part-11-maintenance)
-12. [Part 12 — Reference](#part-12-reference)
+- Part - Overview
+- Part - Business
+- Part - Architecture
+- Part - Database
+- Part - API
+- Part - Frontend
+- Part - Security
+- Part - DevOps
+- Part - Testing
+- Part - Guides
+- Part - Maintenance
+- Part - Reference
 
 
 ---
 
-<a id="part-1-overview"></a>
-# Part 1 — Overview
+# Part 1: Overview
 
 ## Project Overview
 
@@ -262,8 +263,7 @@ See `12-reference/roadmap.md` for a prioritized version of this list.
 
 ---
 
-<a id="part-2-business"></a>
-# Part 2 — Business
+# Part 2: Business
 
 ## Feature Documentation
 
@@ -558,8 +558,7 @@ flowchart LR
 
 ---
 
-<a id="part-3-architecture"></a>
-# Part 3 — Architecture
+# Part 3: Architecture
 
 ## System Architecture
 
@@ -840,8 +839,7 @@ Versions below are read directly from each app's `package.json` (`^`-pinned rang
 
 ---
 
-<a id="part-4-database"></a>
-# Part 4 — Database
+# Part 4: Database
 
 ## Database Overview
 
@@ -1287,8 +1285,7 @@ Per `../08-devops/deployment.md` and the project's own `docs/PRODUCTION_RELEASE_
 
 ---
 
-<a id="part-5-api"></a>
-# Part 5 — API
+# Part 5: API
 
 ## API Overview
 
@@ -1595,8 +1592,7 @@ Not a webhook in the HTTP sense, but architecturally adjacent: `apps/mobile-bff`
 
 ---
 
-<a id="part-6-frontend"></a>
-# Part 6 — Frontend
+# Part 6: Frontend
 
 ## Frontend Page Inventory
 
@@ -1710,13 +1706,13 @@ No client-side data-fetching library (no React Query/SWR) is used for the initia
 
 Two stores under `src/stores/`:
 
-#### `walletStore`
+### `walletStore`
 ```ts
 { balanceCents: number | null, transactions: Transaction[], hydrate(), refresh() }
 ```
 `hydrate()` seeds the store from server-fetched `initialWallet` props (once, on mount, via `useEffect`); `refresh()` re-polls `/api/wallet`. `useWalletPolling()` is a hook every component that needs live wallet data calls — it increments a shared subscriber count and starts exactly one `setInterval` (10s) for the whole app, torn down when the last subscriber unmounts. Before this pattern existed, TopBar/dashboard-stats/recent-activity each ran an independent poll.
 
-#### `rentalsStore`
+### `rentalsStore`
 Same shape/pattern, 3-second poll interval (matching the backend's own rental-status polling cadence), used by the active-rentals table, the sidebar's active-rentals badge, and the dashboard/stats pages.
 
 ### Local Component State
@@ -1796,8 +1792,7 @@ sequenceDiagram
 
 ---
 
-<a id="part-7-security"></a>
-# Part 7 — Security
+# Part 7: Security
 
 ## Security Documentation
 
@@ -1919,8 +1914,7 @@ A single PostgreSQL database, self-hosted per the deployment target (see `../08-
 
 ---
 
-<a id="part-8-devops"></a>
-# Part 8 — DevOps
+# Part 8: DevOps
 
 ## Environment Variables Reference
 
@@ -2078,19 +2072,19 @@ Source code for each app is bind-mounted (`./apps/backend:/app/apps/backend`, et
 
 Each app has two: `Dockerfile.dev` (used by `docker-compose.yml`, bind-mounted source, hot-reload) and `Dockerfile` (multi-stage production build, not used by the default `docker compose up`).
 
-#### `apps/backend/Dockerfile` (production)
+### `apps/backend/Dockerfile` (production)
 
 1. **Builder stage:** installs the `@odosms/backend` workspace, runs `prisma generate` and `nest build`.
 2. **Runner stage:** production-only `npm install --omit=dev`, copies the built `dist/`, `prisma/`, and the generated Prisma client from the builder.
 3. **Startup command:** `npx prisma migrate deploy && node dist/src/main` — migrations run automatically on every container start (safe/no-op if the schema is already current).
 4. Installs `openssl` explicitly (Alpine ships without it) — required for Prisma's engine-detection to pick the correct musl-OpenSSL-3.0 binary; without it, Prisma silently falls back to an incompatible build and fails at runtime.
 
-#### `apps/frontend/Dockerfile` (production)
+### `apps/frontend/Dockerfile` (production)
 
 1. **Builder stage:** installs the workspace, builds with `NEXT_PUBLIC_API_URL` passed as a **build arg** (not just a runtime env var) — Next.js inlines `NEXT_PUBLIC_*` variables into the client bundle at build time, so this must be known before `next build` runs.
 2. **Runner stage:** copies Next.js's `standalone` output (`output: 'standalone'` in `next.config.ts`), which re-creates the monorepo's `apps/frontend` nesting intentionally (via `outputFileTracingRoot`).
 
-#### `apps/mobile-bff/Dockerfile` (production)
+### `apps/mobile-bff/Dockerfile` (production)
 
 **Requires confirmation** — not read in this documentation pass; follows the same general workspace-install pattern as the other two apps.
 
@@ -2209,8 +2203,7 @@ This entire section should be rewritten once a real backup solution is chosen an
 
 ---
 
-<a id="part-9-testing"></a>
-# Part 9 — Testing
+# Part 9: Testing
 
 ## Testing Documentation
 
@@ -2236,24 +2229,24 @@ Tests:       36 passed, 36 total
 
 ### What's Actually Covered
 
-#### `RentalsService` (11 tests) — the "no code, no charge" guarantee
+### `RentalsService` (11 tests) — the "no code, no charge" guarantee
 
 - Rejects: unknown service code, inactive service, price above the caller's `maxPriceCents`, insufficient balance, at the concurrent-rental limit, no active provider mapped to the service.
 - **Provider failover:** falls over to the next active provider when the first errors; rejects only when *every* active provider fails.
 - **The core guarantee itself:** creates the rental at the service's price and schedules the first poll **without charging up front**.
 - Cancel: rejects a rental that isn't the caller's; refuses to cancel one that already resolved; cancels a `WAITING` rental at the specific provider that actually fulfilled it, with no charge.
 
-#### `WalletService` (11 tests) — the money-handling core
+### `WalletService` (11 tests) — the money-handling core
 
 - `getWallet`: returns balance, the 20 most recent transactions, and the real aggregate totals/counts (not just a count of the 20 shown).
 - `transfer`: blocks when `transfersEnabled` is false; blocks self-transfer (case-insensitive email match); blocks on insufficient balance; 404s an unknown recipient; **atomically** debits sender and credits recipient on success.
 - `handleDepositWebhook`: rejects an invalid signature *before touching the database*; silently ignores a webhook for an unrecognized payment id; **does not re-credit an already-`FINISHED` deposit (idempotency)**; only updates pending status for a non-finished gateway status; credits balance + ledgers a `DEPOSIT` transaction + marks the deposit `FINISHED` on real success.
 
-#### `TellabotAdapter` (10 tests) — one provider adapter, in isolation
+### `TellabotAdapter` (10 tests) — one provider adapter, in isolation
 
 Balance conversion, number assignment, status-code mapping (`Reserved`→waiting, `Completed`→fetch the code via `read_sms`, `Rejected`/`Timed Out`/unknown-id→cancelled), and that a provider-side cancel failure doesn't throw.
 
-#### `NormalizeEmail` decorator (3 tests)
+### `NormalizeEmail` decorator (3 tests)
 
 Lowercases/trims an email before validation runs; still rejects a genuinely malformed email after normalization; passes non-string input through untouched (leaves rejection to the validator, not this decorator).
 
@@ -2370,8 +2363,7 @@ This matrix is the natural source for a future Playwright end-to-end suite — t
 
 ---
 
-<a id="part-10-guides"></a>
-# Part 10 — Guides
+# Part 10: Guides
 
 ## Administrator Guide
 
@@ -2535,8 +2527,7 @@ The API is usable for reselling (no separate reseller tier or discount program e
 
 ---
 
-<a id="part-11-maintenance"></a>
-# Part 11 — Maintenance
+# Part 11: Maintenance
 
 ## Troubleshooting Guide
 
@@ -2743,8 +2734,7 @@ Stated plainly, with impact and a recommended path forward for each.
 
 ---
 
-<a id="part-12-reference"></a>
-# Part 12 — Reference
+# Part 12: Reference
 
 ## Glossary
 
