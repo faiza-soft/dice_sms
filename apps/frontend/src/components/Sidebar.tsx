@@ -21,6 +21,8 @@ interface NavItem {
   label: string;
   icon: ReactNode;
   badge?: ReactNode;
+  /** Set false for an item that shares another item's href (e.g. Payments → /wallet) so only the "real" item for that page lights up. */
+  matchActive?: boolean;
 }
 
 interface NavGroup {
@@ -47,8 +49,9 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/stats', label: 'Stats', icon: <BarChartIcon /> },
       // The Wallet page already holds the full transaction ledger — this
       // links to the same page rather than fragmenting that data across
-      // two separate routes.
-      { href: '/wallet', label: 'Payments', icon: <CreditCardIcon /> },
+      // two separate routes. matchActive: false so this doesn't also light
+      // up whenever the "Wallet" item above is the one actually active.
+      { href: '/wallet', label: 'Payments', icon: <CreditCardIcon />, matchActive: false },
     ],
   },
   {
@@ -84,13 +87,15 @@ export function Sidebar() {
             </p>
             <div className="space-y-0.5">
               {group.items.map((item) => {
-                const active = pathname === item.href || pathname?.startsWith(`${item.href}/`);
+                const active =
+                  item.matchActive !== false &&
+                  (pathname === item.href || pathname?.startsWith(`${item.href}/`));
                 return (
                   <Link
-                    key={item.href}
+                    key={item.label}
                     href={item.href}
                     className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
-                      active ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+                      active ? 'bg-slate-800 text-white' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
                     }`}
                   >
                     {item.icon}
