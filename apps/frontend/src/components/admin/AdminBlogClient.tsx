@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
-import { EditIcon, PlusIcon, PowerIcon, SearchIcon, TrashIcon, XIcon } from '@/components/icons';
+import { ToggleSwitch } from '@/components/ToggleSwitch';
+import { EditIcon, PlusIcon, SearchIcon, TrashIcon, XIcon } from '@/components/icons';
 import { RichTextEditor } from './RichTextEditor';
 
 interface BlogPost {
@@ -206,30 +207,29 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
                   </span>
                 </td>
                 <td className="py-2 text-right whitespace-nowrap">
-                  <button
-                    onClick={() => togglePublished(post)}
-                    title={post.isPublished ? 'Deactivate' : 'Activate'}
-                    aria-label={post.isPublished ? 'Deactivate' : 'Activate'}
-                    className={`rounded-lg p-1.5 hover:bg-slate-100 ${post.isPublished ? 'text-slate-400 hover:text-rose-600' : 'text-slate-400 hover:text-emerald-600'}`}
-                  >
-                    <PowerIcon width={15} height={15} />
-                  </button>
-                  <button
-                    onClick={() => openEdit(post)}
-                    title="Edit"
-                    aria-label="Edit"
-                    className="ml-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
-                  >
-                    <EditIcon width={15} height={15} />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(post)}
-                    title="Delete"
-                    aria-label="Delete"
-                    className="ml-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
-                  >
-                    <TrashIcon width={15} height={15} />
-                  </button>
+                  <span className="inline-flex items-center gap-2">
+                    <ToggleSwitch
+                      checked={post.isPublished}
+                      onChange={() => togglePublished(post)}
+                      label={post.isPublished ? 'Deactivate' : 'Activate'}
+                    />
+                    <button
+                      onClick={() => openEdit(post)}
+                      title="Edit"
+                      aria-label="Edit"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
+                    >
+                      <EditIcon width={15} height={15} />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(post)}
+                      title="Delete"
+                      aria-label="Delete"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                    >
+                      <TrashIcon width={15} height={15} />
+                    </button>
+                  </span>
                 </td>
               </tr>
             ))}

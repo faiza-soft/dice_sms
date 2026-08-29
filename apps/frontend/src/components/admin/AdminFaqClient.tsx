@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
-import { PlusIcon, PowerIcon, SearchIcon, TrashIcon, XIcon } from '@/components/icons';
+import { ToggleSwitch } from '@/components/ToggleSwitch';
+import { PlusIcon, SearchIcon, TrashIcon, XIcon } from '@/components/icons';
 
 interface FaqItem {
   id: string;
@@ -175,22 +176,21 @@ export function AdminFaqClient({ initialData }: { initialData: PaginatedFaq }) {
                   </span>
                 </td>
                 <td className="py-2 text-right whitespace-nowrap">
-                  <button
-                    onClick={() => toggleActive(item)}
-                    title={item.isActive ? 'Disable' : 'Enable'}
-                    aria-label={item.isActive ? 'Disable' : 'Enable'}
-                    className={`rounded-lg p-1.5 hover:bg-slate-100 ${item.isActive ? 'text-slate-400 hover:text-rose-600' : 'text-slate-400 hover:text-emerald-600'}`}
-                  >
-                    <PowerIcon width={15} height={15} />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(item)}
-                    title="Delete"
-                    aria-label="Delete"
-                    className="ml-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
-                  >
-                    <TrashIcon width={15} height={15} />
-                  </button>
+                  <span className="inline-flex items-center gap-2">
+                    <ToggleSwitch
+                      checked={item.isActive}
+                      onChange={() => toggleActive(item)}
+                      label={item.isActive ? 'Disable' : 'Enable'}
+                    />
+                    <button
+                      onClick={() => handleDelete(item)}
+                      title="Delete"
+                      aria-label="Delete"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                    >
+                      <TrashIcon width={15} height={15} />
+                    </button>
+                  </span>
                 </td>
               </tr>
             ))}

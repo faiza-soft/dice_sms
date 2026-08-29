@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { PowerIcon, SearchIcon, XIcon } from '../icons';
+import { SearchIcon, XIcon } from '../icons';
 import { TablePagination } from '../TablePagination';
+import { ToggleSwitch } from '../ToggleSwitch';
 import { formatPrice } from '@/lib/format';
 
 interface AdminProvider {
@@ -153,14 +154,11 @@ export function AdminProvidersClient({ initialData }: { initialData: PaginatedPr
                   </span>
                 </td>
                 <td className="py-2 text-right">
-                  <button
-                    onClick={() => toggleActive(p)}
-                    title={p.isActive ? 'Deactivate' : 'Activate'}
-                    aria-label={p.isActive ? 'Deactivate' : 'Activate'}
-                    className={`rounded-lg p-1.5 hover:bg-slate-100 ${p.isActive ? 'text-slate-400 hover:text-rose-600' : 'text-slate-400 hover:text-emerald-600'}`}
-                  >
-                    <PowerIcon width={15} height={15} />
-                  </button>
+                  <ToggleSwitch
+                    checked={p.isActive}
+                    onChange={() => toggleActive(p)}
+                    label={p.isActive ? 'Deactivate' : 'Activate'}
+                  />
                 </td>
               </tr>
             ))}
