@@ -103,6 +103,13 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
+  // Symmetric to the block above: an admin has no reason to be in the
+  // client area — send them back to /admin instead of letting them sit on
+  // a dashboard meant for regular users.
+  if (isClientRoute && session.role === 'admin') {
+    return NextResponse.redirect(new URL('/admin', request.url));
+  }
+
   return NextResponse.next();
 }
 

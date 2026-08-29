@@ -29,10 +29,14 @@ export function LoginForm() {
         return;
       }
       // An explicit ?redirect= (set by proxy.ts when it bounced someone to
-      // /login from a specific protected page) always wins; otherwise land
-      // admins on /admin and everyone else on /dashboard.
-      const fallback = data.user?.role === 'admin' ? '/admin' : '/dashboard';
-      router.push(searchParams.get('redirect') ?? fallback);
+      // /login from a specific protected page) wins — but only if it's in
+      // the area this role is actually allowed into; otherwise land admins
+      // on /admin and everyone else on /dashboard.
+      const isAdmin = data.user?.role === 'admin';
+      const fallback = isAdmin ? '/admin' : '/dashboard';
+      const redirect = searchParams.get('redirect');
+      const redirectAllowed = redirect && (isAdmin ? redirect.startsWith('/admin') : !redirect.startsWith('/admin'));
+      router.push(redirectAllowed ? redirect : fallback);
     } catch {
       setError('Could not reach the server. Please try again.');
     } finally {

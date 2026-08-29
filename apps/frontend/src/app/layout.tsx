@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Toaster } from "sonner";
 import { SiteBanner } from "@/components/SiteBanner";
 import "./globals.css";
 
@@ -62,6 +63,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <SiteBanner message={banner.message} isEnabled={banner.isEnabled} />
         {children}
+        <Toaster position="top-center" richColors />
       </body>
     </html>
   );

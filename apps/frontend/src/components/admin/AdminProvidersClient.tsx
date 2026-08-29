@@ -74,8 +74,8 @@ export function AdminProvidersClient({ initialData }: { initialData: PaginatedPr
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex items-center justify-between">
+    <div className="flex h-[calc(100vh-104px)] flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="mb-4 flex shrink-0 items-center justify-between">
         <h2 className="text-sm font-semibold text-slate-900">Providers</h2>
         <div className="relative w-64">
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width={14} height={14} />
@@ -89,9 +89,9 @@ export function AdminProvidersClient({ initialData }: { initialData: PaginatedPr
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="min-h-0 flex-1 overflow-auto">
         <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-slate-400">
+          <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
             <tr>
               <th className="pb-2 font-medium">Provider</th>
               <th className="pb-2 font-medium">Live balance</th>
@@ -141,7 +141,7 @@ export function AdminProvidersClient({ initialData }: { initialData: PaginatedPr
         {providers.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No providers found.</p>}
       </div>
 
-      <div className="mt-3">
+      <div className="mt-3 shrink-0">
         <TablePagination
           page={page}
           pageCount={pageCount}

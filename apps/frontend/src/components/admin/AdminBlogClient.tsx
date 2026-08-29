@@ -122,8 +122,8 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex items-center justify-between">
+    <div className="flex h-[calc(100vh-104px)] flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="mb-4 flex shrink-0 items-center justify-between">
         <h2 className="text-sm font-semibold text-slate-900">Blog Posts</h2>
         <div className="flex items-center gap-3">
           <div className="relative w-64">
@@ -145,9 +145,9 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="min-h-0 flex-1 overflow-auto">
         <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-slate-400">
+          <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
             <tr>
               <th className="pb-2 font-medium">Title</th>
               <th className="pb-2 font-medium">Slug</th>
@@ -193,7 +193,7 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
         </table>
       </div>
 
-      <div className="mt-3">
+      <div className="mt-3 shrink-0">
         <TablePagination
           page={page}
           pageCount={pageCount}
