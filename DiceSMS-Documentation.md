@@ -22,6 +22,7 @@ A complete, code-verified documentation set for DiceSMS — a virtual phone-numb
 
 ---
 
+<a id="part-1-overview"></a>
 # Part 1 — Overview
 
 ## Project Overview
@@ -261,6 +262,7 @@ See `12-reference/roadmap.md` for a prioritized version of this list.
 
 ---
 
+<a id="part-2-business"></a>
 # Part 2 — Business
 
 ## Feature Documentation
@@ -556,6 +558,7 @@ flowchart LR
 
 ---
 
+<a id="part-3-architecture"></a>
 # Part 3 — Architecture
 
 ## System Architecture
@@ -837,6 +840,7 @@ Versions below are read directly from each app's `package.json` (`^`-pinned rang
 
 ---
 
+<a id="part-4-database"></a>
 # Part 4 — Database
 
 ## Database Overview
@@ -1283,6 +1287,7 @@ Per `../08-devops/deployment.md` and the project's own `docs/PRODUCTION_RELEASE_
 
 ---
 
+<a id="part-5-api"></a>
 # Part 5 — API
 
 ## API Overview
@@ -1590,6 +1595,7 @@ Not a webhook in the HTTP sense, but architecturally adjacent: `apps/mobile-bff`
 
 ---
 
+<a id="part-6-frontend"></a>
 # Part 6 — Frontend
 
 ## Frontend Page Inventory
@@ -1790,6 +1796,7 @@ sequenceDiagram
 
 ---
 
+<a id="part-7-security"></a>
 # Part 7 — Security
 
 ## Security Documentation
@@ -1912,6 +1919,7 @@ A single PostgreSQL database, self-hosted per the deployment target (see `../08-
 
 ---
 
+<a id="part-8-devops"></a>
 # Part 8 — DevOps
 
 ## Environment Variables Reference
@@ -2201,6 +2209,7 @@ This entire section should be rewritten once a real backup solution is chosen an
 
 ---
 
+<a id="part-9-testing"></a>
 # Part 9 — Testing
 
 ## Testing Documentation
@@ -2361,6 +2370,7 @@ This matrix is the natural source for a future Playwright end-to-end suite — t
 
 ---
 
+<a id="part-10-guides"></a>
 # Part 10 — Guides
 
 ## Administrator Guide
@@ -2525,6 +2535,7 @@ The API is usable for reselling (no separate reseller tier or discount program e
 
 ---
 
+<a id="part-11-maintenance"></a>
 # Part 11 — Maintenance
 
 ## Troubleshooting Guide
@@ -2732,6 +2743,7 @@ Stated plainly, with impact and a recommended path forward for each.
 
 ---
 
+<a id="part-12-reference"></a>
 # Part 12 — Reference
 
 ## Glossary
