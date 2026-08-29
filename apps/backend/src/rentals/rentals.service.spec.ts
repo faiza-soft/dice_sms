@@ -32,6 +32,7 @@ describe('RentalsService', () => {
       },
       providerAccount: { findUniqueOrThrow: jest.fn() },
       providerServiceMap: { findUnique: jest.fn() },
+      $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma)),
     };
     const adapter = {
       name: 'mock',
@@ -78,11 +79,17 @@ describe('RentalsService', () => {
     it('rejects once the user is at their concurrent-rental limit', async () => {
       prisma.service.findUnique.mockResolvedValue(service_);
       prisma.user.findUniqueOrThrow.mockResolvedValue({ ...user, rentalLimit: 2 });
+      prisma.providerAccount.findUniqueOrThrow.mockResolvedValue(providerAccount);
+      prisma.providerServiceMap.findUnique.mockResolvedValue(mapping);
       prisma.rental.count.mockResolvedValue(2);
 
       await expect(service.create('user-1', { serviceCode: 'craigslist' })).rejects.toThrow(
         new BadRequestException('TOO_MANY_ACTIVE_RENTALS'),
       );
+      // The limit check runs inside the Serializable transaction, alongside
+      // the insert it's meant to close the race with — not as an upfront read.
+      expect(prisma.$transaction).toHaveBeenCalled();
+      expect(prisma.rental.create).not.toHaveBeenCalled();
     });
 
     it('rejects when the active provider has no mapping for this service', async () => {

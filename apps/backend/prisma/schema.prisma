@@ -149,6 +149,7 @@ model Rental {
 
   smsCodes SmsCode[]
 
+  @@unique([providerAccountId, providerActivationId])
   @@index([userId, status])
   @@map("rentals")
 }

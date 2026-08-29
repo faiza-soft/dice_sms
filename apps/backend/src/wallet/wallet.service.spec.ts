@@ -18,6 +18,7 @@ describe('WalletService', () => {
         findUniqueOrThrow: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
       },
       transaction: {
         findMany: jest.fn(),
@@ -74,11 +75,17 @@ describe('WalletService', () => {
 
     it('blocks the transfer when the balance is insufficient', async () => {
       prisma.user.findUniqueOrThrow.mockResolvedValue(fromUser);
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-2', email: 'recipient@example.com' });
+      // Conditional on the WHERE clause, not a separate read-then-write check
+      // (see wallet.service.ts) — count: 0 is how "insufficient balance" is
+      // discovered, from inside the transaction it races against.
+      prisma.user.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(service.transfer('user-1', 'recipient@example.com', 5000)).rejects.toThrow(
         new BadRequestException('NOT_ENOUGH_BALANCE'),
       );
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.$transaction).toHaveBeenCalled();
+      expect(prisma.user.update).not.toHaveBeenCalled();
     });
 
     it('throws NotFoundException when the recipient does not exist', async () => {
@@ -90,20 +97,24 @@ describe('WalletService', () => {
 
     it('atomically debits the sender and credits the recipient on success', async () => {
       const toUser = { id: 'user-2', email: 'recipient@example.com' };
-      prisma.user.findUniqueOrThrow.mockResolvedValue(fromUser);
+      prisma.user.findUniqueOrThrow
+        .mockResolvedValueOnce(fromUser) // pre-transaction read (transfersEnabled/self-transfer checks)
+        .mockResolvedValueOnce({ id: 'user-1', balanceCents: 900 }); // re-read inside tx, after the debit
       prisma.user.findUnique.mockResolvedValue(toUser);
-      prisma.user.update
-        .mockResolvedValueOnce({ id: 'user-1', balanceCents: 900 }) // sender after decrement
-        .mockResolvedValueOnce({ id: 'user-2', balanceCents: 100 }); // recipient after increment
+      prisma.user.updateMany.mockResolvedValue({ count: 1 });
+      prisma.user.update.mockResolvedValue({ id: 'user-2', balanceCents: 100 }); // recipient after increment
 
       const result = await service.transfer('user-1', 'recipient@example.com', 100);
 
       expect(result).toEqual({ success: true });
-      expect(prisma.user.update).toHaveBeenNthCalledWith(1, {
-        where: { id: 'user-1' },
+      // Conditional on the WHERE clause, not a separate read-then-write —
+      // this is what closes the race against a concurrent transfer (see
+      // wallet.service.ts).
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: 'user-1', balanceCents: { gte: 100 } },
         data: { balanceCents: { decrement: 100 } },
       });
-      expect(prisma.user.update).toHaveBeenNthCalledWith(2, {
+      expect(prisma.user.update).toHaveBeenCalledWith({
         where: { id: 'user-2' },
         data: { balanceCents: { increment: 100 } },
       });

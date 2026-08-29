@@ -1,6 +1,8 @@
 import { IsEmail, IsInt, Min } from 'class-validator';
+import { NormalizeEmail } from '../../common/decorators/normalize-email.decorator';
 
 export class TransferDto {
+  @NormalizeEmail()
   @IsEmail()
   toEmail!: string;
 
