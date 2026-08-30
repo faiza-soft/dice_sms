@@ -1,8 +1,22 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Query,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import type { JwtPayload } from './auth.service';
 import { CurrentUser } from './decorators/current-user.decorator';
+import { ListQueryDto } from '../common/dto/list-query.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
 import { DisableTwoFactorDto } from './dto/disable-two-factor.dto';
 import { EnableTwoFactorDto } from './dto/enable-two-factor.dto';
@@ -49,6 +63,12 @@ export class AuthController {
     return this.authService.me(user.sub);
   }
 
+  @Get('referrals')
+  @UseGuards(JwtAuthGuard)
+  myReferrals(@CurrentUser() user: JwtPayload, @Query() query: ListQueryDto) {
+    return this.authService.myReferrals(user.sub, query);
+  }
+
   @Post('refresh')
   @UseGuards(JwtAuthGuard)
   refresh(@CurrentUser() user: JwtPayload) {
@@ -59,6 +79,14 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   regenerateApiKey(@CurrentUser() user: JwtPayload) {
     return this.authService.regenerateApiKey(user.sub);
+  }
+
+  @Post('avatar')
+  @UseGuards(JwtAuthGuard)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
+  updateAvatar(@CurrentUser() user: JwtPayload, @UploadedFile() file?: Express.Multer.File) {
+    if (!file) throw new BadRequestException('No file uploaded');
+    return this.authService.updateAvatar(user.sub, file);
   }
 
   @Post('forgot-password')

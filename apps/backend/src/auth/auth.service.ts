@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'crypto';
@@ -6,6 +6,7 @@ import { OTP } from 'otplib';
 import { OAuth2Client } from 'google-auth-library';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
+import { CloudinaryService } from '../uploads/cloudinary.service';
 import { DisableTwoFactorDto } from './dto/disable-two-factor.dto';
 import { EnableTwoFactorDto } from './dto/enable-two-factor.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
@@ -55,6 +56,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly mail: MailService,
+    private readonly cloudinary: CloudinaryService,
   ) {}
 
   async signup(dto: SignupDto) {
@@ -206,6 +208,7 @@ export class AuthService {
     return {
       id: user.id,
       email: user.email,
+      avatarUrl: user.avatarUrl,
       balanceCents: user.balanceCents,
       role: this.roleOf(user),
       rentalLimit: user.rentalLimit,
@@ -215,6 +218,88 @@ export class AuthService {
       totalReferralEarningsCents: earnings._sum.totalEarnedCents ?? 0,
       emailVerified: user.emailVerifiedAt !== null,
       twoFactorEnabled: user.twoFactorEnabled,
+      // The raw key is never persisted (only its hash) or returned again
+      // after the one-time regenerate response — this just tells the
+      // Profile page whether a key exists at all, for the masked-vs-empty
+      // display.
+      hasApiKey: user.apiKeyHash !== null,
+    };
+  }
+
+  /**
+   * Uploads a new profile photo to Cloudinary and swaps User.avatarUrl to
+   * point at it — the old image (if any) is simply orphaned on Cloudinary
+   * rather than deleted, same tradeoff most avatar-upload flows make to
+   * avoid a delete-then-upload race leaving a user with no photo at all if
+   * the upload half fails.
+   */
+  async updateAvatar(userId: string, file: { buffer: Buffer; mimetype: string; size: number }) {
+    const MAX_BYTES = 5 * 1024 * 1024;
+    if (!file.mimetype.startsWith('image/')) {
+      throw new BadRequestException('AVATAR_MUST_BE_AN_IMAGE');
+    }
+    if (file.size > MAX_BYTES) {
+      throw new BadRequestException('AVATAR_TOO_LARGE');
+    }
+
+    const avatarUrl = await this.cloudinary.uploadImage(file.buffer, 'dicesms/avatars');
+    await this.prisma.user.update({ where: { id: userId }, data: { avatarUrl } });
+    return { avatarUrl };
+  }
+
+  /**
+   * Real per-referral breakdown for the Referrals page's history table —
+   * each row is one Referral pair this user is the referrer on. "Rentals
+   * Done" and "Status" are both derived from the referred account's own
+   * real activity (a rental count and emailVerifiedAt), not invented
+   * per-row numbers. "Successful" (in the summary) means the referred user
+   * has at least one charged rental — an actual paying customer, not just
+   * a signup.
+   */
+  async myReferrals(userId: string, { page = 1, limit = 10, search = '' }: { page?: number; limit?: number; search?: string }) {
+    const trimmedSearch = search.trim();
+    const where = {
+      referrerId: userId,
+      ...(trimmedSearch ? { referred: { email: { contains: trimmedSearch, mode: 'insensitive' as const } } } : {}),
+    };
+
+    const [rows, total, successfulReferrals] = await Promise.all([
+      this.prisma.referral.findMany({
+        where,
+        include: {
+          referred: {
+            select: {
+              email: true,
+              emailVerifiedAt: true,
+              _count: { select: { rentals: true } },
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.referral.count({ where }),
+      this.prisma.referral.count({
+        where: { referrerId: userId, referred: { rentals: { some: { status: { in: ['RECEIVED', 'FINISHED'] } } } } },
+      }),
+    ]);
+
+    const items = rows.map((r) => ({
+      email: r.referred.email,
+      joinedAt: r.createdAt,
+      rentalsDone: r.referred._count.rentals,
+      status: r.referred.emailVerifiedAt !== null ? ('verified' as const) : ('active' as const),
+      commissionEarnedCents: r.totalEarnedCents,
+    }));
+
+    return {
+      items,
+      total,
+      page,
+      limit,
+      pageCount: Math.max(1, Math.ceil(total / limit)),
+      successfulReferrals,
     };
   }
 

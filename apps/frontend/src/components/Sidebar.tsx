@@ -55,8 +55,8 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Other',
     items: [
       { href: '/referrals', label: 'Referrals', icon: <UsersIcon /> },
-      { href: '/blog', label: 'News', icon: <NewspaperIcon /> },
-      { href: '/pricing', label: 'Services', icon: <GridIcon /> },
+      { href: '/news', label: 'News', icon: <NewspaperIcon /> },
+      { href: '/services', label: 'Services', icon: <GridIcon /> },
       { href: '/profile', label: 'Profile', icon: <UserCircleIcon /> },
     ],
   },

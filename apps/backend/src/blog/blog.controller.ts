@@ -17,4 +17,9 @@ export class BlogController {
   findBySlug(@Param('slug') slug: string) {
     return this.blogService.findBySlug(slug);
   }
+
+  @Get(':slug/related')
+  findRelated(@Param('slug') slug: string) {
+    return this.blogService.findOtherPublished(slug);
+  }
 }

@@ -1,41 +1,68 @@
 'use client';
 
 import { useState } from 'react';
+import { CopyIcon, UndoIcon } from './icons';
 
-export function ApiKeyPanel() {
+export function ApiKeyPanel({ initialHasKey }: { initialHasKey: boolean }) {
   const [apiKey, setApiKey] = useState<string | null>(null);
+  const [hasKey, setHasKey] = useState(initialHasKey);
   const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  async function handleGenerate() {
+  async function handleRegenerate() {
     setLoading(true);
+    setCopied(false);
     try {
       const res = await fetch('/api/me/api-key', { method: 'POST' });
       const data = await res.json();
-      if (res.ok) setApiKey(data.apiKey);
+      if (res.ok) {
+        setApiKey(data.apiKey);
+        setHasKey(true);
+      }
     } finally {
       setLoading(false);
     }
   }
 
+  function handleCopy() {
+    if (!apiKey) return;
+    navigator.clipboard?.writeText(apiKey).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  }
+
   return (
     <div>
-      <dt className="text-slate-500">API key</dt>
-      <dd className="mt-1">
-        {apiKey ? (
-          <p className="font-mono text-xs break-all bg-slate-50 border border-slate-200 rounded-lg p-2 text-slate-900">{apiKey}</p>
-        ) : (
-          <p className="text-slate-400 text-xs mb-2">
-            Regenerating shows the key once — copy it immediately, it can&apos;t be viewed again.
-          </p>
-        )}
+      <p className="text-sm font-medium text-slate-700">Live REST API Token</p>
+      <div className="mt-1.5 flex items-center gap-2">
+        <input
+          readOnly
+          value={apiKey ?? (hasKey ? '•'.repeat(32) : 'No API key generated yet')}
+          className="w-full min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-700"
+        />
         <button
-          onClick={handleGenerate}
+          onClick={handleRegenerate}
           disabled={loading}
-          className="mt-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          className="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
         >
-          {loading ? 'Generating…' : apiKey ? 'Regenerate' : 'Generate API key'}
+          <UndoIcon width={13} height={13} /> {loading ? 'Generating…' : 'Regenerate'}
         </button>
-      </dd>
+        <button
+          onClick={handleCopy}
+          disabled={!apiKey}
+          className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-40"
+        >
+          <CopyIcon width={13} height={13} /> {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
+      <p className="mt-1.5 text-xs text-slate-400">
+        {apiKey
+          ? 'Shown once — copy it now, it can’t be viewed again after you leave this page.'
+          : hasKey
+            ? 'A key exists but is hidden for security — regenerate to get a new one and see it.'
+            : 'Regenerate to create your first key.'}
+      </p>
     </div>
   );
 }

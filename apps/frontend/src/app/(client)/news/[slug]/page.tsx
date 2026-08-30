@@ -1,0 +1,98 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import DOMPurify from 'isomorphic-dompurify';
+import { ShareLinkButton } from '@/components/ShareLinkButton';
+import { CalendarIcon, ClockIcon } from '@/components/icons';
+
+interface BlogPost {
+  title: string;
+  content: string;
+  coverImageUrl: string | null;
+  publishedAt: string | null;
+  readMinutes: number;
+}
+
+interface RelatedPost {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  coverImageUrl: string | null;
+  publishedAt: string;
+}
+
+const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
+
+export default async function NewsDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const [postRes, relatedRes] = await Promise.all([
+    fetch(`${CORE_API_URL}/blog/${slug}`, { cache: 'no-store' }),
+    fetch(`${CORE_API_URL}/blog/${slug}/related`, { cache: 'no-store' }),
+  ]);
+  if (!postRes.ok) notFound();
+
+  const post: BlogPost = await postRes.json();
+  const related: RelatedPost[] = relatedRes.ok ? await relatedRes.json() : [];
+  const html = DOMPurify.sanitize(post.content);
+  const publishedLabel = post.publishedAt
+    ? new Date(post.publishedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
+    : null;
+
+  return (
+    <div>
+      <div className="mb-4 flex items-center justify-between">
+        <Link href="/news" className="flex items-center gap-1.5 text-sm font-medium text-indigo-600 hover:underline">
+          ← Back to all updates
+        </Link>
+        <ShareLinkButton />
+      </div>
+
+      <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+          {publishedLabel && (
+            <span className="flex items-center gap-1.5">
+              <CalendarIcon width={13} height={13} /> {publishedLabel}
+            </span>
+          )}
+          <span className="flex items-center gap-1.5">
+            <ClockIcon width={13} height={13} /> {post.readMinutes} min read
+          </span>
+        </div>
+
+        <h1 className="mt-3 text-2xl font-bold leading-tight text-slate-900 sm:text-3xl">{post.title}</h1>
+
+        {post.coverImageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={post.coverImageUrl} alt="" className="mt-6 w-full rounded-2xl object-cover" />
+        )}
+
+        <div
+          className="mt-6 text-base leading-relaxed text-slate-700 [&_a]:text-indigo-600 [&_a]:underline [&_blockquote]:mt-3 [&_blockquote]:border-l-2 [&_blockquote]:border-indigo-300 [&_blockquote]:pl-4 [&_blockquote]:text-slate-500 [&_code]:font-mono [&_code]:text-sm [&_h1]:mt-6 [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:text-slate-900 [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-slate-900 [&_h3]:mt-4 [&_h3]:font-semibold [&_h3]:text-slate-900 [&_hr]:mt-6 [&_hr]:border-slate-200 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mt-3 [&_pre]:mt-3 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-slate-50 [&_pre]:p-4 [&_ul]:list-disc [&_ul]:pl-5 first:[&_*]:mt-0"
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      </article>
+
+      {related.length > 0 && (
+        <div className="mt-8">
+          <h2 className="mb-4 text-lg font-semibold text-slate-900">More Platform Updates</h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {related.map((r) => (
+              <Link
+                key={r.id}
+                href={`/news/${r.slug}`}
+                className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-indigo-200 hover:shadow-md"
+              >
+                <span className="text-xs text-slate-400">
+                  {new Date(r.publishedAt).toLocaleDateString(undefined, { month: 'short', day: '2-digit', year: 'numeric' })}
+                </span>
+                <h3 className="mt-1.5 text-sm font-semibold text-slate-900">{r.title}</h3>
+                <p className="mt-1 flex-1 text-xs text-slate-500">{r.excerpt}</p>
+                <span className="mt-3 text-xs font-medium text-indigo-600">Read More →</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
