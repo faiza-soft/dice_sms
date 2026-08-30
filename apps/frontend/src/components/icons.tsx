@@ -416,3 +416,13 @@ export function CameraIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function SaveIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
+      <path d="M8 3v6h7V3" />
+      <path d="M7 21v-7h9v7" />
+    </svg>
+  );
+}

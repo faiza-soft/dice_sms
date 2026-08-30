@@ -91,26 +91,33 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
 
   return (
     <div>
-      <dt className="text-slate-500">Two-factor authentication</dt>
-      <dd className="mt-1">
-        {step === 'idle' && (
-          <div className="flex items-center gap-3">
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                enabled ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
-              }`}
-            >
-              {enabled ? 'Enabled' : 'Disabled'}
-            </span>
-            <button
-              onClick={() => (enabled ? setStep('disable') : startSetup())}
-              disabled={loading}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-            >
-              {loading ? 'Loading…' : enabled ? 'Disable' : 'Enable'}
-            </button>
+      {step === 'idle' && (
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="font-medium text-slate-700">Two-Factor Authentication (2FA)</p>
+            <p className="text-xs text-slate-400">Protect your account with an authenticator app</p>
           </div>
-        )}
+          {/* A real toggle switch, not just a visual one — clicking it starts
+              the actual enable flow (QR + code) or the actual disable flow
+              (password confirm) below, same as the button it replaced. */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={enabled}
+            onClick={() => (enabled ? setStep('disable') : startSetup())}
+            disabled={loading}
+            className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
+              enabled ? 'bg-indigo-600' : 'bg-slate-200'
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                enabled ? 'translate-x-5' : 'translate-x-0.5'
+              }`}
+            />
+          </button>
+        </div>
+      )}
 
         {step === 'setup' && secret && (
           <form onSubmit={confirmEnable} className="space-y-2 text-xs">
@@ -194,8 +201,7 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
           </form>
         )}
 
-        {error && <p className="mt-2 text-xs text-rose-600">{error}</p>}
-      </dd>
+      {error && <p className="mt-2 text-xs text-rose-600">{error}</p>}
     </div>
   );
 }

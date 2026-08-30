@@ -1,8 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Avatar } from './Avatar';
-import { CameraIcon } from './icons';
+import { CameraIcon, UserCircleIcon } from './icons';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -49,7 +48,14 @@ export function AvatarUploader({ email, initialAvatarUrl }: { email: string; ini
   return (
     <div className="flex flex-col items-center">
       <div className="relative">
-        <Avatar name={email} src={avatarUrl} size={80} />
+        {avatarUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={avatarUrl} alt={email} width={80} height={80} className="h-20 w-20 rounded-full object-cover" />
+        ) : (
+          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+            <UserCircleIcon width={40} height={40} />
+          </span>
+        )}
         <button
           type="button"
           onClick={() => inputRef.current?.click()}

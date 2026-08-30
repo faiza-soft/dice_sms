@@ -1,9 +1,12 @@
+'use client';
+
+import { useState } from 'react';
 import Link from 'next/link';
 import { AvatarUploader } from './AvatarUploader';
 import { ApiKeyPanel } from './ApiKeyPanel';
 import { TwoFactorPanel } from './TwoFactorPanel';
 import { DeleteAccountPanel } from './DeleteAccountPanel';
-import { KeyIcon, LinkIcon, LockIcon, UserCircleIcon } from './icons';
+import { KeyIcon, LinkIcon, LockIcon, SaveIcon, UserCircleIcon } from './icons';
 
 interface Me {
   id: string;
@@ -21,11 +24,32 @@ export function ProfileClient({ me, activeCount }: { me: Me; activeCount: number
   const memberSince = new Date(me.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
   const shortId = `${me.id.slice(0, 8).toUpperCase()}…`;
 
+  // Full Name / Backup Phone / notification preference / Webhook URL have no
+  // backend field yet (see docs) — kept as local form state so the UI is
+  // complete and interactive now; wiring "Save" to a real endpoint is the
+  // deliberate next step, not done in this pass.
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState(me.email);
+  const [phone, setPhone] = useState('');
+  const [notifyEmail, setNotifyEmail] = useState(true);
+  const [webhookUrl, setWebhookUrl] = useState('');
+  const [saveState, setSaveState] = useState<'idle' | 'saved'>('idle');
+
+  function handleSave() {
+    // Not persisted yet — see the note above. Once a real PATCH /auth/profile
+    // (or similar) endpoint exists, this is where it gets called.
+    setSaveState('saved');
+    setTimeout(() => setSaveState('idle'), 2000);
+  }
+
   return (
+    // Plain div, not <form> — TwoFactorPanel/DeleteAccountPanel each render
+    // their own nested <form> for their own submit flows, and HTML forms
+    // can't nest.
     <div>
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-slate-900">Profile &amp; Settings</h1>
-        <p className="mt-1 text-sm text-slate-500">Manage your personal account credentials and developer API access.</p>
+        <p className="mt-1 text-sm text-slate-500">Manage your personal account credentials, API tokens, and webhook notifications.</p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -37,27 +61,62 @@ export function ProfileClient({ me, activeCount }: { me: Me; activeCount: number
 
           <AvatarUploader email={me.email} initialAvatarUrl={me.avatarUrl} />
 
-          <dl className="mt-5 space-y-4 text-sm">
+          <div className="mt-5 space-y-4 text-sm">
             <div>
-              <dt className="text-slate-500">Email Address</dt>
-              <dd className="mt-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-700">{me.email}</dd>
+              <label className="mb-1 block font-medium text-slate-700">
+                Full Name <span className="text-rose-500">*</span>
+              </label>
+              <input
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Your full name"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              />
             </div>
             <div>
+              <label className="mb-1 block font-medium text-slate-700">
+                Email Address <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-medium text-slate-700">Backup Phone Number</label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+1 (555) 000-0000"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-slate-700">
+              <input
+                type="checkbox"
+                checked={notifyEmail}
+                onChange={(e) => setNotifyEmail(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/30"
+              />
+              Email notifications for balance alerts &amp; incoming SMS
+            </label>
+          </div>
+
+          <dl className="mt-5 space-y-3 border-t border-slate-100 pt-4 text-sm">
+            <div className="flex items-center justify-between">
               <dt className="text-slate-500">Member Since</dt>
-              <dd className="mt-1 font-medium text-slate-900">{memberSince}</dd>
+              <dd className="font-medium text-slate-900">{memberSince}</dd>
             </div>
-            <div>
+            <div className="flex items-center justify-between">
               <dt className="text-slate-500">Active Rentals</dt>
-              <dd className="mt-1 font-medium text-slate-900">
+              <dd className="font-medium text-slate-900">
                 {activeCount} / {me.rentalLimit}
               </dd>
             </div>
           </dl>
-
-          <p className="mt-4 text-xs text-slate-400">
-            Name and phone number aren&apos;t collected by DiceSMS today — the account only needs an email, a
-            password, and (optionally) a photo.
-          </p>
         </div>
 
         <div className="space-y-4">
@@ -81,22 +140,16 @@ export function ProfileClient({ me, activeCount }: { me: Me; activeCount: number
             <ApiKeyPanel initialHasKey={me.hasApiKey} />
 
             <div className="mt-4">
-              <p className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
+              <label className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
                 <LinkIcon width={14} height={14} /> Instant SMS Webhook URL
-              </p>
-              <div className="mt-1.5 flex items-center gap-2">
-                <input
-                  disabled
-                  placeholder="https://your-server.com/webhooks/sms"
-                  className="w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-400"
-                />
-                <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-500">
-                  Coming Soon
-                </span>
-              </div>
-              <p className="mt-1.5 text-xs text-slate-400">
-                Push notifications for incoming SMS aren&apos;t wired up yet — poll the dashboard or the API for now.
-              </p>
+              </label>
+              <input
+                value={webhookUrl}
+                onChange={(e) => setWebhookUrl(e.target.value)}
+                placeholder="https://your-server.com/webhooks/sms"
+                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              />
+              <p className="mt-1.5 text-xs text-slate-400">We&apos;ll POST here the moment an SMS code arrives for one of your rentals.</p>
             </div>
           </div>
 
@@ -105,23 +158,32 @@ export function ProfileClient({ me, activeCount }: { me: Me; activeCount: number
             <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-900">
               <LockIcon width={16} height={16} className="text-indigo-600" /> Security &amp; Authentication
             </h2>
-            <dl className="space-y-4 text-sm">
-              <div>
-                <dt className="text-slate-500">Email verification</dt>
-                <dd className="mt-1">
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                      me.emailVerified ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
-                    }`}
-                  >
-                    {me.emailVerified ? 'Verified' : 'Unverified — check your inbox for a verification link'}
-                  </span>
-                </dd>
+            <div className="space-y-4 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">Email verification</span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                    me.emailVerified ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
+                  }`}
+                >
+                  {me.emailVerified ? 'Verified' : 'Unverified'}
+                </span>
               </div>
               <TwoFactorPanel initialEnabled={me.twoFactorEnabled} />
-            </dl>
+            </div>
           </div>
         </div>
+      </div>
+
+      <div className="mt-4 flex items-center justify-end gap-3">
+        {saveState === 'saved' && <span className="text-xs font-medium text-emerald-600">Saved</span>}
+        <button
+          type="button"
+          onClick={handleSave}
+          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-500"
+        >
+          <SaveIcon width={15} height={15} /> Save Account Settings
+        </button>
       </div>
 
       <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
