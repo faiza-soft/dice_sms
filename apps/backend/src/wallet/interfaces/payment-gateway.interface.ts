@@ -11,6 +11,8 @@ export interface PaymentWebhookResult {
   status: 'waiting' | 'confirming' | 'finished' | 'failed' | 'expired';
   /** Actual fiat value paid, in cents — only trustworthy once status === 'finished'. */
   priceAmountCents: number;
+  /** e.g. 'usdttrc20' / 'btc' — real, from the gateway's own payload (NOWPayments' documented `pay_currency`), not inferred. Undefined for older rows recorded before this was captured. */
+  payCurrency?: string;
 }
 
 /**

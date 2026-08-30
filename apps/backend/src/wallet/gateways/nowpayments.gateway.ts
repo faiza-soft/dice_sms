@@ -80,6 +80,7 @@ export class NowPaymentsGateway implements PaymentGateway {
       orderId: String(parsed.order_id),
       status: parsed.payment_status,
       priceAmountCents: Math.round(Number(parsed.price_amount) * 100),
+      payCurrency: parsed.pay_currency ? String(parsed.pay_currency) : undefined,
     };
   }
 }

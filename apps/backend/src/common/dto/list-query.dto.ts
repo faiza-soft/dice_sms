@@ -18,6 +18,16 @@ export class ListQueryDto {
   @IsOptional()
   @IsString()
   search?: string;
+
+  /** Comma-separated filter value(s), interpreted by whichever service actually uses it (e.g. rentals' status tabs). */
+  @IsOptional()
+  @IsString()
+  status?: string;
+
+  /** Calling-code prefix (e.g. "1", "44") — rentals' Country filter. See rentals/calling-codes.ts. */
+  @IsOptional()
+  @IsString()
+  country?: string;
 }
 
 export interface PaginatedResult<T> {

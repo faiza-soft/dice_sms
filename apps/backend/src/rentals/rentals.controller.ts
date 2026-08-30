@@ -33,4 +33,9 @@ export class RentalsController {
   cancel(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
     return this.rentalsService.cancel(user.sub, id);
   }
+
+  @Post(':id/finish')
+  finish(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.rentalsService.finish(user.sub, id);
+  }
 }

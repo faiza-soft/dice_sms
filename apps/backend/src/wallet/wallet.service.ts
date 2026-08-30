@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
 import { PAYMENT_GATEWAY } from './interfaces/payment-gateway.interface';
 import type { PaymentGateway } from './interfaces/payment-gateway.interface';
+import { isKnownCallingCodePrefix } from '../rentals/calling-codes';
 
 const GATEWAY_TO_DEPOSIT_STATUS: Record<string, DepositStatus> = {
   waiting: DepositStatus.WAITING,
@@ -78,7 +79,11 @@ export class WalletService {
    * name stored in meta (e.g. "telegram") — there's no single description
    * column, since each transaction type carries a different meta shape.
    */
-  async getTransactionHistory(userId: string, { page = 1, limit = 10, search = '' }: ListQueryDto, tab?: string) {
+  async getTransactionHistory(
+    userId: string,
+    { page = 1, limit = 10, search = '', country = '' }: ListQueryDto,
+    tab?: string,
+  ) {
     const explicitTypes = tab ? TAB_TYPE_MAP[tab] : undefined;
     const trimmedSearch = search.trim();
 
@@ -91,26 +96,55 @@ export class WalletService {
     // mode in this schema's generated types — so resolve the search term
     // against Service.name (a plain string column, where insensitive
     // `contains` does work) first, then match transactions against each
-    // real, correctly-cased name that came back.
+    // real, correctly-cased name that came back. Also matches on the
+    // gateway's own payment id, so the Payments page's "search by
+    // transaction ID" is a real filter, not just a Rentals-page leftover.
     let serviceNameFilter: Prisma.TransactionWhereInput | undefined;
     if (trimmedSearch) {
       const matchingServices = await this.prisma.service.findMany({
         where: { name: { contains: trimmedSearch, mode: 'insensitive' } },
         select: { name: true },
       });
-      serviceNameFilter = matchingServices.length
-        ? { OR: matchingServices.map(({ name }) => ({ meta: { path: ['service'], string_contains: name } })) }
-        : { meta: { path: ['service'], string_contains: trimmedSearch } }; // no service matched — fall back to a literal (case-sensitive) match
+      const serviceOr = matchingServices.length
+        ? matchingServices.map(({ name }) => ({ meta: { path: ['service'], string_contains: name } }))
+        : [{ meta: { path: ['service'], string_contains: trimmedSearch } }]; // no service matched — fall back to a literal (case-sensitive) match
+      serviceNameFilter = {
+        OR: [...serviceOr, { meta: { path: ['gatewayPaymentId'], string_contains: trimmedSearch } }],
+      };
     }
+
+    // Transaction has no phoneNumber/country of its own — a Rental Charge's
+    // only link back to the number that earned it is meta.rentalId (loose
+    // JSON, not a real relation). Country filtering therefore only ever
+    // matches RENTAL_CHARGE transactions; deposits/refunds/referrals have no
+    // country concept and correctly drop out of the results while a country
+    // filter is active, rather than being silently ignored.
+    let countryFilter: Prisma.TransactionWhereInput | undefined;
+    const countryPrefix = isKnownCallingCodePrefix(country) ? country : '';
+    if (countryPrefix) {
+      const matchingRentals = await this.prisma.rental.findMany({
+        where: { userId, phoneNumber: { startsWith: countryPrefix } },
+        select: { id: true },
+      });
+      countryFilter = matchingRentals.length
+        ? { OR: matchingRentals.map(({ id }) => ({ meta: { path: ['rentalId'], equals: id } })) }
+        : { id: '__no_match__' }; // no rental in this country — force zero results instead of matching everything
+    }
+
+    const andConditions: Prisma.TransactionWhereInput[] = [];
+    if (explicitTypes) andConditions.push({ type: { in: explicitTypes } });
+    if (trimmedSearch && serviceNameFilter) {
+      andConditions.push(
+        explicitTypes
+          ? serviceNameFilter
+          : { OR: [...(matchingTypes?.length ? [{ type: { in: matchingTypes } }] : []), serviceNameFilter] },
+      );
+    }
+    if (countryFilter) andConditions.push(countryFilter);
 
     const where: Prisma.TransactionWhereInput = {
       userId,
-      ...(explicitTypes && { type: { in: explicitTypes } }),
-      ...(trimmedSearch &&
-        serviceNameFilter &&
-        (explicitTypes
-          ? serviceNameFilter
-          : { OR: [...(matchingTypes?.length ? [{ type: { in: matchingTypes } }] : []), serviceNameFilter] })),
+      ...(andConditions.length > 0 ? { AND: andConditions } : {}),
     };
 
     const [items, total] = await Promise.all([
@@ -171,7 +205,10 @@ export class WalletService {
           type: 'DEPOSIT',
           amountCents: result.priceAmountCents,
           balanceAfterCents: user.balanceCents,
-          meta: { gatewayPaymentId: result.gatewayPaymentId },
+          meta: {
+            gatewayPaymentId: result.gatewayPaymentId,
+            ...(result.payCurrency && { payCurrency: result.payCurrency }),
+          },
         },
       });
 
