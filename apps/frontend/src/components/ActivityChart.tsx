@@ -19,8 +19,12 @@ function dayKey(date: Date) {
 }
 
 function bucketRentals(rentals: ActivityRental[], windowDays: number) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  // Anchored in UTC to match dayKey's toISOString()-derived keys — local
+  // midnight (e.g. `today.setHours(0,0,0,0)`) drifts to the *previous*
+  // UTC calendar day for any viewer whose timezone is ahead of UTC, which
+  // silently dropped every rental created "today" from the chart.
+  const now = new Date();
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
   const buckets = Array.from({ length: windowDays }, (_, i) => {
     const d = new Date(today.getTime() - (windowDays - 1 - i) * DAY_MS);

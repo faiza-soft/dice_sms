@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { ActiveRentalsBadge } from './ActiveRentalsBadge';
+import { CarrierStatus } from './CarrierStatus';
 import {
   BarChartIcon,
   CreditCardIcon,
@@ -37,7 +38,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Rentals',
-    items: [{ href: '/history', label: 'Rentals', icon: <HistoryIcon /> }],
+    items: [{ href: '/rentals', label: 'Rentals', icon: <HistoryIcon /> }],
   },
   {
     label: 'Wallet',
@@ -47,11 +48,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'History',
     items: [
       { href: '/stats', label: 'Stats', icon: <BarChartIcon /> },
-      // The Wallet page already holds the full transaction ledger — this
-      // links to the same page rather than fragmenting that data across
-      // two separate routes. matchActive: false so this doesn't also light
-      // up whenever the "Wallet" item above is the one actually active.
-      { href: '/wallet', label: 'Payments', icon: <CreditCardIcon />, matchActive: false },
+      { href: '/payments', label: 'Payments', icon: <CreditCardIcon /> },
     ],
   },
   {
@@ -108,6 +105,10 @@ export function Sidebar() {
           </div>
         ))}
       </nav>
+
+      <div className="mt-4">
+        <CarrierStatus />
+      </div>
     </aside>
   );
 }

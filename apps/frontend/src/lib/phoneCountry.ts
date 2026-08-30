@@ -34,3 +34,8 @@ export function countryFromPhoneNumber(phoneNumber: string): CountryInfo | null 
   const match = CALLING_CODES.find(([prefix]) => digits.startsWith(prefix));
   return match ? match[1] : null;
 }
+
+/** The same prefix list, shaped for a "Country" filter dropdown — value is the calling-code prefix the backend matches on. */
+export const COUNTRY_OPTIONS: { value: string; name: string; flag: string }[] = CALLING_CODES.map(
+  ([value, info]) => ({ value, ...info }),
+);

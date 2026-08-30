@@ -45,7 +45,7 @@ export function ActiveRentalsTable({ initialRentals }: { initialRentals: Rental[
           <h2 className="text-sm font-semibold text-slate-900">Active &amp; Waiting Rentals</h2>
           <p className="text-xs text-slate-500">Real-time numbers currently listening for incoming SMS codes</p>
         </div>
-        <a href="/history" className="text-xs font-medium text-indigo-600 hover:underline">
+        <a href="/rentals" className="text-xs font-medium text-indigo-600 hover:underline">
           View All ({rentals.length})
         </a>
       </div>

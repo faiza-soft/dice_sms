@@ -6,11 +6,19 @@ export interface ServiceOption {
   priceCents: number;
 }
 
+export interface SmsCode {
+  code: string;
+  fullText: string | null;
+  receivedAt: string;
+}
+
 export interface Rental {
   id: string;
   serviceName: string;
   phoneNumber: string;
   code: string | null;
+  /** Every code received on this rental, oldest first — usually 0 or 1 entry today. */
+  smsCodes: SmsCode[];
   status: 'WAITING' | 'RECEIVED' | 'CANCELLED' | 'EXPIRED' | 'FINISHED';
   costCents: number;
   expiresAt: string;
@@ -23,7 +31,15 @@ export interface Transaction {
   amountCents: number;
   balanceAfterCents: number;
   createdAt: string;
-  meta?: { service?: string; rentalId?: string; toEmail?: string; fromEmail?: string } | null;
+  meta?: {
+    service?: string;
+    rentalId?: string;
+    toEmail?: string;
+    fromEmail?: string;
+    gatewayPaymentId?: string;
+    /** e.g. 'usdttrc20' / 'btc' — only present on deposits recorded after this was captured. */
+    payCurrency?: string;
+  } | null;
 }
 
 export interface TransactionCounts {
@@ -60,6 +76,15 @@ export const STATUS_STYLES: Record<Rental['status'], string> = {
   CANCELLED: 'bg-slate-100 text-slate-500',
   EXPIRED: 'bg-slate-100 text-slate-500',
   FINISHED: 'bg-indigo-50 text-indigo-600',
+};
+
+/** Dot + short-label styling for the Rentals table's Status column. */
+export const STATUS_DOT_STYLES: Record<Rental['status'], { dot: string; text: string; label: string }> = {
+  WAITING: { dot: 'bg-amber-500', text: 'text-amber-600', label: 'Waiting' },
+  RECEIVED: { dot: 'bg-emerald-500', text: 'text-emerald-600', label: 'Active' },
+  FINISHED: { dot: 'bg-violet-500', text: 'text-violet-600', label: 'Completed' },
+  CANCELLED: { dot: 'bg-rose-500', text: 'text-rose-600', label: 'Cancelled' },
+  EXPIRED: { dot: 'bg-rose-500', text: 'text-rose-600', label: 'Expired' },
 };
 
 export function formatTimeLeft(expiresAt: string, now: number) {

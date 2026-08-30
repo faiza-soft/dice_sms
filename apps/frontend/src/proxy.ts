@@ -51,7 +51,7 @@ function isTrustedOrigin(request: NextRequest): boolean {
  * Single frontend, three access tiers, guarded here instead of via separate
  * deployable apps:
  *  - /                (public)  no auth required
- *  - /dashboard, /wallet, /history, ...  (client)  any logged-in user
+ *  - /dashboard, /wallet, /rentals, ...  (client)  any logged-in user
  *  - /admin/*          (admin)   role === 'admin' only
  *
  * Route groups `(public)`, `(client)`, `(admin)` in src/app only affect file
@@ -76,7 +76,7 @@ export async function proxy(request: NextRequest) {
   // not the API's primary authorization boundary.
   const isAdminApiRoute = pathname.startsWith('/api/admin');
   const isAdminRoute = isAdminApiRoute || pathname.startsWith('/admin');
-  const isClientRoute = ['/dashboard', '/wallet', '/history', '/stats', '/referrals', '/profile'].some(
+  const isClientRoute = ['/dashboard', '/wallet', '/rentals', '/history', '/stats', '/payments', '/referrals', '/profile'].some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
 
@@ -122,6 +122,8 @@ export const config = {
   matcher: [
     '/dashboard/:path*',
     '/wallet/:path*',
+    '/payments/:path*',
+    '/rentals/:path*',
     '/history/:path*',
     '/stats/:path*',
     '/referrals/:path*',

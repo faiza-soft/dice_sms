@@ -12,5 +12,9 @@ export default async function WalletPage() {
   const wallet: WalletData | null = walletRes.ok ? await walletRes.json() : null;
   const initialHistory = historyRes.ok ? await historyRes.json() : EMPTY_HISTORY;
 
-  return <WalletClient initialWallet={wallet} initialHistory={initialHistory} />;
+  return (
+    <div className="h-full">
+      <WalletClient initialWallet={wallet} initialHistory={initialHistory} />
+    </div>
+  );
 }
