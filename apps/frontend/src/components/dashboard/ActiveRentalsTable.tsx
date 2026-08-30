@@ -54,7 +54,7 @@ export function ActiveRentalsTable({ initialRentals }: { initialRentals: Rental[
         <p className="mt-6 text-center text-sm text-slate-400">No active rentals — rent a number to get started.</p>
       ) : (
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[840px] text-sm">
             <thead className="text-left text-xs uppercase tracking-wide text-slate-400">
               <tr>
                 <th className="pb-2 font-medium">Service</th>

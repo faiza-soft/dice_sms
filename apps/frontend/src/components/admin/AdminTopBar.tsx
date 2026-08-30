@@ -3,7 +3,8 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Avatar } from '../Avatar';
-import { ChevronDownIcon, LogoutIcon } from '../icons';
+import { ChevronDownIcon, LogoutIcon, MenuIcon } from '../icons';
+import { useUiStore } from '@/stores/uiStore';
 
 function breadcrumbLabel(pathname: string | null) {
   // Unlike the client-area TopBar, there are no dynamic [id]/[slug] routes
@@ -34,12 +35,21 @@ export function AdminTopBar() {
   }
 
   return (
-    <header className="flex shrink-0 items-center gap-4 border-b border-slate-200 bg-white px-6 py-3">
-      <p className="text-sm text-slate-400">
+    <header className="flex shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 py-3 sm:gap-4 sm:px-6">
+      <button
+        type="button"
+        onClick={() => useUiStore.getState().openSidebar()}
+        aria-label="Open menu"
+        className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-50 lg:hidden"
+      >
+        <MenuIcon width={20} height={20} />
+      </button>
+
+      <p className="min-w-0 truncate text-sm text-slate-400">
         Admin / <span className="font-medium text-slate-900">{breadcrumbLabel(pathname)}</span>
       </p>
 
-      <div className="relative ml-auto">
+      <div className="relative ml-auto shrink-0">
         <button
           type="button"
           onClick={() => setMenuOpen((v) => !v)}

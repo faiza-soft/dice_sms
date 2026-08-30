@@ -8,7 +8,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
     <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100">
       <SiteHeader />
       <main className="flex-1">{children}</main>
-      <footer className="border-t border-white/10 bg-slate-950 px-6 py-12 text-slate-400">
+      <footer className="border-t border-white/10 bg-slate-950 px-4 py-12 text-slate-400 sm:px-6">
         <div className="mx-auto max-w-5xl">
           <div className="grid gap-8 sm:grid-cols-2 md:grid-cols-4">
             <div>

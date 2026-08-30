@@ -34,7 +34,7 @@ export function PricingTable({ services }: { services: ServiceOption[] }) {
         />
       </div>
 
-      <div className="max-h-[28rem] overflow-y-auto">
+      <div className="max-h-[28rem] overflow-y-auto overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-slate-950 text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>

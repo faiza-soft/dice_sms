@@ -233,7 +233,7 @@ export function ReferralsClient({
               <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600" />
             </div>
           )}
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[720px] text-sm">
             <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
               <tr>
                 <th className="pb-2 font-medium">User</th>

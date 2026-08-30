@@ -4,9 +4,10 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Avatar } from './Avatar';
-import { BellIcon, ChevronDownIcon, LogoutIcon, SearchIcon, ShieldIcon } from './icons';
+import { BellIcon, ChevronDownIcon, LogoutIcon, MenuIcon, SearchIcon, ShieldIcon } from './icons';
 import { formatPrice } from '@/lib/format';
 import { useWalletPolling, useWalletStore } from '@/stores/walletStore';
+import { useUiStore } from '@/stores/uiStore';
 
 function breadcrumbLabel(pathname: string | null) {
   // The *first* segment, not the last — a detail route like /news/some-slug
@@ -51,12 +52,21 @@ export function TopBar() {
   }
 
   return (
-    <header className="flex shrink-0 items-center gap-4 border-b border-slate-200 bg-white px-6 py-3">
+    <header className="flex shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 py-3 sm:gap-4 sm:px-6">
+      <button
+        type="button"
+        onClick={() => useUiStore.getState().openSidebar()}
+        aria-label="Open menu"
+        className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-50 lg:hidden"
+      >
+        <MenuIcon width={20} height={20} />
+      </button>
+
       <p className="hidden shrink-0 text-sm text-slate-400 lg:block">
         Platform / <span className="font-medium text-slate-900">{breadcrumbLabel(pathname)}</span>
       </p>
 
-      <div className="ml-auto flex min-w-0 items-center gap-3">
+      <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
         <div className="relative hidden md:block md:w-48 lg:w-64">
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width={16} height={16} />
           <input
@@ -69,7 +79,7 @@ export function TopBar() {
         <button
           type="button"
           aria-label="Notifications"
-          className="shrink-0 rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50"
+          className="hidden shrink-0 rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 sm:block"
         >
           <BellIcon width={18} height={18} />
         </button>
@@ -83,9 +93,10 @@ export function TopBar() {
 
         <Link
           href="/wallet"
-          className="shrink-0 whitespace-nowrap rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+          className="shrink-0 whitespace-nowrap rounded-lg bg-indigo-600 px-2.5 py-2 text-sm font-medium text-white hover:bg-indigo-500 sm:px-3.5"
         >
-          + Add Funds
+          <span className="sm:hidden">+ Add</span>
+          <span className="hidden sm:inline">+ Add Funds</span>
         </Link>
 
         <div className="relative shrink-0">
