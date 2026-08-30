@@ -6,6 +6,10 @@ import { Avatar } from '../Avatar';
 import { ChevronDownIcon, LogoutIcon } from '../icons';
 
 function breadcrumbLabel(pathname: string | null) {
+  // Unlike the client-area TopBar, there are no dynamic [id]/[slug] routes
+  // under /admin (edits happen in modals, not detail pages) — the last
+  // segment is always a real, stable section name, e.g. "faq" from
+  // /admin/cms/faq.
   const segment = pathname?.split('/').filter(Boolean).at(-1) ?? 'admin';
   if (segment === 'admin') return 'Overview';
   return segment.charAt(0).toUpperCase() + segment.slice(1);

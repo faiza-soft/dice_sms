@@ -7,5 +7,13 @@ export default async function AdminBlogPage() {
   const res = await backendFetch('/admin/blog?page=1&limit=10');
   const initialData = res.ok ? await res.json() : EMPTY_PAGE;
 
-  return <AdminBlogClient initialData={initialData} />;
+  return (
+    <div className="flex h-full flex-col">
+      <div className="mb-6 shrink-0">
+        <h1 className="text-2xl font-bold text-slate-900">Blog</h1>
+        <p className="mt-1 text-sm text-slate-500">Manage posts shown on the public blog and the in-app News page.</p>
+      </div>
+      <AdminBlogClient initialData={initialData} />
+    </div>
+  );
 }

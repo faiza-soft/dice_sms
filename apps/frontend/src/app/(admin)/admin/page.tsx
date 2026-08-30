@@ -31,10 +31,16 @@ export default async function AdminOverviewPage() {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {cards.map((c) => (
-        <StatCard key={c.label} label={c.label} value={c.value} subtext={c.subtext} icon={c.icon} />
-      ))}
+    <div>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-slate-900">Overview</h1>
+        <p className="mt-1 text-sm text-slate-500">Platform-wide stats at a glance.</p>
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {cards.map((c) => (
+          <StatCard key={c.label} label={c.label} value={c.value} subtext={c.subtext} icon={c.icon} />
+        ))}
+      </div>
     </div>
   );
 }

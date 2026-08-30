@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCurrentRole } from '@/hooks/useCurrentRole';
+import { CarrierStatus } from '../CarrierStatus';
 import {
   CodeIcon,
   DashboardIcon,
@@ -121,6 +122,10 @@ export function AdminSidebar() {
           </div>
         ))}
       </nav>
+
+      <div className="mt-4">
+        <CarrierStatus />
+      </div>
     </aside>
   );
 }
