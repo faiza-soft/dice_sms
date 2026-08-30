@@ -27,7 +27,11 @@ export default async function DashboardPage() {
 
   return (
     <div>
-      <div className="mb-6 flex justify-end">
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
+          <p className="mt-1 text-sm text-slate-500">Your live rentals, wallet, and recent activity at a glance.</p>
+        </div>
         <RentNumberButton services={services} />
       </div>
 

@@ -130,7 +130,7 @@ export function WalletClient({
     <div className="flex h-full flex-col">
       <div className="mb-5 flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Wallet</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Wallet</h1>
           <p className="mt-0.5 text-sm text-slate-500">Manage your balance, deposits, and full transaction history.</p>
         </div>
         <button

@@ -9,7 +9,10 @@ import { formatPrice } from '@/lib/format';
 import { useWalletPolling, useWalletStore } from '@/stores/walletStore';
 
 function breadcrumbLabel(pathname: string | null) {
-  const segment = pathname?.split('/').filter(Boolean).at(-1) ?? 'dashboard';
+  // The *first* segment, not the last — a detail route like /news/some-slug
+  // should still show "News" in the breadcrumb, not the slug itself
+  // capitalized into something like "Some-slug".
+  const segment = pathname?.split('/').filter(Boolean).at(0) ?? 'dashboard';
   return segment.charAt(0).toUpperCase() + segment.slice(1);
 }
 
@@ -19,6 +22,7 @@ export function TopBar() {
   const balanceCents = useWalletStore((s) => s.balanceCents);
   useWalletPolling();
   const [email, setEmail] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -31,10 +35,12 @@ export function TopBar() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         setEmail(data?.email ?? null);
+        setAvatarUrl(data?.avatarUrl ?? null);
         setRole(data?.role ?? null);
       })
       .catch(() => {
         setEmail(null);
+        setAvatarUrl(null);
         setRole(null);
       });
   }, []);
@@ -88,7 +94,7 @@ export function TopBar() {
             onClick={() => setMenuOpen((v) => !v)}
             className="flex items-center gap-1.5 rounded-lg p-1 text-slate-500 hover:bg-slate-50"
           >
-            <Avatar name={email ?? '?'} size={28} />
+            <Avatar name={email ?? '?'} src={avatarUrl} size={28} />
             <ChevronDownIcon width={14} height={14} />
           </button>
           {menuOpen && (
