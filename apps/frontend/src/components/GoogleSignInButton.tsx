@@ -56,9 +56,9 @@ export function GoogleSignInButton() {
     if (!GOOGLE_CLIENT_ID || !window.google || !buttonRef.current) return;
     window.google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleCredential });
     window.google.accounts.id.renderButton(buttonRef.current, {
-      theme: 'filled_black',
+      theme: 'outline',
       size: 'large',
-      shape: 'pill',
+      shape: 'rectangular',
       width: '320',
     });
   }
@@ -69,11 +69,6 @@ export function GoogleSignInButton() {
     <div>
       <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" onReady={initialize} />
       <div ref={buttonRef} className="flex justify-center" />
-      <div className="my-4 flex items-center gap-3 text-xs text-slate-500">
-        <div className="h-px flex-1 bg-white/10" />
-        or
-        <div className="h-px flex-1 bg-white/10" />
-      </div>
     </div>
   );
 }
