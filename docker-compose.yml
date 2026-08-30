@@ -79,6 +79,11 @@ services:
       # Same OAuth client ID as the frontend's NEXT_PUBLIC_GOOGLE_CLIENT_ID —
       # used as the expected `audience` when verifying Google ID tokens.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # Profile photo uploads — see CloudinaryService. Unset in local dev by
+      # default; POST /auth/avatar returns 503 until these are provided.
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
     ports:
       - "3000:3000"
     volumes:

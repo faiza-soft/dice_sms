@@ -7,11 +7,13 @@ import { AuthService } from './auth.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { resolveJwtSecret } from './jwt-secret';
 import { MailModule } from '../mail/mail.module';
+import { UploadsModule } from '../uploads/uploads.module';
 
 @Module({
   imports: [
     PassportModule,
     MailModule,
+    UploadsModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

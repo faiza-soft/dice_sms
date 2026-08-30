@@ -64,6 +64,9 @@ model User {
   id                String   @id @default(uuid())
   email             String   @unique
   passwordHash      String
+  /// Cloudinary secure_url of the uploaded profile photo — the raw image
+  /// itself lives on Cloudinary, not in this database.
+  avatarUrl         String?
   balanceCents      Int      @default(0)
   apiKeyHash        String?  @unique
   rentalLimit       Int      @default(20)
