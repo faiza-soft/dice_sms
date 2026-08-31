@@ -512,6 +512,17 @@ export class AuthService {
    * audit purposes, so this never removes the User row. It reuses the
    * existing isBanned login gate (so a "deleted" account simply can't log
    * back in) and bumps tokenVersion to kill the current session too.
+   *
+   * email is deliberately rewritten (not left as-is) — email has a DB-level
+   * @unique constraint, and signup()/loginWithGoogle() both look a new
+   * account up by exact email match. Leaving the original email on this row
+   * forever meant that email could never be used to sign up again, even
+   * though the deleted account can never log back in either way — an
+   * unintended side effect of "never hard-delete", not a deliberate policy.
+   * The tombstoned value still contains the original email as a substring
+   * (deleted_<userId>_<email>) so it stays admin-search-findable and
+   * human-recognizable in the audit trail — only the exact-match lookups
+   * that gate signup/login stop matching it.
    */
   async deleteAccount(userId: string, dto: DeleteAccountDto): Promise<{ success: true }> {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
@@ -521,7 +532,12 @@ export class AuthService {
     }
     await this.prisma.user.update({
       where: { id: userId },
-      data: { deletedAt: new Date(), isBanned: true, tokenVersion: { increment: 1 } },
+      data: {
+        deletedAt: new Date(),
+        isBanned: true,
+        tokenVersion: { increment: 1 },
+        email: `deleted_${userId}_${user.email}`,
+      },
     });
     return { success: true };
   }

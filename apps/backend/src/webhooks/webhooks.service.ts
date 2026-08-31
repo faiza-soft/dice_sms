@@ -1,12 +1,15 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
  * One webhook per user — the Profile page exposes a single "Instant SMS
- * Webhook URL" field, not a list, and the `Webhook` table has no unique
- * constraint on userId to enforce that at the DB level, so every method
- * here goes through findFirst-by-userId rather than a real upsert.
+ * Webhook URL" field, not a list, and Webhook.userId now carries a real
+ * @@unique constraint (migration 20260831134029) enforcing that at the DB
+ * level — a genuine `upsert()` below, not find-then-create/update, which a
+ * race between two concurrent PUT /webhooks/me requests could previously
+ * have slipped past into two rows for the same user.
  *
  * Webhook.secretHash isn't actually hashed, despite the name — same
  * pattern already established by ProviderAccount.apiKeyEncrypted (also
@@ -26,7 +29,7 @@ export class WebhooksService {
    * configurations, which res.json() on the frontend then fails to parse.
    */
   async findMine(userId: string): Promise<{ hasWebhook: boolean; url: string | null; isActive: boolean; createdAt: Date | null }> {
-    const webhook = await this.prisma.webhook.findFirst({
+    const webhook = await this.prisma.webhook.findUnique({
       where: { userId },
       select: { url: true, isActive: true, createdAt: true },
     });
@@ -34,47 +37,42 @@ export class WebhooksService {
     return { hasWebhook: true, ...webhook };
   }
 
-  /** Creates the user's webhook, or replaces its URL and rotates the secret if one already exists. */
+  /** Creates the user's webhook, or replaces its URL and rotates the secret if one already exists — atomically, via the DB's own unique constraint rather than a separate find. */
   async upsert(userId: string, url: string) {
-    const existing = await this.prisma.webhook.findFirst({ where: { userId } });
     const secret = generateSecret();
-
-    if (existing) {
-      await this.prisma.webhook.update({
-        where: { id: existing.id },
-        data: { url, secretHash: secret, isActive: true },
-      });
-    } else {
-      await this.prisma.webhook.create({
-        data: { userId, url, secretHash: secret, isActive: true },
-      });
-    }
-
+    await this.prisma.webhook.upsert({
+      where: { userId },
+      create: { userId, url, secretHash: secret, isActive: true },
+      update: { url, secretHash: secret, isActive: true },
+    });
     return { url, secret };
   }
 
   async regenerateSecret(userId: string) {
-    const existing = await this.prisma.webhook.findFirst({ where: { userId } });
-    if (!existing) throw new NotFoundException('No webhook configured yet');
-
     const secret = generateSecret();
-    await this.prisma.webhook.update({ where: { id: existing.id }, data: { secretHash: secret } });
+    try {
+      await this.prisma.webhook.update({ where: { userId }, data: { secretHash: secret } });
+    } catch (err) {
+      throw isRecordNotFound(err) ? new NotFoundException('No webhook configured yet') : err;
+    }
     return { secret };
   }
 
   async setActive(userId: string, isActive: boolean) {
-    const existing = await this.prisma.webhook.findFirst({ where: { userId } });
-    if (!existing) throw new NotFoundException('No webhook configured yet');
-
-    await this.prisma.webhook.update({ where: { id: existing.id }, data: { isActive } });
+    try {
+      await this.prisma.webhook.update({ where: { userId }, data: { isActive } });
+    } catch (err) {
+      throw isRecordNotFound(err) ? new NotFoundException('No webhook configured yet') : err;
+    }
     return { isActive };
   }
 
   async remove(userId: string) {
-    const existing = await this.prisma.webhook.findFirst({ where: { userId } });
-    if (!existing) return { success: true };
-
-    await this.prisma.webhook.delete({ where: { id: existing.id } });
+    try {
+      await this.prisma.webhook.delete({ where: { userId } });
+    } catch (err) {
+      if (!isRecordNotFound(err)) throw err; // already gone — deleting a non-existent webhook is a no-op, not an error
+    }
     return { success: true };
   }
 
@@ -82,6 +80,11 @@ export class WebhooksService {
   async findMineForDelivery(userId: string) {
     return this.prisma.webhook.findFirst({ where: { userId, isActive: true } });
   }
+}
+
+/** Prisma's error code for "the record you tried to update/delete by a unique where clause doesn't exist". */
+function isRecordNotFound(err: unknown): boolean {
+  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025';
 }
 
 function generateSecret(): string {
