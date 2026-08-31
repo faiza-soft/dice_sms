@@ -32,7 +32,7 @@ Sending balance was gated by `User.transfersEnabled` (default `false`) with noth
 
 ## No Fraud/Risk Automation
 
-**Limitation:** Only manual ban/adjust exists; no automated detection of multi-accounting, referral abuse, or unusual rental velocity.
+**Limitation:** Only manual ban/adjust exists; no automated detection of multi-accounting or unusual rental velocity. (One specific pattern — a referrer signing up a second account under their own code to farm commission — is now guarded: `auth.service.ts`'s `signup()` skips creating the `Referral` row when the referred user's signup IP matches the referrer's own, recorded via the new `User.signupIp` column. Best-effort, not exhaustive — this is one check, not the general pattern-detection layer described below.)
 **Impact:** Abuse must be caught by an admin noticing it, not by the system flagging it.
 **Recommended fix:** Tracked as Phase 2 (`/admin/fraud` already exists as a page shell for this).
 

@@ -14,6 +14,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import { ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import type { JwtPayload } from './auth.service';
@@ -37,12 +38,19 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  // Tighter than the app-wide 120/min default (docs/12-reference/roadmap.md
+  // called this endpoint group out specifically) — mass account creation
+  // is otherwise cheap at 120/min per IP.
   @Post('signup')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   signup(@Body() dto: SignupDto, @Headers('x-client-ip') clientIp?: string) {
     return this.authService.signup(dto, clientIp);
   }
 
+  // Standard brute-force-login mitigation — 120/min per IP was cheap
+  // enough to make password guessing practical against a single account.
   @Post('login')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
@@ -99,13 +107,17 @@ export class AuthController {
     return this.authService.updateAvatar(user.sub, file);
   }
 
+  // Prevents email-bombing a victim address with repeated reset emails.
   @Post('forgot-password')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   forgotPassword(@Body() dto: ForgotPasswordDto) {
     return this.authService.forgotPassword(dto);
   }
 
+  // Defense-in-depth against reset-token guessing, same policy as login.
   @Post('reset-password')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto);

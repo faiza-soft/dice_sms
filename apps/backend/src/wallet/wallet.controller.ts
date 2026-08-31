@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Headers, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -47,7 +48,11 @@ export class WalletController {
     return this.walletService.handleDepositWebhook(rawBody, signature);
   }
 
+  // Tighter than the app-wide 120/min default (docs/12-reference/roadmap.md
+  // called this out specifically) — moving real money to another account
+  // warrants a lower ceiling than ordinary read/write traffic.
   @Post('transfer')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   transfer(@CurrentUser() user: JwtPayload, @Body() dto: TransferDto) {
