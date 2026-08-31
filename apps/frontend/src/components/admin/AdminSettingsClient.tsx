@@ -1,6 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import { TabBar } from '@/components/TabBar';
+import { AdminEmptyState } from './AdminEmptyState';
+import { BellIcon, ShieldIcon } from '@/components/icons';
 
 interface Admin {
   id: string;
@@ -14,6 +17,22 @@ interface Settings {
   admins: Admin[];
 }
 
+const SECTIONS = [
+  { key: 'general', label: 'General' },
+  { key: 'admins', label: 'Admin Team' },
+  { key: 'notifications', label: 'Notifications' },
+  { key: 'security', label: 'Security' },
+];
+
+/**
+ * Section-switching structure (reusing TabBar, same as every list page's
+ * status tabs) so new settings sections can be added as their own tab
+ * instead of growing one long stacked-card page — the admin flagged more
+ * settings are coming. Notifications/Security are real upcoming areas
+ * (system email delivery, rate limits, admin 2FA) but aren't built yet,
+ * so they show AdminEmptyState like /admin/fraud does, rather than a form
+ * with fields that don't actually save anywhere.
+ */
 export function AdminSettingsClient({
   initialSettings,
   currentAdminId,
@@ -21,6 +40,8 @@ export function AdminSettingsClient({
   initialSettings: Settings;
   currentAdminId: string | null;
 }) {
+  const [section, setSection] = useState('general');
+
   const [siteName, setSiteName] = useState(initialSettings.siteName);
   const [supportEmail, setSupportEmail] = useState(initialSettings.supportEmail);
   const [savingGeneral, setSavingGeneral] = useState(false);
@@ -82,84 +103,108 @@ export function AdminSettingsClient({
   }
 
   return (
-    <div className="max-w-2xl space-y-4">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-slate-900">General</h2>
-        <form onSubmit={handleSaveGeneral} className="mt-4 space-y-4">
-          <div>
-            <label className="mb-1 block text-sm text-slate-600">Site name</label>
-            <input
-              value={siteName}
-              onChange={(e) => setSiteName(e.target.value)}
-              maxLength={100}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-sm text-slate-600">Support email / contact</label>
-            <input
-              value={supportEmail}
-              onChange={(e) => setSupportEmail(e.target.value)}
-              maxLength={200}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-            />
-          </div>
-          {generalStatus && <p className="text-sm text-slate-600">{generalStatus}</p>}
-          <button
-            type="submit"
-            disabled={savingGeneral}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
-          >
-            {savingGeneral ? 'Saving…' : 'Save'}
-          </button>
-        </form>
+    <div className="max-w-2xl">
+      <div className="mb-4">
+        <TabBar tabs={SECTIONS} active={section} onChange={setSection} />
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-slate-900">Admin team</h2>
-        <p className="mt-1 text-xs text-slate-500">
-          Anyone granted here gets full admin access — same as every other admin (no per-admin permission levels).
-        </p>
-
-        <div className="mt-3 divide-y divide-slate-100">
-          {admins.map((admin) => (
-            <div key={admin.id} className="flex items-center justify-between py-2.5 text-sm">
-              <span className="text-slate-900">{admin.email}</span>
-              <button
-                onClick={() => handleRevoke(admin.id)}
-                disabled={admin.id === currentAdminId}
-                className="text-xs font-medium text-slate-400 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
-                title={admin.id === currentAdminId ? "You can't remove your own admin access" : undefined}
-              >
-                Remove
-              </button>
+      {section === 'general' && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-sm font-semibold text-slate-900">General</h2>
+          <form onSubmit={handleSaveGeneral} className="mt-4 space-y-4">
+            <div>
+              <label className="mb-1 block text-sm text-slate-600">Site name</label>
+              <input
+                value={siteName}
+                onChange={(e) => setSiteName(e.target.value)}
+                maxLength={100}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              />
             </div>
-          ))}
-          {admins.length === 0 && <p className="py-3 text-sm text-slate-400">No admins yet.</p>}
+            <div>
+              <label className="mb-1 block text-sm text-slate-600">Support email / contact</label>
+              <input
+                value={supportEmail}
+                onChange={(e) => setSupportEmail(e.target.value)}
+                maxLength={200}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              />
+            </div>
+            {generalStatus && <p className="text-sm text-slate-600">{generalStatus}</p>}
+            <button
+              type="submit"
+              disabled={savingGeneral}
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+            >
+              {savingGeneral ? 'Saving…' : 'Save'}
+            </button>
+          </form>
         </div>
+      )}
 
-        <form onSubmit={handleGrant} className="mt-4 flex items-center gap-2">
-          <input
-            type="email"
-            required
-            value={grantEmail}
-            onChange={(e) => setGrantEmail(e.target.value)}
-            placeholder="existing-user@example.com"
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-          />
-          <button
-            type="submit"
-            disabled={granting}
-            className="shrink-0 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
-          >
-            {granting ? 'Granting…' : 'Grant admin'}
-          </button>
-        </form>
-        {adminError && <p className="mt-2 text-sm text-rose-600">{adminError}</p>}
-        <p className="mt-2 text-xs text-slate-400">
-          They must already have a DiceSMS account — this promotes an existing user, it doesn't send an invite email.
-        </p>
-      </div>
+      {section === 'admins' && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-sm font-semibold text-slate-900">Admin team</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Anyone granted here gets full admin access — same as every other admin (no per-admin permission levels).
+          </p>
+
+          <div className="mt-3 divide-y divide-slate-100">
+            {admins.map((admin) => (
+              <div key={admin.id} className="flex items-center justify-between py-2.5 text-sm">
+                <span className="text-slate-900">{admin.email}</span>
+                <button
+                  onClick={() => handleRevoke(admin.id)}
+                  disabled={admin.id === currentAdminId}
+                  className="text-xs font-medium text-slate-400 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
+                  title={admin.id === currentAdminId ? "You can't remove your own admin access" : undefined}
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+            {admins.length === 0 && <p className="py-3 text-sm text-slate-400">No admins yet.</p>}
+          </div>
+
+          <form onSubmit={handleGrant} className="mt-4 flex items-center gap-2">
+            <input
+              type="email"
+              required
+              value={grantEmail}
+              onChange={(e) => setGrantEmail(e.target.value)}
+              placeholder="existing-user@example.com"
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            />
+            <button
+              type="submit"
+              disabled={granting}
+              className="shrink-0 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+            >
+              {granting ? 'Granting…' : 'Grant admin'}
+            </button>
+          </form>
+          {adminError && <p className="mt-2 text-sm text-rose-600">{adminError}</p>}
+          <p className="mt-2 text-xs text-slate-400">
+            They must already have a DiceSMS account — this promotes an existing user, it doesn't send an invite email.
+          </p>
+        </div>
+      )}
+
+      {section === 'notifications' && (
+        <AdminEmptyState
+          icon={BellIcon}
+          title="Notification Settings"
+          body="System email delivery and alert thresholds will live here. Right now email falls back to server-log output whenever GMAIL_USER/GMAIL_APP_PASSWORD aren't configured — this section will make that a real, editable setting instead of an env var."
+        />
+      )}
+
+      {section === 'security' && (
+        <AdminEmptyState
+          icon={ShieldIcon}
+          title="Security Settings"
+          body="Rate limits, admin 2FA requirements, and API key policy will live here. The platform's request rate limit (120/min per IP) is currently a fixed value in code — this section will make it a real, editable setting."
+        />
+      )}
     </div>
   );
 }
