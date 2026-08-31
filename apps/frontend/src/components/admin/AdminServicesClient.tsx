@@ -117,9 +117,9 @@ export function AdminServicesClient({ initialData }: { initialData: PaginatedSer
             setError(null);
             setModalOpen(true);
           }}
-          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
         >
-          <PlusIcon width={14} height={14} /> Add Service
+          <PlusIcon width={16} height={16} /> Add Service
         </button>
       </div>
 
@@ -159,15 +159,9 @@ export function AdminServicesClient({ initialData }: { initialData: PaginatedSer
                 </td>
               </tr>
             ))}
-            {services.length === 0 && (
-              <tr>
-                <td colSpan={5} className="py-6 text-center text-sm text-slate-400">
-                  No services found.
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
+        {services.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No services found.</p>}
       </div>
 
       <div className="mt-3 shrink-0">

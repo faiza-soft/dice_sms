@@ -138,15 +138,9 @@ export function AdminSuggestionsClient({ initialData }: { initialData: Paginated
                 </td>
               </tr>
             ))}
-            {suggestions.length === 0 && (
-              <tr>
-                <td colSpan={6} className="py-6 text-center text-sm text-slate-400">
-                  No suggestions found.
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
+        {suggestions.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No suggestions found.</p>}
       </div>
 
       <div className="mt-3 shrink-0">

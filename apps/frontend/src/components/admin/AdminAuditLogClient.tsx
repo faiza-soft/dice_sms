@@ -89,15 +89,9 @@ export function AdminAuditLogClient({ initialData }: { initialData: PaginatedAud
                 <td className="py-2 text-xs text-slate-500">{new Date(entry.createdAt).toLocaleString()}</td>
               </tr>
             ))}
-            {entries.length === 0 && (
-              <tr>
-                <td colSpan={5} className="py-6 text-center text-sm text-slate-400">
-                  No audit log entries found.
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
+        {entries.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No audit log entries found.</p>}
       </div>
 
       <div className="mt-3 shrink-0">

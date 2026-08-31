@@ -128,9 +128,9 @@ export function AdminFeaturesClient({ initialData }: { initialData: PaginatedFea
             setError(null);
             setModalOpen(true);
           }}
-          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
         >
-          <PlusIcon width={14} height={14} /> Add Feature
+          <PlusIcon width={16} height={16} /> Add Feature
         </button>
       </div>
 
@@ -178,15 +178,9 @@ export function AdminFeaturesClient({ initialData }: { initialData: PaginatedFea
                 </td>
               </tr>
             ))}
-            {items.length === 0 && (
-              <tr>
-                <td colSpan={4} className="py-6 text-center text-sm text-slate-400">
-                  No features found.
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
+        {items.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No features found.</p>}
       </div>
 
       <div className="mt-3 shrink-0">

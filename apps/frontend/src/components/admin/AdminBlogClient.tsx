@@ -147,9 +147,9 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
         <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search posts..." />
         <button
           onClick={openCreate}
-          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
         >
-          <PlusIcon width={14} height={14} /> Add Post
+          <PlusIcon width={16} height={16} /> Add Post
         </button>
       </div>
 
@@ -205,15 +205,9 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
                 </td>
               </tr>
             ))}
-            {posts.length === 0 && (
-              <tr>
-                <td colSpan={4} className="py-6 text-center text-sm text-slate-400">
-                  No posts found.
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
+        {posts.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No posts found.</p>}
       </div>
 
       <div className="mt-3 shrink-0">
