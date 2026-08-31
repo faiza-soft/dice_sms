@@ -210,6 +210,11 @@ model Rental {
 
   @@unique([providerAccountId, providerActivationId])
   @@index([userId, status])
+  @@index([serviceId])
+  /// Covers LtrBillingCron's exact where clause (isLtr: true, status: WAITING, expiresAt: lte) — otherwise a full-table scan every hour.
+  @@index([isLtr, status, expiresAt])
+  /// Covers FraudDetectionCron's rental-velocity groupBy(userId) over a createdAt window.
+  @@index([createdAt])
   @@map("rentals")
 }
 
@@ -221,6 +226,8 @@ model SmsCode {
   fullText   String?
   receivedAt DateTime @default(now())
 
+  /// Hit on every rental fetch (toDto's include: { smsCodes: true }) — the busiest unindexed FK in the schema before this.
+  @@index([rentalId])
   @@map("sms_codes")
 }
 
@@ -259,6 +266,8 @@ model Webhook {
   isActive   Boolean  @default(true)
   createdAt  DateTime @default(now())
 
+  /// Hit on every sms.received event (WebhookEventsConsumer's findMineForDelivery).
+  @@index([userId])
   @@map("webhooks")
 }
 
@@ -298,6 +307,8 @@ model FraudFlag {
   reviewedAt DateTime?
 
   @@index([status, createdAt])
+  /// Covers FraudDetectionCron's per-candidate idempotency check (existing OPEN flag of this type for this user).
+  @@index([userId, type, status])
   @@map("fraud_flags")
 }
 
