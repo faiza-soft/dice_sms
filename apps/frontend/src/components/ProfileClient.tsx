@@ -15,6 +15,8 @@ interface Me {
   id: string;
   email: string;
   avatarUrl: string | null;
+  fullName: string | null;
+  backupPhone: string | null;
   rentalLimit: number;
   referralCode: string;
   createdAt: string;
@@ -34,16 +36,20 @@ export function ProfileClient({ me, activeCount, webhook }: { me: Me; activeCoun
   const memberSince = new Date(me.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
   const shortId = `${me.id.slice(0, 8).toUpperCase()}…`;
 
-  // Full Name / Backup Phone / notification preference have no backend
-  // field yet (see docs) — kept as local form state so the UI is complete
-  // and interactive now; wiring "Save" to a real endpoint is the deliberate
-  // next step, not done in this pass. The webhook URL below this card is
-  // real and self-contained — see WebhookPanel.
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState(me.email);
-  const [phone, setPhone] = useState('');
+  // Full Name / Backup Phone are real and persist via PATCH /auth/profile.
+  // Email notifications is the one field left local-only — no backend ever
+  // sends a "balance alert" or "SMS received" email today (webhook
+  // delivery covers the latter for users who set one up; see WebhookPanel
+  // above), so persisting this preference would just be recording a
+  // no-op. Email itself is read-only, not editable — it's the login
+  // identifier and changing it needs its own verification flow, which
+  // doesn't exist, so it's shown rather than offered as something Save
+  // would silently drop.
+  const [fullName, setFullName] = useState(me.fullName ?? '');
+  const [phone, setPhone] = useState(me.backupPhone ?? '');
   const [notifyEmail, setNotifyEmail] = useState(true);
-  const [saveState, setSaveState] = useState<'idle' | 'saved'>('idle');
+  const [saving, setSaving] = useState(false);
+  const [saveState, setSaveState] = useState<'idle' | 'saved' | 'error'>('idle');
 
   // This one IS real and persists immediately — unlike the fields above, it
   // has a real backend field and business logic (WalletService.transfer's
@@ -70,11 +76,21 @@ export function ProfileClient({ me, activeCount, webhook }: { me: Me; activeCoun
     }
   }
 
-  function handleSave() {
-    // Not persisted yet — see the note above. Once a real PATCH /auth/profile
-    // (or similar) endpoint exists, this is where it gets called.
-    setSaveState('saved');
-    setTimeout(() => setSaveState('idle'), 2000);
+  async function handleSave() {
+    setSaving(true);
+    try {
+      const res = await fetch('/api/auth/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fullName, backupPhone: phone }),
+      });
+      setSaveState(res.ok ? 'saved' : 'error');
+    } catch {
+      setSaveState('error');
+    } finally {
+      setSaving(false);
+      setTimeout(() => setSaveState('idle'), 2000);
+    }
   }
 
   return (
@@ -98,9 +114,7 @@ export function ProfileClient({ me, activeCount, webhook }: { me: Me; activeCoun
 
           <div className="mt-5 space-y-4 text-sm">
             <div>
-              <label className="mb-1 block font-medium text-slate-700">
-                Full Name <span className="text-rose-500">*</span>
-              </label>
+              <label className="mb-1 block font-medium text-slate-700">Full Name</label>
               <input
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
@@ -109,15 +123,14 @@ export function ProfileClient({ me, activeCount, webhook }: { me: Me; activeCoun
               />
             </div>
             <div>
-              <label className="mb-1 block font-medium text-slate-700">
-                Email Address <span className="text-rose-500">*</span>
-              </label>
+              <label className="mb-1 block font-medium text-slate-700">Email Address</label>
               <input
                 type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                value={me.email}
+                disabled
+                className="w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-500"
               />
+              <p className="mt-1 text-xs text-slate-400">Your email is your login identifier and can&apos;t be changed here.</p>
             </div>
             <div>
               <label className="mb-1 block font-medium text-slate-700">Backup Phone Number</label>
@@ -230,12 +243,14 @@ export function ProfileClient({ me, activeCount, webhook }: { me: Me; activeCoun
 
       <div className="mt-4 flex items-center justify-end gap-3">
         {saveState === 'saved' && <span className="text-xs font-medium text-emerald-600">Saved</span>}
+        {saveState === 'error' && <span className="text-xs font-medium text-rose-600">Could not save — try again.</span>}
         <button
           type="button"
           onClick={handleSave}
-          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-500"
+          disabled={saving}
+          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
         >
-          <SaveIcon width={15} height={15} /> Save Account Settings
+          <SaveIcon width={15} height={15} /> {saving ? 'Saving…' : 'Save Account Settings'}
         </button>
       </div>
 

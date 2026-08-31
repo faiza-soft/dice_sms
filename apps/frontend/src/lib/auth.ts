@@ -6,6 +6,8 @@ export interface SessionClaims {
   sub: string; // user id
   email: string;
   role: Role;
+  /** Unix seconds — lets proxy.ts decide when a token is close enough to its 7-day expiry to silently refresh. */
+  exp: number;
 }
 
 const DEV_JWT_SECRET = 'dev-secret-change-me';
@@ -38,7 +40,8 @@ export async function verifySessionToken(token: string): Promise<SessionClaims |
     const { payload } = await jwtVerify(token, secret);
     if (typeof payload.sub !== 'string' || typeof payload.email !== 'string') return null;
     if (payload.role !== 'user' && payload.role !== 'staff' && payload.role !== 'admin') return null;
-    return { sub: payload.sub, email: payload.email, role: payload.role };
+    if (typeof payload.exp !== 'number') return null;
+    return { sub: payload.sub, email: payload.email, role: payload.role, exp: payload.exp };
   } catch {
     return null;
   }

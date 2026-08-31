@@ -5,6 +5,8 @@ interface Me {
   id: string;
   email: string;
   avatarUrl: string | null;
+  fullName: string | null;
+  backupPhone: string | null;
   rentalLimit: number;
   referralCode: string;
   createdAt: string;

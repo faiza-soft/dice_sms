@@ -1,7 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
+import { setSessionCookie } from '@/lib/session';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
+// Refresh once less than a day remains on the 7-day token, rather than
+// waiting for it to actually expire — an active user should never see a
+// surprise logout; an inactive one still hard-expires at the real 7-day
+// mark, since nothing here runs unless a matched route is actually visited.
+const REFRESH_WHEN_SECONDS_LEFT = 24 * 60 * 60;
+
+/**
+ * Best-effort sliding-session refresh: exchanges the current (still-valid,
+ * soon-to-expire) token for a fresh 7-day one via the backend's own
+ * POST /auth/refresh (which re-checks ban status server-side rather than
+ * just re-signing the same claims). Returns null on any failure — the
+ * request proceeds with the existing token either way, so a backend
+ * hiccup here never blocks navigation, it just skips this refresh.
+ */
+async function tryRefresh(token: string): Promise<string | null> {
+  try {
+    const res = await fetch(`${CORE_API_URL}/auth/refresh`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { accessToken?: string };
+    return data.accessToken ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * CSRF defense for every /api/** route handler (which all rely on the
@@ -96,26 +125,36 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // Sliding session: whichever response this request ends up producing
+  // below (next(), or either role-mismatch redirect) still needs the
+  // refreshed cookie attached — token is non-null here since session was
+  // only derived from a present, valid one.
+  const refreshedToken =
+    session.exp - Math.floor(Date.now() / 1000) < REFRESH_WHEN_SECONDS_LEFT ? await tryRefresh(token!) : null;
+
   // staff is a lower-privilege, read-only sibling of admin (Role.staff) —
   // it belongs in the same admin area, just without mutate access, which
   // the backend enforces per-endpoint (see StaffOrAdmin()/AdminOnly()).
   const isAdminArea = session.role === 'admin' || session.role === 'staff';
 
+  let response: NextResponse;
   if (isAdminRoute && !isAdminArea) {
-    if (isAdminApiRoute) {
-      return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
-    }
-    return NextResponse.redirect(new URL('/dashboard', request.url));
+    response = isAdminApiRoute
+      ? NextResponse.json({ message: 'Forbidden' }, { status: 403 })
+      : NextResponse.redirect(new URL('/dashboard', request.url));
+  } else if (isClientRoute && isAdminArea) {
+    // Symmetric to the block above: admin/staff have no reason to be in
+    // the client area — send them back to /admin instead of letting them
+    // sit on a dashboard meant for regular users.
+    response = NextResponse.redirect(new URL('/admin', request.url));
+  } else {
+    response = NextResponse.next();
   }
 
-  // Symmetric to the block above: admin/staff have no reason to be in the
-  // client area — send them back to /admin instead of letting them sit on
-  // a dashboard meant for regular users.
-  if (isClientRoute && isAdminArea) {
-    return NextResponse.redirect(new URL('/admin', request.url));
+  if (refreshedToken) {
+    setSessionCookie(response, refreshedToken);
   }
-
-  return NextResponse.next();
+  return response;
 }
 
 export const config = {

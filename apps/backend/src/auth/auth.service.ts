@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'crypto';
@@ -15,6 +15,7 @@ import { LoginDto } from './dto/login.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { SignupDto } from './dto/signup.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
@@ -47,6 +48,8 @@ export interface JwtPayload {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   // Verifies the ID token's signature/audience against Google's own keys —
   // undefined GOOGLE_CLIENT_ID is fine here, loginWithGoogle() checks for
   // that itself before ever calling verifyIdToken.
@@ -59,7 +62,7 @@ export class AuthService {
     private readonly cloudinary: CloudinaryService,
   ) {}
 
-  async signup(dto: SignupDto) {
+  async signup(dto: SignupDto, clientIp?: string) {
     const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
     if (existing) {
       throw new ConflictException('An account with this email already exists');
@@ -71,19 +74,41 @@ export class AuthService {
       ? await this.prisma.user.findUnique({ where: { referralCode: dto.referralCode } })
       : null;
 
+    // Self-referral guard (MASTER_PLAN's "self-referral abuse-ban", never
+    // built until now): a referrer signing themselves up again under a
+    // second email to farm 5% commission off their own spend shares the
+    // same signup IP with their original account. clientIp comes from the
+    // frontend's X-Client-IP header (see auth.controller.ts) — it's
+    // deliberately not read from the request socket here, since every
+    // browser signup is proxied through the Next.js server and would
+    // otherwise look identical (the frontend's own IP) for every user.
+    // Best-effort by design: shared networks (offices, NAT, VPNs) produce
+    // false positives, and clientIp is simply absent for anything that
+    // didn't come through that proxy hop — either way this only ever
+    // skips awarding commission, never blocks the signup itself.
+    const isLikelySelfReferral = !!(referredBy && clientIp && referredBy.signupIp === clientIp);
+    if (isLikelySelfReferral) {
+      this.logger.warn(
+        `Signup referral code ${dto.referralCode} matched referrer ${referredBy!.id}'s own signup IP — skipping Referral creation (likely self-referral)`,
+      );
+    }
+
     const user = await this.prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
         data: {
           email: dto.email,
           passwordHash,
           referredById: referredBy?.id,
+          signupIp: clientIp,
         },
       });
 
       // The Referral row is what admin-referrals.service.ts and
       // rental-polling.processor.ts's commission crediting both read —
-      // referredById alone (set above) isn't enough on its own.
-      if (referredBy) {
+      // referredById alone (set above) isn't enough on its own. Withheld
+      // entirely (not just uncredited later) when isLikelySelfReferral,
+      // so there's never a Referral row to pay commission against.
+      if (referredBy && !isLikelySelfReferral) {
         await tx.referral.create({
           data: { referrerId: referredBy.id, referredId: created.id },
         });
@@ -209,6 +234,8 @@ export class AuthService {
       id: user.id,
       email: user.email,
       avatarUrl: user.avatarUrl,
+      fullName: user.fullName,
+      backupPhone: user.backupPhone,
       balanceCents: user.balanceCents,
       role: this.roleOf(user),
       rentalLimit: user.rentalLimit,
@@ -225,6 +252,22 @@ export class AuthService {
       // display.
       hasApiKey: user.apiKeyHash !== null,
     };
+  }
+
+  /**
+   * Full Name / Backup Phone — these used to be local-only form state on
+   * the Profile page with no endpoint behind "Save" at all (docs never
+   * claimed otherwise; the frontend comment said so directly). Email
+   * itself is deliberately not editable here — it's the login identifier,
+   * and changing it needs its own verification flow, which doesn't exist.
+   */
+  async updateProfile(userId: string, dto: UpdateProfileDto) {
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { fullName: dto.fullName, backupPhone: dto.backupPhone },
+      select: { fullName: true, backupPhone: true },
+    });
+    return user;
   }
 
   /**

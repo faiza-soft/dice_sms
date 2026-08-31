@@ -67,6 +67,8 @@ model User {
   /// Cloudinary secure_url of the uploaded profile photo — the raw image
   /// itself lives on Cloudinary, not in this database.
   avatarUrl         String?
+  fullName          String?
+  backupPhone       String?
   balanceCents      Int      @default(0)
   apiKeyHash        String?  @unique
   rentalLimit       Int      @default(20)
@@ -76,6 +78,13 @@ model User {
   referredUsers     User[]   @relation("Referrals")
   transfersEnabled  Boolean  @default(false)
   newIpConfirmation Boolean  @default(true)
+  /// Client IP at signup (from the frontend's X-Client-IP header — see
+  /// auth.controller.ts; null for anything that never went through that
+  /// proxy hop, e.g. calls made directly against the API in dev). Used only
+  /// for the self-referral check in signup() — matching signup IPs between
+  /// a referrer and referred user skips creating the Referral row rather
+  /// than paying commission on what's very likely the same person.
+  signupIp          String?
   isBanned          Boolean  @default(false)
   /// Primary source of admin status — ADMIN_EMAILS env var remains a
   /// permanent break-glass fallback on top of this (see auth.service.ts).
