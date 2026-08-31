@@ -46,6 +46,13 @@ enum Role {
   admin
 }
 
+enum NotificationType {
+  SMS_RECEIVED
+  REFERRAL_COMMISSION
+  LTR_RENEWED
+  LTR_EXPIRED
+}
+
 enum SuggestionStatus {
   PENDING
   APPROVED
@@ -108,6 +115,7 @@ model User {
   rentals      Rental[]
   transactions Transaction[]
   webhooks     Webhook[]
+  notifications Notification[]
   pushDevices  PushDevice[]
   pendingDeposits PendingDeposit[]
   referralsAsReferrer Referral[] @relation("ReferrerRelation")
@@ -241,6 +249,25 @@ model Webhook {
   createdAt  DateTime @default(now())
 
   @@map("webhooks")
+}
+
+/// In-app notification feed, backing the dashboard TopBar's bell icon
+/// (previously a dead button with no data behind it). Populated by the
+/// same domain events webhooks/push already consume off the
+/// `odosms.events` RabbitMQ exchange — see notifications.module.ts.
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id])
+  type      NotificationType
+  title     String
+  body      String
+  meta      Json?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, createdAt])
+  @@map("notifications")
 }
 
 model PushDevice {

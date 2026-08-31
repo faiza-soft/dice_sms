@@ -66,6 +66,15 @@ export class LtrBillingCron {
             where: { id: rental.id },
             data: { expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) },
           });
+          await tx.notification.create({
+            data: {
+              userId: rental.userId,
+              type: 'LTR_RENEWED',
+              title: 'Long-term rental renewed',
+              body: `${rental.service.name} was renewed for another day ($${(rental.costCents / 100).toFixed(2)}).`,
+              meta: { rentalId: rental.id },
+            },
+          });
           return true;
         });
 
@@ -79,6 +88,15 @@ export class LtrBillingCron {
       // autoRenew is off, or the renewal above failed for insufficient
       // balance — either way this rental's paid-for time is up.
       await this.prisma.rental.update({ where: { id: rental.id }, data: { status: 'EXPIRED' } });
+      await this.prisma.notification.create({
+        data: {
+          userId: rental.userId,
+          type: 'LTR_EXPIRED',
+          title: 'Long-term rental expired',
+          body: `${rental.service.name} number expired and was released.`,
+          meta: { rentalId: rental.id },
+        },
+      });
       try {
         const adapter = this.providerRouter.getByProviderName(rental.providerAccount.providerName);
         await adapter.cancel(rental.providerActivationId);

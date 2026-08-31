@@ -17,9 +17,15 @@ export interface FullServiceOption {
   rentMinutes: number;
 }
 
-export function ServicesClient({ initialServices }: { initialServices: FullServiceOption[] }) {
+export function ServicesClient({
+  initialServices,
+  initialQuery = '',
+}: {
+  initialServices: FullServiceOption[];
+  initialQuery?: string;
+}) {
   const router = useRouter();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [rentingCode, setRentingCode] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 

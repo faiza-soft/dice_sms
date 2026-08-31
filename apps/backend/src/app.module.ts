@@ -12,9 +12,11 @@ import { EventsModule } from './events/events.module';
 import { FaqModule } from './faq/faq.module';
 import { FeaturesModule } from './features/features.module';
 import { LegacyApiModule } from './legacy-api/legacy-api.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { PagesModule } from './pages/pages.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RentalsModule } from './rentals/rentals.module';
+import { SearchModule } from './search/search.module';
 import { ServicesModule } from './services/services.module';
 import { SuggestionsModule } from './suggestions/suggestions.module';
 import { WalletModule } from './wallet/wallet.module';
@@ -40,6 +42,8 @@ import { WebhooksModule } from './webhooks/webhooks.module';
     LegacyApiModule,
     SuggestionsModule,
     WebhooksModule,
+    SearchModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

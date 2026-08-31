@@ -58,4 +58,13 @@ export async function applyReferralCommission(
     where: { id: referral.id },
     data: { totalEarnedCents: { increment: commissionCents } },
   });
+  await tx.notification.create({
+    data: {
+      userId: referral.referrerId,
+      type: 'REFERRAL_COMMISSION',
+      title: 'Referral commission earned',
+      body: `You earned $${(commissionCents / 100).toFixed(2)} from a referral's rental.`,
+      meta: { rentalId, commissionCents },
+    },
+  });
 }
