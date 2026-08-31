@@ -5,9 +5,15 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ProviderRouterService } from '../../provider/provider-router.service';
 import { EventsService } from '../../events/events.service';
 import { RENTAL_POLLING_QUEUE } from '../../queue/queue.module';
+import { applyReferralCommission } from '../referral-commission';
 
 const POLL_INTERVAL_MS = 3_000;
-const REFERRAL_ATTRIBUTION_WINDOW_MS = 40 * 24 * 60 * 60 * 1000; // 40 days — see /referral marketing page
+// LTR numbers stay assigned for days, so polling them every 3s like a
+// short rental would be ~28,800 provider calls/day for nothing — daily
+// billing for LTR is handled separately by LtrBillingCron, not here.
+// Exported so rentals.service.ts can schedule an LTR rental's very first
+// poll on the same slower cadence.
+export const LTR_POLL_INTERVAL_MS = 5 * 60_000;
 
 interface PollJobData {
   rentalId: string;
@@ -44,7 +50,12 @@ export class RentalPollingProcessor extends WorkerHost {
       return; // cancelled, already resolved, or deleted — stop polling
     }
 
-    if (rental.expiresAt.getTime() <= Date.now()) {
+    // LTR expiry/renewal is owned entirely by LtrBillingCron (it needs to
+    // decide renew-vs-lapse, which this per-poll check can't) — an LTR
+    // rental simply keeps polling past its current expiresAt until the cron
+    // either pushes expiresAt forward (renewed) or flips status away from
+    // WAITING (lapsed), at which point the early-return above stops it.
+    if (!rental.isLtr && rental.expiresAt.getTime() <= Date.now()) {
       await this.prisma.rental.update({ where: { id: rental.id }, data: { status: 'EXPIRED' } });
       return;
     }
@@ -76,6 +87,28 @@ export class RentalPollingProcessor extends WorkerHost {
     }
 
     if (result.status === 'received' && result.code) {
+      if (rental.isLtr) {
+        // Long-term numbers stay assigned for repeat use — a code arriving
+        // doesn't close the rental out or charge anything (LTR is billed
+        // daily by LtrBillingCron, not per code); just record it and keep
+        // polling at the slower LTR cadence.
+        await this.prisma.smsCode.create({
+          data: { rentalId: rental.id, code: result.code, fullText: result.fullText },
+        });
+        await this.events.publishSmsReceived({
+          userId: rental.userId,
+          rentalId: rental.id,
+          service: rental.service.name,
+          code: result.code,
+        });
+        await this.pollingQueue.add(
+          'poll',
+          { rentalId: rental.id },
+          { delay: LTR_POLL_INTERVAL_MS, removeOnComplete: true, removeOnFail: true },
+        );
+        return;
+      }
+
       await this.prisma.$transaction(async (tx) => {
         // The code has genuinely arrived — it's shown to the user regardless
         // of what happens with billing below. "No code, no charge" is a
@@ -114,51 +147,7 @@ export class RentalPollingProcessor extends WorkerHost {
           },
         });
 
-        // Referral commission — 5% of the charge, capped at $1,000 lifetime
-        // per referral, and only within the 40-day attribution window from
-        // the referred user's signup (all three figures are publicly
-        // documented on the /referral marketing page). Credited the instant
-        // the referred user's rental is actually charged — there's no
-        // separate pending/paid payout step, same real-time model as every
-        // other transaction in this app.
-        if (user.referredById) {
-          const referral = await tx.referral.findUnique({ where: { referredId: user.id } });
-          const withinAttributionWindow =
-            referral && Date.now() - referral.createdAt.getTime() <= REFERRAL_ATTRIBUTION_WINDOW_MS;
-
-          if (referral && withinAttributionWindow) {
-            const REFERRAL_RATE = 0.05;
-            const REFERRAL_CAP_CENTS = 100_000; // $1,000
-            const commissionCents = Math.min(
-              Math.round(rental.costCents * REFERRAL_RATE),
-              REFERRAL_CAP_CENTS - referral.totalEarnedCents,
-            );
-
-            if (commissionCents > 0) {
-              const referrer = await tx.user.update({
-                where: { id: referral.referrerId },
-                data: { balanceCents: { increment: commissionCents } },
-              });
-              await tx.transaction.create({
-                data: {
-                  userId: referral.referrerId,
-                  type: 'REFERRAL_COMMISSION',
-                  amountCents: commissionCents,
-                  balanceAfterCents: referrer.balanceCents,
-                  meta: { rentalId: rental.id, referredUserId: user.id },
-                },
-              });
-              await tx.referral.update({
-                where: { id: referral.id },
-                data: { totalEarnedCents: { increment: commissionCents } },
-              });
-            }
-          } else if (referral && !withinAttributionWindow) {
-            this.logger.log(
-              `Skipped referral commission for rental ${rental.id} — referral ${referral.id} is outside the 40-day attribution window`,
-            );
-          }
-        }
+        await applyReferralCommission(tx, user, rental.id, rental.costCents, this.logger);
       });
 
       await this.events.publishSmsReceived({
@@ -178,10 +167,11 @@ export class RentalPollingProcessor extends WorkerHost {
     // Still waiting and not yet expired — check again after this provider's
     // own minimum interval (defaults to ~3 seconds; some providers, e.g.
     // Tell A Bot, require a longer minimum — see adapter.pollIntervalMs).
+    // LTR rentals use their own, much slower cadence regardless.
     await this.pollingQueue.add(
       'poll',
       { rentalId: rental.id },
-      { delay: adapter.pollIntervalMs ?? POLL_INTERVAL_MS, removeOnComplete: true, removeOnFail: true },
+      { delay: rental.isLtr ? LTR_POLL_INTERVAL_MS : (adapter.pollIntervalMs ?? POLL_INTERVAL_MS), removeOnComplete: true, removeOnFail: true },
     );
   }
 }

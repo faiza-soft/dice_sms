@@ -4,6 +4,8 @@ export interface ServiceOption {
   code: string;
   name: string;
   priceCents: number;
+  /** Daily price for long-term rental — unset/0 means this service doesn't offer LTR. */
+  ltrDailyPriceCents?: number | null;
 }
 
 export interface SmsCode {
@@ -21,6 +23,10 @@ export interface Rental {
   smsCodes: SmsCode[];
   status: 'WAITING' | 'RECEIVED' | 'CANCELLED' | 'EXPIRED' | 'FINISHED';
   costCents: number;
+  /** Long-term rental — billed costCents per day instead of once on code receipt, kept alive for repeat use. */
+  isLtr: boolean;
+  /** Only meaningful when isLtr is true — whether the next daily charge will happen automatically. */
+  autoRenew: boolean;
   expiresAt: string;
   createdAt: string;
 }

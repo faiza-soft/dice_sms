@@ -83,6 +83,7 @@ export class AdminServicesService {
         name: dto.name,
         code: dto.code,
         basePriceCents: dto.basePriceCents,
+        ltrDailyPriceCents: dto.ltrDailyPriceCents,
         rentMinutes: dto.rentMinutes ?? 7,
         multipleSms: dto.multipleSms ?? false,
         providerMappings: {

@@ -9,6 +9,7 @@ import { SearchInput } from './SearchInput';
 import { LoadingOverlay } from './LoadingOverlay';
 import { TabBar } from './TabBar';
 import { CountrySelect } from './CountrySelect';
+import { ToggleSwitch } from './ToggleSwitch';
 import { STATUS_DOT_STYLES, formatPrice, type Rental } from '@/lib/dashboardFormat';
 import { countryFromPhoneNumber } from '@/lib/phoneCountry';
 import { useRentalsPolling, useRentalsStore } from '@/stores/rentalsStore';
@@ -153,6 +154,16 @@ export function RentalsClient({
     refetch();
   }
 
+  async function handleToggleAutoRenew(id: string, enabled: boolean) {
+    await fetch(`/api/rentals/${id}/auto-renew`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled }),
+    });
+    useRentalsStore.getState().refresh();
+    refetch();
+  }
+
   function handleRowChanged() {
     useRentalsStore.getState().refresh();
     refetch();
@@ -214,7 +225,14 @@ export function RentalsClient({
               const smsCount = r.smsCodes.length;
               return (
                 <tr key={r.id} className="border-t border-slate-100">
-                  <td className="py-3 font-medium text-slate-900">{r.serviceName}</td>
+                  <td className="py-3 font-medium text-slate-900">
+                    <span className="inline-flex items-center gap-1.5">
+                      {r.serviceName}
+                      {r.isLtr && (
+                        <span className="rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600">LTR</span>
+                      )}
+                    </span>
+                  </td>
                   <td className="py-3 text-slate-600">
                     {c ? (
                       <span className="inline-flex items-center gap-1.5">
@@ -266,6 +284,13 @@ export function RentalsClient({
                       >
                         <EyeIcon width={13} height={13} /> View
                       </button>
+                      {r.isLtr && r.status === 'WAITING' && (
+                        <ToggleSwitch
+                          checked={r.autoRenew}
+                          onChange={() => handleToggleAutoRenew(r.id, !r.autoRenew)}
+                          label={r.autoRenew ? 'Turn off auto-renew' : 'Turn on auto-renew'}
+                        />
+                      )}
                       {r.status === 'WAITING' && (
                         <button
                           onClick={() => handleCancelRow(r.id)}

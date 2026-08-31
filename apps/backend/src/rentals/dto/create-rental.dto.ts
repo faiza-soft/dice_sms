@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsPositive, IsString } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsPositive, IsString } from 'class-validator';
 
 export class CreateRentalDto {
   /** odoSMS's own service code (e.g. "wa" for WhatsApp) — see the services table, not the provider's native code. */
@@ -18,4 +18,14 @@ export class CreateRentalDto {
   @IsInt()
   @IsPositive()
   maxPriceCents?: number;
+
+  /**
+   * Long-term rental — charged Service.ltrDailyPriceCents upfront for the
+   * first day instead of Service.basePriceCents on code receipt, kept alive
+   * for repeat use, and (if autoRenew stays on) billed again every 24h by
+   * LtrBillingCron rather than expiring after Service.rentMinutes.
+   */
+  @IsOptional()
+  @IsBoolean()
+  isLtr?: boolean;
 }

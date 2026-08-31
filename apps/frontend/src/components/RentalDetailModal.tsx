@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Modal } from './Modal';
+import { ToggleSwitch } from './ToggleSwitch';
 import { CopyIcon, MessageSquareIcon } from './icons';
 import { countryFromPhoneNumber } from '@/lib/phoneCountry';
 import { STATUS_STYLES, formatPrice, type Rental } from '@/lib/dashboardFormat';
@@ -24,6 +25,12 @@ export function RentalDetailModal({
 }) {
   const [copied, setCopied] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Local + optimistic rather than reading rental.autoRenew directly: the
+  // parent's `rental` prop is a snapshot from whenever the row was clicked
+  // and doesn't get refreshed just because onChanged() re-fetched the list
+  // behind this still-open modal.
+  const [autoRenew, setAutoRenew] = useState(rental.autoRenew);
+  const [autoRenewBusy, setAutoRenewBusy] = useState(false);
 
   const country = countryFromPhoneNumber(rental.phoneNumber);
 
@@ -56,6 +63,28 @@ export function RentalDetailModal({
     }
   }
 
+  async function handleToggleAutoRenew() {
+    const next = !autoRenew;
+    setAutoRenew(next); // optimistic — reverted below on failure
+    setAutoRenewBusy(true);
+    try {
+      const res = await fetch(`/api/rentals/${rental.id}/auto-renew`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: next }),
+      });
+      if (!res.ok) {
+        setAutoRenew(!next);
+        return;
+      }
+      onChanged();
+    } catch {
+      setAutoRenew(!next);
+    } finally {
+      setAutoRenewBusy(false);
+    }
+  }
+
   return (
     <Modal title={rental.serviceName} subtitle="Rental details" onClose={onClose}>
       <div className="space-y-5">
@@ -70,23 +99,49 @@ export function RentalDetailModal({
               {copied === 'phone' && <span className="text-[10px] text-emerald-600">Copied</span>}
             </p>
           </div>
-          <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${STATUS_STYLES[rental.status]}`}>
-            {rental.status === 'WAITING' ? 'Waiting' : rental.status}
+          <span className="flex items-center gap-1.5">
+            {rental.isLtr && (
+              <span className="rounded-full bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-600">LTR</span>
+            )}
+            <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${STATUS_STYLES[rental.status]}`}>
+              {rental.status === 'WAITING' ? 'Waiting' : rental.status}
+            </span>
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
-            <p className="text-xs text-slate-500">Price</p>
+            <p className="text-xs text-slate-500">{rental.isLtr ? 'Price / day' : 'Price'}</p>
             <p className="mt-0.5 font-medium text-slate-900">{formatPrice(rental.costCents)}</p>
           </div>
           <div>
-            <p className="text-xs text-slate-500">{rental.status === 'WAITING' ? 'Expires' : 'Requested'}</p>
+            <p className="text-xs text-slate-500">
+              {rental.status === 'WAITING' ? (rental.isLtr ? 'Next renewal' : 'Expires') : 'Requested'}
+            </p>
             <p className="mt-0.5 font-medium text-slate-900">
               {new Date(rental.status === 'WAITING' ? rental.expiresAt : rental.createdAt).toLocaleString()}
             </p>
           </div>
         </div>
+
+        {rental.isLtr && rental.status === 'WAITING' && (
+          <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+            <div className="pr-3">
+              <p className="text-sm font-medium text-slate-700">Auto-renew</p>
+              <p className="mt-0.5 text-xs text-slate-400">
+                {autoRenew
+                  ? `On — ${formatPrice(rental.costCents)} will be charged again at the next renewal.`
+                  : 'Off — this number expires at the date above instead of renewing.'}
+              </p>
+            </div>
+            <ToggleSwitch
+              checked={autoRenew}
+              onChange={handleToggleAutoRenew}
+              disabled={autoRenewBusy}
+              label={autoRenew ? 'Turn off auto-renew' : 'Turn on auto-renew'}
+            />
+          </div>
+        )}
 
         <div>
           <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-400">

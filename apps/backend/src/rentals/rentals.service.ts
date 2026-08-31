@@ -9,6 +9,8 @@ import { RENTAL_POLLING_QUEUE } from '../queue/queue.module';
 import { CreateRentalDto } from './dto/create-rental.dto';
 import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
 import { isKnownCallingCodePrefix } from './calling-codes';
+import { applyReferralCommission } from './referral-commission';
+import { LTR_POLL_INTERVAL_MS } from './processors/rental-polling.processor';
 
 const POLL_INTERVAL_MS = 3_000;
 
@@ -28,12 +30,20 @@ export class RentalsService {
       throw new NotFoundException('Unknown or inactive service');
     }
 
-    if (dto.maxPriceCents !== undefined && service.basePriceCents > dto.maxPriceCents) {
+    if (dto.isLtr && !service.ltrDailyPriceCents) {
+      throw new BadRequestException('LTR_NOT_AVAILABLE');
+    }
+    // LTR is billed a day at a time at ltrDailyPriceCents rather than the
+    // usual pay-on-success basePriceCents — everywhere below that used to
+    // read service.basePriceCents for pricing now reads this instead.
+    const unitCostCents = dto.isLtr ? service.ltrDailyPriceCents! : service.basePriceCents;
+
+    if (dto.maxPriceCents !== undefined && unitCostCents > dto.maxPriceCents) {
       throw new BadRequestException('MAX_PRICE_EXCEEDED');
     }
 
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    if (user.balanceCents < service.basePriceCents) {
+    if (user.balanceCents < unitCostCents) {
       throw new BadRequestException('NOT_ENOUGH_BALANCE');
     }
 
@@ -82,8 +92,13 @@ export class RentalsService {
       throw new BadRequestException(`NO_NUMBERS_AVAILABLE: every active provider failed (${failures.join('; ')})`);
     }
 
-    const expiresAt =
-      rented.expiresInSeconds !== undefined
+    // LTR runs on its own daily billing cycle (LtrBillingCron), independent
+    // of whatever short activation window the provider's own getNumber()
+    // call returned — that field describes a short-code activation, not a
+    // long-term number.
+    const expiresAt = dto.isLtr
+      ? new Date(Date.now() + 24 * 60 * 60 * 1000)
+      : rented.expiresInSeconds !== undefined
         ? new Date(Date.now() + rented.expiresInSeconds * 1_000)
         : new Date(Date.now() + service.rentMinutes * 60_000);
 
@@ -102,20 +117,58 @@ export class RentalsService {
           if (activeCount >= user.rentalLimit) {
             throw new BadRequestException('TOO_MANY_ACTIVE_RENTALS');
           }
-          return tx.rental.create({
+
+          const created = await tx.rental.create({
             data: {
               userId,
               serviceId: service.id,
               providerAccountId: usedProviderAccountId!,
               providerActivationId: rented!.providerActivationId,
               phoneNumber: rented!.phoneNumber,
-              costCents: service.basePriceCents,
+              costCents: unitCostCents,
               areaCode: dto.areaCode,
               carrier: dto.carrier,
+              isLtr: !!dto.isLtr,
+              // Auto-renew starts on for a fresh LTR rental — that's the
+              // point of buying a long-term number — and the user can flip
+              // it off any time via PATCH /rentals/:id/auto-renew.
+              autoRenew: !!dto.isLtr,
               expiresAt,
             },
             include: { service: true, smsCodes: true },
           });
+
+          if (dto.isLtr) {
+            // LTR pays upfront for day 1 instead of on code receipt — "pay
+            // only on success" is a short-rental promise that doesn't make
+            // sense once the number is meant to stay assigned for days
+            // regardless of whether a code ever arrives on any given day.
+            const debited = await tx.user.updateMany({
+              where: { id: userId, balanceCents: { gte: unitCostCents } },
+              data: { balanceCents: { decrement: unitCostCents } },
+            });
+            if (debited.count === 0) {
+              // Lost a race against another concurrent charge for this same
+              // user between the balance check above and here — throwing
+              // aborts the whole transaction, and the catch below releases
+              // the number back to the provider same as any other failure.
+              throw new BadRequestException('NOT_ENOUGH_BALANCE');
+            }
+
+            const billedUser = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+            await tx.transaction.create({
+              data: {
+                userId,
+                type: 'RENTAL_CHARGE',
+                amountCents: -unitCostCents,
+                balanceAfterCents: billedUser.balanceCents,
+                meta: { rentalId: created.id, service: service.name, ltr: true },
+              },
+            });
+            await applyReferralCommission(tx, billedUser, created.id, unitCostCents, this.logger);
+          }
+
+          return created;
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
@@ -123,7 +176,11 @@ export class RentalsService {
       await this.pollingQueue.add(
         'poll',
         { rentalId: rental.id },
-        { delay: usedAdapter.pollIntervalMs ?? POLL_INTERVAL_MS, removeOnComplete: true, removeOnFail: true },
+        {
+          delay: dto.isLtr ? LTR_POLL_INTERVAL_MS : (usedAdapter.pollIntervalMs ?? POLL_INTERVAL_MS),
+          removeOnComplete: true,
+          removeOnFail: true,
+        },
       );
 
       return this.toDto(rental);
@@ -272,11 +329,37 @@ export class RentalsService {
     return { success: true };
   }
 
+  /**
+   * Toggles whether an LTR rental keeps billing itself forward. Turning it
+   * off doesn't cancel the number immediately — it just lets LtrBillingCron
+   * let it lapse to EXPIRED at its current expiresAt instead of charging
+   * another day; turning it back on before then resumes normal renewal.
+   */
+  async setAutoRenew(userId: string, rentalId: string, enabled: boolean) {
+    const rental = await this.prisma.rental.findFirst({ where: { id: rentalId, userId } });
+    if (!rental) throw new NotFoundException('Rental not found');
+    if (!rental.isLtr) {
+      throw new BadRequestException('Auto-renew only applies to long-term rentals');
+    }
+    if (rental.status !== 'WAITING') {
+      throw new BadRequestException('This rental is no longer active');
+    }
+
+    const updated = await this.prisma.rental.update({
+      where: { id: rental.id },
+      data: { autoRenew: enabled },
+      include: { service: true, smsCodes: true },
+    });
+    return this.toDto(updated);
+  }
+
   private toDto(rental: {
     id: string;
     phoneNumber: string;
     costCents: number;
     status: string;
+    isLtr: boolean;
+    autoRenew: boolean;
     expiresAt: Date;
     createdAt: Date;
     service: { name: string };
@@ -287,12 +370,17 @@ export class RentalsService {
       serviceName: rental.service.name,
       phoneNumber: rental.phoneNumber,
       code: rental.smsCodes.at(-1)?.code ?? null,
-      // Every code received on this rental, oldest first — a rental almost
-      // always has 0 or 1 today (nothing currently re-polls after the first
-      // code arrives), but the shape supports more without a later change.
+      // Every code received on this rental, oldest first — a short rental
+      // almost always has 0 or 1 (nothing re-polls after the first code
+      // arrives), but an LTR rental keeps receiving codes for as long as
+      // it stays alive, so this can legitimately grow much longer for those.
       smsCodes: rental.smsCodes.map((c) => ({ code: c.code, fullText: c.fullText, receivedAt: c.receivedAt })),
       status: rental.status,
       costCents: rental.costCents,
+      // isLtr/autoRenew: false/false for every ordinary short rental — only
+      // meaningful once a rental was created with isLtr: true (see create()).
+      isLtr: rental.isLtr,
+      autoRenew: rental.autoRenew,
       expiresAt: rental.expiresAt,
       createdAt: rental.createdAt,
     };

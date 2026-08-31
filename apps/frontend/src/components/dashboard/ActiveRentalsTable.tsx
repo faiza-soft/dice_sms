@@ -70,7 +70,14 @@ export function ActiveRentalsTable({ initialRentals }: { initialRentals: Rental[
                 const country = countryFromPhoneNumber(r.phoneNumber);
                 return (
                   <tr key={r.id} className="border-t border-slate-100">
-                    <td className="py-2.5 font-medium text-slate-900">{r.serviceName}</td>
+                    <td className="py-2.5 font-medium text-slate-900">
+                      <span className="inline-flex items-center gap-1.5">
+                        {r.serviceName}
+                        {r.isLtr && (
+                          <span className="rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600">LTR</span>
+                        )}
+                      </span>
+                    </td>
                     <td className="py-2.5 text-slate-600">
                       <span className="inline-flex items-center gap-1.5">
                         {country && <span title={country.name}>{country.flag}</span>}
@@ -98,7 +105,15 @@ export function ActiveRentalsTable({ initialRentals }: { initialRentals: Rental[
                         <span className="text-slate-400">Waiting…</span>
                       )}
                     </td>
-                    <td className="py-2.5 text-amber-600">{formatTimeLeft(r.expiresAt, now)}</td>
+                    <td className="py-2.5 text-amber-600">
+                      {r.isLtr && r.autoRenew ? (
+                        <span title="Auto-renews daily — this only resets the countdown, it doesn't expire the number.">
+                          Renews in {formatTimeLeft(r.expiresAt, now)}
+                        </span>
+                      ) : (
+                        formatTimeLeft(r.expiresAt, now)
+                      )}
+                    </td>
                     <td className="py-2.5 text-right">
                       <button
                         onClick={() => handleCancel(r.id)}

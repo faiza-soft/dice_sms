@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Modal } from '@/components/Modal';
+import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { ChevronDownIcon, PlusIcon, SearchIcon } from '@/components/icons';
 import { formatPrice, type ServiceOption } from '@/lib/dashboardFormat';
 import { useRentalsStore } from '@/stores/rentalsStore';
@@ -13,6 +14,7 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [areaCode, setAreaCode] = useState('');
   const [carrier, setCarrier] = useState('');
+  const [isLtr, setIsLtr] = useState(false);
   const [renting, setRenting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,6 +36,7 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
           serviceCode: selectedCode,
           ...(areaCode.trim() && { areaCode: areaCode.trim() }),
           ...(carrier.trim() && { carrier: carrier.trim() }),
+          ...(activeLtr && { isLtr: true }),
         }),
       });
       const data = await res.json();
@@ -49,6 +52,8 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
   }
 
   const selectedService = services.find((s) => s.code === selectedCode);
+  const activeLtr = isLtr && !!selectedService?.ltrDailyPriceCents;
+  const unitPriceCents = activeLtr ? selectedService!.ltrDailyPriceCents! : selectedService?.priceCents;
 
   return (
     <>
@@ -56,6 +61,7 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
         onClick={() => {
           setModalOpen(true);
           setQuery('');
+          setIsLtr(false);
           setError(null);
         }}
         className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
@@ -88,7 +94,10 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
                   <button
                     key={s.code}
                     type="button"
-                    onClick={() => setSelectedCode(s.code)}
+                    onClick={() => {
+                      setSelectedCode(s.code);
+                      setIsLtr(false);
+                    }}
                     className={`flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-left transition-colors ${
                       selected ? 'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                     }`}
@@ -133,6 +142,21 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
                     />
                   </div>
                   <p className="col-span-2 text-xs text-slate-400">Support for these filters depends on the active provider.</p>
+                  {!!selectedService?.ltrDailyPriceCents && (
+                    <div className="col-span-2 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2">
+                      <div className="pr-3">
+                        <p className="text-xs font-medium text-slate-700">Long-term rental</p>
+                        <p className="mt-0.5 text-[11px] text-slate-400">
+                          Keeps this number active for repeat use — {formatPrice(selectedService.ltrDailyPriceCents)}/day, billed and auto-renewed daily until you turn it off.
+                        </p>
+                      </div>
+                      <ToggleSwitch
+                        checked={isLtr}
+                        onChange={() => setIsLtr((v) => !v)}
+                        label={isLtr ? 'Switch to short-term' : 'Switch to long-term'}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -145,8 +169,8 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
                 <p className="text-sm font-medium text-slate-900">{selectedService?.name ?? '—'}</p>
               </div>
               <div className="text-right">
-                <p className="text-xs text-slate-500">Price</p>
-                <p className="text-sm font-semibold text-slate-900">{selectedService ? formatPrice(selectedService.priceCents) : '—'}</p>
+                <p className="text-xs text-slate-500">{activeLtr ? 'Price / day' : 'Price'}</p>
+                <p className="text-sm font-semibold text-slate-900">{unitPriceCents !== undefined ? formatPrice(unitPriceCents) : '—'}</p>
               </div>
             </div>
 
@@ -155,7 +179,11 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
               disabled={renting || !selectedCode}
               className="w-full rounded-lg bg-indigo-600 py-2.5 font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
             >
-              {renting ? 'Renting…' : selectedService ? `Rent for ${formatPrice(selectedService.priceCents)}` : 'Rent Number'}
+              {renting
+                ? 'Renting…'
+                : unitPriceCents !== undefined
+                  ? `Rent for ${formatPrice(unitPriceCents)}${activeLtr ? '/day' : ''}`
+                  : 'Rent Number'}
             </button>
           </form>
         </Modal>

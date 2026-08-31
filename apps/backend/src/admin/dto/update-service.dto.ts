@@ -1,4 +1,4 @@
-import { IsBoolean, IsInt, IsOptional, IsPositive, IsString } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsPositive, IsString, Min } from 'class-validator';
 
 export class UpdateServiceDto {
   @IsOptional()
@@ -13,6 +13,12 @@ export class UpdateServiceDto {
   @IsInt()
   @IsPositive()
   basePriceCents?: number;
+
+  /** Daily price for long-term rental — 0 disables LTR for this service. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  ltrDailyPriceCents?: number;
 
   @IsOptional()
   @IsBoolean()
