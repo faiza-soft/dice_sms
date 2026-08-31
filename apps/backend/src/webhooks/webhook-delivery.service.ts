@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { createHmac } from 'crypto';
+import { assertPublicWebhookUrl } from './ssrf-guard';
 
 export interface WebhookDeliveryResult {
   ok: boolean;
@@ -22,6 +23,17 @@ export class WebhookDeliveryService {
   }
 
   async deliver(url: string, secret: string, payload: Record<string, unknown>): Promise<WebhookDeliveryResult> {
+    // Re-checked here (not just at save time in WebhooksService.upsert) —
+    // DNS can resolve differently between when a URL was saved and when
+    // this actually runs, so trusting only the save-time check would leave
+    // a DNS-rebinding-shaped gap. This runs before any network call is
+    // made, so a blocked URL never actually gets contacted.
+    try {
+      await assertPublicWebhookUrl(url);
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+
     const body = JSON.stringify(payload);
     const signature = this.sign(secret, body);
 

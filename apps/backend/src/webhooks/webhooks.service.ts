@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertPublicWebhookUrl } from './ssrf-guard';
 
 /**
  * One webhook per user — the Profile page exposes a single "Instant SMS
@@ -37,8 +38,21 @@ export class WebhooksService {
     return { hasWebhook: true, ...webhook };
   }
 
-  /** Creates the user's webhook, or replaces its URL and rotates the secret if one already exists — atomically, via the DB's own unique constraint rather than a separate find. */
+  /**
+   * Creates the user's webhook, or replaces its URL and rotates the secret
+   * if one already exists — atomically, via the DB's own unique constraint
+   * rather than a separate find. Rejects a URL pointing at an internal/
+   * private address (SSRF) here for fail-fast UX — WebhookDeliveryService
+   * re-checks this at actual send time regardless, since that's the check
+   * that's actually load-bearing (DNS can answer differently later).
+   */
   async upsert(userId: string, url: string) {
+    try {
+      await assertPublicWebhookUrl(url);
+    } catch (err) {
+      throw new BadRequestException(err instanceof Error ? err.message : String(err));
+    }
+
     const secret = generateSecret();
     await this.prisma.webhook.upsert({
       where: { userId },
