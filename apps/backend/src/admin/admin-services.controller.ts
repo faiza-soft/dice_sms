@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AdminOnly } from '../auth/decorators/admin-only.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -27,5 +27,10 @@ export class AdminServicesController {
   @Patch(':id')
   update(@CurrentUser() admin: JwtPayload, @Param('id') id: string, @Body() dto: UpdateServiceDto) {
     return this.adminServicesService.update(admin.sub, id, dto);
+  }
+
+  @Delete(':id')
+  remove(@CurrentUser() admin: JwtPayload, @Param('id') id: string) {
+    return this.adminServicesService.delete(admin.sub, id);
   }
 }

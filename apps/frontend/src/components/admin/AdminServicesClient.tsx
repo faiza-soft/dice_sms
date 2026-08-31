@@ -7,7 +7,7 @@ import { SearchInput } from '@/components/SearchInput';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { TabBar } from '@/components/TabBar';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
-import { PlusIcon } from '@/components/icons';
+import { EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { formatPrice } from '@/lib/format';
 
 interface AdminService {
@@ -53,8 +53,11 @@ export function AdminServicesClient({ initialData }: { initialData: PaginatedSer
   const [counts, setCounts] = useState<StatusCounts>(initialData.statusCounts ?? EMPTY_COUNTS);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   async function fetchList() {
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
@@ -97,28 +100,56 @@ export function AdminServicesClient({ initialData }: { initialData: PaginatedSer
     setPage(1);
   }
 
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    const res = await fetch('/api/admin/services', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: form.name,
-        code: form.code,
-        basePriceCents: Math.round(Number(form.basePriceCents) * 100),
-        providerServiceCode: form.providerServiceCode,
-        providerCostCents: Math.round(Number(form.providerCostCents) * 100),
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.message ?? 'Could not create the service.');
-      return;
-    }
+  function openCreate() {
+    setEditingId(null);
     setForm(EMPTY_FORM);
-    setModalOpen(false);
-    fetchList();
+    setError(null);
+    setModalOpen(true);
+  }
+
+  function openEdit(service: AdminService) {
+    setEditingId(service.id);
+    setForm({
+      name: service.name,
+      code: service.code,
+      basePriceCents: (service.basePriceCents / 100).toFixed(2),
+      providerServiceCode: '',
+      providerCostCents: '',
+    });
+    setError(null);
+    setModalOpen(true);
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      const body = editingId
+        ? { name: form.name, code: form.code, basePriceCents: Math.round(Number(form.basePriceCents) * 100) }
+        : {
+            name: form.name,
+            code: form.code,
+            basePriceCents: Math.round(Number(form.basePriceCents) * 100),
+            providerServiceCode: form.providerServiceCode,
+            providerCostCents: Math.round(Number(form.providerCostCents) * 100),
+          };
+
+      const res = await fetch(editingId ? `/api/admin/services/${editingId}` : '/api/admin/services', {
+        method: editingId ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message ?? `Could not ${editingId ? 'save' : 'create'} the service.`);
+        return;
+      }
+      setModalOpen(false);
+      fetchList();
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function toggleActive(service: AdminService) {
@@ -127,6 +158,21 @@ export function AdminServicesClient({ initialData }: { initialData: PaginatedSer
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ isActive: !service.isActive }),
     });
+    fetchList();
+  }
+
+  // A service with any rental history can't be deleted (real FK constraint,
+  // not just a UI rule — see admin-services.service.ts) — the backend's
+  // error message explains that and points at Disable instead, so it's
+  // shown as-is rather than replaced with something generic.
+  async function handleDelete(service: AdminService) {
+    setDeleteError(null);
+    const res = await fetch(`/api/admin/services/${service.id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      setDeleteError(data?.message ?? 'Could not delete this service.');
+      return;
+    }
     fetchList();
   }
 
@@ -145,17 +191,17 @@ export function AdminServicesClient({ initialData }: { initialData: PaginatedSer
         <div className="flex items-center gap-2">
           <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search services..." />
           <button
-            onClick={() => {
-              setForm(EMPTY_FORM);
-              setError(null);
-              setModalOpen(true);
-            }}
+            onClick={openCreate}
             className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
           >
             <PlusIcon width={16} height={16} /> Add Service
           </button>
         </div>
       </div>
+
+      {deleteError && (
+        <p className="mb-2 shrink-0 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{deleteError}</p>
+      )}
 
       <div className="relative min-h-0 flex-1 overflow-auto">
         {loading && <LoadingOverlay />}
@@ -184,12 +230,30 @@ export function AdminServicesClient({ initialData }: { initialData: PaginatedSer
                     {s.isActive ? 'Active' : 'Disabled'}
                   </span>
                 </td>
-                <td className="py-2 text-right">
-                  <ToggleSwitch
-                    checked={s.isActive}
-                    onChange={() => toggleActive(s)}
-                    label={s.isActive ? 'Disable' : 'Enable'}
-                  />
+                <td className="py-2 text-right whitespace-nowrap">
+                  <span className="inline-flex items-center gap-2">
+                    <ToggleSwitch
+                      checked={s.isActive}
+                      onChange={() => toggleActive(s)}
+                      label={s.isActive ? 'Disable' : 'Enable'}
+                    />
+                    <button
+                      onClick={() => openEdit(s)}
+                      title="Edit"
+                      aria-label="Edit"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
+                    >
+                      <EditIcon width={15} height={15} />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(s)}
+                      title="Delete"
+                      aria-label="Delete"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                    >
+                      <TrashIcon width={15} height={15} />
+                    </button>
+                  </span>
                 </td>
               </tr>
             ))}
@@ -213,8 +277,8 @@ export function AdminServicesClient({ initialData }: { initialData: PaginatedSer
       </div>
 
       {modalOpen && (
-        <Modal title="Add Service" onClose={() => setModalOpen(false)}>
-          <form onSubmit={handleCreate} className="grid grid-cols-2 gap-3 text-sm">
+        <Modal title={editingId ? 'Edit Service' : 'Add Service'} onClose={() => setModalOpen(false)}>
+          <form onSubmit={handleSave} className="grid grid-cols-2 gap-3 text-sm">
             <input
               placeholder="Name (e.g. WhatsApp)"
               required
@@ -238,27 +302,32 @@ export function AdminServicesClient({ initialData }: { initialData: PaginatedSer
               onChange={(e) => setForm({ ...form, basePriceCents: e.target.value })}
               className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
             />
-            <input
-              placeholder="Provider's native service code"
-              required
-              value={form.providerServiceCode}
-              onChange={(e) => setForm({ ...form, providerServiceCode: e.target.value })}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
-            />
-            <input
-              placeholder="Provider wholesale cost (USD)"
-              type="number"
-              step="0.01"
-              required
-              value={form.providerCostCents}
-              onChange={(e) => setForm({ ...form, providerCostCents: e.target.value })}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
-            />
+            {!editingId && (
+              <>
+                <input
+                  placeholder="Provider's native service code"
+                  required
+                  value={form.providerServiceCode}
+                  onChange={(e) => setForm({ ...form, providerServiceCode: e.target.value })}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                />
+                <input
+                  placeholder="Provider wholesale cost (USD)"
+                  type="number"
+                  step="0.01"
+                  required
+                  value={form.providerCostCents}
+                  onChange={(e) => setForm({ ...form, providerCostCents: e.target.value })}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                />
+              </>
+            )}
             <button
               type="submit"
-              className="col-span-2 rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500"
+              disabled={saving}
+              className="col-span-2 rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
             >
-              Add Service
+              {saving ? 'Saving…' : editingId ? 'Save Changes' : 'Add Service'}
             </button>
             {error && <p className="col-span-2 text-sm text-rose-600">{error}</p>}
           </form>

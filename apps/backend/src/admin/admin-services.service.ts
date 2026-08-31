@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateServiceDto } from './dto/create-service.dto';
@@ -100,8 +100,38 @@ export class AdminServicesService {
   }
 
   async update(adminId: string, serviceId: string, dto: UpdateServiceDto) {
+    if (dto.code) {
+      const existing = await this.prisma.service.findUnique({ where: { code: dto.code } });
+      if (existing && existing.id !== serviceId) throw new ConflictException('A service with this code already exists');
+    }
     const service = await this.prisma.service.update({ where: { id: serviceId }, data: dto });
     await this.audit.log(adminId, 'service.update', serviceId, { ...dto });
     return service;
+  }
+
+  /**
+   * A service with any rental history can't be hard-deleted — Rental.serviceId
+   * is a required FK with no cascade, by design (deleting a service should
+   * never silently destroy real transaction/rental history). The
+   * Active/Disabled toggle is the actual "remove from sale" mechanism for a
+   * service that's ever been rented; this delete only ever succeeds for a
+   * service nobody has used yet (e.g. one just added by mistake).
+   */
+  async delete(adminId: string, serviceId: string) {
+    const service = await this.prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new NotFoundException('Service not found');
+
+    const rentalCount = await this.prisma.rental.count({ where: { serviceId } });
+    if (rentalCount > 0) {
+      throw new BadRequestException(
+        `Can't delete — ${rentalCount} rental${rentalCount === 1 ? '' : 's'} reference this service. Disable it instead to stop new rentals.`,
+      );
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.providerServiceMap.deleteMany({ where: { serviceId } }),
+      this.prisma.service.delete({ where: { id: serviceId } }),
+    ]);
+    await this.audit.log(adminId, 'service.delete', serviceId, { code: service.code, name: service.name });
   }
 }
