@@ -5,6 +5,7 @@ import { CheckIcon, XIcon } from '../icons';
 import { TablePagination } from '../TablePagination';
 import { SearchInput } from '../SearchInput';
 import { LoadingOverlay } from '../LoadingOverlay';
+import { TabBar } from '../TabBar';
 
 interface Suggestion {
   id: string;
@@ -16,12 +17,20 @@ interface Suggestion {
   user: { email: string } | null;
 }
 
+interface StatusCounts {
+  all: number;
+  pending: number;
+  approved: number;
+  rejected: number;
+}
+
 interface PaginatedSuggestions {
   items: Suggestion[];
   total: number;
   page: number;
   limit: number;
   pageCount: number;
+  statusCounts?: StatusCounts;
 }
 
 const STATUS_STYLES: Record<Suggestion['status'], string> = {
@@ -29,6 +38,14 @@ const STATUS_STYLES: Record<Suggestion['status'], string> = {
   APPROVED: 'bg-emerald-50 text-emerald-600',
   REJECTED: 'bg-rose-50 text-rose-600',
 };
+
+const EMPTY_COUNTS: StatusCounts = { all: 0, pending: 0, approved: 0, rejected: 0 };
+const TABS = [
+  { key: '', label: 'All' },
+  { key: 'pending', label: 'Pending' },
+  { key: 'approved', label: 'Approved' },
+  { key: 'rejected', label: 'Rejected' },
+];
 
 export function AdminSuggestionsClient({ initialData }: { initialData: PaginatedSuggestions }) {
   const [suggestions, setSuggestions] = useState(initialData.items);
@@ -38,11 +55,14 @@ export function AdminSuggestionsClient({ initialData }: { initialData: Paginated
   const [limit, setLimit] = useState(initialData.limit);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
+  const [statusTab, setStatusTab] = useState('');
+  const [counts, setCounts] = useState<StatusCounts>(initialData.statusCounts ?? EMPTY_COUNTS);
   const [loading, setLoading] = useState(false);
 
   async function fetchList() {
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (search) params.set('search', search);
+    if (statusTab) params.set('status', statusTab);
     setLoading(true);
     try {
       const res = await fetch(`/api/admin/suggestions?${params.toString()}`, { cache: 'no-store' });
@@ -51,6 +71,7 @@ export function AdminSuggestionsClient({ initialData }: { initialData: Paginated
         setSuggestions(data.items);
         setTotal(data.total);
         setPageCount(data.pageCount);
+        if (data.statusCounts) setCounts(data.statusCounts);
       }
     } finally {
       setLoading(false);
@@ -60,7 +81,12 @@ export function AdminSuggestionsClient({ initialData }: { initialData: Paginated
   useEffect(() => {
     fetchList();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, search]);
+  }, [page, limit, search, statusTab]);
+
+  function handleTabChange(key: string) {
+    setStatusTab(key);
+    setPage(1);
+  }
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -85,7 +111,17 @@ export function AdminSuggestionsClient({ initialData }: { initialData: Paginated
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex shrink-0 items-center">
+      <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <TabBar
+          tabs={[
+            { ...TABS[0], count: counts.all },
+            { ...TABS[1], count: counts.pending },
+            { ...TABS[2], count: counts.approved },
+            { ...TABS[3], count: counts.rejected },
+          ]}
+          active={statusTab}
+          onChange={handleTabChange}
+        />
         <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search by service name..." />
       </div>
 
@@ -113,7 +149,11 @@ export function AdminSuggestionsClient({ initialData }: { initialData: Paginated
                     {s.status}
                   </span>
                 </td>
-                <td className="py-2 text-slate-500">{new Date(s.createdAt).toLocaleDateString()}</td>
+                {/* suppressHydrationWarning: renders in the viewer's own timezone, which the
+                    server can't know ahead of time — corrects itself instantly on mount. */}
+                <td className="py-2 text-slate-500" suppressHydrationWarning>
+                  {new Date(s.createdAt).toLocaleDateString()}
+                </td>
                 <td className="py-2 text-right whitespace-nowrap">
                   {s.status === 'PENDING' && (
                     <>

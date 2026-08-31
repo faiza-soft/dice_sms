@@ -13,8 +13,10 @@ export class AdminServicesService {
     private readonly audit: AdminAuditService,
   ) {}
 
-  async findAll({ page = 1, limit = 10, search = '' }: ListQueryDto) {
-    const where: Prisma.ServiceWhereInput = search
+  async findAll({ page = 1, limit = 10, search = '', status = '' }: ListQueryDto) {
+    // baseWhere excludes isActive so the tab counts below reflect the
+    // current search across both states at once, not just the active tab.
+    const baseWhere: Prisma.ServiceWhereInput = search
       ? {
           OR: [
             { name: { contains: search, mode: 'insensitive' } },
@@ -22,8 +24,12 @@ export class AdminServicesService {
           ],
         }
       : {};
+    const where: Prisma.ServiceWhereInput = {
+      ...baseWhere,
+      ...(status === 'active' ? { isActive: true } : status === 'disabled' ? { isActive: false } : {}),
+    };
 
-    const [items, total] = await Promise.all([
+    const [items, total, grouped] = await Promise.all([
       this.prisma.service.findMany({
         where,
         include: {
@@ -51,9 +57,14 @@ export class AdminServicesService {
         take: limit,
       }),
       this.prisma.service.count({ where }),
+      this.prisma.service.groupBy({ by: ['isActive'], where: baseWhere, _count: { _all: true } }),
     ]);
 
-    return paginate(items, total, page, limit);
+    const active = grouped.find((g) => g.isActive)?._count._all ?? 0;
+    const disabled = grouped.find((g) => !g.isActive)?._count._all ?? 0;
+    const statusCounts = { all: active + disabled, active, disabled };
+
+    return { ...paginate(items, total, page, limit), statusCounts };
   }
 
   /** Maps the new service onto whichever provider is currently active — see ProviderRouterService. */

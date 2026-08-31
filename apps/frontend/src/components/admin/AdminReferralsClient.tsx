@@ -86,7 +86,11 @@ export function AdminReferralsClient({ initialData }: { initialData: PaginatedRe
                 <td className="py-2 text-slate-900">{r.referrer.email}</td>
                 <td className="py-2 text-slate-600">{r.referred.email}</td>
                 <td className="py-2 font-medium text-emerald-600">{formatPrice(r.totalEarnedCents)}</td>
-                <td className="py-2 text-slate-500">{new Date(r.createdAt).toLocaleDateString()}</td>
+                {/* suppressHydrationWarning: renders in the viewer's own timezone, which the
+                    server can't know ahead of time — corrects itself instantly on mount. */}
+                <td className="py-2 text-slate-500" suppressHydrationWarning>
+                  {new Date(r.createdAt).toLocaleDateString()}
+                </td>
               </tr>
             ))}
           </tbody>

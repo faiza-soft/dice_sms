@@ -5,6 +5,7 @@ import { BanIcon, CheckIcon } from '../icons';
 import { TablePagination } from '../TablePagination';
 import { SearchInput } from '../SearchInput';
 import { LoadingOverlay } from '../LoadingOverlay';
+import { TabBar } from '../TabBar';
 import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { formatPrice } from '@/lib/format';
 
@@ -17,13 +18,27 @@ interface AdminUser {
   createdAt: string;
 }
 
+interface StatusCounts {
+  all: number;
+  active: number;
+  banned: number;
+}
+
 interface PaginatedUsers {
   items: AdminUser[];
   total: number;
   page: number;
   limit: number;
   pageCount: number;
+  statusCounts?: StatusCounts;
 }
+
+const EMPTY_COUNTS: StatusCounts = { all: 0, active: 0, banned: 0 };
+const TABS = [
+  { key: '', label: 'All' },
+  { key: 'active', label: 'Active' },
+  { key: 'banned', label: 'Banned' },
+];
 
 export function AdminUsersClient({ initialData }: { initialData: PaginatedUsers }) {
   const role = useCurrentRole();
@@ -35,12 +50,15 @@ export function AdminUsersClient({ initialData }: { initialData: PaginatedUsers 
   const [limit, setLimit] = useState(initialData.limit);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
+  const [statusTab, setStatusTab] = useState('');
+  const [counts, setCounts] = useState<StatusCounts>(initialData.statusCounts ?? EMPTY_COUNTS);
   const [loading, setLoading] = useState(false);
   const [adjustAmount, setAdjustAmount] = useState<Record<string, string>>({});
 
   async function fetchList() {
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (search) params.set('search', search);
+    if (statusTab) params.set('status', statusTab);
     setLoading(true);
     try {
       const res = await fetch(`/api/admin/users?${params.toString()}`, { cache: 'no-store' });
@@ -49,6 +67,7 @@ export function AdminUsersClient({ initialData }: { initialData: PaginatedUsers 
         setUsers(data.items);
         setTotal(data.total);
         setPageCount(data.pageCount);
+        if (data.statusCounts) setCounts(data.statusCounts);
       }
     } finally {
       setLoading(false);
@@ -58,7 +77,12 @@ export function AdminUsersClient({ initialData }: { initialData: PaginatedUsers 
   useEffect(() => {
     fetchList();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, search]);
+  }, [page, limit, search, statusTab]);
+
+  function handleTabChange(key: string) {
+    setStatusTab(key);
+    setPage(1);
+  }
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -95,14 +119,25 @@ export function AdminUsersClient({ initialData }: { initialData: PaginatedUsers 
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex shrink-0 items-center justify-between">
-        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search by email..." />
-        <a
-          href={`/api/admin/users/export${search ? `?search=${encodeURIComponent(search)}` : ''}`}
-          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-        >
-          Export CSV
-        </a>
+      <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <TabBar
+          tabs={[
+            { ...TABS[0], count: counts.all },
+            { ...TABS[1], count: counts.active },
+            { ...TABS[2], count: counts.banned },
+          ]}
+          active={statusTab}
+          onChange={handleTabChange}
+        />
+        <div className="flex items-center gap-2">
+          <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search by email..." />
+          <a
+            href={`/api/admin/users/export?${new URLSearchParams({ ...(search ? { search } : {}), ...(statusTab ? { status: statusTab } : {}) }).toString()}`}
+            className="shrink-0 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Export CSV
+          </a>
+        </div>
       </div>
 
       <div className="relative min-h-0 flex-1 overflow-auto">

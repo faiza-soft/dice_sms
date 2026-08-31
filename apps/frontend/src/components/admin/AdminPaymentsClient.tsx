@@ -5,6 +5,7 @@ import { UndoIcon } from '../icons';
 import { TablePagination } from '../TablePagination';
 import { SearchInput } from '../SearchInput';
 import { LoadingOverlay } from '../LoadingOverlay';
+import { TabBar } from '../TabBar';
 import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { formatPrice } from '@/lib/format';
 
@@ -18,13 +19,43 @@ interface AdminTransaction {
   meta: { rentalId?: string } | null;
 }
 
+interface StatusCounts {
+  all: number;
+  deposits: number;
+  rentalCharges: number;
+  refunds: number;
+  referralCommissions: number;
+  transfers: number;
+  adjustments: number;
+}
+
 interface PaginatedTransactions {
   items: AdminTransaction[];
   total: number;
   page: number;
   limit: number;
   pageCount: number;
+  statusCounts?: StatusCounts;
 }
+
+const EMPTY_COUNTS: StatusCounts = {
+  all: 0,
+  deposits: 0,
+  rentalCharges: 0,
+  refunds: 0,
+  referralCommissions: 0,
+  transfers: 0,
+  adjustments: 0,
+};
+const TABS: { key: keyof StatusCounts | ''; label: string }[] = [
+  { key: '', label: 'All' },
+  { key: 'deposits', label: 'Deposits' },
+  { key: 'rentalCharges', label: 'Rental Charges' },
+  { key: 'refunds', label: 'Refunds' },
+  { key: 'referralCommissions', label: 'Referral Commissions' },
+  { key: 'transfers', label: 'Transfers' },
+  { key: 'adjustments', label: 'Adjustments' },
+];
 
 export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTransactions }) {
   const role = useCurrentRole();
@@ -36,6 +67,8 @@ export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTra
   const [limit, setLimit] = useState(initialData.limit);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
+  const [statusTab, setStatusTab] = useState('');
+  const [counts, setCounts] = useState<StatusCounts>(initialData.statusCounts ?? EMPTY_COUNTS);
   const [loading, setLoading] = useState(false);
   const [refundError, setRefundError] = useState<string | null>(null);
   const [refundingId, setRefundingId] = useState<string | null>(null);
@@ -43,6 +76,7 @@ export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTra
   async function fetchList() {
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (search) params.set('search', search);
+    if (statusTab) params.set('status', statusTab);
     setLoading(true);
     try {
       const res = await fetch(`/api/admin/payments?${params.toString()}`, { cache: 'no-store' });
@@ -51,6 +85,7 @@ export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTra
         setTransactions(data.items);
         setTotal(data.total);
         setPageCount(data.pageCount);
+        if (data.statusCounts) setCounts(data.statusCounts);
       }
     } finally {
       setLoading(false);
@@ -60,7 +95,12 @@ export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTra
   useEffect(() => {
     fetchList();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, search]);
+  }, [page, limit, search, statusTab]);
+
+  function handleTabChange(key: string) {
+    setStatusTab(key);
+    setPage(1);
+  }
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -92,14 +132,21 @@ export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTra
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex shrink-0 items-center justify-between">
-        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search by email..." />
-        <a
-          href={`/api/admin/payments/export${search ? `?search=${encodeURIComponent(search)}` : ''}`}
-          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-        >
-          Export CSV
-        </a>
+      <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <TabBar
+          tabs={TABS.map((t) => ({ key: t.key, label: t.label, count: counts[t.key || 'all'] }))}
+          active={statusTab}
+          onChange={handleTabChange}
+        />
+        <div className="flex items-center gap-2">
+          <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search by email..." />
+          <a
+            href={`/api/admin/payments/export?${new URLSearchParams({ ...(search ? { search } : {}), ...(statusTab ? { status: statusTab } : {}) }).toString()}`}
+            className="shrink-0 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Export CSV
+          </a>
+        </div>
       </div>
 
       {refundError && <p className="mb-2 shrink-0 text-xs text-rose-600">{refundError}</p>}
@@ -126,7 +173,11 @@ export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTra
                   {formatPrice(tx.amountCents)}
                 </td>
                 <td className="py-2 text-slate-600">{formatPrice(tx.balanceAfterCents)}</td>
-                <td className="py-2 text-slate-500">{new Date(tx.createdAt).toLocaleString()}</td>
+                {/* suppressHydrationWarning: renders in the viewer's own timezone, which the
+                    server can't know ahead of time — corrects itself instantly on mount. */}
+                <td className="py-2 text-slate-500" suppressHydrationWarning>
+                  {new Date(tx.createdAt).toLocaleString()}
+                </td>
                 <td className="py-2 text-right">
                   {canMutate && tx.type === 'RENTAL_CHARGE' && tx.meta?.rentalId && (
                     <button

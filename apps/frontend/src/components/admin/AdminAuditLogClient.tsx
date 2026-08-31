@@ -86,7 +86,11 @@ export function AdminAuditLogClient({ initialData }: { initialData: PaginatedAud
                 <td className="py-2 max-w-xs truncate text-xs text-slate-500">
                   {entry.meta ? JSON.stringify(entry.meta) : '—'}
                 </td>
-                <td className="py-2 text-xs text-slate-500">{new Date(entry.createdAt).toLocaleString()}</td>
+                {/* suppressHydrationWarning: renders in the viewer's own timezone, which the
+                    server can't know ahead of time — corrects itself instantly on mount. */}
+                <td className="py-2 text-xs text-slate-500" suppressHydrationWarning>
+                  {new Date(entry.createdAt).toLocaleString()}
+                </td>
               </tr>
             ))}
           </tbody>

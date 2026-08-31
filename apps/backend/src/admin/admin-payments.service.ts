@@ -1,9 +1,19 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, TransactionType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { toCsv } from '../common/csv';
 import { AdminAuditService } from './admin-audit.service';
 import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
+
+/** Payments tab strip → the exact transaction type(s) each tab shows. "Transfers" combines both directions into one tab. */
+const TAB_TYPE_MAP: Record<string, TransactionType[]> = {
+  deposits: [TransactionType.DEPOSIT],
+  rentalCharges: [TransactionType.RENTAL_CHARGE],
+  refunds: [TransactionType.RENTAL_REFUND],
+  referralCommissions: [TransactionType.REFERRAL_COMMISSION],
+  transfers: [TransactionType.TRANSFER_IN, TransactionType.TRANSFER_OUT],
+  adjustments: [TransactionType.ADMIN_ADJUSTMENT],
+};
 
 @Injectable()
 export class AdminPaymentsService {
@@ -16,10 +26,12 @@ export class AdminPaymentsService {
     return search ? { user: { email: { contains: search, mode: 'insensitive' } } } : {};
   }
 
-  async findAll({ page = 1, limit = 10, search = '' }: ListQueryDto) {
-    const where = this.buildWhere(search);
+  async findAll({ page = 1, limit = 10, search = '', status = '' }: ListQueryDto) {
+    const baseWhere = this.buildWhere(search);
+    const types = TAB_TYPE_MAP[status];
+    const where: Prisma.TransactionWhereInput = { ...baseWhere, ...(types ? { type: { in: types } } : {}) };
 
-    const [items, total] = await Promise.all([
+    const [items, total, grouped] = await Promise.all([
       this.prisma.transaction.findMany({
         where,
         include: { user: { select: { email: true } } },
@@ -28,14 +40,30 @@ export class AdminPaymentsService {
         take: limit,
       }),
       this.prisma.transaction.count({ where }),
+      this.prisma.transaction.groupBy({ by: ['type'], where: baseWhere, _count: { _all: true } }),
     ]);
 
-    return paginate(items, total, page, limit);
+    const countByType = Object.fromEntries(grouped.map((g) => [g.type, g._count._all])) as Partial<
+      Record<TransactionType, number>
+    >;
+    const countOf = (types: TransactionType[]) => types.reduce((sum, t) => sum + (countByType[t] ?? 0), 0);
+    const statusCounts = {
+      all: grouped.reduce((sum, g) => sum + g._count._all, 0),
+      deposits: countOf(TAB_TYPE_MAP.deposits),
+      rentalCharges: countOf(TAB_TYPE_MAP.rentalCharges),
+      refunds: countOf(TAB_TYPE_MAP.refunds),
+      referralCommissions: countOf(TAB_TYPE_MAP.referralCommissions),
+      transfers: countOf(TAB_TYPE_MAP.transfers),
+      adjustments: countOf(TAB_TYPE_MAP.adjustments),
+    };
+
+    return { ...paginate(items, total, page, limit), statusCounts };
   }
 
   /** Same filter as findAll, but the full matching set (capped) rather than one page — exports are a deliberate one-off pull, not a paginated view. */
-  async exportCsv({ search = '' }: ListQueryDto): Promise<string> {
-    const where = this.buildWhere(search);
+  async exportCsv({ search = '', status = '' }: ListQueryDto): Promise<string> {
+    const types = TAB_TYPE_MAP[status];
+    const where: Prisma.TransactionWhereInput = { ...this.buildWhere(search), ...(types ? { type: { in: types } } : {}) };
     const EXPORT_ROW_CAP = 5_000;
 
     const transactions = await this.prisma.transaction.findMany({

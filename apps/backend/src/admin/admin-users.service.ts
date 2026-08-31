@@ -27,10 +27,20 @@ export class AdminUsersService {
     return search ? { email: { contains: search, mode: 'insensitive' } } : {};
   }
 
-  async findAll({ page = 1, limit = 10, search = '' }: ListQueryDto) {
-    const where = this.buildWhere(search);
+  /** Tab strip → the exact isBanned value each tab shows. */
+  private statusFilter(status?: string): Prisma.UserWhereInput {
+    if (status === 'active') return { isBanned: false };
+    if (status === 'banned') return { isBanned: true };
+    return {};
+  }
 
-    const [items, total] = await Promise.all([
+  async findAll({ page = 1, limit = 10, search = '', status = '' }: ListQueryDto) {
+    // baseWhere excludes status so the tab counts below reflect the current
+    // search across every status at once, not just whichever tab is active.
+    const baseWhere = this.buildWhere(search);
+    const where: Prisma.UserWhereInput = { ...baseWhere, ...this.statusFilter(status) };
+
+    const [items, total, grouped] = await Promise.all([
       this.prisma.user.findMany({
         where,
         select: LIST_SELECT,
@@ -39,13 +49,18 @@ export class AdminUsersService {
         take: limit,
       }),
       this.prisma.user.count({ where }),
+      this.prisma.user.groupBy({ by: ['isBanned'], where: baseWhere, _count: { _all: true } }),
     ]);
 
-    return paginate(items, total, page, limit);
+    const banned = grouped.find((g) => g.isBanned)?._count._all ?? 0;
+    const active = grouped.find((g) => !g.isBanned)?._count._all ?? 0;
+    const statusCounts = { all: active + banned, active, banned };
+
+    return { ...paginate(items, total, page, limit), statusCounts };
   }
 
-  async exportCsv({ search = '' }: ListQueryDto): Promise<string> {
-    const where = this.buildWhere(search);
+  async exportCsv({ search = '', status = '' }: ListQueryDto): Promise<string> {
+    const where: Prisma.UserWhereInput = { ...this.buildWhere(search), ...this.statusFilter(status) };
     const EXPORT_ROW_CAP = 5_000;
 
     const users = await this.prisma.user.findMany({

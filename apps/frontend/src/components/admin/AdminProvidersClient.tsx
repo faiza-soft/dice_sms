@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { TablePagination } from '../TablePagination';
 import { SearchInput } from '../SearchInput';
 import { LoadingOverlay } from '../LoadingOverlay';
+import { TabBar } from '../TabBar';
 import { ToggleSwitch } from '../ToggleSwitch';
 import { formatPrice } from '@/lib/format';
 
@@ -16,13 +17,27 @@ interface AdminProvider {
   healthStatus: string;
 }
 
+interface StatusCounts {
+  all: number;
+  active: number;
+  inactive: number;
+}
+
 interface PaginatedProviders {
   items: AdminProvider[];
   total: number;
   page: number;
   limit: number;
   pageCount: number;
+  statusCounts?: StatusCounts;
 }
+
+const EMPTY_COUNTS: StatusCounts = { all: 0, active: 0, inactive: 0 };
+const TABS = [
+  { key: '', label: 'All' },
+  { key: 'active', label: 'Active' },
+  { key: 'inactive', label: 'Inactive' },
+];
 
 export function AdminProvidersClient({ initialData }: { initialData: PaginatedProviders }) {
   const [providers, setProviders] = useState(initialData.items);
@@ -32,11 +47,14 @@ export function AdminProvidersClient({ initialData }: { initialData: PaginatedPr
   const [limit, setLimit] = useState(initialData.limit);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
+  const [statusTab, setStatusTab] = useState('');
+  const [counts, setCounts] = useState<StatusCounts>(initialData.statusCounts ?? EMPTY_COUNTS);
   const [loading, setLoading] = useState(false);
 
   async function fetchList() {
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (search) params.set('search', search);
+    if (statusTab) params.set('status', statusTab);
     setLoading(true);
     try {
       const res = await fetch(`/api/admin/providers?${params.toString()}`, { cache: 'no-store' });
@@ -45,6 +63,7 @@ export function AdminProvidersClient({ initialData }: { initialData: PaginatedPr
         setProviders(data.items);
         setTotal(data.total);
         setPageCount(data.pageCount);
+        if (data.statusCounts) setCounts(data.statusCounts);
       }
     } finally {
       setLoading(false);
@@ -54,7 +73,12 @@ export function AdminProvidersClient({ initialData }: { initialData: PaginatedPr
   useEffect(() => {
     fetchList();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, search]);
+  }, [page, limit, search, statusTab]);
+
+  function handleTabChange(key: string) {
+    setStatusTab(key);
+    setPage(1);
+  }
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -79,7 +103,16 @@ export function AdminProvidersClient({ initialData }: { initialData: PaginatedPr
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex shrink-0 items-center">
+      <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <TabBar
+          tabs={[
+            { ...TABS[0], count: counts.all },
+            { ...TABS[1], count: counts.active },
+            { ...TABS[2], count: counts.inactive },
+          ]}
+          active={statusTab}
+          onChange={handleTabChange}
+        />
         <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search providers..." />
       </div>
 

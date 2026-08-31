@@ -23,12 +23,16 @@ export class AdminProvidersService {
     createdAt: true,
   } as const;
 
-  async findAll({ page = 1, limit = 10, search = '' }: ListQueryDto) {
-    const where: Prisma.ProviderAccountWhereInput = search
+  async findAll({ page = 1, limit = 10, search = '', status = '' }: ListQueryDto) {
+    const baseWhere: Prisma.ProviderAccountWhereInput = search
       ? { providerName: { contains: search, mode: 'insensitive' } }
       : {};
+    const where: Prisma.ProviderAccountWhereInput = {
+      ...baseWhere,
+      ...(status === 'active' ? { isActive: true } : status === 'inactive' ? { isActive: false } : {}),
+    };
 
-    const [items, total] = await Promise.all([
+    const [items, total, grouped] = await Promise.all([
       this.prisma.providerAccount.findMany({
         where,
         orderBy: { priority: 'asc' },
@@ -37,9 +41,14 @@ export class AdminProvidersService {
         take: limit,
       }),
       this.prisma.providerAccount.count({ where }),
+      this.prisma.providerAccount.groupBy({ by: ['isActive'], where: baseWhere, _count: { _all: true } }),
     ]);
 
-    return paginate(items, total, page, limit);
+    const active = grouped.find((g) => g.isActive)?._count._all ?? 0;
+    const inactive = grouped.find((g) => !g.isActive)?._count._all ?? 0;
+    const statusCounts = { all: active + inactive, active, inactive };
+
+    return { ...paginate(items, total, page, limit), statusCounts };
   }
 
   /** Manual failover: flip which provider(s) are active while automated failover (Phase 2) isn't proven yet. */

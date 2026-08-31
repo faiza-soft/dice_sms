@@ -13,8 +13,8 @@ export class AdminFaqService {
     private readonly audit: AdminAuditService,
   ) {}
 
-  async findAll({ page = 1, limit = 10, search = '' }: ListQueryDto) {
-    const where: Prisma.FaqItemWhereInput = search
+  async findAll({ page = 1, limit = 10, search = '', status = '' }: ListQueryDto) {
+    const baseWhere: Prisma.FaqItemWhereInput = search
       ? {
           OR: [
             { category: { contains: search, mode: 'insensitive' } },
@@ -23,8 +23,12 @@ export class AdminFaqService {
           ],
         }
       : {};
+    const where: Prisma.FaqItemWhereInput = {
+      ...baseWhere,
+      ...(status === 'active' ? { isActive: true } : status === 'disabled' ? { isActive: false } : {}),
+    };
 
-    const [items, total] = await Promise.all([
+    const [items, total, grouped] = await Promise.all([
       this.prisma.faqItem.findMany({
         where,
         orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }],
@@ -32,9 +36,14 @@ export class AdminFaqService {
         take: limit,
       }),
       this.prisma.faqItem.count({ where }),
+      this.prisma.faqItem.groupBy({ by: ['isActive'], where: baseWhere, _count: { _all: true } }),
     ]);
 
-    return paginate(items, total, page, limit);
+    const active = grouped.find((g) => g.isActive)?._count._all ?? 0;
+    const disabled = grouped.find((g) => !g.isActive)?._count._all ?? 0;
+    const statusCounts = { all: active + disabled, active, disabled };
+
+    return { ...paginate(items, total, page, limit), statusCounts };
   }
 
   async create(adminId: string, dto: CreateFaqItemDto) {

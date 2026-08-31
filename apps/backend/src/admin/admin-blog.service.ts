@@ -13,8 +13,8 @@ export class AdminBlogService {
     private readonly audit: AdminAuditService,
   ) {}
 
-  async findAll({ page = 1, limit = 10, search = '' }: ListQueryDto) {
-    const where: Prisma.BlogPostWhereInput = search
+  async findAll({ page = 1, limit = 10, search = '', status = '' }: ListQueryDto) {
+    const baseWhere: Prisma.BlogPostWhereInput = search
       ? {
           OR: [
             { title: { contains: search, mode: 'insensitive' } },
@@ -22,8 +22,12 @@ export class AdminBlogService {
           ],
         }
       : {};
+    const where: Prisma.BlogPostWhereInput = {
+      ...baseWhere,
+      ...(status === 'published' ? { isPublished: true } : status === 'draft' ? { isPublished: false } : {}),
+    };
 
-    const [items, total] = await Promise.all([
+    const [items, total, grouped] = await Promise.all([
       this.prisma.blogPost.findMany({
         where,
         orderBy: { createdAt: 'desc' },
@@ -31,9 +35,14 @@ export class AdminBlogService {
         take: limit,
       }),
       this.prisma.blogPost.count({ where }),
+      this.prisma.blogPost.groupBy({ by: ['isPublished'], where: baseWhere, _count: { _all: true } }),
     ]);
 
-    return paginate(items, total, page, limit);
+    const published = grouped.find((g) => g.isPublished)?._count._all ?? 0;
+    const draft = grouped.find((g) => !g.isPublished)?._count._all ?? 0;
+    const statusCounts = { all: published + draft, published, draft };
+
+    return { ...paginate(items, total, page, limit), statusCounts };
   }
 
   /** Lowercase, hyphen-separated, ASCII-only — matches the format the old manual-entry field used to require. */

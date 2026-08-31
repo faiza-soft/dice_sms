@@ -5,6 +5,7 @@ import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
 import { SearchInput } from '@/components/SearchInput';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
+import { TabBar } from '@/components/TabBar';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { RichTextEditor } from './RichTextEditor';
@@ -21,15 +22,28 @@ interface BlogPost {
   createdAt: string;
 }
 
+interface StatusCounts {
+  all: number;
+  published: number;
+  draft: number;
+}
+
 interface PaginatedBlog {
   items: BlogPost[];
   total: number;
   page: number;
   limit: number;
   pageCount: number;
+  statusCounts?: StatusCounts;
 }
 
 const EMPTY_FORM = { title: '', excerpt: '', content: '', coverImageUrl: '' };
+const EMPTY_COUNTS: StatusCounts = { all: 0, published: 0, draft: 0 };
+const TABS = [
+  { key: '', label: 'All' },
+  { key: 'published', label: 'Published' },
+  { key: 'draft', label: 'Draft' },
+];
 
 export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog }) {
   const [posts, setPosts] = useState(initialData.items);
@@ -39,6 +53,8 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
   const [limit, setLimit] = useState(initialData.limit);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
+  const [statusTab, setStatusTab] = useState('');
+  const [counts, setCounts] = useState<StatusCounts>(initialData.statusCounts ?? EMPTY_COUNTS);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -49,6 +65,7 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
   async function fetchList() {
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (search) params.set('search', search);
+    if (statusTab) params.set('status', statusTab);
     setLoading(true);
     try {
       const res = await fetch(`/api/admin/blog?${params.toString()}`, { cache: 'no-store' });
@@ -57,6 +74,7 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
         setPosts(data.items);
         setTotal(data.total);
         setPageCount(data.pageCount);
+        if (data.statusCounts) setCounts(data.statusCounts);
       }
     } finally {
       setLoading(false);
@@ -66,7 +84,12 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
   useEffect(() => {
     fetchList();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, search]);
+  }, [page, limit, search, statusTab]);
+
+  function handleTabChange(key: string) {
+    setStatusTab(key);
+    setPage(1);
+  }
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -143,14 +166,25 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex shrink-0 items-center justify-between">
-        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search posts..." />
-        <button
-          onClick={openCreate}
-          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
-        >
-          <PlusIcon width={16} height={16} /> Add Post
-        </button>
+      <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <TabBar
+          tabs={[
+            { ...TABS[0], count: counts.all },
+            { ...TABS[1], count: counts.published },
+            { ...TABS[2], count: counts.draft },
+          ]}
+          active={statusTab}
+          onChange={handleTabChange}
+        />
+        <div className="flex items-center gap-2">
+          <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search posts..." />
+          <button
+            onClick={openCreate}
+            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+          >
+            <PlusIcon width={16} height={16} /> Add Post
+          </button>
+        </div>
       </div>
 
       <div className="relative min-h-0 flex-1 overflow-auto">

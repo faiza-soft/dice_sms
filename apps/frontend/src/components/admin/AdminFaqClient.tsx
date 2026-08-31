@@ -5,6 +5,7 @@ import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
 import { SearchInput } from '@/components/SearchInput';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
+import { TabBar } from '@/components/TabBar';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { PlusIcon, TrashIcon } from '@/components/icons';
 
@@ -17,15 +18,28 @@ interface FaqItem {
   isActive: boolean;
 }
 
+interface StatusCounts {
+  all: number;
+  active: number;
+  disabled: number;
+}
+
 interface PaginatedFaq {
   items: FaqItem[];
   total: number;
   page: number;
   limit: number;
   pageCount: number;
+  statusCounts?: StatusCounts;
 }
 
 const EMPTY_FORM = { category: '', question: '', answer: '' };
+const EMPTY_COUNTS: StatusCounts = { all: 0, active: 0, disabled: 0 };
+const TABS = [
+  { key: '', label: 'All' },
+  { key: 'active', label: 'Active' },
+  { key: 'disabled', label: 'Disabled' },
+];
 
 export function AdminFaqClient({ initialData }: { initialData: PaginatedFaq }) {
   const [items, setItems] = useState(initialData.items);
@@ -35,6 +49,8 @@ export function AdminFaqClient({ initialData }: { initialData: PaginatedFaq }) {
   const [limit, setLimit] = useState(initialData.limit);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
+  const [statusTab, setStatusTab] = useState('');
+  const [counts, setCounts] = useState<StatusCounts>(initialData.statusCounts ?? EMPTY_COUNTS);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -43,6 +59,7 @@ export function AdminFaqClient({ initialData }: { initialData: PaginatedFaq }) {
   async function fetchList() {
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (search) params.set('search', search);
+    if (statusTab) params.set('status', statusTab);
     setLoading(true);
     try {
       const res = await fetch(`/api/admin/faq?${params.toString()}`, { cache: 'no-store' });
@@ -51,6 +68,7 @@ export function AdminFaqClient({ initialData }: { initialData: PaginatedFaq }) {
         setItems(data.items);
         setTotal(data.total);
         setPageCount(data.pageCount);
+        if (data.statusCounts) setCounts(data.statusCounts);
       }
     } finally {
       setLoading(false);
@@ -60,7 +78,12 @@ export function AdminFaqClient({ initialData }: { initialData: PaginatedFaq }) {
   useEffect(() => {
     fetchList();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, search]);
+  }, [page, limit, search, statusTab]);
+
+  function handleTabChange(key: string) {
+    setStatusTab(key);
+    setPage(1);
+  }
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -108,18 +131,29 @@ export function AdminFaqClient({ initialData }: { initialData: PaginatedFaq }) {
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex shrink-0 items-center justify-between">
-        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search FAQ..." />
-        <button
-          onClick={() => {
-            setForm(EMPTY_FORM);
-            setError(null);
-            setModalOpen(true);
-          }}
-          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
-        >
-          <PlusIcon width={16} height={16} /> Add FAQ Item
-        </button>
+      <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <TabBar
+          tabs={[
+            { ...TABS[0], count: counts.all },
+            { ...TABS[1], count: counts.active },
+            { ...TABS[2], count: counts.disabled },
+          ]}
+          active={statusTab}
+          onChange={handleTabChange}
+        />
+        <div className="flex items-center gap-2">
+          <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search FAQ..." />
+          <button
+            onClick={() => {
+              setForm(EMPTY_FORM);
+              setError(null);
+              setModalOpen(true);
+            }}
+            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+          >
+            <PlusIcon width={16} height={16} /> Add FAQ Item
+          </button>
+        </div>
       </div>
 
       <div className="relative min-h-0 flex-1 overflow-auto">

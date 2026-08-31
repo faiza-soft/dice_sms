@@ -1,9 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, SuggestionStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
 import { AdminAuditService } from './admin-audit.service';
 import { ReviewSuggestionDto } from './dto/review-suggestion.dto';
+
+const ALL_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
 
 @Injectable()
 export class AdminSuggestionsService {
@@ -12,12 +14,16 @@ export class AdminSuggestionsService {
     private readonly audit: AdminAuditService,
   ) {}
 
-  async findAll({ page = 1, limit = 20, search = '' }: ListQueryDto) {
-    const where: Prisma.ServiceSuggestionWhereInput = search
+  async findAll({ page = 1, limit = 20, search = '', status = '' }: ListQueryDto) {
+    const baseWhere: Prisma.ServiceSuggestionWhereInput = search
       ? { name: { contains: search, mode: 'insensitive' } }
       : {};
+    const statusValue = (ALL_STATUSES as readonly string[]).includes(status.toUpperCase())
+      ? (status.toUpperCase() as SuggestionStatus)
+      : undefined;
+    const where: Prisma.ServiceSuggestionWhereInput = { ...baseWhere, ...(statusValue ? { status: statusValue } : {}) };
 
-    const [items, total] = await Promise.all([
+    const [items, total, grouped] = await Promise.all([
       this.prisma.serviceSuggestion.findMany({
         where,
         include: { user: { select: { email: true } } },
@@ -26,9 +32,20 @@ export class AdminSuggestionsService {
         take: limit,
       }),
       this.prisma.serviceSuggestion.count({ where }),
+      this.prisma.serviceSuggestion.groupBy({ by: ['status'], where: baseWhere, _count: { _all: true } }),
     ]);
 
-    return paginate(items, total, page, limit);
+    const countByStatus = Object.fromEntries(grouped.map((g) => [g.status, g._count._all])) as Partial<
+      Record<SuggestionStatus, number>
+    >;
+    const statusCounts = {
+      all: grouped.reduce((sum, g) => sum + g._count._all, 0),
+      pending: countByStatus.PENDING ?? 0,
+      approved: countByStatus.APPROVED ?? 0,
+      rejected: countByStatus.REJECTED ?? 0,
+    };
+
+    return { ...paginate(items, total, page, limit), statusCounts };
   }
 
   /**
