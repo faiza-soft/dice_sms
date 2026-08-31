@@ -25,11 +25,24 @@ export class NowPaymentsGateway implements PaymentGateway {
   private readonly ipnSecret: string;
 
   constructor(private readonly config: ConfigService) {
+    const apiKey = this.config.get<string>('NOWPAYMENTS_API_KEY', '');
+    this.ipnSecret = this.config.get<string>('NOWPAYMENTS_IPN_SECRET', '');
+
+    // parseWebhook() below already fails closed (rejects every webhook) when
+    // ipnSecret is blank — never a forgeable-signature hole — but that only
+    // surfaces the first time a real deposit webhook arrives. Failing at
+    // boot instead means a misconfigured production deploy never even
+    // starts accepting traffic, same as JWT_SECRET/CORS_ORIGIN in main.ts.
+    if (process.env.NODE_ENV === 'production' && (!apiKey || !this.ipnSecret)) {
+      throw new Error(
+        'NOWPAYMENTS_API_KEY and NOWPAYMENTS_IPN_SECRET must both be set in production — deposits and IPN webhook verification cannot work without them.',
+      );
+    }
+
     this.http = axios.create({
       baseURL: 'https://api.nowpayments.io/v1',
-      headers: { 'x-api-key': this.config.get<string>('NOWPAYMENTS_API_KEY', '') },
+      headers: { 'x-api-key': apiKey },
     });
-    this.ipnSecret = this.config.get<string>('NOWPAYMENTS_IPN_SECRET', '');
   }
 
   async createPayment(
