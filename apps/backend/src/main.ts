@@ -31,6 +31,12 @@ async function bootstrap() {
   // signature (HMAC over the raw payload, not the re-serialized parsed body).
   const app = await NestFactory.create(AppModule, { rawBody: true });
 
+  // Without this, SIGTERM/SIGINT (what Docker/Kubernetes send on a
+  // graceful stop) never runs onModuleDestroy across the app — Prisma's
+  // connection, EventsService's RabbitMQ connection, and BullMQ's workers
+  // would all get hard-killed mid-request instead of shutting down cleanly.
+  app.enableShutdownHooks();
+
   app.use(helmet());
 
   const corsOrigins = resolveCorsOrigins();
@@ -57,4 +63,10 @@ async function bootstrap() {
   const port = process.env.PORT ?? 3000;
   await app.listen(port);
 }
-bootstrap();
+// A rejected bootstrap() with no handler here would be a silent unhandled
+// promise rejection instead of a clear startup failure — a misconfigured
+// CORS_ORIGIN, an unreachable database on boot, etc. should exit loudly.
+bootstrap().catch((err) => {
+  new Logger('Bootstrap').error('Failed to start', err instanceof Error ? err.stack : String(err));
+  process.exit(1);
+});

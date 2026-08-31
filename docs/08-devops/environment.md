@@ -47,4 +47,4 @@ Actual variable names, sourced from what the code reads (`process.env.*`) — cr
 
 ## Known Discrepancy
 
-`.env.example` lists `POSTMARK_API_KEY` under "Email" — the actual code never references Postmark; email is sent via Gmail SMTP using `GMAIL_USER`/`GMAIL_APP_PASSWORD` instead. `.env.example` also lists `FIVESIM_API_KEY`/`GRIZZLYSMS_API_KEY` for providers that have no adapter code — these are placeholders for an unimplemented future integration, not currently-usable variables.
+`.env.example` lists `FIVESIM_API_KEY`/`GRIZZLYSMS_API_KEY` for providers that have no adapter code — these are placeholders for an unimplemented future integration, not currently-usable variables. (The `POSTMARK_API_KEY` vs. Gmail-SMTP discrepancy that used to be documented here is fixed — `.env.example`'s "Email" section now correctly lists `GMAIL_USER`/`GMAIL_APP_PASSWORD`, matching what `mail.service.ts` actually reads.)

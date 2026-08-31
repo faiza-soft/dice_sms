@@ -22,8 +22,7 @@ Classified by severity, based on direct code inspection — not a general "every
 
 | Item | Detail |
 |---|---|
-| **`.env.example` references an unused service** | Lists `POSTMARK_API_KEY`; the actual code sends email via Gmail SMTP. Either wire up Postmark for real or remove the misleading placeholder. |
-| **No dedicated admin-index on `Rental.status` alone** | The admin overview's "all active rentals" count is a full-table scan (only `(userId, status)` is indexed) — not yet a measured problem, worth revisiting at scale. |
+| **No dedicated admin-index on `Rental.status` alone** | The admin overview's "all active rentals" count is a full-table scan — `(userId, status)` doesn't serve a status-only query (Postgres needs `userId` as the leftmost prefix), and the indexes added since (`serviceId`, `createdAt`, `(isLtr, status, expiresAt)`) don't cover this either. Not yet a measured problem, worth revisiting at scale. |
 | **No frontend/mobile-bff tests at all** | Zero test files in either app — every regression there is caught only by manual QA. |
 | **`FIVESIM_API_KEY`/`GRIZZLYSMS_API_KEY` in `.env.example` with no adapter code** | Placeholders for providers that were planned but never implemented — confusing for a new developer setting up `.env` for the first time. |
 

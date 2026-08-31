@@ -7,7 +7,6 @@ Based on the actual architecture and the gaps identified through direct code ins
 1. **Real transactional email** — replace/supplement the Gmail SMTP fallback with a real provider before password reset needs to work for real users at any volume.
 2. **Database backups** — automate before real funds accumulate. Currently the single highest-risk gap.
 3. **CI pipeline** — wire the existing 36-test suite + lint + build into a pull-request check. Low effort, meaningful regression protection.
-4. **Fix the stale `.env.example` reference** (`POSTMARK_API_KEY` vs. the actual Gmail-based implementation) — small, prevents new-developer confusion.
 
 ## Medium-Term (real, scoped features)
 

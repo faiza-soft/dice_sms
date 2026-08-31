@@ -1,6 +1,13 @@
-import { INestApplication, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 
+/**
+ * $disconnect() here runs as part of Nest's own onModuleDestroy sweep —
+ * triggered by main.ts's app.enableShutdownHooks() on SIGTERM/SIGINT, not
+ * by a manual process.on('beforeExit') hook (an older Prisma+Nest pattern
+ * this class used to carry as a same-named-but-different enableShutdownHooks()
+ * method that nothing ever called — removed as dead code).
+ */
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   async onModuleInit() {
@@ -9,11 +16,5 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
   async onModuleDestroy() {
     await this.$disconnect();
-  }
-
-  async enableShutdownHooks(app: INestApplication) {
-    process.on('beforeExit', async () => {
-      await app.close();
-    });
   }
 }

@@ -65,6 +65,6 @@ Status legend: ✅ Implemented and verified in code · ⚠️ Partially implemen
 ## Action Items Before Production
 
 1. Replace every dev-default secret (`JWT_SECRET`, DB password, `NOWPAYMENTS_API_KEY`/`IPN_SECRET`, `GOOGLE_CLIENT_ID`) with real, rotated production values.
-2. Add dedicated, tighter rate limits on `/auth/login`, `/auth/signup`, `/wallet/transfer`.
-3. Decide whether email verification should gate any feature (currently informational only — see [`../05-api/authentication.md`](../05-api/authentication.md)).
-4. Confirm `.env.example`'s `POSTMARK_API_KEY` reference is stale — the actual code sends email via Gmail SMTP (`GMAIL_USER`/`GMAIL_APP_PASSWORD`), not Postmark. Either wire up Postmark for real or remove the misleading reference.
+2. Decide whether email verification should gate any feature (currently informational only — see [`../05-api/authentication.md`](../05-api/authentication.md)).
+
+Done: dedicated, tighter rate limits on `/auth/login`, `/auth/signup`, `/auth/forgot-password`, `/auth/reset-password`, `/wallet/transfer` (`@Throttle()` overrides — see `auth.controller.ts`/`wallet.controller.ts`). `.env.example`'s stale `POSTMARK_API_KEY` reference is fixed — it now lists `GMAIL_USER`/`GMAIL_APP_PASSWORD`, matching what the code actually reads.
