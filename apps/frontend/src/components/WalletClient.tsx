@@ -4,11 +4,15 @@ import { useEffect, useState } from 'react';
 import { AddFundsModal } from './AddFundsModal';
 import { StatCard } from './StatCard';
 import { TablePagination } from './TablePagination';
-import { ArrowDownCircleIcon, ArrowUpCircleIcon, PlusIcon, SearchIcon, WalletIcon, XIcon } from './icons';
+import { DashboardPageHeader } from './DashboardPageHeader';
+import { SearchInput } from './SearchInput';
+import { LoadingOverlay } from './LoadingOverlay';
+import { TabBar } from './TabBar';
+import { CountrySelect } from './CountrySelect';
+import { ArrowDownCircleIcon, ArrowUpCircleIcon, PlusIcon, WalletIcon } from './icons';
 import { formatPrice } from '@/lib/format';
 import { TX_LABELS, type Transaction, type TransactionCounts, type WalletData } from '@/lib/dashboardFormat';
 import { useWalletPolling, useWalletStore } from '@/stores/walletStore';
-import { COUNTRY_OPTIONS } from '@/lib/phoneCountry';
 
 interface PaginatedTransactions {
   items: Transaction[];
@@ -128,18 +132,19 @@ export function WalletClient({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="mb-5 flex shrink-0 flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Wallet</h1>
-          <p className="mt-0.5 text-sm text-slate-500">Manage your balance, deposits, and full transaction history.</p>
-        </div>
-        <button
-          onClick={() => setAddFundsOpen(true)}
-          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
-        >
-          <PlusIcon width={16} height={16} /> Add Funds
-        </button>
-      </div>
+      <DashboardPageHeader
+        title="Wallet"
+        subtitle="Manage your balance, deposits, and full transaction history."
+        className="mb-5"
+        action={
+          <button
+            onClick={() => setAddFundsOpen(true)}
+            className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+          >
+            <PlusIcon width={16} height={16} /> Add Funds
+          </button>
+        }
+      />
 
       <div className="mb-6 grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
@@ -165,70 +170,31 @@ export function WalletClient({
 
       <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-5">
-            {TABS.map((t) => (
-              <button
-                key={t.key}
-                onClick={() => handleTabChange(t.key)}
-                className={`flex items-center gap-1.5 border-b-2 pb-2.5 text-sm font-medium transition-colors ${
-                  tab === t.key ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                {t.label}
-                <span
-                  className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
-                    tab === t.key ? 'bg-indigo-50 text-indigo-600' : 'bg-slate-100 text-slate-500'
-                  }`}
-                >
-                  {counts[t.key]}
-                </span>
-              </button>
-            ))}
-          </div>
+          <TabBar
+            tabs={TABS.map((t) => ({ ...t, count: counts[t.key] }))}
+            active={tab}
+            onChange={(key) => handleTabChange(key as TabKey)}
+          />
 
           <div className="flex items-center gap-2">
-            <form onSubmit={handleSearchSubmit} className="relative w-56">
-              <SearchIcon width={14} height={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Search by service..."
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-8 pr-7 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-              />
-              {searchInput && (
-                <button
-                  type="button"
-                  onClick={handleClearSearch}
-                  aria-label="Clear search"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-                >
-                  <XIcon width={13} height={13} />
-                </button>
-              )}
-            </form>
-            <select
+            <SearchInput
+              value={searchInput}
+              onChange={setSearchInput}
+              onSubmit={handleSearchSubmit}
+              onClear={handleClearSearch}
+              placeholder="Search by service..."
+              className="w-56"
+            />
+            <CountrySelect
               value={country}
-              onChange={(e) => handleCountryChange(e.target.value)}
+              onChange={handleCountryChange}
               title="Only Rental Charge transactions carry a country — other transaction types won't match a country filter."
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-            >
-              <option value="">All Countries</option>
-              {COUNTRY_OPTIONS.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.flag} {c.name}
-                </option>
-              ))}
-            </select>
+            />
           </div>
         </div>
 
         <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-auto">
-          {historyLoading && (
-            <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/60">
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600" />
-            </div>
-          )}
+          {historyLoading && <LoadingOverlay />}
           <table className="w-full min-w-[840px] text-sm">
             <thead className="sticky top-0 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
               <tr>

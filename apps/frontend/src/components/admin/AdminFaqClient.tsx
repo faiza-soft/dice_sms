@@ -3,8 +3,10 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
+import { SearchInput } from '@/components/SearchInput';
+import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
-import { PlusIcon, SearchIcon, TrashIcon, XIcon } from '@/components/icons';
+import { PlusIcon, TrashIcon } from '@/components/icons';
 
 interface FaqItem {
   id: string;
@@ -107,26 +109,7 @@ export function AdminFaqClient({ initialData }: { initialData: PaginatedFaq }) {
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="mb-4 flex shrink-0 items-center justify-between">
-        <form onSubmit={handleSearchSubmit} className="relative w-64">
-          <SearchIcon width={14} height={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search FAQ..."
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-7 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-          />
-          {searchInput && (
-            <button
-              type="button"
-              onClick={handleClearSearch}
-              aria-label="Clear search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-            >
-              <XIcon width={13} height={13} />
-            </button>
-          )}
-        </form>
+        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search FAQ..." />
         <button
           onClick={() => {
             setForm(EMPTY_FORM);
@@ -140,11 +123,7 @@ export function AdminFaqClient({ initialData }: { initialData: PaginatedFaq }) {
       </div>
 
       <div className="relative min-h-0 flex-1 overflow-auto">
-        {loading && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/60">
-            <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600" />
-          </div>
-        )}
+        {loading && <LoadingOverlay />}
         <table className="w-full min-w-[640px] text-sm">
           <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
             <tr>

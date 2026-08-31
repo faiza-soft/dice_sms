@@ -1,5 +1,6 @@
 import { backendFetch } from '@/lib/serverApi';
 import { AdminProvidersClient } from '@/components/admin/AdminProvidersClient';
+import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 
 const EMPTY_PAGE = { items: [], total: 0, page: 1, limit: 10, pageCount: 1 };
 
@@ -9,10 +10,7 @@ export default async function AdminProvidersPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="mb-6 shrink-0">
-        <h1 className="text-2xl font-bold text-slate-900">Providers</h1>
-        <p className="mt-1 text-sm text-slate-500">Wholesale SMS provider accounts and their live health.</p>
-      </div>
+      <DashboardPageHeader title="Providers" subtitle="Wholesale SMS provider accounts and their live health." />
       <AdminProvidersClient initialData={initialData} />
     </div>
   );

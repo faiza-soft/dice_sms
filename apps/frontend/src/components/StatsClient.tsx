@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityChart } from './ActivityChart';
 import { StatCard } from './StatCard';
+import { DashboardPageHeader } from './DashboardPageHeader';
 import { BarChartIcon, MessageSquareIcon, PhoneIcon, TrendingUpIcon } from './icons';
 import { formatPrice } from '@/lib/format';
 import { CHARGED_STATUSES, type Rental } from '@/lib/dashboardFormat';
@@ -60,10 +61,7 @@ export function StatsClient({ initialRentals, lifetimeTotal }: { initialRentals:
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Stats</h1>
-        <p className="mt-0.5 text-sm text-slate-500">Your verification activity and spending, at a glance.</p>
-      </div>
+      <DashboardPageHeader title="Stats" subtitle="Your verification activity and spending, at a glance." />
 
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Total Rentals" value={String(lifetimeTotal)} subtext="Lifetime usage count" icon={<PhoneIcon />} />

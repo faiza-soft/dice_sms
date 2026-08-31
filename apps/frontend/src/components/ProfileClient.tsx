@@ -6,6 +6,7 @@ import { AvatarUploader } from './AvatarUploader';
 import { ApiKeyPanel } from './ApiKeyPanel';
 import { TwoFactorPanel } from './TwoFactorPanel';
 import { DeleteAccountPanel } from './DeleteAccountPanel';
+import { DashboardPageHeader } from './DashboardPageHeader';
 import { KeyIcon, LinkIcon, LockIcon, SaveIcon, UserCircleIcon } from './icons';
 
 interface Me {
@@ -47,10 +48,10 @@ export function ProfileClient({ me, activeCount }: { me: Me; activeCount: number
     // their own nested <form> for their own submit flows, and HTML forms
     // can't nest.
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Profile &amp; Settings</h1>
-        <p className="mt-1 text-sm text-slate-500">Manage your personal account credentials, API tokens, and webhook notifications.</p>
-      </div>
+      <DashboardPageHeader
+        title="Profile & Settings"
+        subtitle="Manage your personal account credentials, API tokens, and webhook notifications."
+      />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* ================= Personal Information ================= */}

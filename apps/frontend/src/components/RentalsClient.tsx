@@ -2,11 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ClockIcon, CopyIcon, EyeIcon, SearchIcon, XIcon } from './icons';
+import { ClockIcon, CopyIcon, EyeIcon, XIcon } from './icons';
 import { TablePagination } from './TablePagination';
 import { RentalDetailModal } from './RentalDetailModal';
+import { SearchInput } from './SearchInput';
+import { LoadingOverlay } from './LoadingOverlay';
+import { TabBar } from './TabBar';
+import { CountrySelect } from './CountrySelect';
 import { STATUS_DOT_STYLES, formatPrice, type Rental } from '@/lib/dashboardFormat';
-import { countryFromPhoneNumber, COUNTRY_OPTIONS } from '@/lib/phoneCountry';
+import { countryFromPhoneNumber } from '@/lib/phoneCountry';
 import { useRentalsPolling, useRentalsStore } from '@/stores/rentalsStore';
 import { DEFAULT_PAGE_SIZE, DEFAULT_TAB_KEY, EMPTY_STATUS_COUNTS, STATUS_TABS, buildHistoryQuery, type StatusCounts } from '@/lib/rentalTabs';
 
@@ -169,69 +173,27 @@ export function RentalsClient({
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 border-b border-transparent text-sm">
-          {STATUS_TABS.map((t) => (
-            <button
-              key={t.key}
-              onClick={() => handleTabClick(t.key)}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-2 font-medium transition-colors ${
-                statusTab === t.key ? 'bg-indigo-50 text-indigo-600' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
-              }`}
-            >
-              {t.label}
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-xs ${
-                  statusTab === t.key ? 'bg-indigo-100 text-indigo-600' : 'bg-slate-100 text-slate-500'
-                }`}
-              >
-                {TAB_COUNT[t.key] ?? 0}
-              </span>
-            </button>
-          ))}
-        </div>
+        <TabBar
+          tabs={STATUS_TABS.map((t) => ({ ...t, count: TAB_COUNT[t.key] ?? 0 }))}
+          active={statusTab}
+          onChange={handleTabClick}
+        />
 
         <div className="flex items-center gap-2">
-          <form onSubmit={handleSearchSubmit} className="relative w-52">
-            <SearchIcon width={14} height={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search phone or service"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-8 pr-7 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-            />
-            {searchInput && (
-              <button
-                type="button"
-                onClick={handleClearSearch}
-                aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-              >
-                <XIcon width={13} height={13} />
-              </button>
-            )}
-          </form>
-          <select
-            value={country}
-            onChange={(e) => handleCountryChange(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-          >
-            <option value="">All Countries</option>
-            {COUNTRY_OPTIONS.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.flag} {c.name}
-              </option>
-            ))}
-          </select>
+          <SearchInput
+            value={searchInput}
+            onChange={setSearchInput}
+            onSubmit={handleSearchSubmit}
+            onClear={handleClearSearch}
+            placeholder="Search phone or service"
+            className="w-52"
+          />
+          <CountrySelect value={country} onChange={handleCountryChange} />
         </div>
       </div>
 
       <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-auto">
-        {loading && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/60">
-            <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600" />
-          </div>
-        )}
+        {loading && <LoadingOverlay />}
         <table className="w-full min-w-[1080px] text-sm">
           <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
             <tr>

@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ClockIcon, MessageSquareIcon, PlusIcon, SearchIcon } from './icons';
+import { ClockIcon, MessageSquareIcon, PlusIcon } from './icons';
+import { DashboardPageHeader } from './DashboardPageHeader';
+import { SearchInput } from './SearchInput';
 import { formatPrice } from '@/lib/format';
 import { useRentalsStore } from '@/stores/rentalsStore';
 
@@ -50,22 +52,11 @@ export function ServicesClient({ initialServices }: { initialServices: FullServi
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Services</h1>
-          <p className="mt-1 text-sm text-slate-500">Browse every supported platform and rent a number instantly.</p>
-        </div>
-        <div className="relative w-64">
-          <SearchIcon width={14} height={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search a service..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-          />
-        </div>
-      </div>
+      <DashboardPageHeader
+        title="Services"
+        subtitle="Browse every supported platform and rent a number instantly."
+        action={<SearchInput value={query} onChange={setQuery} placeholder="Search a service..." />}
+      />
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
