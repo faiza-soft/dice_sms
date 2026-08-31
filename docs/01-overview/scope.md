@@ -7,6 +7,7 @@
 - Rent a number for a specific service; live status; cancel while waiting; auto-expiry with no charge
 - Long-Term Rental: daily-billed number kept alive for repeat use, with a user-facing auto-renew toggle
 - Outbound webhook delivery: HMAC-signed `sms.received` POST to a user-configured URL, retried with backoff
+- Basic fraud/risk flagging (shared signup IPs, unusual rental velocity) for admin review — never auto-acted-on; manual ban/adjust remains how an admin actually responds
 - Wallet: crypto deposit (USDT TRC-20, Bitcoin via NOWPayments), peer-to-peer transfer, full transaction ledger with search/filter
 - Rental history and spending statistics
 - Public service catalog with live pricing
@@ -20,7 +21,6 @@
 
 - Native mobile application (only the Express backend-for-frontend scaffold exists, with a push-notification pipeline already wired to Firebase Cloud Messaging on the backend side — no client app consumes it)
 - Card / PayPal payments (crypto-only; the product UI shows these as "Coming Soon")
-- Automated fraud/risk detection (only manual ban/adjust exists in Admin → Users)
 - Push notification delivery to an actual device (`PushDevice` model and the mobile-bff's FCM pipeline exist; nothing currently registers a device, since no mobile client exists)
 - Simultaneous multi-provider active failover in production (the router/adapter architecture supports it; only one provider is configured active at a time today)
 - CI/CD pipeline (no `.github/workflows` or equivalent exists — **Not found in repository**)

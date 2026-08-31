@@ -45,7 +45,7 @@ Full journey diagrams are in [`02-business/user-journeys.md`](../02-business/use
 | Public marketing site (landing, pricing, blog, legal) | Must Have | Built |
 | Long-Term Rental (auto-renew, daily billing) | Should Have | Built |
 | Multi-provider automatic failover (live, simultaneous) | Could Have | Architecture exists; only one provider active in current config |
-| Fraud/risk automated detection | Could Have | **Not implemented** — manual ban/adjust only |
+| Fraud/risk automated detection | Could Have | Basic flagging built (shared signup IP, rental velocity) — flag only, never auto-bans |
 | Card / PayPal payment | Could Have | **Not implemented** |
 | Native mobile app | Future | **Not implemented** — only the backend-for-frontend scaffold exists |
 | Webhook delivery to end users | Future | Built |

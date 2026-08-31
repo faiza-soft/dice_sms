@@ -9,6 +9,9 @@ import { AdminFaqController } from './admin-faq.controller';
 import { AdminFaqService } from './admin-faq.service';
 import { AdminFeaturesController } from './admin-features.controller';
 import { AdminFeaturesService } from './admin-features.service';
+import { AdminFraudController } from './admin-fraud.controller';
+import { AdminFraudService } from './admin-fraud.service';
+import { FraudDetectionCron } from './fraud-detection.cron';
 import { AdminOverviewController } from './admin-overview.controller';
 import { AdminOverviewService } from './admin-overview.service';
 import { AdminPagesController } from './admin-pages.controller';
@@ -44,6 +47,7 @@ import { AdminUsersService } from './admin-users.service';
     AdminReferralsController,
     AdminAuditLogController,
     AdminSuggestionsController,
+    AdminFraudController,
   ],
   providers: [
     AdminAuditService,
@@ -60,6 +64,8 @@ import { AdminUsersService } from './admin-users.service';
     AdminBlogService,
     AdminReferralsService,
     AdminSuggestionsService,
+    AdminFraudService,
+    FraudDetectionCron,
   ],
 })
 export class AdminModule {}

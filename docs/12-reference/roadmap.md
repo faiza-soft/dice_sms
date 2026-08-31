@@ -18,9 +18,9 @@ Based on the actual architecture and the gaps identified through direct code ins
 ## Long-Term (bigger scope, deferred by design)
 
 8. **Native mobile app** — the backend-for-frontend and push pipeline are already built and would need almost no backend change to support a real React Native client.
-9. **Automated fraud/risk detection** — pattern-based flags (multi-accounting, unusual rental velocity) layered on top of existing `Rental`/`Transaction`/`User` data — the admin page shell (`/admin/fraud`) already exists to receive this. (Self-referral specifically is now guarded at signup — see [Known Limitations](../11-maintenance/known-limitations.md) — this item is the broader pattern-detection layer beyond that one check.)
-10. **Multi-provider live failover as standard operating practice**, not just an available architecture.
-11. **Formal KPI/success-metric definition** — no target margin, growth rate, or rental-success-rate target is defined anywhere today (see [`../01-overview/business-requirements.md`](../01-overview/business-requirements.md)); worth defining once there's real usage data to set realistic targets against.
+9. **Multi-provider live failover as standard operating practice**, not just an available architecture.
+10. **Formal KPI/success-metric definition** — no target margin, growth rate, or rental-success-rate target is defined anywhere today (see [`../01-overview/business-requirements.md`](../01-overview/business-requirements.md)); worth defining once there's real usage data to set realistic targets against.
+11. **Ring-abuse / device-fingerprint fraud detection** — `FraudDetectionCron` (built — see [Known Limitations](../11-maintenance/known-limitations.md)) covers shared-signup-IP and rental-velocity only; coordinated abuse from different IPs, chargeback/dispute patterns, and behavioral signals beyond those two are still open.
 
 ## Explicitly Not Recommended Without a Clear Business Case
 

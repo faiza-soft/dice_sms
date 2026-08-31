@@ -30,11 +30,11 @@ Sending balance was gated by `User.transfersEnabled` (default `false`) with noth
 **Impact:** If the single active provider goes down, rentals fail — there is no second live provider to fail over to in practice, even though the code path for it exists and is exercised in `RentalsService`'s tests.
 **Recommended fix:** Configure and activate a second real provider account (`tellabot` already has adapter code) before relying on failover operationally.
 
-## No Fraud/Risk Automation
+## ~~No Fraud/Risk Automation~~ (basic flagging built)
 
-**Limitation:** Only manual ban/adjust exists; no automated detection of multi-accounting or unusual rental velocity. (One specific pattern — a referrer signing up a second account under their own code to farm commission — is now guarded: `auth.service.ts`'s `signup()` skips creating the `Referral` row when the referred user's signup IP matches the referrer's own, recorded via the new `User.signupIp` column. Best-effort, not exhaustive — this is one check, not the general pattern-detection layer described below.)
-**Impact:** Abuse must be caught by an admin noticing it, not by the system flagging it.
-**Recommended fix:** Tracked as Phase 2 (`/admin/fraud` already exists as a page shell for this).
+`FraudDetectionCron` (`apps/backend/src/admin/fraud-detection.cron.ts`, hourly) now flags two patterns for admin review at `/admin/fraud` — shared signup IPs across accounts, and users creating an unusually high number of rentals in an hour (`RENTAL_VELOCITY_THRESHOLD = 20` in an hour). **Flag only, by design — nothing here auto-bans**; an admin reviews each `FraudFlag` at `/admin/fraud` and either dismisses it or goes to Users to actually ban, same as any other manual decision. Idempotent (never creates a second OPEN flag for the same user+pattern). The self-referral guard from earlier (`auth.service.ts`'s `signup()` skipping the `Referral` row on a matching signup IP) is a separate, narrower check on the same `User.signupIp` data — it acts automatically (withholds commission) rather than flagging, since withholding money nobody's received yet carries none of auto-ban's risk.
+
+Real gaps still open: no ring-abuse detection (a referrer and several referred accounts each signing up from a *different* IP, coordinated some other way), no chargeback/dispute pattern, no device-fingerprint or behavioral signal beyond IP and rental count.
 
 ## No Push Notifications Reach Anyone
 

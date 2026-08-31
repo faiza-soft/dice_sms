@@ -46,6 +46,16 @@ enum Role {
   admin
 }
 
+enum FraudFlagType {
+  SHARED_SIGNUP_IP
+  RENTAL_VELOCITY
+}
+
+enum FraudFlagStatus {
+  OPEN
+  DISMISSED
+}
+
 enum NotificationType {
   SMS_RECEIVED
   REFERRAL_COMMISSION
@@ -116,6 +126,7 @@ model User {
   transactions Transaction[]
   webhooks     Webhook[]
   notifications Notification[]
+  fraudFlags    FraudFlag[]
   pushDevices  PushDevice[]
   pendingDeposits PendingDeposit[]
   referralsAsReferrer Referral[] @relation("ReferrerRelation")
@@ -268,6 +279,26 @@ model Notification {
 
   @@index([userId, createdAt])
   @@map("notifications")
+}
+
+/// Automated fraud/risk signals for admin review at /admin/fraud — flag
+/// only, never auto-acted-on (see FraudDetectionCron). Fills
+/// docs/11-maintenance/known-limitations.md's "No Fraud/Risk Automation"
+/// gap for the two patterns cheap to detect from data already collected:
+/// shared signup IPs across accounts, and abnormal rental creation rate.
+model FraudFlag {
+  id         String           @id @default(uuid())
+  type       FraudFlagType
+  userId     String
+  user       User             @relation(fields: [userId], references: [id])
+  detail     String
+  meta       Json?
+  status     FraudFlagStatus  @default(OPEN)
+  createdAt  DateTime         @default(now())
+  reviewedAt DateTime?
+
+  @@index([status, createdAt])
+  @@map("fraud_flags")
 }
 
 model PushDevice {
