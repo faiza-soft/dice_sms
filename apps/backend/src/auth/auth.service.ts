@@ -218,6 +218,7 @@ export class AuthService {
       totalReferralEarningsCents: earnings._sum.totalEarnedCents ?? 0,
       emailVerified: user.emailVerifiedAt !== null,
       twoFactorEnabled: user.twoFactorEnabled,
+      transfersEnabled: user.transfersEnabled,
       // The raw key is never persisted (only its hash) or returned again
       // after the one-time regenerate response — this just tells the
       // Profile page whether a key exists at all, for the masked-vs-empty
@@ -315,6 +316,21 @@ export class AuthService {
 
   async findByApiKey(rawKey: string) {
     return this.prisma.user.findUnique({ where: { apiKeyHash: hashApiKey(rawKey) } });
+  }
+
+  /**
+   * Self-service opt-in for peer-to-peer wallet transfers — defaults to
+   * false (WalletService.transfer's TRANSFERS_DISABLED guard), and until
+   * now nothing anywhere ever set it true, so the Transfer tab was
+   * unreachable for every real user (docs/11-maintenance/known-limitations.md).
+   */
+  async setTransfersEnabled(userId: string, enabled: boolean): Promise<{ transfersEnabled: boolean }> {
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { transfersEnabled: enabled },
+      select: { transfersEnabled: true },
+    });
+    return user;
   }
 
   /**

@@ -7,7 +7,8 @@ import { ApiKeyPanel } from './ApiKeyPanel';
 import { TwoFactorPanel } from './TwoFactorPanel';
 import { DeleteAccountPanel } from './DeleteAccountPanel';
 import { DashboardPageHeader } from './DashboardPageHeader';
-import { KeyIcon, LinkIcon, LockIcon, SaveIcon, UserCircleIcon } from './icons';
+import { ToggleSwitch } from './ToggleSwitch';
+import { KeyIcon, LinkIcon, LockIcon, SaveIcon, UserCircleIcon, WalletIcon } from './icons';
 
 interface Me {
   id: string;
@@ -19,6 +20,7 @@ interface Me {
   emailVerified: boolean;
   twoFactorEnabled: boolean;
   hasApiKey: boolean;
+  transfersEnabled: boolean;
 }
 
 export function ProfileClient({ me, activeCount }: { me: Me; activeCount: number }) {
@@ -35,6 +37,31 @@ export function ProfileClient({ me, activeCount }: { me: Me; activeCount: number
   const [notifyEmail, setNotifyEmail] = useState(true);
   const [webhookUrl, setWebhookUrl] = useState('');
   const [saveState, setSaveState] = useState<'idle' | 'saved'>('idle');
+
+  // This one IS real and persists immediately — unlike the fields above, it
+  // has a real backend field and business logic (WalletService.transfer's
+  // TRANSFERS_DISABLED guard) already built; it was just unreachable with
+  // no UI anywhere to turn it on (docs/11-maintenance/known-limitations.md).
+  const [transfersEnabled, setTransfersEnabled] = useState(me.transfersEnabled);
+  const [savingTransfers, setSavingTransfers] = useState(false);
+
+  async function handleToggleTransfers() {
+    const next = !transfersEnabled;
+    setTransfersEnabled(next); // optimistic — reverted below on failure
+    setSavingTransfers(true);
+    try {
+      const res = await fetch('/api/auth/transfers-enabled', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: next }),
+      });
+      if (!res.ok) setTransfersEnabled(!next);
+    } catch {
+      setTransfersEnabled(!next);
+    } finally {
+      setSavingTransfers(false);
+    }
+  }
 
   function handleSave() {
     // Not persisted yet — see the note above. Once a real PATCH /auth/profile
@@ -171,6 +198,28 @@ export function ProfileClient({ me, activeCount }: { me: Me; activeCount: number
                 </span>
               </div>
               <TwoFactorPanel initialEnabled={me.twoFactorEnabled} />
+            </div>
+          </div>
+
+          {/* ================= Wallet & Transfers ================= */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <WalletIcon width={16} height={16} className="text-indigo-600" /> Wallet &amp; Transfers
+            </h2>
+            <div className="flex items-center justify-between text-sm">
+              <div className="pr-4">
+                <p className="font-medium text-slate-700">Allow sending balance to other users</p>
+                <p className="mt-0.5 text-xs text-slate-400">
+                  Off by default. Turn this on to send part of your balance to another DiceSMS account from the
+                  Wallet page.
+                </p>
+              </div>
+              <ToggleSwitch
+                checked={transfersEnabled}
+                onChange={handleToggleTransfers}
+                disabled={savingTransfers}
+                label={transfersEnabled ? 'Disable transfers' : 'Enable transfers'}
+              />
             </div>
           </div>
         </div>

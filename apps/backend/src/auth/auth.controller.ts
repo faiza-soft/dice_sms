@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Patch,
   Post,
   Query,
   UploadedFile,
@@ -25,6 +26,7 @@ import { GoogleLoginDto } from './dto/google-login.dto';
 import { LoginDto } from './dto/login.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { SignupDto } from './dto/signup.dto';
+import { UpdateTransfersDto } from './dto/update-transfers.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
@@ -123,6 +125,12 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   disableTwoFactor(@CurrentUser() user: JwtPayload, @Body() dto: DisableTwoFactorDto) {
     return this.authService.disableTwoFactor(user.sub, dto);
+  }
+
+  @Patch('transfers-enabled')
+  @UseGuards(JwtAuthGuard)
+  setTransfersEnabled(@CurrentUser() user: JwtPayload, @Body() dto: UpdateTransfersDto) {
+    return this.authService.setTransfersEnabled(user.sub, dto.enabled);
   }
 
   @Post('delete-account')

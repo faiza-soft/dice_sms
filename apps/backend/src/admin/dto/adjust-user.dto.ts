@@ -13,4 +13,8 @@ export class AdjustUserDto {
   @IsOptional()
   @IsInt()
   rentalLimit?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  transfersEnabled?: boolean;
 }

@@ -11,6 +11,7 @@ interface Me {
   emailVerified: boolean;
   twoFactorEnabled: boolean;
   hasApiKey: boolean;
+  transfersEnabled: boolean;
 }
 
 interface Rental {

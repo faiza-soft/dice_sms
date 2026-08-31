@@ -86,6 +86,7 @@ export class AdminUsersService {
         data: {
           ...(dto.isBanned !== undefined && { isBanned: dto.isBanned }),
           ...(dto.rentalLimit !== undefined && { rentalLimit: dto.rentalLimit }),
+          ...(dto.transfersEnabled !== undefined && { transfersEnabled: dto.transfersEnabled }),
           ...(dto.balanceAdjustmentCents && { balanceCents: { increment: dto.balanceAdjustmentCents } }),
         },
         // Never select passwordHash/apiKeyHash here — this result is
@@ -96,6 +97,7 @@ export class AdminUsersService {
           balanceCents: true,
           rentalLimit: true,
           isBanned: true,
+          transfersEnabled: true,
           createdAt: true,
         },
       });
