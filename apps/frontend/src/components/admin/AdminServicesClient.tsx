@@ -286,13 +286,21 @@ export function AdminServicesClient({ initialData }: { initialData: PaginatedSer
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
             />
-            <input
-              placeholder="Code (e.g. wa)"
-              required
-              value={form.code}
-              onChange={(e) => setForm({ ...form, code: e.target.value })}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
-            />
+            <div>
+              <input
+                placeholder="Code (e.g. wa)"
+                required
+                value={form.code}
+                onChange={(e) => setForm({ ...form, code: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+              />
+              {editingId && (
+                <p className="mt-1 text-xs text-amber-600">
+                  This is the lookup key rentals and the legacy API use — changing it breaks anything already
+                  referencing the old code.
+                </p>
+              )}
+            </div>
             <input
               placeholder="Retail price (USD)"
               type="number"

@@ -135,10 +135,10 @@ export function AdminSidebar() {
                       href={item.href}
                       onClick={closeSidebar}
                       className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
-                        active ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+                        active ? 'bg-slate-800 text-white' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
                       }`}
                     >
-                      <item.icon width={17} height={17} />
+                      <item.icon width={18} height={18} />
                       {item.label}
                     </Link>
                   );
