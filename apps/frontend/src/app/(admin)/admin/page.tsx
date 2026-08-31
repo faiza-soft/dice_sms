@@ -3,6 +3,7 @@ import { StatCard } from '@/components/StatCard';
 import { LayersIcon, PhoneIcon, TrendingUpIcon, UsersIcon } from '@/components/icons';
 import { formatPrice } from '@/lib/format';
 import { DashboardPageHeader } from '@/components/DashboardPageHeader';
+import { AdminActivityChart } from '@/components/admin/AdminActivityChart';
 
 interface OverviewStats {
   totalUsers: number;
@@ -11,9 +12,17 @@ interface OverviewStats {
   primaryProvider: { name: string; liveBalanceCents: number; healthStatus: string } | null;
 }
 
+interface OverviewTrend {
+  days: number;
+  points: { date: string; revenueCents: number; rentalCount: number }[];
+}
+
+const EMPTY_TREND: OverviewTrend = { days: 7, points: [] };
+
 export default async function AdminOverviewPage() {
-  const res = await backendFetch('/admin/overview');
-  const stats: OverviewStats | null = res.ok ? await res.json() : null;
+  const [statsRes, trendRes] = await Promise.all([backendFetch('/admin/overview'), backendFetch('/admin/overview/trend?days=7')]);
+  const stats: OverviewStats | null = statsRes.ok ? await statsRes.json() : null;
+  const trend: OverviewTrend = trendRes.ok ? await trendRes.json() : EMPTY_TREND;
 
   if (!stats) {
     return <p className="text-slate-500 text-sm">Could not load stats — are you logged in as an admin?</p>;
@@ -38,6 +47,10 @@ export default async function AdminOverviewPage() {
         {cards.map((c) => (
           <StatCard key={c.label} label={c.label} value={c.value} subtext={c.subtext} icon={c.icon} />
         ))}
+      </div>
+
+      <div className="mt-4">
+        <AdminActivityChart initialTrend={trend} />
       </div>
     </div>
   );
