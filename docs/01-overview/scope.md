@@ -5,6 +5,8 @@
 - User signup/login (email+password, Google OAuth), JWT session management, optional 2FA (TOTP + QR)
 - Password reset, email verification flow (email delivery falls back to a log line if `GMAIL_USER`/`GMAIL_APP_PASSWORD` aren't set — see [Known Limitations](../11-maintenance/known-limitations.md))
 - Rent a number for a specific service; live status; cancel while waiting; auto-expiry with no charge
+- Long-Term Rental: daily-billed number kept alive for repeat use, with a user-facing auto-renew toggle
+- Outbound webhook delivery: HMAC-signed `sms.received` POST to a user-configured URL, retried with backoff
 - Wallet: crypto deposit (USDT TRC-20, Bitcoin via NOWPayments), peer-to-peer transfer, full transaction ledger with search/filter
 - Rental history and spending statistics
 - Public service catalog with live pricing
@@ -17,10 +19,8 @@
 ## Out of Scope (Intentionally Not Supported)
 
 - Native mobile application (only the Express backend-for-frontend scaffold exists, with a push-notification pipeline already wired to Firebase Cloud Messaging on the backend side — no client app consumes it)
-- Long-Term Rental billing (`isLtr`/`autoRenew` fields exist in the schema; no cron or billing logic reads them)
 - Card / PayPal payments (crypto-only; the product UI shows these as "Coming Soon")
 - Automated fraud/risk detection (only manual ban/adjust exists in Admin → Users)
-- Outbound webhook delivery to end users (`Webhook` model exists; no delivery worker exists)
 - Push notification delivery to an actual device (`PushDevice` model and the mobile-bff's FCM pipeline exist; nothing currently registers a device, since no mobile client exists)
 - Simultaneous multi-provider active failover in production (the router/adapter architecture supports it; only one provider is configured active at a time today)
 - CI/CD pipeline (no `.github/workflows` or equivalent exists — **Not found in repository**)

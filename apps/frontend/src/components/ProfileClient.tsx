@@ -8,6 +8,7 @@ import { TwoFactorPanel } from './TwoFactorPanel';
 import { DeleteAccountPanel } from './DeleteAccountPanel';
 import { DashboardPageHeader } from './DashboardPageHeader';
 import { ToggleSwitch } from './ToggleSwitch';
+import { WebhookPanel } from './WebhookPanel';
 import { KeyIcon, LinkIcon, LockIcon, SaveIcon, UserCircleIcon, WalletIcon } from './icons';
 
 interface Me {
@@ -23,19 +24,25 @@ interface Me {
   transfersEnabled: boolean;
 }
 
-export function ProfileClient({ me, activeCount }: { me: Me; activeCount: number }) {
+interface WebhookState {
+  hasWebhook: boolean;
+  url: string | null;
+  isActive: boolean;
+}
+
+export function ProfileClient({ me, activeCount, webhook }: { me: Me; activeCount: number; webhook: WebhookState }) {
   const memberSince = new Date(me.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
   const shortId = `${me.id.slice(0, 8).toUpperCase()}…`;
 
-  // Full Name / Backup Phone / notification preference / Webhook URL have no
-  // backend field yet (see docs) — kept as local form state so the UI is
-  // complete and interactive now; wiring "Save" to a real endpoint is the
-  // deliberate next step, not done in this pass.
+  // Full Name / Backup Phone / notification preference have no backend
+  // field yet (see docs) — kept as local form state so the UI is complete
+  // and interactive now; wiring "Save" to a real endpoint is the deliberate
+  // next step, not done in this pass. The webhook URL below this card is
+  // real and self-contained — see WebhookPanel.
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState(me.email);
   const [phone, setPhone] = useState('');
   const [notifyEmail, setNotifyEmail] = useState(true);
-  const [webhookUrl, setWebhookUrl] = useState('');
   const [saveState, setSaveState] = useState<'idle' | 'saved'>('idle');
 
   // This one IS real and persists immediately — unlike the fields above, it
@@ -171,13 +178,9 @@ export function ProfileClient({ me, activeCount }: { me: Me; activeCount: number
               <label className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
                 <LinkIcon width={14} height={14} /> Instant SMS Webhook URL
               </label>
-              <input
-                value={webhookUrl}
-                onChange={(e) => setWebhookUrl(e.target.value)}
-                placeholder="https://your-server.com/webhooks/sms"
-                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-              />
-              <p className="mt-1.5 text-xs text-slate-400">We&apos;ll POST here the moment an SMS code arrives for one of your rentals.</p>
+              <div className="mt-1.5">
+                <WebhookPanel initial={webhook} />
+              </div>
             </div>
           </div>
 

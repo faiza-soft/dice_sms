@@ -2,12 +2,9 @@
 
 Stated plainly, with impact and a recommended path forward for each.
 
-## Peer-to-Peer Wallet Transfer Is Unreachable
+## ~~Peer-to-Peer Wallet Transfer Is Unreachable~~ (fixed)
 
-**Limitation:** Sending balance is gated by `User.transfersEnabled` (default `false`), but no code anywhere — not a self-service toggle, not an admin control — ever sets it to `true`.
-**Impact:** The Transfer tab in the wallet's Add Funds modal will always fail with `TRANSFERS_DISABLED` for every real user.
-**Workaround:** None from the product UI. A database update (`UPDATE users SET "transfersEnabled" = true WHERE id = ...`) is the only way to enable it today.
-**Recommended fix:** Add either a self-service toggle (on the Profile page) or an admin control (in the user-adjust flow) to set this flag — both are small additions given the backend logic is already complete and tested.
+Sending balance was gated by `User.transfersEnabled` (default `false`) with nothing to ever set it `true` — a self-service toggle now exists on the Profile page's "Wallet & Transfers" card (`PATCH /auth/transfers-enabled`), and the admin user-adjust flow can set it directly too.
 
 ## Email Delivery Requires Manual Gmail Setup, or Silently Falls Back
 
@@ -39,11 +36,13 @@ Stated plainly, with impact and a recommended path forward for each.
 **Impact:** Abuse must be caught by an admin noticing it, not by the system flagging it.
 **Recommended fix:** Tracked as Phase 2 (`/admin/fraud` already exists as a page shell for this).
 
-## No Outbound Webhooks or Push Notifications Reach Anyone
+## No Push Notifications Reach Anyone
 
-**Limitation:** Both the `Webhook` (user-configured HTTP callbacks) and `PushDevice`/FCM (mobile push) delivery paths have data models and, for push, a built pipeline — but nothing triggers either in production because no delivery code (webhooks) or client app (push) exists yet.
-**Impact:** A user cannot be notified in real time except by refreshing the dashboard, which relies on client-side polling.
-**Recommended fix:** Build the webhook delivery worker (Phase 2); build the mobile app to make the existing push pipeline useful.
+**Limitation:** The `PushDevice`/FCM mobile push delivery path has a built pipeline (mobile-bff's `pushConsumer.ts`, listening for the same `sms.received` RabbitMQ event the webhook delivery worker below now also consumes) — but nothing triggers it in production because no mobile client app exists to register a device or receive the push.
+**Impact:** A user cannot be notified in real time on mobile; the web dashboard's own client-side polling is unaffected by this.
+**Recommended fix:** Build the mobile app to make the existing push pipeline useful.
+
+**Update:** Outbound webhooks (user-configured HTTP callbacks) are now implemented — see `apps/backend/src/webhooks/`. `POST /webhooks/me` (via the Profile page's "Instant SMS Webhook URL" field) registers a URL; `sms.received` events are delivered as an HMAC-SHA256-signed POST via a BullMQ-retried queue (`WEBHOOK_DELIVERY_QUEUE`, 6 attempts with exponential backoff, matching the "retry-with-backoff on non-2xx" contract this doc used to describe as unbuilt).
 
 ## No CI Pipeline
 

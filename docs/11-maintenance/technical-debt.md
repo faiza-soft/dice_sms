@@ -36,4 +36,4 @@ Classified by severity, based on direct code inspection — not a general "every
 
 ## Not Technical Debt (Intentional, Documented Design Decisions)
 
-For completeness — these are sometimes *mistaken* for debt but are deliberate: the LTR fields existing unused in the schema (planned Phase 2, not a bug), the `webhooks`/`push-devices` empty module folders (same), and the `ADMIN_EMAILS` break-glass admin fallback existing alongside a database `role` column (an intentional safety net, not duplication to clean up).
+For completeness — these are sometimes *mistaken* for debt but are deliberate: the `push-devices` empty module folder (no mobile client exists yet to register one — see [Known Limitations](known-limitations.md)), and the `ADMIN_EMAILS` break-glass admin fallback existing alongside a database `role` column (an intentional safety net, not duplication to clean up). (The LTR schema fields and the `webhooks` module folder were both filled in — see [Known Limitations](known-limitations.md) and [`../05-api/webhooks.md`](../05-api/webhooks.md).)

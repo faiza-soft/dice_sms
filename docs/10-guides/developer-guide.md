@@ -59,7 +59,7 @@ Requesting a second code on an already-used number (`getExtraActivation`), long-
 
 ## Webhooks for Your Own Integration
 
-**Not available.** The platform does not currently push events (e.g. "code received") to a URL you configure — you must poll `getStatus`. See [`../05-api/webhooks.md`](../05-api/webhooks.md).
+The platform can push `sms.received` events (HMAC-SHA256-signed POST, retried with backoff) to a URL you configure from the dashboard's Profile page — this is a web-dashboard feature, not part of this legacy query-string API surface, so `getStatus` polling remains how *this* surface finds out a code arrived. See [`../05-api/webhooks.md`](../05-api/webhooks.md) for the delivery contract.
 
 ## Reselling
 

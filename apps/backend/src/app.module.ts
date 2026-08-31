@@ -18,6 +18,7 @@ import { RentalsModule } from './rentals/rentals.module';
 import { ServicesModule } from './services/services.module';
 import { SuggestionsModule } from './suggestions/suggestions.module';
 import { WalletModule } from './wallet/wallet.module';
+import { WebhooksModule } from './webhooks/webhooks.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { WalletModule } from './wallet/wallet.module';
     AdminModule,
     LegacyApiModule,
     SuggestionsModule,
+    WebhooksModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

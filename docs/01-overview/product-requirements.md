@@ -43,12 +43,12 @@ Full journey diagrams are in [`02-business/user-journeys.md`](../02-business/use
 | Admin: CMS (blog, FAQ, features, pages, banner) | Should Have | Built |
 | Referral program | Should Have | Built |
 | Public marketing site (landing, pricing, blog, legal) | Must Have | Built |
-| Long-Term Rental (auto-renew, daily billing) | Should Have | **Not implemented** — schema fields exist, no billing logic |
+| Long-Term Rental (auto-renew, daily billing) | Should Have | Built |
 | Multi-provider automatic failover (live, simultaneous) | Could Have | Architecture exists; only one provider active in current config |
 | Fraud/risk automated detection | Could Have | **Not implemented** — manual ban/adjust only |
 | Card / PayPal payment | Could Have | **Not implemented** |
 | Native mobile app | Future | **Not implemented** — only the backend-for-frontend scaffold exists |
-| Webhook delivery to end users | Future | **Not implemented** — data model exists, no delivery logic |
+| Webhook delivery to end users | Future | Built |
 | Push notifications | Future | Partially built on the mobile-bff side (FCM pipeline coded); no client app consumes it yet |
 
 ## Acceptance Criteria (representative)
