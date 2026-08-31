@@ -11,8 +11,21 @@ export class AdminOverviewService {
   async getStats() {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
+    const sevenDaysAgo = new Date(Date.now() - 7 * DAY_MS);
+    const thirtyDaysAgo = new Date(Date.now() - 30 * DAY_MS);
 
-    const [totalUsers, activeRentals, todaysCharges, primaryProvider] = await Promise.all([
+    const [
+      totalUsers,
+      activeRentals,
+      todaysCharges,
+      primaryProvider,
+      newUsersThisWeek,
+      pendingSuggestions,
+      rentalsLast30d,
+      receivedRentalsLast30d,
+      recentTransactions,
+      providers,
+    ] = await Promise.all([
       this.prisma.user.count(),
       this.prisma.rental.count({ where: { status: 'WAITING' } }),
       this.prisma.transaction.aggregate({
@@ -20,6 +33,20 @@ export class AdminOverviewService {
         _sum: { amountCents: true },
       }),
       this.prisma.providerAccount.findFirst({ where: { isActive: true }, orderBy: { priority: 'asc' } }),
+      this.prisma.user.count({ where: { createdAt: { gte: sevenDaysAgo } } }),
+      this.prisma.serviceSuggestion.count({ where: { status: 'PENDING' } }),
+      this.prisma.rental.count({ where: { createdAt: { gte: thirtyDaysAgo } } }),
+      // "Received" = actually got an SMS code, same criterion the client dashboard's own success-rate stat uses (StatsClient/DashboardStats: rentals with smsCodes.length > 0) — not just status, so a rental awaiting a code isn't counted as failed.
+      this.prisma.rental.count({ where: { createdAt: { gte: thirtyDaysAgo }, smsCodes: { some: {} } } }),
+      this.prisma.transaction.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: 8,
+        include: { user: { select: { email: true } } },
+      }),
+      this.prisma.providerAccount.findMany({
+        orderBy: { priority: 'asc' },
+        select: { id: true, providerName: true, isActive: true, healthStatus: true, liveBalanceCents: true },
+      }),
     ]);
 
     return {
@@ -30,6 +57,23 @@ export class AdminOverviewService {
       primaryProvider: primaryProvider
         ? { name: primaryProvider.providerName, liveBalanceCents: primaryProvider.liveBalanceCents, healthStatus: primaryProvider.healthStatus }
         : null,
+      newUsersThisWeek,
+      pendingSuggestions,
+      rentalSuccessRate: rentalsLast30d > 0 ? Math.round((receivedRentalsLast30d / rentalsLast30d) * 100) : null,
+      recentActivity: recentTransactions.map((tx) => ({
+        id: tx.id,
+        type: tx.type,
+        amountCents: tx.amountCents,
+        createdAt: tx.createdAt,
+        userEmail: tx.user.email,
+      })),
+      providers: providers.map((p) => ({
+        id: p.id,
+        name: p.providerName,
+        isActive: p.isActive,
+        healthStatus: p.healthStatus,
+        liveBalanceCents: p.liveBalanceCents,
+      })),
     };
   }
 
