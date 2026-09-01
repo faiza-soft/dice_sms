@@ -12,6 +12,19 @@
 
 export const staticPages = [
   {
+    // Just the lede paragraph — the rest of the old single-blob About copy
+    // (the "what we build around" trio) is now hardcoded page structure
+    // (value cards) in (public)/about/page.tsx instead of CMS HTML, same
+    // way the Features page's card grid is structural while only its items
+    // are DB-driven. Keeping this one paragraph CMS-editable is still useful
+    // for tone/wording tweaks without a redeploy.
+    slug: 'about',
+    title: 'About',
+    content: `
+<p>Every signup form on the internet wants a phone number. Handing over your real one — to test an integration, try a service once, or just avoid another source of spam — is a small decision with a long tail. DiceSMS gives that form a number that works, receives the code, and then stops mattering.</p>
+`.trim(),
+  },
+  {
     slug: 'terms',
     title: 'Terms and Conditions',
     content: `

@@ -3,13 +3,49 @@ import DOMPurify from 'isomorphic-dompurify';
 import { PageHeader } from '@/components/marketing/PageHeader';
 import { MagneticButton } from '@/components/marketing/MagneticButton';
 import { Reveal } from '@/components/Reveal';
+import { ShieldIcon, LockIcon, LayersIcon, type IconProps } from '@/components/icons';
 
 const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
+const VALUES: { icon: (props: IconProps) => React.ReactElement; title: string; body: string }[] = [
+  {
+    icon: ShieldIcon,
+    title: 'Trust by design',
+    body: "The billing model itself is the proof: you are only ever charged for a number that actually delivered a code. We don't ask you to trust our word — the ledger enforces it.",
+  },
+  {
+    icon: LockIcon,
+    title: 'Privacy by default',
+    body: "Your real phone number is yours. DiceSMS exists so it never has to touch a form field it doesn't need to.",
+  },
+  {
+    icon: LayersIcon,
+    title: 'Reliability first',
+    body: "One upstream provider going dark shouldn't take the platform down with it. Rentals route through a provider-abstraction layer built to fail over, not fail.",
+  },
+];
+
+interface CountResponse {
+  length: number;
+}
+
 export default async function AboutPage() {
-  const res = await fetch(`${CORE_API_URL}/pages/about`, { cache: 'no-store' });
-  const page = res.ok ? await res.json() : { content: '' };
+  const [pageRes, servicesRes, featuresRes] = await Promise.all([
+    fetch(`${CORE_API_URL}/pages/about`, { cache: 'no-store' }),
+    fetch(`${CORE_API_URL}/services`, { cache: 'no-store' }).catch(() => null),
+    fetch(`${CORE_API_URL}/features`, { cache: 'no-store' }).catch(() => null),
+  ]);
+  const page = pageRes.ok ? await pageRes.json() : { content: '' };
   const html = DOMPurify.sanitize(page.content);
+  const services: CountResponse[] = servicesRes?.ok ? await servicesRes.json() : [];
+  const features: CountResponse[] = featuresRes?.ok ? await featuresRes.json() : [];
+
+  const stats = [
+    { value: services.length > 0 ? `${services.length}+` : '—', label: 'Services supported' },
+    { value: features.length > 0 ? String(features.length) : '—', label: 'Platform features' },
+    { value: '5%', label: 'Referral commission' },
+    { value: '40 days', label: 'Commission window' },
+  ];
 
   return (
     <>
@@ -19,15 +55,79 @@ export default async function AboutPage() {
         subtitle="DiceSMS is a virtual phone number rental platform built around one rule: pay only when the code actually arrives."
       />
 
+      {/* ================= LEDE ================= */}
       <section className="border-t border-white/10 bg-white/[0.03] px-6 py-24">
-        <Reveal className="mx-auto max-w-3xl">
+        <Reveal className="mx-auto max-w-2xl text-center">
           <div
-            className="text-lg leading-relaxed text-slate-300 [&_a]:text-cyan-400 [&_a]:underline [&_h2]:mt-6 [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:text-white [&_h3]:mt-4 [&_h3]:font-semibold [&_h3]:text-white [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_p]:mt-3 first:[&_*]:mt-0"
+            className="text-2xl font-medium leading-snug text-slate-200 sm:text-3xl [&_a]:text-cyan-400 [&_a]:underline [&_p]:mt-4 first:[&_*]:mt-0"
             dangerouslySetInnerHTML={{ __html: html }}
           />
         </Reveal>
       </section>
 
+      {/* ================= WHAT WE BUILD AROUND ================= */}
+      <section className="px-6 py-28">
+        <div className="mx-auto max-w-5xl">
+          <Reveal className="text-center">
+            <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400">Principles</span>
+            <h2 className="mx-auto mt-3 max-w-md text-3xl font-semibold leading-tight text-white sm:text-4xl">
+              What we build around.
+            </h2>
+          </Reveal>
+          <div className="mt-14 grid gap-6 md:grid-cols-3">
+            {VALUES.map((v, i) => (
+              <Reveal key={v.title} delayMs={i * 100} variant="scale">
+                <div className="flex h-full flex-col rounded-2xl border border-white/10 bg-white/5 p-6 shadow-sm transition-shadow hover:shadow-lg hover:shadow-cyan-500/5">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-400">
+                    <v.icon width={20} height={20} />
+                  </span>
+                  <h3 className="mt-4 text-lg font-semibold text-white">{v.title}</h3>
+                  <p className="mt-2 text-sm text-slate-400">{v.body}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ================= BY THE NUMBERS ================= */}
+      <section className="border-t border-white/10 bg-white/[0.03] px-6 py-20">
+        <Reveal className="mx-auto max-w-4xl">
+          <div className="grid grid-cols-2 divide-x divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/10 sm:grid-cols-4 sm:divide-y-0">
+            {stats.map((s) => (
+              <div key={s.label} className="flex flex-col items-center justify-center gap-1 px-4 py-8 text-center">
+                <span className="bg-gradient-to-r from-cyan-400 to-violet-400 bg-clip-text text-3xl font-bold text-transparent sm:text-4xl">
+                  {s.value}
+                </span>
+                <span className="text-xs font-medium uppercase tracking-wide text-slate-500">{s.label}</span>
+              </div>
+            ))}
+          </div>
+        </Reveal>
+      </section>
+
+      {/* ================= SMALL TEAM ================= */}
+      <section className="px-6 py-28">
+        <Reveal className="mx-auto max-w-2xl text-center">
+          <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400">Behind it</span>
+          <h2 className="mt-3 text-3xl font-semibold leading-tight text-white sm:text-4xl">
+            A small team, not a ticket queue.
+          </h2>
+          <p className="mt-5 text-slate-400">
+            DiceSMS is built and run by a small team — no chatbot standing between you and an answer, no message
+            that disappears into a queue. If something&apos;s broken, unclear, or just missing, write to us and a
+            real person reads it.
+          </p>
+          <Link
+            href="/contact"
+            className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-cyan-400 hover:text-cyan-300"
+          >
+            Get in touch →
+          </Link>
+        </Reveal>
+      </section>
+
+      {/* ================= FINAL CTA ================= */}
       <section className="relative overflow-hidden px-6 py-28 text-center">
         <div
           aria-hidden="true"
