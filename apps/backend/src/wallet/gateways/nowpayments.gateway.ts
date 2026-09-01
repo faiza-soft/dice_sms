@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios, { AxiosInstance } from 'axios';
 import * as crypto from 'crypto';
@@ -22,26 +22,25 @@ import {
 @Injectable()
 export class NowPaymentsGateway implements PaymentGateway {
   private readonly http: AxiosInstance;
+  private readonly apiKey: string;
   private readonly ipnSecret: string;
 
   constructor(private readonly config: ConfigService) {
-    const apiKey = this.config.get<string>('NOWPAYMENTS_API_KEY', '');
+    // Deliberately not a boot-time fail-fast (unlike JWT_SECRET/CORS_ORIGIN
+    // in main.ts) — crypto deposits are one feature, not something every
+    // deployment necessarily has real NOWPayments credentials for on day
+    // one, and throwing here took the *entire app* down (auth, rentals,
+    // everything) over a single optional integration. Same lazy-check-at-
+    // use-time pattern as CloudinaryService.ensureConfigured() below —
+    // createPayment() checks before making a request, and parseWebhook()
+    // already fails closed (rejects every webhook, never a forgeable-
+    // signature hole) when ipnSecret is blank.
+    this.apiKey = this.config.get<string>('NOWPAYMENTS_API_KEY', '');
     this.ipnSecret = this.config.get<string>('NOWPAYMENTS_IPN_SECRET', '');
-
-    // parseWebhook() below already fails closed (rejects every webhook) when
-    // ipnSecret is blank — never a forgeable-signature hole — but that only
-    // surfaces the first time a real deposit webhook arrives. Failing at
-    // boot instead means a misconfigured production deploy never even
-    // starts accepting traffic, same as JWT_SECRET/CORS_ORIGIN in main.ts.
-    if (process.env.NODE_ENV === 'production' && (!apiKey || !this.ipnSecret)) {
-      throw new Error(
-        'NOWPAYMENTS_API_KEY and NOWPAYMENTS_IPN_SECRET must both be set in production — deposits and IPN webhook verification cannot work without them.',
-      );
-    }
 
     this.http = axios.create({
       baseURL: 'https://api.nowpayments.io/v1',
-      headers: { 'x-api-key': apiKey },
+      headers: { 'x-api-key': this.apiKey },
     });
   }
 
@@ -50,6 +49,12 @@ export class NowPaymentsGateway implements PaymentGateway {
     priceAmountCents: number,
     payCurrency: string = 'usdttrc20',
   ): Promise<CreatePaymentResult> {
+    if (!this.apiKey || !this.ipnSecret) {
+      throw new ServiceUnavailableException(
+        'Crypto deposits are not configured on this server (missing NOWPAYMENTS_API_KEY/NOWPAYMENTS_IPN_SECRET).',
+      );
+    }
+
     const { data } = await this.http.post('/payment', {
       price_amount: priceAmountCents / 100,
       price_currency: 'usd',
