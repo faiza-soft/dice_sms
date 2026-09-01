@@ -7,7 +7,7 @@ import { SearchInput } from '@/components/SearchInput';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { TabBar } from '@/components/TabBar';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
-import { PlusIcon, TrashIcon } from '@/components/icons';
+import { EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 
 const ICON_OPTIONS = [
   'ShieldIcon',
@@ -65,7 +65,9 @@ export function AdminFeaturesClient({ initialData }: { initialData: PaginatedFea
   const [counts, setCounts] = useState<StatusCounts>(initialData.statusCounts ?? EMPTY_COUNTS);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function fetchList() {
@@ -109,22 +111,40 @@ export function AdminFeaturesClient({ initialData }: { initialData: PaginatedFea
     setPage(1);
   }
 
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    const res = await fetch('/api/admin/features', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.message ?? 'Could not add the feature.');
-      return;
-    }
+  function openCreate() {
+    setEditingId(null);
     setForm(EMPTY_FORM);
-    setModalOpen(false);
-    fetchList();
+    setError(null);
+    setModalOpen(true);
+  }
+
+  function openEdit(item: Feature) {
+    setEditingId(item.id);
+    setForm({ icon: item.icon, title: item.title, body: item.body });
+    setError(null);
+    setModalOpen(true);
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(editingId ? `/api/admin/features/${editingId}` : '/api/admin/features', {
+        method: editingId ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message ?? 'Could not save the feature.');
+        return;
+      }
+      setModalOpen(false);
+      fetchList();
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function toggleActive(item: Feature) {
@@ -156,11 +176,7 @@ export function AdminFeaturesClient({ initialData }: { initialData: PaginatedFea
         <div className="flex items-center gap-2">
           <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search features..." />
           <button
-            onClick={() => {
-              setForm(EMPTY_FORM);
-              setError(null);
-              setModalOpen(true);
-            }}
+            onClick={openCreate}
             className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
           >
             <PlusIcon width={16} height={16} /> Add Feature
@@ -201,6 +217,14 @@ export function AdminFeaturesClient({ initialData }: { initialData: PaginatedFea
                       label={item.isActive ? 'Disable' : 'Enable'}
                     />
                     <button
+                      onClick={() => openEdit(item)}
+                      title="Edit"
+                      aria-label="Edit"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
+                    >
+                      <EditIcon width={15} height={15} />
+                    </button>
+                    <button
                       onClick={() => handleDelete(item)}
                       title="Delete"
                       aria-label="Delete"
@@ -232,8 +256,8 @@ export function AdminFeaturesClient({ initialData }: { initialData: PaginatedFea
       </div>
 
       {modalOpen && (
-        <Modal title="Add Feature" onClose={() => setModalOpen(false)}>
-          <form onSubmit={handleCreate} className="space-y-3 text-sm">
+        <Modal title={editingId ? 'Edit Feature' : 'Add Feature'} onClose={() => setModalOpen(false)}>
+          <form onSubmit={handleSave} className="space-y-3 text-sm">
             <select
               value={form.icon}
               onChange={(e) => setForm({ ...form, icon: e.target.value })}
@@ -260,10 +284,14 @@ export function AdminFeaturesClient({ initialData }: { initialData: PaginatedFea
               onChange={(e) => setForm({ ...form, body: e.target.value })}
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
             />
-            <button type="submit" className="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500">
-              Add Feature
-            </button>
             {error && <p className="text-sm text-rose-600">{error}</p>}
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+            >
+              {saving ? 'Saving…' : editingId ? 'Save Changes' : 'Add Feature'}
+            </button>
           </form>
         </Modal>
       )}

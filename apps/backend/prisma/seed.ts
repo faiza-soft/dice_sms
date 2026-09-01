@@ -1,4 +1,6 @@
 import { PrismaClient } from '@prisma/client';
+import { staticPages } from './seed-data/static-pages';
+import { blogPosts } from './seed-data/blog-posts';
 
 const prisma = new PrismaClient();
 
@@ -128,7 +130,45 @@ async function main() {
     });
   }
 
-  console.log(`Seeded ${services.length} services against provider "${mockProvider.providerName}", and ${features.length} features.`);
+  // About/Terms/Privacy Policy — real copy (see seed-data/static-pages.ts).
+  // AdminPagesService.update() already upserts by slug for this same model;
+  // this just means the live site never has to show the "pending review"
+  // placeholder if nobody's gone through the admin CMS editor yet.
+  for (const page of staticPages) {
+    await prisma.staticPage.upsert({
+      where: { slug: page.slug },
+      update: { title: page.title, content: page.content },
+      create: page,
+    });
+  }
+
+  // One-time cleanup of an early manual-testing artifact (title "Blog 1",
+  // slug "dd") — exact-slug match, so this is a no-op once it's gone.
+  await prisma.blogPost.deleteMany({ where: { slug: 'dd' } });
+
+  // 10 real blog posts (see seed-data/blog-posts.ts) — upsert by slug so
+  // re-running never duplicates or clobbers an admin's later edits to
+  // unrelated fields... except it does overwrite these exact fields every
+  // boot, same tradeoff as the Feature/Service seeds above: these are
+  // reference content, not admin-owned once created. An admin can still
+  // edit/unpublish any of these from the CMS — a later seed run will just
+  // put the seeded fields back, matching how Services/Features behave today.
+  for (const post of blogPosts) {
+    await prisma.blogPost.upsert({
+      where: { slug: post.slug },
+      update: {
+        title: post.title,
+        excerpt: post.excerpt,
+        content: post.content,
+        coverImageUrl: post.coverImageUrl,
+      },
+      create: { ...post, isPublished: true, publishedAt: new Date(post.publishedAt) },
+    });
+  }
+
+  console.log(
+    `Seeded ${services.length} services against provider "${mockProvider.providerName}", ${features.length} features, ${staticPages.length} static pages, and ${blogPosts.length} blog posts.`,
+  );
 }
 
 main()
