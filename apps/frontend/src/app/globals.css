@@ -23,6 +23,16 @@ body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Smooth in-page jumps for anchor links (Terms/Privacy Policy "On this page"
+   nav + "Back to top", and any future `href="#..."` link) — off entirely
+   under prefers-reduced-motion instead of just shortened, same as the
+   animate-aurora/idle-float rule below. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 /* Tailwind's preflight resets button cursor to the browser default
    (not pointer) — override site-wide so every clickable button reads as
    clickable, without needing cursor-pointer on each one individually. */
