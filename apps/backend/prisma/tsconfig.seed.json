@@ -1,0 +1,21 @@
+{
+  // Standalone (no "extends" of the main tsconfig.json) — deliberately kept
+  // separate rather than overriding module/moduleResolution piecemeal on top
+  // of the main "nodenext" config, which drags in other nodenext-only flags
+  // (e.g. resolvePackageJsonExports) that conflict with a plain CommonJS
+  // override. Used only by `ts-node --project prisma/tsconfig.seed.json
+  // prisma/seed.ts` (see package.json's "prisma.seed") — never by `nest
+  // build`, which still uses the main tsconfig.json exclusively.
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "strict": false
+  },
+  "ts-node": {
+    "transpileOnly": true
+  },
+  "include": ["seed.ts"]
+}

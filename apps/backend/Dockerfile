@@ -34,6 +34,9 @@ COPY apps/backend/package.json ./apps/backend/package.json
 RUN npm install --workspace=@odosms/backend --include-workspace-root --omit=dev
 
 COPY --from=builder /app/apps/backend/dist ./apps/backend/dist
+# Includes prisma/tsconfig.seed.json — the standalone config `prisma db seed`
+# (via ts-node, see package.json's "prisma.seed") needs to compile seed.ts;
+# it's separate from the main tsconfig.json used by `nest build` above.
 COPY --from=builder /app/apps/backend/prisma ./apps/backend/prisma
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 
@@ -43,4 +46,8 @@ EXPOSE 3000
 
 # Applies pending migrations before the app starts — safe to run on every
 # boot since `migrate deploy` is a no-op when the schema is already current.
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/src/main"]
+# Seed is upsert-based (fixed IDs for singleton/reference rows — see
+# prisma/seed.ts), so it's equally safe to run on every boot. Never let it
+# block startup though: if it fails (e.g. a transient DB hiccup), log it and
+# boot anyway — it'll just retry on the next restart/deploy.
+CMD ["sh", "-c", "npx prisma migrate deploy && (npx prisma db seed || echo 'Seed step failed — continuing boot without blocking the app.') && node dist/src/main"]
