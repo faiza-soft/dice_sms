@@ -13,8 +13,11 @@ interface ServiceOption {
 
 const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
-export default async function PricingPage() {
-  const res = await fetch(`${CORE_API_URL}/services`, { cache: 'no-store' });
+export default async function PricingPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const [res, { q }] = await Promise.all([
+    fetch(`${CORE_API_URL}/services`, { cache: 'no-store' }),
+    searchParams,
+  ]);
   const services: ServiceOption[] = res.ok ? await res.json() : [];
   const cheapest = services.length > 0 ? Math.min(...services.map((s) => s.priceCents)) : null;
 
@@ -41,7 +44,7 @@ export default async function PricingPage() {
           </div>
           <div>
             <Reveal>
-              <PricingTable services={services} />
+              <PricingTable services={services} initialQuery={q ?? ''} />
             </Reveal>
             <Reveal delayMs={120}>
               <p className="mt-4 text-xs text-slate-500">

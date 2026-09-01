@@ -12,8 +12,8 @@ interface ServiceOption {
   rentMinutes: number;
 }
 
-export function PricingTable({ services }: { services: ServiceOption[] }) {
-  const [search, setSearch] = useState('');
+export function PricingTable({ services, initialQuery = '' }: { services: ServiceOption[]; initialQuery?: string }) {
+  const [search, setSearch] = useState(initialQuery);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
