@@ -120,8 +120,13 @@ export class AuthService {
     // Best-effort — a verification email failing to send shouldn't block
     // signup itself (matches forgotPassword's mail.sendMail usage elsewhere,
     // and the "verification is not required for basic usage" scoping
-    // decision — see docs C-XX on email verification).
-    this.sendVerificationEmail(user.id, user.email).catch(() => undefined);
+    // decision — see docs C-XX on email verification). Logged, not silently
+    // swallowed — a real SMTP failure (bad credentials, quota, outage)
+    // should be visible somewhere, even though it never blocks the signup
+    // response itself.
+    this.sendVerificationEmail(user.id, user.email).catch((err) => {
+      this.logger.warn(`Failed to send verification email to ${user.email}: ${err}`);
+    });
 
     return this.issueSession(user.id, user.email, this.roleOf(user), user.tokenVersion);
   }
@@ -398,11 +403,23 @@ export class AuthService {
 
     const siteUrl = process.env.CORS_ORIGIN ?? 'http://localhost:3001';
     const resetLink = `${siteUrl}/reset-password?token=${rawToken}`;
-    await this.mail.sendMail(
-      user.email,
-      'Reset your DiceSMS password',
-      `Click the link below to set a new password. This link expires in 1 hour and can only be used once.\n\n${resetLink}\n\nIf you didn't request this, you can safely ignore this email.`,
-    );
+    // Caught rather than left to propagate: an unguarded throw here would
+    // 500 this request for a real, registered email while every unknown
+    // email above still gets a clean 200 with the same generic message —
+    // that difference is itself an email-enumeration side channel (and
+    // during any real SMTP outage, every genuine reset attempt would fail
+    // loudly while every guess against a nonexistent account wouldn't).
+    // The token is already created either way; only the notification
+    // failed, so the response stays identical regardless.
+    try {
+      await this.mail.sendMail(
+        user.email,
+        'Reset your DiceSMS password',
+        `Click the link below to set a new password. This link expires in 1 hour and can only be used once.\n\n${resetLink}\n\nIf you didn't request this, you can safely ignore this email.`,
+      );
+    } catch (err) {
+      this.logger.warn(`Failed to send password-reset email to ${user.email}: ${err}`);
+    }
 
     return { message };
   }

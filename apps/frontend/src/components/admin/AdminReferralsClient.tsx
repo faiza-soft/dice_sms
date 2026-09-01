@@ -44,6 +44,9 @@ export function AdminReferralsClient({ initialData }: { initialData: PaginatedRe
         setTotal(data.total);
         setPageCount(data.pageCount);
       })
+      .catch(() => {
+        // transient network error — keep whatever was last on screen
+      })
       .finally(() => setLoading(false));
   }, [page, limit, search]);
 

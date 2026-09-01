@@ -87,6 +87,9 @@ export function PaymentsClient({
       .then((data: PaginatedTransactions | null) => {
         if (data) setHistory(data);
       })
+      .catch(() => {
+        // transient network error — keep whatever was last on screen
+      })
       .finally(() => setLoading(false));
   }
 
