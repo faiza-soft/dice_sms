@@ -20,7 +20,7 @@ const DEMO_OTPS = ['591 034', '449 201', '820 491', '104 552', '739 201'];
 
 /** Multi-row animated demo of the dashboard's live rental view — clearly a UI demo, not a claim about real traffic. */
 export function LiveInboxDemo({ services }: { services: { name: string; code: string }[] }) {
-  const rows: DemoRow[] = services.slice(0, 4).map((s, i) => ({
+  const rows: DemoRow[] = services.slice(0, 5).map((s, i) => ({
     name: s.name,
     code: s.code,
     number: DEMO_NUMBERS[i % DEMO_NUMBERS.length],
@@ -29,14 +29,16 @@ export function LiveInboxDemo({ services }: { services: { name: string; code: st
   }));
 
   const rowCount = rows.length;
-  // Lazy initializer (runs during render, not as a post-mount effect) — a
-  // reduced-motion visitor gets every row already "received" on first
-  // paint, so the effect below can skip that case entirely instead of
-  // setting state from inside itself.
+  // Lazy initializer (runs during render, not as a post-mount effect). The
+  // first row starts already "received" so the very first paint reads as a
+  // live, in-progress inbox rather than an inert list of spinners — a
+  // reduced-motion visitor gets every row already "received" instead, so
+  // the effect below can skip that case entirely rather than setting state
+  // from inside itself.
   const [receivedIdx, setReceivedIdx] = useState<Set<number>>(() =>
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
       ? new Set(Array.from({ length: rowCount }, (_, i) => i))
-      : new Set(),
+      : new Set(rowCount > 0 ? [0] : []),
   );
   // Bumped once per full waiting→received→reset cycle (or on a manual
   // "Simulate" click), purely to re-run the effect below — its value is

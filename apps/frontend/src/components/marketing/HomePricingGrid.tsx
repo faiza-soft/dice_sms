@@ -92,7 +92,7 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
         </div>
       )}
 
-      <div className="mt-8 grid max-h-[28rem] gap-3 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-8 grid max-h-[28rem] gap-3 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-4">
         {filtered.map((s) => (
           <div
             key={s.code}

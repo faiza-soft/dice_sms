@@ -143,23 +143,19 @@ export default async function LandingPage() {
         <section className="border-t border-slate-100 px-6 py-16">
           <div className="mx-auto max-w-4xl text-center">
             <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">A safer way to keep your number private.</h2>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-8 flex flex-wrap items-start justify-center gap-x-8 gap-y-5">
               {services.map((s) => (
-                <span
-                  key={s.code}
-                  className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm transition-shadow hover:shadow-md"
-                >
-                  <ServiceAvatar name={s.name} code={s.code} size={32} />
-                  <span className="text-xs font-medium text-slate-700">{s.name}</span>
+                <span key={s.code} className="flex w-16 flex-col items-center gap-2">
+                  <ServiceAvatar name={s.name} code={s.code} size={40} />
+                  <span className="text-xs font-medium text-slate-600">{s.name}</span>
                 </span>
               ))}
               {allServices.length > services.length && (
-                <Link
-                  href="/pricing"
-                  className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 px-5 py-4 text-slate-500 hover:border-indigo-300 hover:text-indigo-600"
-                >
-                  <span className="text-lg font-bold">···</span>
-                  <span className="text-xs font-medium">{allServices.length}+ Services</span>
+                <Link href="/pricing" className="flex w-16 flex-col items-center gap-2 text-slate-400 hover:text-indigo-600">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full border border-dashed border-slate-300 text-base font-bold">
+                    ···
+                  </span>
+                  <span className="text-xs font-medium">{allServices.length}+</span>
                 </Link>
               )}
             </div>
