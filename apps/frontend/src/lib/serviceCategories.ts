@@ -40,6 +40,12 @@ const CATEGORY_MAP: Record<string, string> = {
   dd: 'Shopping & Marketplace',
   nf: 'Entertainment',
   sp: 'Entertainment',
+  sm: 'Entertainment',
+  tc: 'Entertainment',
+  sl: 'Tech & Email',
+  zm: 'Tech & Email',
+  shp: 'Shopping & Marketplace',
+  ly: 'Shopping & Marketplace',
 };
 
 export function categoryFor(code: string): string {

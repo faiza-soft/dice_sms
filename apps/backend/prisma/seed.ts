@@ -69,6 +69,14 @@ async function main() {
     { name: 'DoorDash', code: 'dd', basePriceCents: 70 },
     { name: 'Netflix', code: 'nf', basePriceCents: 60 },
     { name: 'Spotify', code: 'sp', basePriceCents: 55 },
+    // Third round, same real-catalog-growth pattern — 6 more real services
+    // per "minimum 40 shown on every page".
+    { name: 'Steam', code: 'sm', basePriceCents: 65 },
+    { name: 'Twitch', code: 'tc', basePriceCents: 60 },
+    { name: 'Slack', code: 'sl', basePriceCents: 50 },
+    { name: 'Zoom', code: 'zm', basePriceCents: 45 },
+    { name: 'Shopify', code: 'shp', basePriceCents: 75 },
+    { name: 'Lyft', code: 'ly', basePriceCents: 80 },
   ];
 
   for (const svc of services) {

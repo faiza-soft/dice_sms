@@ -154,6 +154,34 @@ function SpotifyMark() {
     </svg>
   );
 }
+function SteamMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="62%" height="62%" fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" strokeWidth="1.4" />
+      <circle cx="15.5" cy="8.5" r="2.3" />
+      <circle cx="9" cy="14.5" r="1.6" />
+      <path d="m10.3 13.4 3-3.2" />
+    </svg>
+  );
+}
+function TwitchMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="58%" height="58%" fill="white">
+      <path d="M5 3 3.5 6.8v12.6H8V22l2.9-2.6H14L20.5 13V3H5Zm13.7 9.2-2.9 2.6h-3l-2.6 2.4v-2.4H6.7V4.9h12v7.3Z" />
+      <path d="M15.9 7h1.6v4.2h-1.6V7Zm-4.3 0h1.6v4.2h-1.6V7Z" />
+    </svg>
+  );
+}
+function SlackMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="58%" height="58%">
+      <path fill="#36C5F0" d="M9.5 2a2.2 2.2 0 0 0 0 4.4h2.2V4.2A2.2 2.2 0 0 0 9.5 2Zm0 5.9H4a2.2 2.2 0 1 0 0 4.3h5.5a2.2 2.2 0 1 0 0-4.3Z" />
+      <path fill="#2EB67D" d="M22 9.5a2.2 2.2 0 0 0-4.4 0v2.2H20a2.2 2.2 0 0 0 2-2.2Zm-5.9 0V4a2.2 2.2 0 1 0-4.3 0v5.5a2.2 2.2 0 1 0 4.3 0Z" />
+      <path fill="#ECB22E" d="M14.5 22a2.2 2.2 0 0 0 0-4.4h-2.2v2.2a2.2 2.2 0 0 0 2.2 2.2Zm0-5.9H20a2.2 2.2 0 1 0 0-4.3h-5.5a2.2 2.2 0 1 0 0 4.3Z" />
+      <path fill="#E01E5A" d="M2 14.5a2.2 2.2 0 1 0 4.4 0v-2.2H4.2A2.2 2.2 0 0 0 2 14.5Zm5.9 0V20a2.2 2.2 0 1 0 4.3 0v-5.5a2.2 2.2 0 1 0-4.3 0Z" />
+    </svg>
+  );
+}
 
 const LOGO_MAP: Record<string, { render: () => React.ReactElement; bg: string }> = {
   wa: { render: WhatsAppMark, bg: 'bg-[#25D366]' },
@@ -175,6 +203,9 @@ const LOGO_MAP: Record<string, { render: () => React.ReactElement; bg: string }>
   ap: { render: AppleMark, bg: 'bg-[#1d1d1f]' },
   nf: { render: NetflixMark, bg: 'bg-[#E50914]' },
   sp: { render: SpotifyMark, bg: 'bg-[#1DB954]' },
+  sm: { render: SteamMark, bg: 'bg-[#1B2838]' },
+  tc: { render: TwitchMark, bg: 'bg-[#9146FF]' },
+  sl: { render: SlackMark, bg: 'bg-white border border-slate-200' },
 };
 
 const FALLBACK_PALETTE = [
