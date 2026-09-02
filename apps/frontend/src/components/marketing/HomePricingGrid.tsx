@@ -5,11 +5,11 @@ import Link from 'next/link';
 import { SearchIcon } from '../icons';
 import { ServiceAvatar } from './ServiceAvatar';
 import { formatPrice } from '@/lib/format';
-import { categoryFor } from '@/lib/serviceCategories';
 
 interface ServiceOption {
   code: string;
   name: string;
+  category: string;
   priceCents: number;
 }
 
@@ -19,7 +19,7 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
   const [category, setCategory] = useState('');
 
   const categories = useMemo(() => {
-    const set = new Set(services.map((s) => categoryFor(s.code)));
+    const set = new Set(services.map((s) => s.category));
     return Array.from(set).sort();
   }, [services]);
 
@@ -27,7 +27,7 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
     const q = search.trim().toLowerCase();
     return services.filter((s) => {
       const matchesQuery = !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q);
-      const matchesCategory = !category || categoryFor(s.code) === category;
+      const matchesCategory = !category || s.category === category;
       return matchesQuery && matchesCategory;
     });
   }, [services, search, category]);

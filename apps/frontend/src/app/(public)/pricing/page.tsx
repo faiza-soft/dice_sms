@@ -3,6 +3,7 @@ import { PricingPageGrid } from '@/components/marketing/PricingPageGrid';
 interface ServiceOption {
   code: string;
   name: string;
+  category: string;
   priceCents: number;
 }
 

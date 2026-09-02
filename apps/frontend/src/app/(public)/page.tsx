@@ -18,6 +18,7 @@ import { formatPrice } from '@/lib/format';
 interface ServiceOption {
   code: string;
   name: string;
+  category: string;
   priceCents: number;
 }
 

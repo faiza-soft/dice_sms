@@ -142,6 +142,10 @@ model Service {
   id               String   @id @default(uuid())
   name             String
   code             String   @unique
+  /// Broad grouping shown as filter tabs on /pricing (e.g. "Messaging & Social",
+  /// "Banking & Crypto") — a real column now that the catalog is large enough
+  /// that hand-maintaining a parallel frontend lookup table would drift.
+  category         String   @default("Other")
   basePriceCents   Int
   ltrDailyPriceCents Int?
   multipleSms      Boolean  @default(false)

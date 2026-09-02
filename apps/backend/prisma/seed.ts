@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { staticPages } from './seed-data/static-pages';
 import { blogPosts } from './seed-data/blog-posts';
+import { servicesExtended } from './seed-data/services-extended';
 
 const prisma = new PrismaClient();
 
@@ -25,58 +26,64 @@ async function main() {
   });
 
   const services = [
-    { name: 'Craigslist', code: 'craigslist', basePriceCents: 10 },
-    { name: 'WhatsApp', code: 'wa', basePriceCents: 110 },
-    { name: 'Telegram', code: 'tg', basePriceCents: 95 },
-    { name: 'Facebook', code: 'fb', basePriceCents: 90 },
-    { name: 'PayPal', code: 'paypal', basePriceCents: 100 },
-    { name: 'Google', code: 'go', basePriceCents: 30 },
+    { name: 'Craigslist', code: 'craigslist', category: 'Shopping & Marketplace', basePriceCents: 10 },
+    { name: 'WhatsApp', code: 'wa', category: 'Messaging & Social', basePriceCents: 110 },
+    { name: 'Telegram', code: 'tg', category: 'Messaging & Social', basePriceCents: 95 },
+    { name: 'Facebook', code: 'fb', category: 'Messaging & Social', basePriceCents: 90 },
+    { name: 'PayPal', code: 'paypal', category: 'Banking & Crypto', basePriceCents: 100 },
+    { name: 'Google', code: 'go', category: 'Tech & Email', basePriceCents: 30 },
     // Added to genuinely round out the catalog (real DB rows + real
     // ProviderServiceMap entries below, same as every service above — not
     // homepage-only decoration) per explicit request to grow real supported
     // services rather than display unsupported ones on the homepage.
-    { name: 'Instagram', code: 'ig', basePriceCents: 85 },
-    { name: 'Gmail', code: 'gm', basePriceCents: 25 },
-    { name: 'Amazon', code: 'az', basePriceCents: 70 },
-    { name: 'Walmart', code: 'wm', basePriceCents: 60 },
-    { name: 'Venmo', code: 'vm', basePriceCents: 95 },
+    { name: 'Instagram', code: 'ig', category: 'Messaging & Social', basePriceCents: 85 },
+    { name: 'Gmail', code: 'gm', category: 'Tech & Email', basePriceCents: 25 },
+    { name: 'Amazon', code: 'az', category: 'Shopping & Marketplace', basePriceCents: 70 },
+    { name: 'Walmart', code: 'wm', category: 'Shopping & Marketplace', basePriceCents: 60 },
+    { name: 'Venmo', code: 'vm', category: 'Banking & Crypto', basePriceCents: 95 },
     // Second round of the same real-catalog-growth request — 24 more real,
     // widely-recognized services (not 900+ placeholder rows; see the
     // discussion this batch came out of). Same upsert pattern as everything
     // above: real DB rows + real ProviderServiceMap entries, not homepage
     // decoration.
-    { name: 'Twitter/X', code: 'tw', basePriceCents: 90 },
-    { name: 'Discord', code: 'dc', basePriceCents: 75 },
-    { name: 'Snapchat', code: 'sc', basePriceCents: 80 },
-    { name: 'TikTok', code: 'tt', basePriceCents: 95 },
-    { name: 'LinkedIn', code: 'li', basePriceCents: 70 },
-    { name: 'Reddit', code: 'rd', basePriceCents: 60 },
-    { name: 'Pinterest', code: 'pt', basePriceCents: 55 },
-    { name: 'Coinbase', code: 'cb', basePriceCents: 120 },
-    { name: 'Binance', code: 'bn', basePriceCents: 120 },
-    { name: 'Cash App', code: 'ca', basePriceCents: 100 },
-    { name: 'Stripe', code: 'st', basePriceCents: 90 },
-    { name: 'Microsoft', code: 'ms', basePriceCents: 40 },
-    { name: 'Apple', code: 'ap', basePriceCents: 50 },
-    { name: 'Yahoo', code: 'yh', basePriceCents: 25 },
-    { name: 'Outlook', code: 'ol', basePriceCents: 25 },
-    { name: 'Dropbox', code: 'db', basePriceCents: 45 },
-    { name: 'eBay', code: 'eb', basePriceCents: 65 },
-    { name: 'Etsy', code: 'et', basePriceCents: 60 },
-    { name: 'AliExpress', code: 'ae', basePriceCents: 55 },
-    { name: 'Uber', code: 'ub', basePriceCents: 85 },
-    { name: 'Airbnb', code: 'ab', basePriceCents: 90 },
-    { name: 'DoorDash', code: 'dd', basePriceCents: 70 },
-    { name: 'Netflix', code: 'nf', basePriceCents: 60 },
-    { name: 'Spotify', code: 'sp', basePriceCents: 55 },
+    { name: 'Twitter/X', code: 'tw', category: 'Messaging & Social', basePriceCents: 90 },
+    { name: 'Discord', code: 'dc', category: 'Messaging & Social', basePriceCents: 75 },
+    { name: 'Snapchat', code: 'sc', category: 'Messaging & Social', basePriceCents: 80 },
+    { name: 'TikTok', code: 'tt', category: 'Messaging & Social', basePriceCents: 95 },
+    { name: 'LinkedIn', code: 'li', category: 'Messaging & Social', basePriceCents: 70 },
+    { name: 'Reddit', code: 'rd', category: 'Messaging & Social', basePriceCents: 60 },
+    { name: 'Pinterest', code: 'pt', category: 'Messaging & Social', basePriceCents: 55 },
+    { name: 'Coinbase', code: 'cb', category: 'Banking & Crypto', basePriceCents: 120 },
+    { name: 'Binance', code: 'bn', category: 'Banking & Crypto', basePriceCents: 120 },
+    { name: 'Cash App', code: 'ca', category: 'Banking & Crypto', basePriceCents: 100 },
+    { name: 'Stripe', code: 'st', category: 'Banking & Crypto', basePriceCents: 90 },
+    { name: 'Microsoft', code: 'ms', category: 'Tech & Email', basePriceCents: 40 },
+    { name: 'Apple', code: 'ap', category: 'Tech & Email', basePriceCents: 50 },
+    { name: 'Yahoo', code: 'yh', category: 'Tech & Email', basePriceCents: 25 },
+    { name: 'Outlook', code: 'ol', category: 'Tech & Email', basePriceCents: 25 },
+    { name: 'Dropbox', code: 'db', category: 'Tech & Email', basePriceCents: 45 },
+    { name: 'eBay', code: 'eb', category: 'Shopping & Marketplace', basePriceCents: 65 },
+    { name: 'Etsy', code: 'et', category: 'Shopping & Marketplace', basePriceCents: 60 },
+    { name: 'AliExpress', code: 'ae', category: 'Shopping & Marketplace', basePriceCents: 55 },
+    { name: 'Uber', code: 'ub', category: 'Shopping & Marketplace', basePriceCents: 85 },
+    { name: 'Airbnb', code: 'ab', category: 'Shopping & Marketplace', basePriceCents: 90 },
+    { name: 'DoorDash', code: 'dd', category: 'Shopping & Marketplace', basePriceCents: 70 },
+    { name: 'Netflix', code: 'nf', category: 'Entertainment', basePriceCents: 60 },
+    { name: 'Spotify', code: 'sp', category: 'Entertainment', basePriceCents: 55 },
     // Third round, same real-catalog-growth pattern — 6 more real services
     // per "minimum 40 shown on every page".
-    { name: 'Steam', code: 'sm', basePriceCents: 65 },
-    { name: 'Twitch', code: 'tc', basePriceCents: 60 },
-    { name: 'Slack', code: 'sl', basePriceCents: 50 },
-    { name: 'Zoom', code: 'zm', basePriceCents: 45 },
-    { name: 'Shopify', code: 'shp', basePriceCents: 75 },
-    { name: 'Lyft', code: 'ly', basePriceCents: 80 },
+    { name: 'Steam', code: 'sm', category: 'Entertainment', basePriceCents: 65 },
+    { name: 'Twitch', code: 'tc', category: 'Entertainment', basePriceCents: 60 },
+    { name: 'Slack', code: 'sl', category: 'Tech & Email', basePriceCents: 50 },
+    { name: 'Zoom', code: 'zm', category: 'Tech & Email', basePriceCents: 45 },
+    { name: 'Shopify', code: 'shp', category: 'Shopping & Marketplace', basePriceCents: 75 },
+    { name: 'Lyft', code: 'ly', category: 'Shopping & Marketplace', basePriceCents: 80 },
+    // Fourth round — 200 more real, well-known companies (see
+    // seed-data/services-extended.ts) per "total 900+, minimum 40 shown per
+    // page". Catalog is now 241 real services — see that file's docstring
+    // for why this is generated from a plain name list instead of the full
+    // reference figure being hit with placeholder rows.
+    ...servicesExtended,
   ];
 
   for (const svc of services) {
@@ -87,7 +94,7 @@ async function main() {
       // every deploy re-runs this seed. Forcing it back on would silently
       // undo that operational decision. isActive only matters at create
       // time, where the schema default (true) applies.
-      update: { basePriceCents: svc.basePriceCents },
+      update: { basePriceCents: svc.basePriceCents, category: svc.category },
       create: { ...svc, rentMinutes: 7 },
     });
 

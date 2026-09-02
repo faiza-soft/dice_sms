@@ -3,16 +3,17 @@
 import { useMemo, useState } from 'react';
 import { SearchIcon } from '../icons';
 import { ServiceAvatar } from './ServiceAvatar';
-import { categoryFor } from '@/lib/serviceCategories';
 import { formatPrice } from '@/lib/format';
 
 interface ServiceOption {
   code: string;
   name: string;
+  category: string;
   priceCents: number;
 }
 
-const PAGE_SIZE = 8;
+// Per explicit request: "every page e 40 ta kore dekhabe" — 40 cards per page.
+const PAGE_SIZE = 40;
 
 /** Full, paginated version of the homepage's pricing preview — same search + category-tab pattern, real pagination over the real catalog instead of a scroll container. */
 export function PricingPageGrid({ services, initialQuery = '' }: { services: ServiceOption[]; initialQuery?: string }) {
@@ -21,7 +22,7 @@ export function PricingPageGrid({ services, initialQuery = '' }: { services: Ser
   const [page, setPage] = useState(1);
 
   const categories = useMemo(() => {
-    const set = new Set(services.map((s) => categoryFor(s.code)));
+    const set = new Set(services.map((s) => s.category));
     return Array.from(set).sort();
   }, [services]);
 
@@ -29,7 +30,7 @@ export function PricingPageGrid({ services, initialQuery = '' }: { services: Ser
     const q = search.trim().toLowerCase();
     return services.filter((s) => {
       const matchesQuery = !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q);
-      const matchesCategory = !category || categoryFor(s.code) === category;
+      const matchesCategory = !category || s.category === category;
       return matchesQuery && matchesCategory;
     });
   }, [services, search, category]);

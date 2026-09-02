@@ -13,6 +13,7 @@ export class ServicesService {
     return services.map((s) => ({
       code: s.code,
       name: s.name,
+      category: s.category,
       priceCents: s.basePriceCents,
       ltrDailyPriceCents: s.ltrDailyPriceCents,
       multipleSms: s.multipleSms,
