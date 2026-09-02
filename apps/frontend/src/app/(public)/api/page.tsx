@@ -115,7 +115,7 @@ export default function ApiDocsPage() {
               <div className="mt-3">
                 <ApiCodeBlock label="Response" lines={['ACCESS_BALANCE:12.34']} />
               </div>
-              <ApiTryItOut url={`${stubUrl}?action=getBalance`} caption="Queries your current live balance" />
+              <ApiTryItOut baseUrl={stubUrl} action="getBalance" caption="Queries your current live balance" />
             </div>
 
             {/* ---- Rent a number ---- */}
@@ -156,6 +156,15 @@ export default function ApiDocsPage() {
               <div className="mt-3">
                 <ApiCodeBlock label="Response" lines={['ACCESS_NUMBER:8241109:12025550148']} />
               </div>
+              <ApiTryItOut
+                baseUrl={stubUrl}
+                action="getNumber"
+                extraParams={[
+                  { name: 'service', placeholder: 'service (e.g. wa)', required: true },
+                  { name: 'max_price', placeholder: 'max_price (optional)' },
+                ]}
+                caption="Rents a real number — this will hold your balance for it."
+              />
             </div>
 
             {/* ---- Get the code ---- */}
@@ -181,6 +190,12 @@ export default function ApiDocsPage() {
                   lines={['STATUS_OK:482913        # code received', 'STATUS_WAIT_CODE       # still waiting', 'STATUS_CANCEL          # rental cancelled/expired']}
                 />
               </div>
+              <ApiTryItOut
+                baseUrl={stubUrl}
+                action="getStatus"
+                extraParams={[{ name: 'id', placeholder: 'rental id', required: true }]}
+                caption="Checks a real rental's status."
+              />
             </div>
 
             {/* ---- Cancel a rental ---- */}
@@ -200,6 +215,13 @@ export default function ApiDocsPage() {
               <div className="mt-3">
                 <ApiCodeBlock label="Response" lines={['ACCESS_CANCEL          # cancelled', 'ACCESS_READY           # already resolved, not cancellable']} />
               </div>
+              <ApiTryItOut
+                baseUrl={stubUrl}
+                action="setStatus"
+                fixedParams={{ status: '8' }}
+                extraParams={[{ name: 'id', placeholder: 'rental id', required: true }]}
+                caption="Cancels a real rental — this can't be undone."
+              />
             </div>
 
             {/* ---- Get prices ---- */}
@@ -222,6 +244,7 @@ export default function ApiDocsPage() {
               <div className="mt-3">
                 <ApiCodeBlock label="Response" lines={['{"wa":"1.10","tg":"0.95","go":"0.30", ...}']} />
               </div>
+              <ApiTryItOut baseUrl={stubUrl} action="getPrices" caption="Fetches the real, current price list." />
             </div>
 
             {/* ---- Webhooks ---- */}

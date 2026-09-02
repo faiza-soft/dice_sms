@@ -2,69 +2,139 @@
 
 import { useState } from 'react';
 
+interface ParamDef {
+  name: string;
+  placeholder: string;
+  required?: boolean;
+}
+
+interface ResultState {
+  ok: boolean;
+  text: string;
+}
+
 /**
  * Genuinely functional — fires a real request at the real stub endpoint from
- * the browser (same-origin as far as the backend's CORS allowlist is
- * concerned, since this page is served from the frontend origin CORS_ORIGIN
- * already allows) and shows the real response, not a canned example.
+ * the browser (this page is served from the frontend origin, which the
+ * backend's CORS_ORIGIN already allows) and shows the real response, not a
+ * canned example.
+ *
+ * Three states, not two: idle ("Try it out" button) → form (api_key + any
+ * endpoint-specific params, e.g. service/id) → result (form replaced
+ * entirely by the real response, with a "Try again" link back to idle —
+ * matches the request that the form shouldn't linger next to the answer).
  */
-export function ApiTryItOut({ url, caption }: { url: string; caption: string }) {
+export function ApiTryItOut({
+  baseUrl,
+  action,
+  extraParams = [],
+  fixedParams = {},
+  caption,
+}: {
+  baseUrl: string;
+  action: string;
+  extraParams?: ParamDef[];
+  /** Params that are always sent with a constant value (e.g. status=8 for cancel) — not user-editable, so not rendered as an input. */
+  fixedParams?: Record<string, string>;
+  caption: string;
+}) {
+  const [stage, setStage] = useState<'idle' | 'form' | 'result'>('idle');
   const [apiKey, setApiKey] = useState('');
-  const [result, setResult] = useState<string | null>(null);
+  const [values, setValues] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [result, setResult] = useState<ResultState | null>(null);
 
-  async function handleTry() {
-    if (!apiKey.trim()) {
-      setOpen(true);
-      return;
-    }
-    setLoading(true);
+  function reset() {
+    setStage('idle');
     setResult(null);
+  }
+
+  async function handleSend() {
+    const missing = extraParams.find((p) => p.required && !values[p.name]?.trim());
+    if (!apiKey.trim() || missing) return;
+
+    setLoading(true);
     try {
-      const res = await fetch(`${url}${url.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(apiKey.trim())}`);
+      const params = new URLSearchParams({ api_key: apiKey.trim(), action, ...fixedParams });
+      for (const p of extraParams) {
+        const v = values[p.name]?.trim();
+        if (v) params.set(p.name, v);
+      }
+      const res = await fetch(`${baseUrl}?${params.toString()}`);
       const text = await res.text();
-      setResult(text);
+      setResult({ ok: res.ok, text });
+      setStage('result');
     } catch {
-      setResult('Request failed — check your network connection and try again.');
+      setResult({ ok: false, text: 'Request failed — check your network connection and try again.' });
+      setStage('result');
     } finally {
       setLoading(false);
     }
   }
 
-  return (
-    <div className="mt-4 flex flex-wrap items-center gap-3">
-      {!open ? (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="rounded-md bg-indigo-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-indigo-500"
+  if (stage === 'result' && result) {
+    return (
+      <div className="mt-4">
+        <div
+          className={`rounded-lg border px-3.5 py-2.5 font-mono text-xs ${
+            result.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-700'
+          }`}
         >
-          Try it out
+          {result.text || '(empty response)'}
+        </div>
+        <button type="button" onClick={reset} className="mt-2 text-xs font-medium text-indigo-600 hover:underline">
+          Try again
         </button>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
+      </div>
+    );
+  }
+
+  if (stage === 'form') {
+    const canSend = apiKey.trim() && !extraParams.some((p) => p.required && !values[p.name]?.trim());
+    return (
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <input
+          type="text"
+          value={apiKey}
+          onChange={(e) => setApiKey(e.target.value)}
+          placeholder="Your api_key"
+          className="rounded-md border border-slate-200 px-2.5 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+        />
+        {extraParams.map((p) => (
           <input
+            key={p.name}
             type="text"
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            placeholder="Your api_key"
+            value={values[p.name] ?? ''}
+            onChange={(e) => setValues((v) => ({ ...v, [p.name]: e.target.value }))}
+            placeholder={p.placeholder}
             className="rounded-md border border-slate-200 px-2.5 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
           />
-          <button
-            type="button"
-            onClick={handleTry}
-            disabled={loading}
-            className="rounded-md bg-indigo-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
-          >
-            {loading ? 'Sending…' : 'Send'}
-          </button>
-        </div>
-      )}
+        ))}
+        <button
+          type="button"
+          onClick={handleSend}
+          disabled={loading || !canSend}
+          className="rounded-md bg-indigo-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+        >
+          {loading ? 'Sending…' : 'Send'}
+        </button>
+        <button type="button" onClick={reset} className="text-sm text-slate-400 hover:text-slate-600">
+          Cancel
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        onClick={() => setStage('form')}
+        className="rounded-md bg-indigo-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-indigo-500"
+      >
+        Try it out
+      </button>
       <span className="text-sm text-slate-400">{caption}</span>
-      {result !== null && (
-        <p className="w-full rounded-md bg-slate-50 px-3 py-2 font-mono text-xs text-slate-700">{result}</p>
-      )}
     </div>
   );
 }
