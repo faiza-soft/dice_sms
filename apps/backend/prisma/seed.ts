@@ -40,6 +40,35 @@ async function main() {
     { name: 'Amazon', code: 'az', basePriceCents: 70 },
     { name: 'Walmart', code: 'wm', basePriceCents: 60 },
     { name: 'Venmo', code: 'vm', basePriceCents: 95 },
+    // Second round of the same real-catalog-growth request — 24 more real,
+    // widely-recognized services (not 900+ placeholder rows; see the
+    // discussion this batch came out of). Same upsert pattern as everything
+    // above: real DB rows + real ProviderServiceMap entries, not homepage
+    // decoration.
+    { name: 'Twitter/X', code: 'tw', basePriceCents: 90 },
+    { name: 'Discord', code: 'dc', basePriceCents: 75 },
+    { name: 'Snapchat', code: 'sc', basePriceCents: 80 },
+    { name: 'TikTok', code: 'tt', basePriceCents: 95 },
+    { name: 'LinkedIn', code: 'li', basePriceCents: 70 },
+    { name: 'Reddit', code: 'rd', basePriceCents: 60 },
+    { name: 'Pinterest', code: 'pt', basePriceCents: 55 },
+    { name: 'Coinbase', code: 'cb', basePriceCents: 120 },
+    { name: 'Binance', code: 'bn', basePriceCents: 120 },
+    { name: 'Cash App', code: 'ca', basePriceCents: 100 },
+    { name: 'Stripe', code: 'st', basePriceCents: 90 },
+    { name: 'Microsoft', code: 'ms', basePriceCents: 40 },
+    { name: 'Apple', code: 'ap', basePriceCents: 50 },
+    { name: 'Yahoo', code: 'yh', basePriceCents: 25 },
+    { name: 'Outlook', code: 'ol', basePriceCents: 25 },
+    { name: 'Dropbox', code: 'db', basePriceCents: 45 },
+    { name: 'eBay', code: 'eb', basePriceCents: 65 },
+    { name: 'Etsy', code: 'et', basePriceCents: 60 },
+    { name: 'AliExpress', code: 'ae', basePriceCents: 55 },
+    { name: 'Uber', code: 'ub', basePriceCents: 85 },
+    { name: 'Airbnb', code: 'ab', basePriceCents: 90 },
+    { name: 'DoorDash', code: 'dd', basePriceCents: 70 },
+    { name: 'Netflix', code: 'nf', basePriceCents: 60 },
+    { name: 'Spotify', code: 'sp', basePriceCents: 55 },
   ];
 
   for (const svc of services) {

@@ -62,7 +62,7 @@ export default async function LandingPage() {
   ]);
   const allServices: ServiceOption[] = servicesRes?.ok ? await servicesRes.json() : [];
   const allFeatures: FeatureOption[] = featuresRes?.ok ? await featuresRes.json() : [];
-  const services = allServices.slice(0, 11);
+  const services = allServices.slice(0, 10);
   const serviceCountLabel = allServices.length > 0 ? `${allServices.length}+` : 'Growing';
   const cheapest = allServices.length > 0 ? Math.min(...allServices.map((s) => s.priceCents)) : null;
 

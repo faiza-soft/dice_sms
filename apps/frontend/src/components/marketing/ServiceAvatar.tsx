@@ -92,6 +92,68 @@ function VenmoMark() {
     </svg>
   );
 }
+function TwitterXMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="55%" height="55%" fill="white">
+      <path d="M4 4h4.2l4 5.5L16.8 4H20l-6.2 8.2L20 20h-4.2l-4.3-5.9L6.9 20H3.7l6.6-8.6L4 4Z" />
+    </svg>
+  );
+}
+function DiscordMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="62%" height="62%" fill="white">
+      <path d="M18.5 6.5c-1.3-.6-2.6-1-4-1.3l-.3.6a12 12 0 0 1 3.4 1.7c-2.9-1.4-6.4-1.4-9.3 0a10 10 0 0 1 3.4-1.7l-.3-.6c-1.4.3-2.7.7-4 1.3C5 9.8 4.3 13 4.6 16.2c1.5 1.1 3 1.8 4.4 2.2l.6-1c-.8-.3-1.5-.6-2.2-1.1.2-.1.4-.3.5-.4 3.9 1.8 7.9 1.8 11.7 0l.5.4c-.7.5-1.4.8-2.2 1.1l.6 1c1.4-.4 2.9-1.1 4.4-2.2.4-3.6-.6-6.7-3.4-9.7ZM9.7 14.2c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Zm5.6 0c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Z" />
+    </svg>
+  );
+}
+function LinkedInMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="58%" height="58%" fill="white">
+      <rect x="3.5" y="9" width="3.2" height="10.5" rx="0.4" />
+      <circle cx="5.1" cy="5.3" r="1.9" />
+      <path d="M10.3 9h3v1.6c.6-1 1.7-1.8 3.3-1.8 3 0 3.9 1.8 3.9 4.7v6H17.3v-5.4c0-1.4-.5-2.4-1.8-2.4-1 0-1.6.7-1.9 1.3-.1.3-.1.6-.1.9v5.6h-3.2V9Z" />
+    </svg>
+  );
+}
+function UberMark() {
+  return (
+    <span className="font-extrabold tracking-tight text-white" style={{ fontSize: '0.7em' }}>
+      Uber
+    </span>
+  );
+}
+function MicrosoftMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="55%" height="55%">
+      <rect x="3" y="3" width="8.2" height="8.2" fill="#F25022" />
+      <rect x="12.3" y="3" width="8.2" height="8.2" fill="#7FBA00" />
+      <rect x="3" y="12.3" width="8.2" height="8.2" fill="#00A4EF" />
+      <rect x="12.3" y="12.3" width="8.2" height="8.2" fill="#FFB900" />
+    </svg>
+  );
+}
+function AppleMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="52%" height="52%" fill="white">
+      <path d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-2-.9-3.2-.8-1.7 0-3.2 1-4.1 2.5-1.7 3-.4 7.5 1.2 10 .8 1.2 1.8 2.6 3 2.5 1.2 0 1.7-.8 3.2-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.5-3.8ZM13.9 5c.7-.8 1.1-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.1 1.9-1 3 1.1.1 2.2-.6 2.9-1.4Z" />
+    </svg>
+  );
+}
+function NetflixMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="50%" height="50%" fill="white">
+      <path d="M6 2v20l4-1.2V9.5l4 11.2 4-1V2h-3.3v11.4L10.8 2H6Z" />
+    </svg>
+  );
+}
+function SpotifyMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="62%" height="62%" fill="none" stroke="white" strokeWidth="1.8" strokeLinecap="round">
+      <circle cx="12" cy="12" r="9" strokeWidth="1.6" />
+      <path d="M7 10c3.5-1 7-.7 10 1M7.3 13c2.8-.8 5.7-.5 8 .8M7.6 16c2.2-.6 4.5-.4 6.2.6" />
+    </svg>
+  );
+}
 
 const LOGO_MAP: Record<string, { render: () => React.ReactElement; bg: string }> = {
   wa: { render: WhatsAppMark, bg: 'bg-[#25D366]' },
@@ -105,6 +167,14 @@ const LOGO_MAP: Record<string, { render: () => React.ReactElement; bg: string }>
   az: { render: AmazonMark, bg: 'bg-[#131921]' },
   wm: { render: WalmartMark, bg: 'bg-[#0071CE]' },
   vm: { render: VenmoMark, bg: 'bg-[#3D95CE]' },
+  tw: { render: TwitterXMark, bg: 'bg-black' },
+  dc: { render: DiscordMark, bg: 'bg-[#5865F2]' },
+  li: { render: LinkedInMark, bg: 'bg-[#0A66C2]' },
+  ub: { render: UberMark, bg: 'bg-black' },
+  ms: { render: MicrosoftMark, bg: 'bg-white border border-slate-200' },
+  ap: { render: AppleMark, bg: 'bg-[#1d1d1f]' },
+  nf: { render: NetflixMark, bg: 'bg-[#E50914]' },
+  sp: { render: SpotifyMark, bg: 'bg-[#1DB954]' },
 };
 
 const FALLBACK_PALETTE = [
