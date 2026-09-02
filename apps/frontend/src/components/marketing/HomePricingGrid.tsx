@@ -21,9 +21,14 @@ const CATEGORY_MAP: Record<string, string> = {
   wa: 'Messaging & Social',
   tg: 'Messaging & Social',
   fb: 'Messaging & Social',
+  ig: 'Messaging & Social',
   paypal: 'Banking & Crypto',
+  vm: 'Banking & Crypto',
   go: 'Tech & Email',
-  craigslist: 'Marketplace',
+  gm: 'Tech & Email',
+  craigslist: 'Shopping & Marketplace',
+  az: 'Shopping & Marketplace',
+  wm: 'Shopping & Marketplace',
 };
 function categoryFor(code: string): string {
   return CATEGORY_MAP[code] ?? 'Other';

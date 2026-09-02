@@ -31,11 +31,25 @@ async function main() {
     { name: 'Facebook', code: 'fb', basePriceCents: 90 },
     { name: 'PayPal', code: 'paypal', basePriceCents: 100 },
     { name: 'Google', code: 'go', basePriceCents: 30 },
+    // Added to genuinely round out the catalog (real DB rows + real
+    // ProviderServiceMap entries below, same as every service above — not
+    // homepage-only decoration) per explicit request to grow real supported
+    // services rather than display unsupported ones on the homepage.
+    { name: 'Instagram', code: 'ig', basePriceCents: 85 },
+    { name: 'Gmail', code: 'gm', basePriceCents: 25 },
+    { name: 'Amazon', code: 'az', basePriceCents: 70 },
+    { name: 'Walmart', code: 'wm', basePriceCents: 60 },
+    { name: 'Venmo', code: 'vm', basePriceCents: 95 },
   ];
 
   for (const svc of services) {
     const service = await prisma.service.upsert({
       where: { code: svc.code },
+      // Deliberately NOT forcing isActive here on update — an admin may
+      // have paused a service on purpose (e.g. a provider outage), and
+      // every deploy re-runs this seed. Forcing it back on would silently
+      // undo that operational decision. isActive only matters at create
+      // time, where the schema default (true) applies.
       update: { basePriceCents: svc.basePriceCents },
       create: { ...svc, rentMinutes: 7 },
     });

@@ -52,6 +52,46 @@ function CraigslistMark() {
     </span>
   );
 }
+function InstagramMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="58%" height="58%" fill="none" stroke="white" strokeWidth="1.8">
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.2" cy="6.8" r="1" fill="white" stroke="none" />
+    </svg>
+  );
+}
+function GmailMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="62%" height="62%" fill="white">
+      <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-11Zm2 .3v.4l7 5.2 7-5.2v-.4l-7 4.9-7-4.9Z" />
+    </svg>
+  );
+}
+function AmazonMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="white" strokeWidth="1.8" strokeLinecap="round">
+      <path d="M5 15.5c3 2 11 2.3 14.5-.3" />
+      <path d="M17.5 14c1.2-.2 2.3.5 2.3.5s-.2 1.6-1.3 2.4" />
+      <path d="M9 10V7.5a3 3 0 0 1 6 0V10" />
+      <rect x="8" y="10" width="8" height="6" rx="1.2" />
+    </svg>
+  );
+}
+function WalmartMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="65%" height="65%" fill="white">
+      <path d="M12 3v18M4 7l16 10M20 7 4 17M2 12h20M6 4l12 16M18 4 6 20" strokeWidth="2" stroke="white" strokeLinecap="round" fill="none" />
+    </svg>
+  );
+}
+function VenmoMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="55%" height="55%" fill="white">
+      <path d="M17 4c.9 1.5 1.3 3 1.3 4.9 0 5.1-4.4 11.7-7.9 16.4H5.9L3 5.2 8.6 4.6l1.5 12c1.9-3.1 3.5-6.9 3.5-9.7 0-1.5-.3-2.6-.7-3.5L17 4Z" transform="translate(0 -1)" />
+    </svg>
+  );
+}
 
 const LOGO_MAP: Record<string, { render: () => React.ReactElement; bg: string }> = {
   wa: { render: WhatsAppMark, bg: 'bg-[#25D366]' },
@@ -60,6 +100,11 @@ const LOGO_MAP: Record<string, { render: () => React.ReactElement; bg: string }>
   paypal: { render: PayPalMark, bg: 'bg-[#0070BA]' },
   go: { render: GoogleMark, bg: 'bg-white border border-slate-200' },
   craigslist: { render: CraigslistMark, bg: 'bg-[#7B1FA2]' },
+  ig: { render: InstagramMark, bg: 'bg-gradient-to-br from-[#F58529] via-[#DD2A7B] to-[#8134AF]' },
+  gm: { render: GmailMark, bg: 'bg-[#EA4335]' },
+  az: { render: AmazonMark, bg: 'bg-[#131921]' },
+  wm: { render: WalmartMark, bg: 'bg-[#0071CE]' },
+  vm: { render: VenmoMark, bg: 'bg-[#3D95CE]' },
 };
 
 const FALLBACK_PALETTE = [
