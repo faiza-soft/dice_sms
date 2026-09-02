@@ -3,8 +3,22 @@
 import { useState } from 'react';
 import { CopyIcon, CheckIcon } from '../icons';
 
+const TONE_LABEL: Record<string, string> = {
+  success: 'text-emerald-400',
+  error: 'text-rose-400',
+  neutral: 'text-slate-500',
+};
+
 /** Dark, labeled code panel with a copy button — used for every request/response example on the API docs page. */
-export function ApiCodeBlock({ label, lines }: { label: string; lines: string[] }) {
+export function ApiCodeBlock({
+  label,
+  lines,
+  tone = 'neutral',
+}: {
+  label: string;
+  lines: string[];
+  tone?: 'success' | 'error' | 'neutral';
+}) {
   const [copied, setCopied] = useState(false);
   const text = lines.join('\n');
 
@@ -17,7 +31,7 @@ export function ApiCodeBlock({ label, lines }: { label: string; lines: string[] 
   return (
     <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950 shadow-lg">
       <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</span>
+        <span className={`text-[11px] font-semibold uppercase tracking-wide ${TONE_LABEL[tone]}`}>{label}</span>
         <button
           type="button"
           onClick={handleCopy}

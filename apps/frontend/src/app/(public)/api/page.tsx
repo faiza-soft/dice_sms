@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { ApiCodeBlock } from '@/components/marketing/ApiCodeBlock';
 import { ApiSidebarNav } from '@/components/marketing/ApiSidebarNav';
 import { ApiTryItOut } from '@/components/marketing/ApiTryItOut';
-import { GridIcon, KeyIcon } from '@/components/icons';
+import { ApiKeySidebarCard } from '@/components/marketing/ApiKeySidebarCard';
+import { GridIcon } from '@/components/icons';
 
 const NAV = [
   { id: 'general-info', label: 'General Info', tag: 'Overview' },
@@ -44,27 +45,7 @@ export default function ApiDocsPage() {
                 <ApiSidebarNav items={NAV} />
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-                    <KeyIcon width={13} height={13} /> YOUR API KEY
-                  </span>
-                  <Link
-                    href="/profile"
-                    className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-600"
-                  >
-                    GET ONE
-                  </Link>
-                </div>
-                <p className="mt-2 text-xs text-slate-500">
-                  Shown once on your{' '}
-                  <Link href="/profile" className="font-medium text-indigo-600 hover:underline">
-                    Profile page
-                  </Link>{' '}
-                  after signing up — pass it as the <code className="rounded bg-slate-100 px-1 py-0.5">api_key</code> parameter on every request, and
-                  rotate it any time.
-                </p>
-              </div>
+              <ApiKeySidebarCard />
             </div>
           </div>
 

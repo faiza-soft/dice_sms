@@ -1,6 +1,16 @@
 'use client';
 
 import { useState } from 'react';
+import { ApiCodeBlock } from './ApiCodeBlock';
+
+/** Pretty-prints a JSON response (e.g. getPrices) for readability; any other response is already a single short line, so it's returned as-is. */
+function formatResponse(text: string): string[] {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2).split('\n');
+  } catch {
+    return [text || '(empty response)'];
+  }
+}
 
 interface ParamDef {
   name: string;
@@ -75,13 +85,11 @@ export function ApiTryItOut({
   if (stage === 'result' && result) {
     return (
       <div className="mt-4">
-        <div
-          className={`rounded-lg border px-3.5 py-2.5 font-mono text-xs ${
-            result.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-700'
-          }`}
-        >
-          {result.text || '(empty response)'}
-        </div>
+        <ApiCodeBlock
+          label={result.ok ? '✓ Live response' : '✕ Live response — error'}
+          lines={formatResponse(result.text)}
+          tone={result.ok ? 'success' : 'error'}
+        />
         <button type="button" onClick={reset} className="mt-2 text-xs font-medium text-indigo-600 hover:underline">
           Try again
         </button>
