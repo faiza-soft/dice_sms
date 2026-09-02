@@ -30,10 +30,10 @@ interface CurrentUser {
 
 export function SiteHeader() {
   const pathname = usePathname();
-  // Home gets a light-mode header to match its own light-themed hero/sections
-  // — every other route keeps the site's normal dark chrome unchanged.
-  const isHome = pathname === '/';
-  const navLinks = isHome ? HOME_NAV_LINKS : NAV_LINKS;
+  // Home and Pricing get a light-mode header to match their own light-themed
+  // sections — every other route keeps the site's normal dark chrome unchanged.
+  const isLightPage = pathname === '/' || pathname === '/pricing';
+  const navLinks = isLightPage ? HOME_NAV_LINKS : NAV_LINKS;
   const [scrolled, setScrolled] = useState(false);
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -65,23 +65,23 @@ export function SiteHeader() {
   return (
     <header
       className={`sticky top-0 z-40 border-b px-4 transition-all duration-300 sm:px-6 ${
-        isHome ? 'border-slate-200 bg-white' : 'border-white/10 bg-slate-950'
+        isLightPage ? 'border-slate-200 bg-white' : 'border-white/10 bg-slate-950'
       } ${scrolled ? 'py-3 shadow-lg shadow-black/20' : 'py-4'}`}
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between">
         <Link
           href="/"
-          className={`flex items-center gap-2.5 font-semibold tracking-tight ${isHome ? 'text-slate-900' : 'text-white'}`}
+          className={`flex items-center gap-2.5 font-semibold tracking-tight ${isLightPage ? 'text-slate-900' : 'text-white'}`}
         >
           <Logo size={44} />
           <span className="text-lg">DiceSMS</span>
         </Link>
-        <nav className={`flex items-center gap-5 text-sm ${isHome ? 'text-slate-500' : 'text-slate-400'}`}>
+        <nav className={`flex items-center gap-5 text-sm ${isLightPage ? 'text-slate-500' : 'text-slate-400'}`}>
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className={`hidden md:inline ${isHome ? 'hover:text-slate-900' : 'hover:text-white'}`}
+              className={`hidden md:inline ${isLightPage ? 'hover:text-slate-900' : 'hover:text-white'}`}
             >
               {link.label}
             </Link>
@@ -91,11 +91,11 @@ export function SiteHeader() {
               <Link
                 href={user.role === 'admin' || user.role === 'staff' ? '/admin' : '/dashboard'}
                 title={user.email}
-                className={`flex items-center gap-2 rounded-lg p-1 ${isHome ? 'hover:bg-slate-100' : 'hover:bg-white/5'}`}
+                className={`flex items-center gap-2 rounded-lg p-1 ${isLightPage ? 'hover:bg-slate-100' : 'hover:bg-white/5'}`}
               >
                 <Avatar name={user.email} size={32} />
               </Link>
-            ) : isHome ? (
+            ) : isLightPage ? (
               <>
                 <Link
                   href="/login"
@@ -129,7 +129,7 @@ export function SiteHeader() {
             onClick={() => setMenuOpen((v) => !v)}
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={menuOpen}
-            className={`rounded-lg p-1.5 md:hidden ${isHome ? 'text-slate-600 hover:bg-slate-100' : 'text-slate-300 hover:bg-white/5'}`}
+            className={`rounded-lg p-1.5 md:hidden ${isLightPage ? 'text-slate-600 hover:bg-slate-100' : 'text-slate-300 hover:bg-white/5'}`}
           >
             {menuOpen ? <XIcon width={22} height={22} /> : <MenuIcon width={22} height={22} />}
           </button>
@@ -139,27 +139,27 @@ export function SiteHeader() {
       {/* Mobile nav drawer — plain-flow dropdown under the header, md:hidden. */}
       {menuOpen && (
         <div
-          className={`mx-auto mt-4 flex max-w-6xl flex-col gap-1 border-t pt-4 pb-2 md:hidden ${isHome ? 'border-slate-200' : 'border-white/10'}`}
+          className={`mx-auto mt-4 flex max-w-6xl flex-col gap-1 border-t pt-4 pb-2 md:hidden ${isLightPage ? 'border-slate-200' : 'border-white/10'}`}
         >
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className={`rounded-lg px-2 py-2.5 text-sm ${isHome ? 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
+              className={`rounded-lg px-2 py-2.5 text-sm ${isLightPage ? 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
             >
               {link.label}
             </Link>
           ))}
-          <div className={`mt-2 flex flex-col gap-2 border-t pt-3 ${isHome ? 'border-slate-200' : 'border-white/10'}`}>
+          <div className={`mt-2 flex flex-col gap-2 border-t pt-3 ${isLightPage ? 'border-slate-200' : 'border-white/10'}`}>
             {user ? (
               <Link
                 href={user.role === 'admin' || user.role === 'staff' ? '/admin' : '/dashboard'}
-                className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm ${isHome ? 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
+                className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm ${isLightPage ? 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
               >
                 <Avatar name={user.email} size={24} />
                 {user.email}
               </Link>
-            ) : isHome ? (
+            ) : isLightPage ? (
               <>
                 <Link
                   href="/login"

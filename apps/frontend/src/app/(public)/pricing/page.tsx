@@ -1,14 +1,9 @@
-import { PageHeader } from '@/components/marketing/PageHeader';
-import { PricingTable } from '@/components/marketing/PricingTable';
-import { Reveal } from '@/components/Reveal';
-import { formatPrice } from '@/lib/format';
+import { PricingPageGrid } from '@/components/marketing/PricingPageGrid';
 
 interface ServiceOption {
   code: string;
   name: string;
   priceCents: number;
-  ltrDailyPriceCents: number | null;
-  rentMinutes: number;
 }
 
 const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
@@ -19,41 +14,19 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
     searchParams,
   ]);
   const services: ServiceOption[] = res.ok ? await res.json() : [];
-  const cheapest = services.length > 0 ? Math.min(...services.map((s) => s.priceCents)) : null;
 
   return (
-    <>
-      <PageHeader
-        eyebrow="Pricing"
-        title="Pay for outcomes, not attempts."
-        subtitle="Nothing is charged for a failed rental — no subscriptions, no hidden fees, just the number you actually used."
-      />
-      <section className="px-6 pb-28">
-        <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-[1fr_2fr]">
-          <div className="flex flex-row gap-6 lg:flex-col lg:gap-10">
-            <Reveal variant="scale">
-              <p className="text-5xl font-bold tracking-tight text-white">{services.length}</p>
-              <p className="mt-1 text-sm text-slate-500">services priced</p>
-            </Reveal>
-            {cheapest !== null && (
-              <Reveal delayMs={80} variant="scale">
-                <p className="text-5xl font-bold tracking-tight text-cyan-400">{formatPrice(cheapest)}</p>
-                <p className="mt-1 text-sm text-slate-500">lowest starting price</p>
-              </Reveal>
-            )}
-          </div>
-          <div>
-            <Reveal>
-              <PricingTable services={services} initialQuery={q ?? ''} />
-            </Reveal>
-            <Reveal delayMs={120}>
-              <p className="mt-4 text-xs text-slate-500">
-                {services.length} services shown · LTR = long-term rental, billed daily
-              </p>
-            </Reveal>
-          </div>
+    <div className="min-h-screen bg-white text-slate-900">
+      <section className="px-6 pb-20 pt-16 text-center sm:pt-20">
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Flexible Pricing for Your Needs</h1>
+        <p className="mx-auto mt-3 max-w-xl text-slate-500">
+          Real per-service prices — no subscriptions, no hidden fees. Pay only when a code actually arrives.
+        </p>
+
+        <div className="mx-auto mt-10 max-w-5xl">
+          <PricingPageGrid services={services} initialQuery={q ?? ''} />
         </div>
       </section>
-    </>
+    </div>
   );
 }

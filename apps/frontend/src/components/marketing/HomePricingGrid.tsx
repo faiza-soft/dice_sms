@@ -5,33 +5,12 @@ import Link from 'next/link';
 import { SearchIcon } from '../icons';
 import { ServiceAvatar } from './ServiceAvatar';
 import { formatPrice } from '@/lib/format';
+import { categoryFor } from '@/lib/serviceCategories';
 
 interface ServiceOption {
   code: string;
   name: string;
   priceCents: number;
-}
-
-// Simple local categorization (not a DB field — the Service model has no
-// category column) so the filter tabs have something real to filter by,
-// built only from services that actually exist in the catalog. Extend this
-// map as new services are added; anything unmapped falls into "Other"
-// rather than silently disappearing.
-const CATEGORY_MAP: Record<string, string> = {
-  wa: 'Messaging & Social',
-  tg: 'Messaging & Social',
-  fb: 'Messaging & Social',
-  ig: 'Messaging & Social',
-  paypal: 'Banking & Crypto',
-  vm: 'Banking & Crypto',
-  go: 'Tech & Email',
-  gm: 'Tech & Email',
-  craigslist: 'Shopping & Marketplace',
-  az: 'Shopping & Marketplace',
-  wm: 'Shopping & Marketplace',
-};
-function categoryFor(code: string): string {
-  return CATEGORY_MAP[code] ?? 'Other';
 }
 
 /** Homepage preview of the pricing grid — search + category filter, real services, links to the full /pricing page. */

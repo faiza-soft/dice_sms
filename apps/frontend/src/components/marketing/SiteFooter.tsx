@@ -5,12 +5,12 @@ import { usePathname } from 'next/navigation';
 import { Logo } from './Logo';
 import { MessageSquareIcon } from '../icons';
 
-/** Home gets a footer laid out closer to the reference image (contact button up top, 3 link columns); every other page keeps the original 4-column dark footer, unchanged. */
+/** Home and Pricing get a footer laid out closer to the reference image (contact button up top, 3 link columns); every other page keeps the original 4-column dark footer, unchanged. */
 export function SiteFooter() {
   const pathname = usePathname();
-  const isHome = pathname === '/';
+  const isLightPage = pathname === '/' || pathname === '/pricing';
 
-  if (isHome) {
+  if (isLightPage) {
     return (
       <footer className="border-t border-white/10 bg-slate-950 px-4 py-12 text-slate-400 sm:px-6">
         <div className="mx-auto max-w-5xl">
