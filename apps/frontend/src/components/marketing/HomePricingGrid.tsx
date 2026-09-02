@@ -55,7 +55,7 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+      <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
         <div className="relative w-full max-w-sm">
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width={16} height={16} />
           <input

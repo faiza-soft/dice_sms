@@ -9,6 +9,7 @@ interface DemoRow {
   code: string;
   number: string;
   otp: string;
+  age: string;
   delayMs: number;
 }
 
@@ -17,6 +18,7 @@ interface DemoRow {
 // as props, never invented.
 const DEMO_NUMBERS = ['+1 661 201 6194', '+1 415 555 0142', '+1 312 840 9128', '+1 202 555 0148', '+1 646 555 0173'];
 const DEMO_OTPS = ['591 034', '449 201', '820 491', '104 552', '739 201'];
+const DEMO_AGES = ['3s ago', '18s ago', '34s ago', '52s ago', '1m ago'];
 
 /** Multi-row animated demo of the dashboard's live rental view — clearly a UI demo, not a claim about real traffic. */
 export function LiveInboxDemo({ services }: { services: { name: string; code: string }[] }) {
@@ -25,6 +27,7 @@ export function LiveInboxDemo({ services }: { services: { name: string; code: st
     code: s.code,
     number: DEMO_NUMBERS[i % DEMO_NUMBERS.length],
     otp: DEMO_OTPS[i % DEMO_OTPS.length],
+    age: DEMO_AGES[i % DEMO_AGES.length],
     delayMs: i * 1200,
   }));
 
@@ -99,7 +102,9 @@ export function LiveInboxDemo({ services }: { services: { name: string; code: st
               <div key={row.code} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
                 <ServiceAvatar name={row.name} code={row.code} size={32} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-slate-900">{row.name}</p>
+                  <p className="flex items-baseline gap-1.5 truncate text-sm font-medium text-slate-900">
+                    {row.name} <span className="text-[11px] font-normal text-slate-400">{row.age}</span>
+                  </p>
                   <p className="truncate font-mono text-xs text-slate-400">{row.number}</p>
                 </div>
                 <div className="text-right">
