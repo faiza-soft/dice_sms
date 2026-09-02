@@ -14,6 +14,11 @@ const NAV_LINKS = [
   { href: '/blog', label: 'Blog' },
 ];
 
+// Pages redesigned with the light theme — everything else keeps the
+// original dark chrome unchanged. Extend this as more pages get the
+// light-theme treatment.
+const LIGHT_PAGES = ['/', '/pricing', '/api'];
+
 // Matches the reference image's exact nav set/order — used only on '/'.
 const HOME_NAV_LINKS = [
   { href: '/', label: 'Home' },
@@ -30,9 +35,9 @@ interface CurrentUser {
 
 export function SiteHeader() {
   const pathname = usePathname();
-  // Home and Pricing get a light-mode header to match their own light-themed
+  // LIGHT_PAGES get a light-mode header to match their own light-themed
   // sections — every other route keeps the site's normal dark chrome unchanged.
-  const isLightPage = pathname === '/' || pathname === '/pricing';
+  const isLightPage = LIGHT_PAGES.includes(pathname);
   const navLinks = isLightPage ? HOME_NAV_LINKS : NAV_LINKS;
   const [scrolled, setScrolled] = useState(false);
   const [user, setUser] = useState<CurrentUser | null>(null);

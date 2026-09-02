@@ -1,100 +1,285 @@
-import { PageHeader } from '@/components/marketing/PageHeader';
-import { CodeSnippet } from '@/components/marketing/CodeSnippet';
-import { Reveal } from '@/components/Reveal';
+import Link from 'next/link';
+import { ApiCodeBlock } from '@/components/marketing/ApiCodeBlock';
+import { GridIcon, KeyIcon } from '@/components/icons';
 
-const ENDPOINTS = [
-  { action: 'getBalance', params: '', response: 'ACCESS_BALANCE:12.34' },
-  { action: 'getNumber', params: '&service=wa&max_price=1.50', response: 'ACCESS_NUMBER:{id}:{phone}' },
-  { action: 'getStatus', params: '&id={id}', response: 'STATUS_OK:{code} | STATUS_WAIT_CODE | STATUS_CANCEL' },
-  { action: 'setStatus', params: '&id={id}&status=8', response: 'ACCESS_CANCEL | ACCESS_READY' },
-  { action: 'getPrices', params: '', response: '{"wa":"1.10","tg":"0.95",...}' },
-];
+const METHOD_STYLE: Record<string, string> = {
+  GET: 'bg-emerald-100 text-emerald-700',
+  EVENT: 'bg-violet-100 text-violet-700',
+};
 
-const SNIPPET = [
-  '# Point any sms-activate-compatible script at this URL —',
-  '# just swap in your own key from the Profile page.',
-  'GET /stubs/handler_api.php?api_key=YOUR_KEY&action=ACTION_NAME',
+const NAV = [
+  { id: 'general-info', label: 'General Info', tag: 'Overview' },
+  { id: 'get-balance', label: 'Getting user balance', tag: 'GET' },
+  { id: 'rent-a-number', label: 'Renting a number', tag: 'GET' },
+  { id: 'get-the-code', label: 'Getting the code', tag: 'GET' },
+  { id: 'cancel-a-rental', label: 'Cancelling a rental', tag: 'GET' },
+  { id: 'get-prices', label: 'Getting a list of services', tag: 'GET' },
+  { id: 'webhooks', label: 'Webhooks', tag: 'EVENT' },
+  { id: 'full-rest-api', label: 'Full REST API', tag: 'DOCS' },
 ];
 
 export default function ApiDocsPage() {
-  const restApiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
+  const stubUrl = `${apiUrl}/stubs/handler_api.php`;
 
   return (
-    <>
-      <PageHeader
-        eyebrow="Developers"
-        title="Two API surfaces, one account."
-        subtitle="A drop-in sms-activate-compatible endpoint for existing automation, plus a fully documented REST API behind the same dashboard."
-      />
+    <div className="bg-white text-slate-900">
+      <section className="px-6 pb-12 pt-16 text-center sm:pt-20">
+        <span className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+          📄 HTTP API DOCUMENTATION
+        </span>
+        <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">API</h1>
+        <p className="mx-auto mt-3 max-w-xl text-slate-500">
+          A single HTTP endpoint to rent phone numbers, receive OTP codes, check pricing, and read your wallet
+          balance — compatible with existing sms-activate/DaisySMS automation scripts.
+        </p>
+      </section>
 
-      <section className="px-6 pb-28">
-        <div className="mx-auto grid max-w-5xl gap-12 lg:grid-cols-[1fr_2.2fr]">
-          <div className="flex flex-row gap-8 lg:sticky lg:top-24 lg:h-fit lg:flex-col lg:gap-8">
-            <Reveal variant="scale">
-              <p className="text-4xl font-bold tracking-tight text-white">20</p>
-              <p className="mt-1 text-sm text-slate-500">concurrent rentals per account</p>
-            </Reveal>
-            <Reveal delayMs={80} variant="scale">
-              <p className="text-4xl font-bold tracking-tight text-cyan-400">120</p>
-              <p className="mt-1 text-sm text-slate-500">requests/minute per IP, both surfaces</p>
-            </Reveal>
+      <section className="px-6 pb-24">
+        <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-[240px_1fr]">
+          {/* ================= SIDEBAR ================= */}
+          <div className="hidden lg:block">
+            <div className="sticky top-24 space-y-4">
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div className="flex items-center gap-2 border-b border-slate-100 px-3.5 py-2.5 text-xs font-semibold text-slate-500">
+                  <GridIcon width={13} height={13} /> ENDPOINTS INDEX
+                </div>
+                <nav className="py-1.5">
+                  {NAV.map((item) => (
+                    <a
+                      key={item.id}
+                      href={`#${item.id}`}
+                      className="flex items-center justify-between gap-2 px-3.5 py-2 text-sm text-slate-600 hover:bg-slate-50"
+                    >
+                      <span className="truncate">{item.label}</span>
+                      <span
+                        className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                          METHOD_STYLE[item.tag] ?? 'bg-slate-100 text-slate-500'
+                        }`}
+                      >
+                        {item.tag}
+                      </span>
+                    </a>
+                  ))}
+                </nav>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                  <KeyIcon width={13} height={13} /> API KEY
+                </div>
+                <p className="mt-2 text-xs text-slate-500">
+                  Get yours from your{' '}
+                  <Link href="/profile" className="font-medium text-indigo-600 hover:underline">
+                    Profile page
+                  </Link>{' '}
+                  after signing up — shown once, and you can rotate it any time.
+                </p>
+              </div>
+            </div>
           </div>
 
-          <div>
-            <Reveal>
-              <div className="flex items-baseline gap-3">
-                <span aria-hidden="true" className="text-4xl font-bold text-white/10">01</span>
-                <h2 className="text-xl font-semibold text-white">Legacy / automation-compatible endpoint</h2>
-              </div>
-              <p className="mt-2 text-sm text-slate-400">
-                Point any sms-activate-compatible script at this URL, swapping in the API key from your{' '}
-                <a href="/profile" className="text-cyan-400 underline">
-                  Profile
-                </a>{' '}
-                page — no other code changes needed.
+          {/* ================= CONTENT ================= */}
+          <div className="space-y-10">
+            {/* ---- General Info ---- */}
+            <div id="general-info" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+              <h2 className="text-xl font-semibold text-slate-900">General Info</h2>
+              <p className="mt-3 text-sm text-slate-600">
+                The DiceSMS API is one endpoint, differentiated by an <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">action</code> query
+                parameter — the same shape sms-activate and DaisySMS clients already expect, so existing automation
+                works by changing only the base URL and key. Every response is plain text (not JSON), in the format
+                shown under each endpoint below.
               </p>
-            </Reveal>
-            <Reveal delayMs={100} className="mt-4">
-              <CodeSnippet lines={SNIPPET} />
-            </Reveal>
 
-            <Reveal delayMs={160} className="mt-8 overflow-hidden rounded-2xl border border-white/10 bg-white/5 shadow-lg shadow-black/20">
-              <table className="w-full text-sm">
-                <thead className="bg-white/5 text-left text-xs uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th className="px-4 py-2.5 font-medium">Action</th>
-                    <th className="px-4 py-2.5 font-medium">Extra params</th>
-                    <th className="px-4 py-2.5 font-medium">Example response</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ENDPOINTS.map((e) => (
-                    <tr key={e.action} className="border-t border-white/5 align-top">
-                      <td className="px-4 py-2.5 font-mono text-slate-100">{e.action}</td>
-                      <td className="px-4 py-2.5 font-mono text-slate-400">{e.params || '—'}</td>
-                      <td className="px-4 py-2.5 font-mono text-slate-400">{e.response}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Reveal>
-
-            <Reveal delayMs={200} className="mt-14">
-              <div className="flex items-baseline gap-3">
-                <span aria-hidden="true" className="text-4xl font-bold text-white/10">02</span>
-                <h2 className="text-xl font-semibold text-white">Full REST API (Swagger)</h2>
+              <div className="mt-5 flex items-start gap-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
+                <span className="mt-0.5 text-indigo-600">ℹ️</span>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Base URL</p>
+                  <p className="mt-1 font-mono text-sm text-slate-700">{stubUrl}</p>
+                </div>
               </div>
-              <p className="mt-2 text-sm text-slate-400">
-                The same API the dashboard itself uses — auth, rentals, wallet, admin — is fully documented at{' '}
-                <a href={`${restApiUrl}/docs`} className="text-cyan-400 underline">
-                  {restApiUrl}/docs
-                </a>
+
+              <h3 className="mt-6 text-sm font-semibold text-slate-900">Authentication</h3>
+              <p className="mt-2 text-sm text-slate-600">
+                Every request needs your private <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">api_key</code> as a query parameter.
+                Don&apos;t share it — rotate it instantly from your Profile page if it ever leaks.
+              </p>
+              <div className="mt-4">
+                <ApiCodeBlock
+                  label="Authorization example"
+                  lines={[`curl "${stubUrl}?api_key=YOUR_API_KEY&action=getBalance"`]}
+                />
+              </div>
+            </div>
+
+            {/* ---- Get balance ---- */}
+            <div id="get-balance" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+              <div className="flex items-center gap-2">
+                <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">GET</span>
+                <h2 className="text-xl font-semibold text-slate-900">Get balance</h2>
+                <code className="text-xs text-slate-400">action=getBalance</code>
+              </div>
+              <p className="mt-3 text-sm text-slate-600">Retrieve the current USD balance of your DiceSMS wallet.</p>
+              <div className="mt-4">
+                <ApiCodeBlock label="Request" lines={[`curl "${stubUrl}?api_key=YOUR_API_KEY&action=getBalance"`]} />
+              </div>
+              <div className="mt-3">
+                <ApiCodeBlock label="Response" lines={['ACCESS_BALANCE:12.34']} />
+              </div>
+            </div>
+
+            {/* ---- Rent a number ---- */}
+            <div id="rent-a-number" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+              <div className="flex items-center gap-2">
+                <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">GET</span>
+                <h2 className="text-xl font-semibold text-slate-900">Rent a number</h2>
+                <code className="text-xs text-slate-400">action=getNumber</code>
+              </div>
+              <p className="mt-3 text-sm text-slate-600">
+                Acquire a number for a service. Balance isn&apos;t touched until a code actually arrives.
+              </p>
+
+              <h3 className="mt-5 text-xs font-semibold uppercase tracking-wide text-slate-500">Query Parameters</h3>
+              <div className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-100">
+                {[
+                  { name: 'service', req: true, type: 'string', desc: 'The service code to rent (e.g. "wa" for WhatsApp, "go" for Google) — see the full list via getPrices.' },
+                  { name: 'max_price', req: false, type: 'float', desc: 'Reject the rental if the service costs more than this, in USD.' },
+                  { name: 'areas', req: false, type: 'string', desc: 'Optional area-code filter, forwarded to the provider as-is.' },
+                  { name: 'carriers', req: false, type: 'string', desc: 'Optional carrier filter, forwarded to the provider as-is.' },
+                ].map((p) => (
+                  <div key={p.name} className="grid grid-cols-[7rem_5rem_1fr] gap-3 px-3.5 py-2.5 text-sm">
+                    <span className="font-mono text-slate-900">
+                      {p.name} {p.req && <span className="text-rose-500">*</span>}
+                    </span>
+                    <span className="font-mono text-xs text-slate-400">{p.type}</span>
+                    <span className="text-xs text-slate-500">{p.desc}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-4">
+                <ApiCodeBlock label="Request sample" lines={[`curl "${stubUrl}?api_key=YOUR_API_KEY&action=getNumber&service=wa&max_price=1.50"`]} />
+              </div>
+              <div className="mt-3">
+                <ApiCodeBlock label="Response" lines={['ACCESS_NUMBER:8241109:12025550148']} />
+              </div>
+            </div>
+
+            {/* ---- Get the code ---- */}
+            <div id="get-the-code" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+              <div className="flex items-center gap-2">
+                <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">GET</span>
+                <h2 className="text-xl font-semibold text-slate-900">Get the code</h2>
+                <code className="text-xs text-slate-400">action=getStatus</code>
+              </div>
+              <p className="mt-3 text-sm text-slate-600">
+                Poll a rental&apos;s status. If the code hasn&apos;t arrived yet, keep polling — or register a{' '}
+                <a href="#webhooks" className="text-indigo-600 hover:underline">
+                  webhook
+                </a>{' '}
+                and skip polling entirely.
+              </p>
+              <div className="mt-4">
+                <ApiCodeBlock label="Request" lines={[`curl "${stubUrl}?api_key=YOUR_API_KEY&action=getStatus&id=8241109"`]} />
+              </div>
+              <div className="mt-3">
+                <ApiCodeBlock
+                  label="Response"
+                  lines={['STATUS_OK:482913        # code received', 'STATUS_WAIT_CODE       # still waiting', 'STATUS_CANCEL          # rental cancelled/expired']}
+                />
+              </div>
+            </div>
+
+            {/* ---- Cancel a rental ---- */}
+            <div id="cancel-a-rental" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+              <div className="flex items-center gap-2">
+                <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">GET</span>
+                <h2 className="text-xl font-semibold text-slate-900">Cancel a rental</h2>
+                <code className="text-xs text-slate-400">action=setStatus&amp;status=8</code>
+              </div>
+              <p className="mt-3 text-sm text-slate-600">
+                If no code has arrived and you no longer want the number, cancel it — nothing was charged for it in
+                the first place, so there&apos;s nothing to refund.
+              </p>
+              <div className="mt-4">
+                <ApiCodeBlock label="Request" lines={[`curl "${stubUrl}?api_key=YOUR_API_KEY&action=setStatus&id=8241109&status=8"`]} />
+              </div>
+              <div className="mt-3">
+                <ApiCodeBlock label="Response" lines={['ACCESS_CANCEL          # cancelled', 'ACCESS_READY           # already resolved, not cancellable']} />
+              </div>
+            </div>
+
+            {/* ---- Get prices ---- */}
+            <div id="get-prices" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+              <div className="flex items-center gap-2">
+                <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">GET</span>
+                <h2 className="text-xl font-semibold text-slate-900">Get a list of services &amp; prices</h2>
+                <code className="text-xs text-slate-400">action=getPrices</code>
+              </div>
+              <p className="mt-3 text-sm text-slate-600">
+                Every active service and its current price, keyed by service code — the same catalog shown on{' '}
+                <Link href="/pricing" className="text-indigo-600 hover:underline">
+                  /pricing
+                </Link>
                 .
               </p>
-            </Reveal>
+              <div className="mt-4">
+                <ApiCodeBlock label="Request" lines={[`curl "${stubUrl}?api_key=YOUR_API_KEY&action=getPrices"`]} />
+              </div>
+              <div className="mt-3">
+                <ApiCodeBlock label="Response" lines={['{"wa":"1.10","tg":"0.95","go":"0.30", ...}']} />
+              </div>
+            </div>
+
+            {/* ---- Webhooks ---- */}
+            <div id="webhooks" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+              <div className="flex items-center gap-2">
+                <span className="rounded bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">EVENT</span>
+                <h2 className="text-xl font-semibold text-slate-900">Webhooks</h2>
+              </div>
+              <p className="mt-3 text-sm text-slate-600">
+                Register a webhook URL from your{' '}
+                <Link href="/profile" className="text-indigo-600 hover:underline">
+                  Profile page
+                </Link>{' '}
+                to get a real-time HTTP POST the moment a code arrives — no polling required. Each delivery is
+                signed with HMAC-SHA256 over the raw body, sent as{' '}
+                <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">X-DiceSMS-Signature: sha256=&lt;hex&gt;</code>; verify it with the secret
+                shown when you set the webhook up.
+              </p>
+              <div className="mt-4">
+                <ApiCodeBlock
+                  label="Webhook payload example (POST)"
+                  lines={[
+                    '{',
+                    '  "event": "sms.received",',
+                    '  "rentalId": "8241109",',
+                    '  "service": "wa",',
+                    '  "code": "482913",',
+                    '  "timestamp": "2026-09-02T18:45:02Z"',
+                    '}',
+                  ]}
+                />
+              </div>
+            </div>
+
+            {/* ---- Full REST API ---- */}
+            <div id="full-rest-api" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+              <h2 className="text-xl font-semibold text-slate-900">Full REST API</h2>
+              <p className="mt-3 text-sm text-slate-600">
+                The stub endpoint above covers rentals end-to-end, but the same JSON REST API the dashboard itself
+                uses — auth, wallet, referrals, and more — is fully documented at{' '}
+                <a href={`${apiUrl}/docs`} className="text-indigo-600 hover:underline">
+                  {apiUrl}/docs
+                </a>
+                . It authenticates with a session token from logging in, not an <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">api_key</code>, so
+                it&apos;s built for the dashboard&apos;s own use more than third-party scripts — the stub endpoint above
+                is the one meant for that.
+              </p>
+            </div>
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

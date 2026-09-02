@@ -5,10 +5,13 @@ import { usePathname } from 'next/navigation';
 import { Logo } from './Logo';
 import { MessageSquareIcon } from '../icons';
 
-/** Home and Pricing get a footer laid out closer to the reference image (contact button up top, 3 link columns); every other page keeps the original 4-column dark footer, unchanged. */
+// Kept in sync with SiteHeader's LIGHT_PAGES — same set of redesigned pages.
+const LIGHT_PAGES = ['/', '/pricing', '/api'];
+
+/** Home, Pricing, and API get a footer laid out closer to the reference image (contact button up top, 3 link columns); every other page keeps the original 4-column dark footer, unchanged. */
 export function SiteFooter() {
   const pathname = usePathname();
-  const isLightPage = pathname === '/' || pathname === '/pricing';
+  const isLightPage = LIGHT_PAGES.includes(pathname);
 
   if (isLightPage) {
     return (
