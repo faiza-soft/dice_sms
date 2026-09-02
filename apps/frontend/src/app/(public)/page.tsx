@@ -44,13 +44,15 @@ const HOW_IT_WORKS = [
   { title: 'Receive the code', body: 'It lands in your dashboard in seconds. No code, no charge — automatic.', icon: MessageSquareIcon },
 ];
 
+// Same set/order as the reference image's FAQ, minus its one unverifiable
+// item ("Non-VoIP vs standard VoIP numbers" — not a claim we can back).
 const FAQ_PREVIEW = [
   { q: 'Do I get charged if I don’t receive a code?', a: 'No — credits are only used if you receive the SMS code. If the rental expires with nothing delivered, your balance is untouched.' },
-  { q: 'Can I use my own automation scripts?', a: 'Yes, the public API mirrors the sms-activate contract, so existing bots and scripts work with zero code changes.' },
-  { q: 'How do I add funds?', a: 'Deposits are crypto-first — generate an address from the Wallet page after signing up and top up in a couple of minutes.' },
+  { q: 'How fast will the SMS code arrive?', a: 'Usually seconds. It depends on the destination service and, for live provider accounts, the upstream SMS route — your rental window accounts for this, and you\'re only charged once a code actually lands.' },
   { q: 'Are numbers reused or shared with other people?', a: 'A number is yours for the length of your rental. Once it\'s released, it can be reassigned — same as any pooled virtual-number service.' },
   { q: 'Can I automate number purchases via an API?', a: 'Yes — a documented REST API plus an sms-activate-compatible endpoint for existing scripts.' },
   { q: 'What payment methods do you accept?', a: 'Crypto deposits (USDT or Bitcoin) — generate a deposit address from your Wallet page.' },
+  { q: 'How do I add funds?', a: 'Deposits are crypto-first — generate an address from the Wallet page after signing up and top up in a couple of minutes.' },
 ];
 
 export default async function LandingPage() {
