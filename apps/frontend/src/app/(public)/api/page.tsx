@@ -99,6 +99,26 @@ export default function ApiDocsPage() {
                   lines={[`curl "${stubUrl}?api_key=YOUR_API_KEY&action=getBalance"`]}
                 />
               </div>
+
+              <h3 className="mt-6 text-sm font-semibold text-slate-900">Common errors</h3>
+              <div className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-100 text-sm">
+                {[
+                  { code: 'BAD_KEY', desc: 'Missing or invalid api_key (401).' },
+                  { code: 'BANNED', desc: 'Account is banned (401).' },
+                  { code: 'BAD_ACTION', desc: 'Unrecognized action value.' },
+                  { code: 'BAD_SERVICE', desc: 'service code doesn’t match a real, active service.' },
+                  { code: 'BAD_ID', desc: 'id doesn’t match one of your rentals.' },
+                  { code: 'NO_BALANCE', desc: 'Not enough wallet balance to rent this service.' },
+                  { code: 'MAX_PRICE_EXCEEDED', desc: 'The service costs more than the max_price you set.' },
+                  { code: 'TOO_MANY_ACTIVE_RENTALS', desc: 'You’ve hit the concurrent-rental limit on your account.' },
+                  { code: 'NO_NUMBERS', desc: 'No number is available for that service right now — try again shortly.' },
+                ].map((e) => (
+                  <div key={e.code} className="grid grid-cols-[11rem_1fr] gap-3 px-3.5 py-2 font-mono text-xs">
+                    <span className="text-slate-900">{e.code}</span>
+                    <span className="font-sans text-slate-500">{e.desc}</span>
+                  </div>
+                ))}
+              </div>
             </div>
 
             {/* ---- Get balance ---- */}
