@@ -21,9 +21,6 @@ interface CurrentUser {
 
 export function SiteHeader() {
   const pathname = usePathname();
-  // Home gets a light-mode header to match its own light-themed hero/sections
-  // — every other route keeps the site's normal dark chrome unchanged.
-  const isHome = pathname === '/';
   const [scrolled, setScrolled] = useState(false);
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -54,52 +51,30 @@ export function SiteHeader() {
 
   return (
     <header
-      className={`sticky top-0 z-40 border-b px-4 transition-all duration-300 sm:px-6 ${
-        isHome ? 'border-slate-200 bg-white' : 'border-white/10 bg-slate-950'
-      } ${scrolled ? 'py-3 shadow-lg shadow-black/20' : 'py-4'}`}
+      className={`sticky top-0 z-40 border-b border-white/10 bg-slate-950 px-4 transition-all duration-300 sm:px-6 ${
+        scrolled ? 'py-3 shadow-lg shadow-black/20' : 'py-4'
+      }`}
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between">
-        <Link
-          href="/"
-          className={`flex items-center gap-2.5 font-semibold tracking-tight ${isHome ? 'text-slate-900' : 'text-white'}`}
-        >
+        <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight text-white">
           <Logo size={44} />
           <span className="text-lg">DiceSMS</span>
         </Link>
-        <nav className={`flex items-center gap-5 text-sm ${isHome ? 'text-slate-500' : 'text-slate-400'}`}>
+        <nav className="flex items-center gap-5 text-sm text-slate-400">
           {NAV_LINKS.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={`hidden md:inline ${isHome ? 'hover:text-slate-900' : 'hover:text-white'}`}
-            >
+            <Link key={link.href} href={link.href} className="hidden hover:text-white md:inline">
               {link.label}
             </Link>
           ))}
-          <div className="hidden items-center gap-3 md:flex">
+          <div className="hidden items-center gap-5 md:flex">
             {user ? (
               <Link
                 href={user.role === 'admin' || user.role === 'staff' ? '/admin' : '/dashboard'}
                 title={user.email}
-                className={`flex items-center gap-2 rounded-lg p-1 ${isHome ? 'hover:bg-slate-100' : 'hover:bg-white/5'}`}
+                className="flex items-center gap-2 rounded-lg p-1 hover:bg-white/5"
               >
                 <Avatar name={user.email} size={32} />
               </Link>
-            ) : isHome ? (
-              <>
-                <Link
-                  href="/login"
-                  className="rounded-lg border border-slate-300 px-3.5 py-2 font-medium text-slate-700 transition-colors hover:bg-slate-50"
-                >
-                  Sign in
-                </Link>
-                <Link
-                  href="/signup"
-                  className="rounded-lg bg-indigo-600 px-3.5 py-2 font-medium text-white shadow-md shadow-indigo-600/20 transition-colors hover:bg-indigo-500"
-                >
-                  Sign up
-                </Link>
-              </>
             ) : (
               <>
                 <Link href="/login" className="hover:text-white">
@@ -119,7 +94,7 @@ export function SiteHeader() {
             onClick={() => setMenuOpen((v) => !v)}
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={menuOpen}
-            className={`rounded-lg p-1.5 md:hidden ${isHome ? 'text-slate-600 hover:bg-slate-100' : 'text-slate-300 hover:bg-white/5'}`}
+            className="rounded-lg p-1.5 text-slate-300 hover:bg-white/5 md:hidden"
           >
             {menuOpen ? <XIcon width={22} height={22} /> : <MenuIcon width={22} height={22} />}
           </button>
@@ -128,42 +103,25 @@ export function SiteHeader() {
 
       {/* Mobile nav drawer — plain-flow dropdown under the header, md:hidden. */}
       {menuOpen && (
-        <div
-          className={`mx-auto mt-4 flex max-w-6xl flex-col gap-1 border-t pt-4 pb-2 md:hidden ${isHome ? 'border-slate-200' : 'border-white/10'}`}
-        >
+        <div className="mx-auto mt-4 flex max-w-6xl flex-col gap-1 border-t border-white/10 pt-4 pb-2 md:hidden">
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className={`rounded-lg px-2 py-2.5 text-sm ${isHome ? 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
+              className="rounded-lg px-2 py-2.5 text-sm text-slate-300 hover:bg-white/5 hover:text-white"
             >
               {link.label}
             </Link>
           ))}
-          <div className={`mt-2 flex flex-col gap-2 border-t pt-3 ${isHome ? 'border-slate-200' : 'border-white/10'}`}>
+          <div className="mt-2 flex flex-col gap-2 border-t border-white/10 pt-3">
             {user ? (
               <Link
                 href={user.role === 'admin' || user.role === 'staff' ? '/admin' : '/dashboard'}
-                className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm ${isHome ? 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
+                className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm text-slate-300 hover:bg-white/5 hover:text-white"
               >
                 <Avatar name={user.email} size={24} />
                 {user.email}
               </Link>
-            ) : isHome ? (
-              <>
-                <Link
-                  href="/login"
-                  className="rounded-lg border border-slate-300 px-2 py-2.5 text-center text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Sign in
-                </Link>
-                <Link
-                  href="/signup"
-                  className="rounded-lg bg-indigo-600 px-3.5 py-2.5 text-center text-sm font-medium text-white shadow-md shadow-indigo-600/20"
-                >
-                  Sign up
-                </Link>
-              </>
             ) : (
               <>
                 <Link
