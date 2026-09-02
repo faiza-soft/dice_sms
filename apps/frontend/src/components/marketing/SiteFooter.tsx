@@ -23,7 +23,7 @@ export function SiteFooter() {
               <p className="mt-3 text-sm text-slate-400">Rent a number. Get the code. Pay only if it arrives.</p>
               <Link
                 href="/contact"
-                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+                className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-2 text-sm font-medium text-slate-200 hover:bg-white/10"
               >
                 <MessageSquareIcon width={15} height={15} /> Contact Support
               </Link>
