@@ -50,7 +50,7 @@ export function ReferralsClient({
   const pathname = usePathname();
 
   const [origin, setOrigin] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'link' | 'code' | null>(null);
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -58,11 +58,12 @@ export function ReferralsClient({
 
   const link = me ? `${origin}/signup?ref=${me.referralCode}` : '';
 
-  function handleCopyLink() {
-    if (!link) return;
-    navigator.clipboard?.writeText(link).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+  function handleCopy(what: 'link' | 'code') {
+    const value = what === 'link' ? link : me?.referralCode;
+    if (!value) return;
+    navigator.clipboard?.writeText(value).then(() => {
+      setCopied(what);
+      setTimeout(() => setCopied((current) => (current === what ? null : current)), 1500);
     });
   }
 
@@ -152,6 +153,21 @@ export function ReferralsClient({
           <p className="mt-1 text-xs text-slate-500">
             Share this link — anyone who signs up through it and rents a number credits you automatically.
           </p>
+          {/* The code on its own, for when the link isn't practical: it can be
+              read out or sent in a message, and typed into the signup form's
+              referral field. */}
+          <p className="mt-3 flex items-center gap-2 text-xs text-slate-500">
+            Or share just your code:
+            <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-sm font-semibold tracking-wider text-slate-900">
+              {me?.referralCode ?? '—'}
+            </span>
+            <button
+              onClick={() => handleCopy('code')}
+              className="flex items-center gap-1 font-medium text-indigo-600 hover:underline"
+            >
+              <CopyIcon width={12} height={12} /> {copied === 'code' ? 'Copied' : 'Copy'}
+            </button>
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <input
@@ -160,10 +176,10 @@ export function ReferralsClient({
             className="w-64 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 sm:w-80"
           />
           <button
-            onClick={handleCopyLink}
+            onClick={() => handleCopy('link')}
             className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
           >
-            <CopyIcon width={14} height={14} /> {copied ? 'Copied' : 'Copy Link'}
+            <CopyIcon width={14} height={14} /> {copied === 'link' ? 'Copied' : 'Copy Link'}
           </button>
         </div>
       </div>

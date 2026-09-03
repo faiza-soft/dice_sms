@@ -1,7 +1,7 @@
 'use client';
 
 import Script from 'next/script';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
@@ -31,17 +31,31 @@ declare global {
  * the account by the Google-verified email, so one button covers both pages.
  * Hidden entirely when NEXT_PUBLIC_GOOGLE_CLIENT_ID isn't set (no Google
  * Cloud OAuth client configured yet).
+ *
+ * The signup page passes its referral-code field down as `referralCode` so a
+ * Google signup credits the referrer too — without it, choosing Google over
+ * the email form silently dropped the referral. The login page passes
+ * nothing: the backend ignores a code unless the call actually creates an
+ * account.
  */
-export function GoogleSignInButton() {
+export function GoogleSignInButton({ referralCode }: { referralCode?: string } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const buttonRef = useRef<HTMLDivElement>(null);
+  // Read through a ref inside handleCredential — Google's callback is
+  // registered once at initialize() and would otherwise close over whatever
+  // the code field held on first render, not what the user actually typed.
+  const referralCodeRef = useRef(referralCode);
+  useEffect(() => {
+    referralCodeRef.current = referralCode;
+  }, [referralCode]);
 
   async function handleCredential(response: GoogleCredentialResponse) {
+    const code = referralCodeRef.current?.trim();
     const res = await fetch('/api/auth/google', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken: response.credential }),
+      body: JSON.stringify({ idToken: response.credential, ...(code ? { referralCode: code } : {}) }),
     });
     if (!res.ok) return;
     const data = await res.json();
