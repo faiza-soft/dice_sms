@@ -1,9 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomInt } from 'crypto';
 import { OTP } from 'otplib';
 import { OAuth2Client } from 'google-auth-library';
+import type { User } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { CloudinaryService } from '../uploads/cloudinary.service';
@@ -33,6 +34,26 @@ export function hashApiKey(rawKey: string): string {
   return createHash('sha256').update(rawKey).digest('hex');
 }
 
+/**
+ * Short referral code people can actually read out or type by hand — 8
+ * uppercase hex characters (e.g. "A3F92B7C"). Uppercase hex has no O/I/L,
+ * so it can't be misread as 0/1, which matters now that the signup form
+ * offers a code input rather than only accepting ?ref= links.
+ */
+export function generateReferralCode(): string {
+  return randomBytes(4).toString('hex').toUpperCase();
+}
+
+/**
+ * The 6-digit code emailed alongside the verification link. Kept numeric and
+ * short because it exists to be read off a phone and typed — the link is the
+ * high-entropy path; this one leans on being single-use, 24-hour-lived,
+ * scoped to one signed-in account, and rate-limited at the endpoint.
+ */
+export function generateVerificationCode(): string {
+  return String(randomInt(0, 1_000_000)).padStart(6, '0');
+}
+
 export type UserRole = 'user' | 'staff' | 'admin';
 
 export interface JwtPayload {
@@ -44,6 +65,12 @@ export interface JwtPayload {
   /// deleteAccount() so a stolen/old token stops working immediately instead
   /// of staying valid until its natural 7-day expiry.
   tokenVersion: number;
+  /// Lets proxy.ts keep unverified accounts out of the client area without a
+  /// backend round-trip on every navigation. Optional because tokens issued
+  /// before this claim existed are still valid for up to 7 days — proxy.ts
+  /// treats a missing value as "unknown" and lets the request through rather
+  /// than bouncing everyone who is already signed in.
+  emailVerified?: boolean;
 }
 
 @Injectable()
@@ -62,16 +89,28 @@ export class AuthService {
     private readonly cloudinary: CloudinaryService,
   ) {}
 
-  async signup(dto: SignupDto, clientIp?: string) {
-    const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
-    if (existing) {
-      throw new ConflictException('An account with this email already exists');
-    }
-
-    const passwordHash = await argon2.hash(dto.password);
-
-    const referredBy = dto.referralCode
-      ? await this.prisma.user.findUnique({ where: { referralCode: dto.referralCode } })
+  /**
+   * Resolves a referral code to the account that owns it, and decides
+   * whether the pairing looks like self-referral. Shared by signup() and
+   * loginWithGoogle()'s account-creation path so the two can't drift —
+   * before this, Google signups silently dropped referrals entirely.
+   *
+   * Codes are matched case-insensitively (they're stored uppercase): people
+   * type them by hand into the signup form now, and "a3f92b7c" is the same
+   * code as "A3F92B7C" to everyone except a database.
+   *
+   * An unknown code resolves to no referrer rather than an error — a typo
+   * should never block someone from creating an account. The signup form
+   * validates the code live (GET /auth/referral-code/validate) so it's
+   * caught before submit rather than silently discarded here.
+   */
+  private async resolveReferral(
+    referralCode: string | undefined,
+    clientIp: string | undefined,
+  ): Promise<{ referredBy: User | null; isLikelySelfReferral: boolean }> {
+    const code = referralCode?.trim().toUpperCase();
+    const referredBy = code
+      ? await this.prisma.user.findUnique({ where: { referralCode: code } })
       : null;
 
     // Self-referral guard (MASTER_PLAN's "self-referral abuse-ban", never
@@ -89,15 +128,42 @@ export class AuthService {
     const isLikelySelfReferral = !!(referredBy && clientIp && referredBy.signupIp === clientIp);
     if (isLikelySelfReferral) {
       this.logger.warn(
-        `Signup referral code ${dto.referralCode} matched referrer ${referredBy!.id}'s own signup IP — skipping Referral creation (likely self-referral)`,
+        `Referral code ${code} matched referrer ${referredBy!.id}'s own signup IP — skipping Referral creation (likely self-referral)`,
       );
     }
+
+    return { referredBy, isLikelySelfReferral };
+  }
+
+  /** True when this code belongs to a real, active account — powers the signup form's live check. */
+  async validateReferralCode(code: string): Promise<{ valid: boolean }> {
+    const referrer = await this.prisma.user.findUnique({
+      where: { referralCode: code.trim().toUpperCase() },
+    });
+    // Deliberately returns nothing but a boolean: who owns a given code is
+    // not something an unauthenticated caller should be able to enumerate.
+    return { valid: !!referrer && !referrer.deletedAt && !referrer.isBanned };
+  }
+
+  async signup(dto: SignupDto, clientIp?: string) {
+    const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    if (existing) {
+      throw new ConflictException('An account with this email already exists');
+    }
+
+    const passwordHash = await argon2.hash(dto.password);
+
+    const { referredBy, isLikelySelfReferral } = await this.resolveReferral(
+      dto.referralCode,
+      clientIp,
+    );
 
     const user = await this.prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
         data: {
           email: dto.email,
           passwordHash,
+          referralCode: generateReferralCode(),
           referredById: referredBy?.id,
           signupIp: clientIp,
         },
@@ -128,7 +194,7 @@ export class AuthService {
       this.logger.warn(`Failed to send verification email to ${user.email}: ${err}`);
     });
 
-    return this.issueSession(user.id, user.email, this.roleOf(user), user.tokenVersion);
+    return this.issueSession(user, this.roleOf(user));
   }
 
   async login(dto: LoginDto) {
@@ -163,7 +229,7 @@ export class AuthService {
       }
     }
 
-    return this.issueSession(user.id, user.email, this.roleOf(user), user.tokenVersion);
+    return this.issueSession(user, this.roleOf(user));
   }
 
   /**
@@ -172,8 +238,13 @@ export class AuthService {
    * the email, so there's no separate verification step. An account created
    * this way gets a random, never-shared password hash (the column is
    * required) so it can only ever be signed into via Google.
+   *
+   * A referral code only ever applies on the create branch — signing an
+   * existing account in with Google is a login, not a signup, so a code
+   * passed alongside it is ignored rather than retroactively attributing
+   * an established account to a referrer.
    */
-  async loginWithGoogle(dto: GoogleLoginDto) {
+  async loginWithGoogle(dto: GoogleLoginDto, clientIp?: string) {
     if (!process.env.GOOGLE_CLIENT_ID) {
       throw new UnauthorizedException('Google sign-in is not configured');
     }
@@ -199,12 +270,36 @@ export class AuthService {
       }
     } else {
       const passwordHash = await argon2.hash(randomBytes(32).toString('hex'));
-      user = await this.prisma.user.create({
-        data: { email: payload.email, passwordHash, emailVerifiedAt: new Date() },
+      const { referredBy, isLikelySelfReferral } = await this.resolveReferral(
+        dto.referralCode,
+        clientIp,
+      );
+
+      user = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            email: payload!.email!,
+            passwordHash,
+            emailVerifiedAt: new Date(),
+            referralCode: generateReferralCode(),
+            referredById: referredBy?.id,
+            signupIp: clientIp,
+          },
+        });
+
+        // Same Referral row signup() creates — it, not referredById alone,
+        // is what commission crediting reads.
+        if (referredBy && !isLikelySelfReferral) {
+          await tx.referral.create({
+            data: { referrerId: referredBy.id, referredId: created.id },
+          });
+        }
+
+        return created;
       });
     }
 
-    return this.issueSession(user.id, user.email, this.roleOf(user), user.tokenVersion);
+    return this.issueSession(user, this.roleOf(user));
   }
 
   /**
@@ -219,7 +314,7 @@ export class AuthService {
     if (user.isBanned) {
       throw new UnauthorizedException('This account has been suspended');
     }
-    return this.issueSession(user.id, user.email, this.roleOf(user), user.tokenVersion);
+    return this.issueSession(user, this.roleOf(user));
   }
 
   /** Bumps tokenVersion so every previously-issued token (this device and any other) stops validating immediately. */
@@ -445,27 +540,90 @@ export class AuthService {
   }
 
   /**
-   * Best-effort, called from signup — not exposed as its own endpoint on
-   * purpose (a "resend" endpoint would need its own rate limiting, and no
-   * flow currently needs one; add it if that becomes a real request).
+   * Best-effort, called from signup and from resendVerificationEmail below
+   * (which is the rate-limited, authenticated entry point — see its
+   * @Throttle in auth.controller.ts).
    */
   private async sendVerificationEmail(userId: string, email: string): Promise<void> {
     const rawToken = randomBytes(32).toString('hex');
+    // Two ways into the same token row: the link carries the long random
+    // token, the code is for typing in by hand. Verifying either one marks
+    // the row used, so the other stops working at the same moment.
+    const rawCode = generateVerificationCode();
     await this.prisma.emailVerificationToken.create({
       data: {
         userId,
         tokenHash: hashApiKey(rawToken),
+        codeHash: hashApiKey(rawCode),
         expiresAt: new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS),
       },
     });
 
-    const siteUrl = process.env.CORS_ORIGIN ?? 'http://localhost:3001';
+    const siteUrl = (process.env.CORS_ORIGIN ?? 'http://localhost:3001').split(',')[0].trim();
     const verifyLink = `${siteUrl}/verify-email?token=${rawToken}`;
     await this.mail.sendMail(
       email,
       'Verify your DiceSMS email address',
-      `Click the link below to verify your email. This link expires in 24 hours.\n\n${verifyLink}\n\nYour account is already usable — verifying your email is optional but recommended.`,
+      `Welcome to DiceSMS. Verify your email address to finish setting up your account.\n\n` +
+        `Your verification code is: ${rawCode}\n\n` +
+        `Enter it on the verification page, or click this link instead:\n\n${verifyLink}\n\n` +
+        `Either one works — whichever is easier. Both expire in 24 hours.`,
     );
+  }
+
+  /**
+   * Verifies by the 6-digit code from the same email as the link. Requires a
+   * session (the caller is the account being verified — they were signed in
+   * at signup), which is what makes looking the code up by user rather than
+   * globally possible: six digits is far too small a space to accept as a
+   * standalone lookup key.
+   */
+  async verifyEmailByCode(userId: string, code: string): Promise<{ message: string }> {
+    const record = await this.prisma.emailVerificationToken.findFirst({
+      where: {
+        userId,
+        codeHash: hashApiKey(code.trim()),
+        usedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!record) {
+      throw new UnauthorizedException('That code is incorrect or has expired');
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { emailVerifiedAt: new Date() },
+      }),
+      this.prisma.emailVerificationToken.update({
+        where: { id: record.id },
+        data: { usedAt: new Date() },
+      }),
+    ]);
+
+    return { message: 'Email verified.' };
+  }
+
+  /**
+   * Self-service resend for a signed-in user whose original verification
+   * email was lost or expired — the profile page's "Unverified" badge had
+   * no way to trigger this before. Unlike forgotPassword there's no
+   * email-enumeration concern (the caller is already authenticated as this
+   * exact account), so this can just throw on the "nothing to do" case
+   * instead of always returning the same generic message.
+   */
+  async resendVerificationEmail(userId: string): Promise<{ message: string }> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+    if (user.emailVerifiedAt) {
+      throw new BadRequestException('This email is already verified.');
+    }
+    await this.sendVerificationEmail(user.id, user.email);
+    return { message: 'Verification email sent.' };
   }
 
   async verifyEmail(dto: VerifyEmailDto): Promise<{ message: string }> {
@@ -577,9 +735,18 @@ export class AuthService {
     return adminEmails.includes(user.email.toLowerCase()) ? 'admin' : 'user';
   }
 
-  private issueSession(sub: string, email: string, role: UserRole, tokenVersion: number) {
-    const payload: JwtPayload = { sub, email, role, tokenVersion };
+  private issueSession(
+    user: { id: string; email: string; tokenVersion: number; emailVerifiedAt: Date | null },
+    role: UserRole,
+  ) {
+    const payload: JwtPayload = {
+      sub: user.id,
+      email: user.email,
+      role,
+      tokenVersion: user.tokenVersion,
+      emailVerified: user.emailVerifiedAt !== null,
+    };
     const accessToken = this.jwt.sign(payload);
-    return { accessToken, user: { id: sub, email, role } };
+    return { accessToken, user: { id: user.id, email: user.email, role } };
   }
 }

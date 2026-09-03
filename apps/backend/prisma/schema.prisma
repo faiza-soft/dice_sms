@@ -89,7 +89,12 @@ model User {
   balanceCents      Int      @default(0)
   apiKeyHash        String?  @unique
   rentalLimit       Int      @default(20)
-  referralCode      String   @unique @default(cuid())
+  /// Short, human-typable code (8 uppercase hex chars, e.g. "A3F92B7C") —
+  /// people are told these verbally or over chat and type them into the
+  /// signup form by hand, which a 25-character cuid made impractical.
+  /// Generated in application code (generateReferralCode) rather than by a
+  /// database default, since neither cuid() nor uuid() produces this shape.
+  referralCode      String   @unique
   referredById      String?
   referredBy        User?    @relation("Referrals", fields: [referredById], references: [id])
   referredUsers     User[]   @relation("Referrals")
@@ -399,6 +404,12 @@ model EmailVerificationToken {
   userId    String
   user      User      @relation(fields: [userId], references: [id])
   tokenHash String    @unique
+  /// SHA-256 of the 6-digit code sent in the same email as the link, for
+  /// people who would rather type a code than click through. Nullable only
+  /// because rows created before codes existed have none — every new row
+  /// gets one. Hashed like the token, and the endpoint that checks it is
+  /// throttled, since six digits is a small space to guess through.
+  codeHash  String?
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())

@@ -108,13 +108,28 @@ export async function proxy(request: NextRequest) {
   const isClientRoute = ['/dashboard', '/wallet', '/rentals', '/history', '/stats', '/payments', '/referrals', '/news', '/services', '/profile'].some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
+  const isVerifyEmailRoute = pathname === '/verify-email';
 
-  if (!isAdminRoute && !isClientRoute) {
+  if (!isAdminRoute && !isClientRoute && !isVerifyEmailRoute) {
     return NextResponse.next();
   }
 
   const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
   const session = token ? await verifySessionToken(token) : null;
+
+  // The verification page has to stay reachable with no session at all — a
+  // link clicked in a different browser to the one that signed up has none
+  // — so it can't join the login-redirect branch below. The one thing it
+  // does need handled: someone already verified landing here anyway (an old
+  // bookmark, the emailed link clicked a second time) goes straight to
+  // their dashboard instead of seeing the code form again.
+  if (isVerifyEmailRoute) {
+    if (session?.emailVerified === true) {
+      const isAdminArea = session.role === 'admin' || session.role === 'staff';
+      return NextResponse.redirect(new URL(isAdminArea ? '/admin' : '/dashboard', request.url));
+    }
+    return NextResponse.next();
+  }
 
   if (!session) {
     if (isAdminApiRoute) {
@@ -136,6 +151,25 @@ export async function proxy(request: NextRequest) {
   // it belongs in the same admin area, just without mutate access, which
   // the backend enforces per-endpoint (see StaffOrAdmin()/AdminOnly()).
   const isAdminArea = session.role === 'admin' || session.role === 'staff';
+
+  // An account that hasn't confirmed its email address doesn't reach the
+  // client area at all — signup drops people on /verify-email and they stay
+  // there until they enter the emailed code or click the emailed link. Only
+  // page routes are gated, not /api/**: the verification page itself has to
+  // be able to call the API, and the backend applies its own rules per
+  // endpoint. Admin/staff are exempt — they're seeded or promoted rather
+  // than self-registered, so there's no signup email to act on.
+  //
+  // `undefined` (rather than false) means the session predates this claim;
+  // those are let through and pick the check up on their next refresh.
+  if (isClientRoute && !isAdminArea && session.emailVerified === false) {
+    const verifyUrl = new URL('/verify-email', request.url);
+    const response = NextResponse.redirect(verifyUrl);
+    if (refreshedToken) {
+      setSessionCookie(response, refreshedToken);
+    }
+    return response;
+  }
 
   let response: NextResponse;
   if (isAdminRoute && !isAdminArea) {
@@ -170,6 +204,7 @@ export const config = {
     '/services/:path*',
     '/profile/:path*',
     '/admin/:path*',
+    '/verify-email',
     '/api/:path*',
   ],
 };

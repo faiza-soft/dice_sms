@@ -2,23 +2,64 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { PasswordToggleIcon } from './PasswordToggleIcon';
-import { ArrowRightIcon, LockIcon, MailIcon } from './icons';
+import { ArrowRightIcon, CheckIcon, LockIcon, MailIcon, UsersIcon } from './icons';
 
 const HAS_GOOGLE_AUTH = Boolean(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID);
 
 export function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const referralCode = searchParams.get('ref') ?? undefined;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // Prefilled from a referral link (?ref=CODE) but still editable, and
+  // typable from scratch — codes get passed on verbally and over chat as
+  // often as they get clicked, and until now there was nowhere to enter one.
+  const [referralCode, setReferralCode] = useState(searchParams.get('ref') ?? '');
+  // Holds the code each answer was actually about, so a result can never be
+  // shown against a code the user has since edited.
+  const [checked, setChecked] = useState<{ code: string; valid: boolean } | null>(null);
+
+  const trimmedCode = referralCode.trim();
+  const codeStatus: 'idle' | 'checking' | 'valid' | 'invalid' = !trimmedCode
+    ? 'idle'
+    : checked?.code === trimmedCode
+      ? checked.valid
+        ? 'valid'
+        : 'invalid'
+      : 'checking';
+
+  // Checked as it's typed rather than on submit: the backend deliberately
+  // ignores an unknown code instead of failing the signup, so without this
+  // a typo would cost someone their referral with nothing on screen to say so.
+  useEffect(() => {
+    const code = referralCode.trim();
+    if (!code) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      fetch(`/api/auth/referral-code/validate?code=${encodeURIComponent(code)}`)
+        .then((res) => res.json())
+        .then((data: { valid?: boolean }) => {
+          if (!cancelled) setChecked({ code, valid: !!data.valid });
+        })
+        .catch(() => {
+          // A network blip shouldn't accuse a good code of being wrong — the
+          // field falls back to its "still checking" state instead.
+          if (!cancelled) setChecked(null);
+        });
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [referralCode]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -32,14 +73,21 @@ export function SignupForm() {
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, referralCode }),
+        body: JSON.stringify({
+          email,
+          password,
+          // Omitted rather than sent empty — the DTO's field is optional.
+          ...(referralCode.trim() ? { referralCode: referralCode.trim() } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.message ?? 'Could not create your account');
         return;
       }
-      router.push('/dashboard');
+      // Not straight to the dashboard: proxy.ts won't let an unverified
+      // account in there, and this is where the emailed code gets entered.
+      router.push('/verify-email');
     } catch {
       setError('Could not reach the server. Please try again.');
     } finally {
@@ -86,6 +134,36 @@ export function SignupForm() {
             </button>
           </div>
         </div>
+        <div>
+          <label className="mb-1 block text-sm font-medium text-slate-300">
+            Referral Code <span className="font-normal text-slate-500">(optional)</span>
+          </label>
+          <div className="relative">
+            <UsersIcon width={16} height={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <input
+              type="text"
+              value={referralCode}
+              // Uppercased as it's typed to match how codes are stored and
+              // shown everywhere else — the backend accepts either case, but
+              // the field shouldn't look different from the code on the
+              // referrer's screen.
+              onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+              placeholder="e.g. A3F92B7C"
+              maxLength={16}
+              className="w-full rounded-lg border border-white/10 bg-white/5 py-2.5 pl-10 pr-10 font-mono uppercase tracking-wider text-slate-100 placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+            />
+            {codeStatus === 'valid' && (
+              <CheckIcon width={16} height={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-400" />
+            )}
+          </div>
+          {codeStatus === 'checking' && <p className="mt-1 text-xs text-slate-500">Checking code…</p>}
+          {codeStatus === 'valid' && <p className="mt-1 text-xs text-emerald-400">Referral code applied.</p>}
+          {codeStatus === 'invalid' && (
+            <p className="mt-1 text-xs text-amber-400">
+              We don&apos;t recognise that code — you can still sign up without it.
+            </p>
+          )}
+        </div>
         <label className="flex items-start gap-2 text-sm text-slate-400">
           <input
             type="checkbox"
@@ -113,7 +191,7 @@ export function SignupForm() {
             Or continue with
             <div className="h-px flex-1 bg-white/10" />
           </div>
-          <GoogleSignInButton />
+          <GoogleSignInButton referralCode={referralCode.trim() || undefined} />
         </>
       )}
 

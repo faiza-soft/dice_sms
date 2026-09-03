@@ -8,6 +8,13 @@ export interface SessionClaims {
   role: Role;
   /** Unix seconds — lets proxy.ts decide when a token is close enough to its 7-day expiry to silently refresh. */
   exp: number;
+  /**
+   * Undefined on tokens issued before this claim existed, which stay valid
+   * for up to 7 days — proxy.ts reads that as "unknown" and lets the request
+   * through rather than bouncing everyone already signed in to the
+   * verification page.
+   */
+  emailVerified?: boolean;
 }
 
 const DEV_JWT_SECRET = 'dev-secret-change-me';
@@ -41,7 +48,13 @@ export async function verifySessionToken(token: string): Promise<SessionClaims |
     if (typeof payload.sub !== 'string' || typeof payload.email !== 'string') return null;
     if (payload.role !== 'user' && payload.role !== 'staff' && payload.role !== 'admin') return null;
     if (typeof payload.exp !== 'number') return null;
-    return { sub: payload.sub, email: payload.email, role: payload.role, exp: payload.exp };
+    return {
+      sub: payload.sub,
+      email: payload.email,
+      role: payload.role,
+      exp: payload.exp,
+      emailVerified: typeof payload.emailVerified === 'boolean' ? payload.emailVerified : undefined,
+    };
   } catch {
     return null;
   }

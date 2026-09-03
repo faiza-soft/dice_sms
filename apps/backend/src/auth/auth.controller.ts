@@ -30,6 +30,8 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { SignupDto } from './dto/signup.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdateTransfersDto } from './dto/update-transfers.dto';
+import { ValidateReferralCodeDto } from './dto/validate-referral-code.dto';
+import { VerifyEmailCodeDto } from './dto/verify-email-code.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
@@ -56,10 +58,23 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
+  // Same X-Client-IP as signup, and for the same reason — this endpoint
+  // creates accounts too, so the self-referral check needs the real client
+  // IP rather than the Next.js proxy's.
   @Post('google')
   @HttpCode(HttpStatus.OK)
-  googleLogin(@Body() dto: GoogleLoginDto) {
-    return this.authService.loginWithGoogle(dto);
+  googleLogin(@Body() dto: GoogleLoginDto, @Headers('x-client-ip') clientIp?: string) {
+    return this.authService.loginWithGoogle(dto, clientIp);
+  }
+
+  // Public and unauthenticated by necessity — it runs while someone is
+  // filling in the signup form, before any account exists. Returns only a
+  // boolean, and is throttled so the code space can't be swept for valid
+  // ones at speed.
+  @Get('referral-code/validate')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  validateReferralCode(@Query() dto: ValidateReferralCodeDto) {
+    return this.authService.validateReferralCode(dto.code);
   }
 
   @Post('logout')
@@ -127,6 +142,29 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   verifyEmail(@Body() dto: VerifyEmailDto) {
     return this.authService.verifyEmail(dto);
+  }
+
+  // Six digits is a small space, so this is throttled harder than the
+  // link-based route above — the link's own token is long and random enough
+  // not to need it.
+  @Post('verify-email/code')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  verifyEmailByCode(@CurrentUser() user: JwtPayload, @Body() dto: VerifyEmailCodeDto) {
+    return this.authService.verifyEmailByCode(user.sub, dto.code);
+  }
+
+  // Self-service from the profile page's "Unverified" badge — tighter than
+  // forgot-password since it's a single fixed recipient (the caller's own
+  // account), not attacker-suppliable, but still throttled against
+  // email-bombing your own inbox by mashing the button.
+  @Post('verify-email/resend')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  resendVerificationEmail(@CurrentUser() user: JwtPayload) {
+    return this.authService.resendVerificationEmail(user.sub);
   }
 
   @Post('2fa/setup')

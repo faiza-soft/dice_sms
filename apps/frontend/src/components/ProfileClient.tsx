@@ -76,6 +76,30 @@ export function ProfileClient({ me, activeCount, webhook }: { me: Me; activeCoun
     }
   }
 
+  // The "Unverified" badge below used to be a dead end — the only
+  // verification email ever sent was the one at signup, so a user who lost
+  // it had no way to ask for another.
+  const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [resendError, setResendError] = useState<string | null>(null);
+
+  async function handleResendVerification() {
+    setResendError(null);
+    setResendState('sending');
+    try {
+      const res = await fetch('/api/auth/verify-email/resend', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        setResendError(data.message ?? 'Could not send the email — try again in a minute.');
+        setResendState('idle');
+        return;
+      }
+      setResendState('sent');
+    } catch {
+      setResendError('Could not send the email — try again in a minute.');
+      setResendState('idle');
+    }
+  }
+
   async function handleSave() {
     setSaving(true);
     try {
@@ -203,16 +227,29 @@ export function ProfileClient({ me, activeCount, webhook }: { me: Me; activeCoun
               <LockIcon width={16} height={16} className="text-indigo-600" /> Security &amp; Authentication
             </h2>
             <div className="space-y-4 text-sm">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3">
                 <span className="text-slate-500">Email verification</span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                    me.emailVerified ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
-                  }`}
-                >
-                  {me.emailVerified ? 'Verified' : 'Unverified'}
-                </span>
+                <div className="flex items-center gap-2">
+                  {!me.emailVerified && (
+                    <button
+                      type="button"
+                      onClick={handleResendVerification}
+                      disabled={resendState === 'sending' || resendState === 'sent'}
+                      className="text-xs font-medium text-indigo-600 hover:underline disabled:no-underline disabled:opacity-50"
+                    >
+                      {resendState === 'sending' ? 'Sending…' : resendState === 'sent' ? 'Email sent' : 'Resend email'}
+                    </button>
+                  )}
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                      me.emailVerified ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {me.emailVerified ? 'Verified' : 'Unverified'}
+                  </span>
+                </div>
               </div>
+              {resendError && <p className="-mt-2 text-xs text-rose-600">{resendError}</p>}
               <TwoFactorPanel initialEnabled={me.twoFactorEnabled} />
             </div>
           </div>
