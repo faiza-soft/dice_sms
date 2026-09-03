@@ -89,6 +89,13 @@ services:
       # logging the email instead of sending it until these are provided.
       GMAIL_USER: ${GMAIL_USER:-}
       GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
+      # Crypto deposits — see MerchantGatewayGateway. Unset in local dev by
+      # default; POST /wallet/deposit returns 503 until these are provided.
+      MERCHANT_GATEWAY_BASE_URL: ${MERCHANT_GATEWAY_BASE_URL:-}
+      MERCHANT_GATEWAY_KEY_ID: ${MERCHANT_GATEWAY_KEY_ID:-}
+      MERCHANT_GATEWAY_SECRET: ${MERCHANT_GATEWAY_SECRET:-}
+      MERCHANT_GATEWAY_SLUG: ${MERCHANT_GATEWAY_SLUG:-}
+      MERCHANT_GATEWAY_WEBHOOK_SECRET: ${MERCHANT_GATEWAY_WEBHOOK_SECRET:-}
     ports:
       - "3000:3000"
     volumes:

@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Headers, Post, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -26,15 +35,21 @@ export class WalletController {
   @Get('transactions')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  getTransactionHistory(@CurrentUser() user: JwtPayload, @Query() query: GetTransactionsQueryDto) {
+  getTransactionHistory(
+    @CurrentUser() user: JwtPayload,
+    @Query() query: GetTransactionsQueryDto,
+  ) {
     return this.walletService.getTransactionHistory(user.sub, query, query.tab);
   }
 
   @Post('deposit')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  createDeposit(@CurrentUser() user: JwtPayload, @Body() dto: CreateDepositDto) {
-    return this.walletService.createDeposit(user.sub, dto.amountCents, dto.payCurrency);
+  createDeposit(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: CreateDepositDto,
+  ) {
+    return this.walletService.createDeposit(user.sub, dto.amountCents);
   }
 
   /**
@@ -43,7 +58,10 @@ export class WalletController {
    * the signature can be verified against the exact bytes the gateway sent.
    */
   @Post('deposit/webhook')
-  handleWebhook(@Req() req: RawBodyRequest<Request>, @Headers('x-nowpayments-sig') signature?: string) {
+  handleWebhook(
+    @Req() req: RawBodyRequest<Request>,
+    @Headers('x-gateway-signature') signature?: string,
+  ) {
     const rawBody = req.rawBody?.toString('utf8') ?? '';
     return this.walletService.handleDepositWebhook(rawBody, signature);
   }

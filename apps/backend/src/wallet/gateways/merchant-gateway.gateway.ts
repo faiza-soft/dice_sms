@@ -1,0 +1,157 @@
+import {
+  Injectable,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import * as crypto from 'crypto';
+import {
+  CreatePaymentResult,
+  PaymentGateway,
+  PaymentWebhookResult,
+} from '../interfaces/payment-gateway.interface';
+
+interface CreateInvoiceResponse {
+  data?: {
+    createInvoice: {
+      invoiceNo: string;
+      checkoutUrl: string | null;
+      status: string;
+      amountUsd: number;
+      currency: string;
+    };
+  };
+  errors?: { message: string }[];
+}
+
+/** Statuses this gateway's outbound webhook can report — confirmed via GraphQL introspection against the real backend. */
+const STATUS_MAP: Record<string, PaymentWebhookResult['status']> = {
+  pending: 'waiting',
+  paid: 'finished',
+  expired: 'expired',
+  failed: 'failed',
+  cancelled: 'failed',
+  refunded: 'failed', // deposits are one-way; a refund after crediting isn't reconciled automatically — same limitation the prior gateway had
+};
+
+/**
+ * Routes crypto deposits through our own payment-gateway-api project
+ * (a separate merchant-payment-gateway service we operate, itself wired to
+ * CoinGate) instead of talking to a crypto processor directly — see the
+ * conversation this replaced NowPaymentsGateway from: the business wants a
+ * single owned payment gateway, not multiple third-party integrations.
+ *
+ * This is a hosted-checkout flow, not an address-in-page one: createInvoice
+ * returns a checkoutUrl on the gateway's own domain (which itself proxies to
+ * CoinGate's hosted page), and the currency (BTC/USDT/etc) is chosen there,
+ * not by us — CreateInvoiceInput has no pay-currency field to pass one.
+ *
+ * Deliberately not a boot-time fail-fast (same reasoning as the gateway this
+ * replaced) — throws only when a deposit is actually attempted.
+ */
+@Injectable()
+export class MerchantGatewayGateway implements PaymentGateway {
+  private readonly baseUrl: string;
+  private readonly keyId: string;
+  private readonly secret: string;
+  private readonly slug: string;
+  private readonly webhookSecret: string;
+
+  constructor(private readonly config: ConfigService) {
+    this.baseUrl = this.config
+      .get<string>('MERCHANT_GATEWAY_BASE_URL', '')
+      .replace(/\/+$/, '');
+    this.keyId = this.config.get<string>('MERCHANT_GATEWAY_KEY_ID', '');
+    this.secret = this.config.get<string>('MERCHANT_GATEWAY_SECRET', '');
+    this.slug = this.config.get<string>('MERCHANT_GATEWAY_SLUG', '');
+    this.webhookSecret = this.config.get<string>(
+      'MERCHANT_GATEWAY_WEBHOOK_SECRET',
+      '',
+    );
+  }
+
+  async createPayment(
+    _orderId: string,
+    priceAmountCents: number,
+  ): Promise<CreatePaymentResult> {
+    if (!this.baseUrl || !this.keyId || !this.secret || !this.slug) {
+      throw new ServiceUnavailableException(
+        'Crypto deposits are not configured on this server (missing MERCHANT_GATEWAY_* settings).',
+      );
+    }
+
+    const amountUsd = Math.round(priceAmountCents) / 100;
+    const auth = Buffer.from(`${this.keyId}:${this.secret}`).toString('base64');
+
+    const res = await fetch(`${this.baseUrl}/graphql`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Basic ${auth}`,
+      },
+      body: JSON.stringify({
+        query: `mutation($input: CreateInvoiceInput!) {
+          createInvoice(input: $input) { invoiceNo checkoutUrl status amountUsd currency }
+        }`,
+        variables: { input: { slug: this.slug, amountUsd } },
+      }),
+    });
+
+    const body = (await res.json()) as CreateInvoiceResponse;
+    const checkoutUrl = body.data?.createInvoice.checkoutUrl;
+    if (!res.ok || body.errors?.length || !body.data || !checkoutUrl) {
+      throw new ServiceUnavailableException(
+        `Could not start a deposit: ${body.errors?.[0]?.message ?? `gateway returned ${res.status}`}`,
+      );
+    }
+
+    const invoice = body.data.createInvoice;
+    return {
+      gatewayPaymentId: invoice.invoiceNo,
+      checkoutUrl,
+      payAmount: invoice.amountUsd.toFixed(2),
+      payCurrency: invoice.currency.toLowerCase(),
+    };
+  }
+
+  parseWebhook(
+    rawBody: string,
+    signatureHeader: string | undefined,
+  ): PaymentWebhookResult {
+    if (!signatureHeader || !this.webhookSecret) {
+      throw new UnauthorizedException(
+        'Missing webhook signature or secret not configured',
+      );
+    }
+
+    // Raw hex HMAC-SHA256, no algorithm prefix — confirmed against the real
+    // merchant-webhook-dispatch.service.ts, not the (inaccurate) "sha256=..."
+    // shape its own integration guide doc describes.
+    const expected = crypto
+      .createHmac('sha256', this.webhookSecret)
+      .update(rawBody)
+      .digest('hex');
+    const expectedBuf = Buffer.from(expected, 'hex');
+    const receivedBuf = Buffer.from(signatureHeader, 'hex');
+    if (
+      expectedBuf.length !== receivedBuf.length ||
+      !crypto.timingSafeEqual(expectedBuf, receivedBuf)
+    ) {
+      throw new UnauthorizedException('Invalid webhook signature');
+    }
+
+    const parsed = JSON.parse(rawBody) as {
+      invoiceNo: string;
+      status: string;
+      amountUsd: string | number;
+      currency?: string;
+    };
+
+    return {
+      gatewayPaymentId: String(parsed.invoiceNo),
+      status: STATUS_MAP[parsed.status] ?? 'waiting',
+      priceAmountCents: Math.round(Number(parsed.amountUsd) * 100),
+      payCurrency: parsed.currency?.toLowerCase(),
+    };
+  }
+}

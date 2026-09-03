@@ -161,7 +161,6 @@ describe('WalletService', () => {
     it('silently ignores a webhook for a payment id it has never seen', async () => {
       gateway.parseWebhook.mockReturnValue({
         gatewayPaymentId: 'unknown-payment',
-        orderId: 'order-1',
         status: 'finished',
         priceAmountCents: 1000,
       });
@@ -175,7 +174,6 @@ describe('WalletService', () => {
     it('does not re-credit a deposit that is already FINISHED (idempotency)', async () => {
       gateway.parseWebhook.mockReturnValue({
         gatewayPaymentId: 'payment-1',
-        orderId: 'order-1',
         status: 'finished',
         priceAmountCents: 1000,
       });
@@ -190,7 +188,6 @@ describe('WalletService', () => {
     it('only updates the pending status for a non-finished gateway status', async () => {
       gateway.parseWebhook.mockReturnValue({
         gatewayPaymentId: 'payment-1',
-        orderId: 'order-1',
         status: 'confirming',
         priceAmountCents: 1000,
       });
@@ -208,7 +205,6 @@ describe('WalletService', () => {
     it('credits the balance, ledgers a DEPOSIT transaction, and marks the deposit FINISHED on success', async () => {
       gateway.parseWebhook.mockReturnValue({
         gatewayPaymentId: 'payment-1',
-        orderId: 'order-1',
         status: 'finished',
         priceAmountCents: 1000,
       });

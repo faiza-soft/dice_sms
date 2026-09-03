@@ -9,45 +9,6 @@ const DEPOSIT_MIN_USD = 5;
 const PRESET_AMOUNTS = [10, 25, 50, 100, 250];
 
 /**
- * The only two gateways NOWPaymentsGateway actually supports right now (see
- * CreateDepositDto.DEPOSIT_CURRENCIES on the backend) — Card/PayPal have no
- * processor integration behind them at all, so they're listed but disabled
- * rather than pretending they work.
- */
-const PAYMENT_METHODS = [
-  {
-    id: 'usdttrc20' as const,
-    name: 'Tether USDT (TRC-20)',
-    description: 'Automated network confirmation (1 block)',
-    badge: '0% Fee • Instant',
-    available: true,
-  },
-  {
-    id: 'btc' as const,
-    name: 'Bitcoin (BTC)',
-    description: 'Standard on-chain cryptocurrency transfer',
-    badge: '0% Fee',
-    available: true,
-  },
-  {
-    id: 'card' as const,
-    name: 'Visa / Mastercard / Apple Pay',
-    description: 'Stripe 3D-Secure protected checkout',
-    badge: 'Coming Soon',
-    available: false,
-  },
-  {
-    id: 'paypal' as const,
-    name: 'PayPal',
-    description: 'Direct PayPal wallet or linked card balance',
-    badge: 'Coming Soon',
-    available: false,
-  },
-];
-
-type DepositCurrency = 'usdttrc20' | 'btc';
-
-/**
  * Shared deposit (+ optional transfer) modal — used from Wallet's "Add
  * Funds" (both tabs) and Payments' "Deposit Funds" (deposit only, matching
  * that page's narrower purpose: it's a deposit-history page, transfers
@@ -67,9 +28,7 @@ export function AddFundsModal({
 }) {
   const [modalTab, setModalTab] = useState<'deposit' | 'transfer'>('deposit');
   const [depositAmount, setDepositAmount] = useState('25');
-  const [payCurrency, setPayCurrency] = useState<DepositCurrency>('usdttrc20');
   const [depositing, setDepositing] = useState(false);
-  const [payAddress, setPayAddress] = useState<string | null>(null);
   const [toEmail, setToEmail] = useState('');
   const [transferAmount, setTransferAmount] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -81,22 +40,25 @@ export function AddFundsModal({
     e.preventDefault();
     if (!depositAmountValid) return;
     setMessage(null);
-    setPayAddress(null);
     setDepositing(true);
     try {
       const res = await fetch('/api/wallet/deposit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amountCents: Math.round(depositAmountNumber * 100), payCurrency }),
+        body: JSON.stringify({ amountCents: Math.round(depositAmountNumber * 100) }),
       });
       const data = await res.json();
-      if (!res.ok) {
+      if (!res.ok || !data.checkoutUrl) {
         setMessage(data.message ?? 'Could not start a deposit right now.');
+        setDepositing(false);
         return;
       }
-      setPayAddress(`Send ${data.payAmount} ${data.payCurrency} to: ${data.payAddress}`);
       onDeposited?.();
-    } finally {
+      // Redirect to the gateway's hosted checkout — it's where the crypto
+      // currency (BTC/USDT/etc) actually gets picked, not here.
+      window.location.href = data.checkoutUrl;
+    } catch {
+      setMessage('Could not start a deposit right now.');
       setDepositing(false);
     }
   }
@@ -189,50 +151,12 @@ export function AddFundsModal({
             )}
           </div>
 
-          <div>
-            <p className="mb-2 text-sm font-medium text-slate-700">Select Payment Gateway</p>
-            <div className="space-y-2">
-              {PAYMENT_METHODS.map((method) => {
-                const selected = method.available && payCurrency === method.id;
-                return (
-                  <button
-                    key={method.id}
-                    type="button"
-                    disabled={!method.available}
-                    // Only the two `available: true` entries ('usdttrc20'/'btc') ever reach
-                    // here — the id union is wider because it's shared with the disabled
-                    // card/paypal placeholder entries in the same array.
-                    onClick={() => method.available && setPayCurrency(method.id as DepositCurrency)}
-                    className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors ${
-                      selected
-                        ? 'border-indigo-600 bg-indigo-50'
-                        : method.available
-                          ? 'border-slate-200 hover:bg-slate-50'
-                          : 'cursor-not-allowed border-slate-100 opacity-60'
-                    }`}
-                  >
-                    <span
-                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
-                        selected ? 'border-indigo-600' : 'border-slate-300'
-                      }`}
-                    >
-                      {selected && <span className="h-2 w-2 rounded-full bg-indigo-600" />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium text-slate-900">{method.name}</span>
-                      <span className="block text-xs text-slate-500">{method.description}</span>
-                    </span>
-                    <span
-                      className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                        method.available ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
-                      }`}
-                    >
-                      {method.badge}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+          <div className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
+            <BoltIcon width={14} height={14} className="mt-0.5 shrink-0 text-indigo-500" />
+            <span>
+              You&apos;ll be taken to our payment gateway&apos;s secure checkout to pay with crypto (BTC, USDT, and
+              more) — the currency is chosen there.
+            </span>
           </div>
 
           <div className="space-y-1.5 rounded-lg bg-slate-50 p-3 text-sm">
@@ -251,7 +175,6 @@ export function AddFundsModal({
           </div>
 
           {message && <p className="text-sm text-rose-600">{message}</p>}
-          {payAddress && <p className="break-all rounded-lg bg-indigo-50 p-3 text-sm text-indigo-700">{payAddress}</p>}
 
           <div className="flex justify-end gap-2">
             <button
@@ -267,7 +190,7 @@ export function AddFundsModal({
               className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
             >
               <BoltIcon width={14} height={14} />
-              {depositing ? 'Starting…' : `Deposit $${depositAmountNumber.toFixed(2)}`}
+              {depositing ? 'Redirecting…' : `Deposit $${depositAmountNumber.toFixed(2)}`}
             </button>
           </div>
         </form>
