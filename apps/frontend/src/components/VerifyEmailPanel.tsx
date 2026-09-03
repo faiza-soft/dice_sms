@@ -25,15 +25,6 @@ export function VerifyEmailPanel() {
   const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [email, setEmail] = useState<string | null>(null);
 
-  // Whose inbox to check — worth saying out loud, since a typo in the
-  // address is exactly why someone would be stuck on this page.
-  useEffect(() => {
-    fetch('/api/me')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { email?: string } | null) => setEmail(data?.email ?? null))
-      .catch(() => setEmail(null));
-  }, []);
-
   /**
    * The session cookie still carries emailVerified: false at this point, so
    * without swapping it for a freshly-signed one proxy.ts would bounce the
@@ -51,6 +42,26 @@ export function VerifyEmailPanel() {
     }
     router.push(signedIn ? '/dashboard' : '/login');
   }, [router]);
+
+  // Ground truth from the database, not the session cookie's claim — a
+  // token issued (or last refreshed) before this account got verified some
+  // other way still says emailVerified: false (or omits the claim
+  // entirely), which is exactly what left already-verified accounts stuck
+  // looking at this form instead of proxy.ts ever redirecting them away
+  // from it. This also doubles as "whose inbox to check" for the message
+  // below.
+  useEffect(() => {
+    if (token) return; // the link path below handles its own outcome
+    fetch('/api/me')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { email?: string; emailVerified?: boolean } | null) => {
+        setEmail(data?.email ?? null);
+        if (data?.emailVerified) {
+          finish();
+        }
+      })
+      .catch(() => setEmail(null));
+  }, [token, finish]);
 
   useEffect(() => {
     if (!token) return;
