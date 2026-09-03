@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ClockIcon, CopyIcon, EyeIcon, XIcon } from './icons';
+import { CheckIcon, ClockIcon, CopyIcon, EyeIcon, XIcon } from './icons';
 import { TablePagination } from './TablePagination';
 import { RentalDetailModal } from './RentalDetailModal';
 import { SearchInput } from './SearchInput';
@@ -169,8 +169,16 @@ export function RentalsClient({
     refetch();
   }
 
-  function handleCopy(value: string) {
-    navigator.clipboard?.writeText(value).catch(() => {});
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  function handleCopy(id: string, value: string) {
+    navigator.clipboard
+      ?.writeText(value)
+      .then(() => {
+        setCopiedId(id);
+        setTimeout(() => setCopiedId((current) => (current === id ? null : current)), 1500);
+      })
+      .catch(() => {});
   }
 
   const TAB_COUNT: Record<string, number> = {
@@ -245,8 +253,12 @@ export function RentalsClient({
                   <td className="py-3 text-slate-600">
                     <span className="inline-flex items-center gap-1.5">
                       +{r.phoneNumber}
-                      <button onClick={() => handleCopy(r.phoneNumber)} title="Copy" className="text-slate-400 hover:text-slate-700">
-                        <CopyIcon width={13} height={13} />
+                      <button
+                        onClick={() => handleCopy(r.id, r.phoneNumber)}
+                        title={copiedId === r.id ? 'Copied' : 'Copy'}
+                        className={copiedId === r.id ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700'}
+                      >
+                        {copiedId === r.id ? <CheckIcon width={13} height={13} /> : <CopyIcon width={13} height={13} />}
                       </button>
                     </span>
                   </td>
