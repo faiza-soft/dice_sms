@@ -7,13 +7,12 @@ import { TablePagination } from './TablePagination';
 import { RentalDetailModal } from './RentalDetailModal';
 import { SearchInput } from './SearchInput';
 import { LoadingOverlay } from './LoadingOverlay';
-import { TabBar } from './TabBar';
 import { CountrySelect } from './CountrySelect';
 import { ToggleSwitch } from './ToggleSwitch';
 import { STATUS_DOT_STYLES, formatPrice, type Rental } from '@/lib/dashboardFormat';
 import { countryFromPhoneNumber } from '@/lib/phoneCountry';
 import { useRentalsPolling, useRentalsStore } from '@/stores/rentalsStore';
-import { DEFAULT_PAGE_SIZE, DEFAULT_TAB_KEY, EMPTY_STATUS_COUNTS, STATUS_TABS, buildHistoryQuery, type StatusCounts } from '@/lib/rentalTabs';
+import { DEFAULT_PAGE_SIZE, DEFAULT_TAB_KEY, TERM_TABS, buildHistoryQuery } from '@/lib/rentalTabs';
 
 interface PaginatedRentals {
   items: Rental[];
@@ -21,7 +20,6 @@ interface PaginatedRentals {
   page: number;
   limit: number;
   pageCount: number;
-  statusCounts: StatusCounts;
 }
 
 export function RentalsClient({
@@ -56,7 +54,6 @@ export function RentalsClient({
   const [search, setSearch] = useState(initialSearch);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<Rental | null>(null);
-  const counts = history.statusCounts ?? EMPTY_STATUS_COUNTS;
 
   // The URL is the source of truth for tab/page/limit/search/country — every
   // state change below writes to it via history.replaceState (no new
@@ -181,22 +178,33 @@ export function RentalsClient({
       .catch(() => {});
   }
 
-  const TAB_COUNT: Record<string, number> = {
-    all: counts.all,
-    active: counts.active,
-    waiting: counts.waiting,
-    completed: counts.completed,
-    failed: counts.failed,
-  };
-
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
-        <TabBar
-          tabs={STATUS_TABS.map((t) => ({ ...t, count: TAB_COUNT[t.key] ?? 0 }))}
-          active={statusTab}
-          onChange={handleTabClick}
-        />
+      <div className="mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3">
+        <div>
+          {/* Plain text + "/" separator, not the pill-style TabBar used for
+              multi-option filters elsewhere — a two-way switch reads
+              cleaner this way, and it's what the reference actually showed. */}
+          <div className="flex items-center gap-2 text-sm">
+            {TERM_TABS.map((t, i) => (
+              <span key={t.key} className="flex items-center gap-2">
+                {i > 0 && <span className="text-slate-300">/</span>}
+                <button
+                  type="button"
+                  onClick={() => handleTabClick(t.key)}
+                  className={
+                    statusTab === t.key
+                      ? 'font-semibold text-slate-900'
+                      : 'text-slate-400 hover:text-slate-600'
+                  }
+                >
+                  {t.label}
+                </button>
+              </span>
+            ))}
+          </div>
+          <p className="mt-1 pl-1 text-xs text-slate-400">Time is in UTC time zone</p>
+        </div>
 
         <div className="flex items-center gap-2">
           <SearchInput
@@ -270,7 +278,9 @@ export function RentalsClient({
                   </td>
                   <td className="py-3">
                     {smsCount > 0 ? (
-                      <span className="inline-flex items-center gap-1 text-emerald-600">✓ {smsCount} SMS</span>
+                      <span className="inline-flex items-center gap-1 text-emerald-600">
+                        <CheckIcon width={13} height={13} /> {smsCount} SMS
+                      </span>
                     ) : (
                       <span className="text-slate-400">0 SMS</span>
                     )}
@@ -279,20 +289,21 @@ export function RentalsClient({
                   <td className="py-3 text-slate-500">
                     <span className="inline-flex items-center gap-1.5">
                       <ClockIcon width={13} height={13} className="text-amber-500" />
-                      {/* suppressHydrationWarning: this renders in the viewer's own timezone,
-                          which the server can't know ahead of time — SSR necessarily guesses
-                          wrong for anyone not on the server's own TZ, so React's hydration
-                          diff is expected here and corrects itself instantly on mount. */}
-                      <span suppressHydrationWarning>
-                        {new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </span>
+                      {/* UTC, matching the "Time is in UTC time zone" note above the
+                          table — deterministic across server and client, so unlike
+                          viewer-local time this needs no hydration workaround. */}
+                      {new Date(r.createdAt).toLocaleTimeString('en-GB', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        timeZone: 'UTC',
+                      })}
                     </span>
                   </td>
                   <td className="py-3 text-right">
                     <div className="flex justify-end gap-1.5">
                       <button
                         onClick={() => setSelected(r)}
-                        className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                        className="flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-600 hover:bg-indigo-100"
                       >
                         <EyeIcon width={13} height={13} /> View
                       </button>

@@ -28,6 +28,11 @@ export class ListQueryDto {
   @IsOptional()
   @IsString()
   country?: string;
+
+  /** "long" | "short" — rentals' Long-term/Short-term tab, maps onto the Rental.isLtr flag. */
+  @IsOptional()
+  @IsString()
+  type?: string;
 }
 
 export interface PaginatedResult<T> {

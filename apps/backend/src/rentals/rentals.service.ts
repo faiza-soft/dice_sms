@@ -223,11 +223,11 @@ export class RentalsService {
   /** Real pagination for the Rentals page (docs C-09: previously no way to page further back than the fixed 50-row cap). */
   async findHistoryForUser(
     userId: string,
-    { page = 1, limit = 20, search = '', status = '', country = '' }: ListQueryDto,
+    { page = 1, limit = 20, search = '', status = '', country = '', type = '' }: ListQueryDto,
   ) {
-    // Comma-separated status list backs the Rentals page's tab strip (e.g.
-    // "CANCELLED,EXPIRED" for the combined "Failed & Expired" tab); an
-    // unrecognized value is dropped rather than passed through to Prisma.
+    // Comma-separated status list — kept as a general filter capability even
+    // though the Rentals page itself now splits by term (see `type` below),
+    // not status.
     const ALL_STATUSES = ['WAITING', 'RECEIVED', 'CANCELLED', 'EXPIRED', 'FINISHED'] as const;
     const statuses = status
       .split(',')
@@ -240,20 +240,19 @@ export class RentalsService {
     // shows (see calling-codes.ts / frontend's phoneCountry.ts).
     const countryFilter = isKnownCallingCodePrefix(country) ? country : '';
 
-    // baseWhere excludes status so the per-tab counts below reflect the
-    // current search/country filter across every status at once, not just
-    // whichever tab happens to be selected.
-    const baseWhere: Prisma.RentalWhereInput = {
+    // "long" / "short" — the Rentals page's own tab strip, backed by the
+    // real isLtr flag rather than a separate invented category.
+    const isLtrFilter = type === 'long' ? true : type === 'short' ? false : undefined;
+
+    const where: Prisma.RentalWhereInput = {
       userId,
       ...(search ? { service: { name: { contains: search, mode: 'insensitive' } } } : {}),
       ...(countryFilter ? { phoneNumber: { startsWith: countryFilter } } : {}),
-    };
-    const where: Prisma.RentalWhereInput = {
-      ...baseWhere,
       ...(statuses.length > 0 ? { status: { in: statuses } } : {}),
+      ...(isLtrFilter !== undefined ? { isLtr: isLtrFilter } : {}),
     };
 
-    const [rentals, total, grouped] = await Promise.all([
+    const [rentals, total] = await Promise.all([
       this.prisma.rental.findMany({
         where,
         include: { service: true, smsCodes: true },
@@ -262,21 +261,9 @@ export class RentalsService {
         take: limit,
       }),
       this.prisma.rental.count({ where }),
-      this.prisma.rental.groupBy({ by: ['status'], where: baseWhere, _count: { _all: true } }),
     ]);
 
-    const countByStatus = Object.fromEntries(grouped.map((g) => [g.status, g._count._all])) as Partial<
-      Record<RentalStatus, number>
-    >;
-    const statusCounts = {
-      all: grouped.reduce((sum, g) => sum + g._count._all, 0),
-      active: countByStatus.RECEIVED ?? 0,
-      waiting: countByStatus.WAITING ?? 0,
-      completed: countByStatus.FINISHED ?? 0,
-      failed: (countByStatus.CANCELLED ?? 0) + (countByStatus.EXPIRED ?? 0),
-    };
-
-    return { ...paginate(rentals.map((r) => this.toDto(r)), total, page, limit), statusCounts };
+    return paginate(rentals.map((r) => this.toDto(r)), total, page, limit);
   }
 
   async findOne(userId: string, rentalId: string) {

@@ -1,45 +1,33 @@
 /**
- * Single source of truth for the Rentals page's status tabs — shared by the
- * server component (rentals/page.tsx, for the SSR-matching initial fetch)
- * and the client component (RentalsClient.tsx, for tab clicks + URL sync)
- * so the tab→status mapping is never duplicated or allowed to drift.
+ * Single source of truth for the Rentals page's Long-term/Short-term tabs —
+ * shared by the server component (rentals/page.tsx, for the SSR-matching
+ * initial fetch) and the client component (RentalsClient.tsx, for tab
+ * clicks + URL sync) so the tab→isLtr mapping is never duplicated or
+ * allowed to drift.
  *
- * Maps onto the real RentalStatus enum — "Active" means "has a code and is
- * waiting to be acknowledged" (RECEIVED), not "still polling" (that's the
- * separate "Waiting" tab). "Failed & Expired" combines the two
- * terminal-without-a-code outcomes since neither charged the user.
+ * Backed by the real Rental.isLtr flag, not an invented category — "long"
+ * means an LTR (auto-renewing, daily-priced) rental, "short" means an
+ * ordinary one-off rental.
  */
-export interface StatusTab {
+export interface TermTab {
   key: string;
   label: string;
-  statuses: string[];
+  isLtr: boolean;
 }
 
-export const STATUS_TABS: StatusTab[] = [
-  { key: 'all', label: 'All Rentals', statuses: [] },
-  { key: 'active', label: 'Active', statuses: ['RECEIVED'] },
-  { key: 'waiting', label: 'Waiting', statuses: ['WAITING'] },
-  { key: 'completed', label: 'Completed', statuses: ['FINISHED'] },
-  { key: 'failed', label: 'Failed & Expired', statuses: ['CANCELLED', 'EXPIRED'] },
+export const TERM_TABS: TermTab[] = [
+  { key: 'short', label: 'Short-term rentals', isLtr: false },
+  { key: 'long', label: 'Long-term rentals', isLtr: true },
 ];
 
-/** Real counts per tab, from the backend's groupBy — never invented client-side. */
-export interface StatusCounts {
-  all: number;
-  active: number;
-  waiting: number;
-  completed: number;
-  failed: number;
-}
-
-export const EMPTY_STATUS_COUNTS: StatusCounts = { all: 0, active: 0, waiting: 0, completed: 0, failed: 0 };
-
-export const DEFAULT_TAB_KEY = 'all';
+// Short-term (one-off) rentals are what most users have most of — LTR is an
+// opt-in feature — so that's the tab someone lands on by default.
+export const DEFAULT_TAB_KEY = 'short';
 export const PAGE_SIZES = [10, 25, 50] as const;
 export const DEFAULT_PAGE_SIZE = 10;
 
-export function findTab(key: string | undefined): StatusTab {
-  return STATUS_TABS.find((t) => t.key === key) ?? STATUS_TABS[0];
+export function findTab(key: string | undefined): TermTab {
+  return TERM_TABS.find((t) => t.key === key) ?? TERM_TABS[0];
 }
 
 /** Builds the exact query string /rentals/history expects, from URL-shaped filter values. */
@@ -59,7 +47,6 @@ export function buildHistoryQuery({
   const params = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (search) params.set('search', search);
   if (country) params.set('country', country);
-  const statuses = findTab(tabKey).statuses;
-  if (statuses.length > 0) params.set('status', statuses.join(','));
+  params.set('type', findTab(tabKey).isLtr ? 'long' : 'short');
   return params;
 }
