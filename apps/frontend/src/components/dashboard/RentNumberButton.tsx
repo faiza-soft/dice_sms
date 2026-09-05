@@ -2,27 +2,50 @@
 
 import { useMemo, useState } from 'react';
 import { Modal } from '@/components/Modal';
-import { ToggleSwitch } from '@/components/ToggleSwitch';
-import { ChevronDownIcon, PlusIcon, SearchIcon } from '@/components/icons';
+import { PlusIcon, SearchIcon } from '@/components/icons';
 import { formatPrice, type ServiceOption } from '@/lib/dashboardFormat';
 import { useRentalsStore } from '@/stores/rentalsStore';
+import { useWalletStore } from '@/stores/walletStore';
 
 export function RentNumberButton({ services }: { services: ServiceOption[] }) {
   const [modalOpen, setModalOpen] = useState(false);
+  const [term, setTerm] = useState<'short' | 'long'>('short');
   const [query, setQuery] = useState('');
   const [selectedCode, setSelectedCode] = useState(services[0]?.code ?? '');
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [areaCode, setAreaCode] = useState('');
-  const [carrier, setCarrier] = useState('');
-  const [isLtr, setIsLtr] = useState(false);
   const [renting, setRenting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const balanceCents = useWalletStore((s) => s.balanceCents);
+
+  // Long Term only ever lists services that actually have LTR pricing —
+  // switching the term filters the list instead of showing every service
+  // and then failing (or silently charging the wrong price) for ones that
+  // don't support it.
+  const eligibleServices = useMemo(
+    () => (term === 'long' ? services.filter((s) => !!s.ltrDailyPriceCents) : services),
+    [services, term],
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return services;
-    return services.filter((s) => s.name.toLowerCase().includes(q));
-  }, [services, query]);
+    if (!q) return eligibleServices;
+    return eligibleServices.filter((s) => s.name.toLowerCase().includes(q));
+  }, [eligibleServices, query]);
+
+  const selectedService = eligibleServices.find((s) => s.code === selectedCode) ?? eligibleServices[0];
+  const activeLtr = term === 'long' && !!selectedService?.ltrDailyPriceCents;
+  const unitPriceCents = activeLtr ? selectedService!.ltrDailyPriceCents! : selectedService?.priceCents;
+
+  function handleTermChange(next: 'short' | 'long') {
+    setTerm(next);
+    setError(null);
+    // The currently-selected service may not be in the new term's list
+    // (e.g. it has no LTR pricing) — fall back to the first eligible one
+    // rather than leaving a stale, now-invalid selection.
+    const nextList = next === 'long' ? services.filter((s) => !!s.ltrDailyPriceCents) : services;
+    if (!nextList.some((s) => s.code === selectedCode)) {
+      setSelectedCode(nextList[0]?.code ?? '');
+    }
+  }
 
   async function handleRent(e: React.FormEvent) {
     e.preventDefault();
@@ -34,8 +57,6 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           serviceCode: selectedCode,
-          ...(areaCode.trim() && { areaCode: areaCode.trim() }),
-          ...(carrier.trim() && { carrier: carrier.trim() }),
           ...(activeLtr && { isLtr: true }),
         }),
       });
@@ -51,17 +72,13 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
     }
   }
 
-  const selectedService = services.find((s) => s.code === selectedCode);
-  const activeLtr = isLtr && !!selectedService?.ltrDailyPriceCents;
-  const unitPriceCents = activeLtr ? selectedService!.ltrDailyPriceCents! : selectedService?.priceCents;
-
   return (
     <>
       <button
         onClick={() => {
           setModalOpen(true);
+          setTerm('short');
           setQuery('');
-          setIsLtr(false);
           setError(null);
         }}
         className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
@@ -72,11 +89,35 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
       {modalOpen && (
         <Modal
           title="Get a Verification Number"
-          subtitle="Pick a service — you're only charged once a code actually arrives."
+          subtitle="Rent a private virtual number for instant SMS verification."
           onClose={() => setModalOpen(false)}
           maxWidthClassName="max-w-xl"
         >
           <form onSubmit={handleRent} className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <label className="text-sm font-medium text-slate-700">Select Service / Application</label>
+              <div className="flex shrink-0 rounded-lg border border-slate-200 p-0.5 text-sm font-medium">
+                <button
+                  type="button"
+                  onClick={() => handleTermChange('long')}
+                  className={`rounded-md px-3 py-1.5 transition-colors ${
+                    term === 'long' ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-700'
+                  }`}
+                >
+                  Long Term
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTermChange('short')}
+                  className={`rounded-md px-3 py-1.5 transition-colors ${
+                    term === 'short' ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-700'
+                  }`}
+                >
+                  Short Term
+                </button>
+              </div>
+            </div>
+
             <div className="relative">
               <SearchIcon width={15} height={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
@@ -94,97 +135,74 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
                   <button
                     key={s.code}
                     type="button"
-                    onClick={() => {
-                      setSelectedCode(s.code);
-                      setIsLtr(false);
-                    }}
+                    onClick={() => setSelectedCode(s.code)}
                     className={`flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-left transition-colors ${
                       selected ? 'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                     }`}
                   >
                     <span className="text-sm font-medium text-slate-900">{s.name}</span>
-                    <span className={`text-xs ${selected ? 'text-indigo-600' : 'text-slate-500'}`}>{formatPrice(s.priceCents)}</span>
+                    <span className={`text-xs ${selected ? 'text-indigo-600' : 'text-slate-500'}`}>
+                      {formatPrice(term === 'long' ? s.ltrDailyPriceCents! : s.priceCents)}
+                      {term === 'long' ? '/day' : ''}
+                    </span>
                   </button>
                 );
               })}
               {filtered.length === 0 && (
-                <p className="col-span-full py-6 text-center text-sm text-slate-400">No services match &quot;{query}&quot;.</p>
-              )}
-            </div>
-
-            <div>
-              <button
-                type="button"
-                onClick={() => setAdvancedOpen((v) => !v)}
-                className="flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-700"
-              >
-                <ChevronDownIcon width={13} height={13} className={`transition-transform ${advancedOpen ? 'rotate-180' : ''}`} />
-                Advanced options
-              </button>
-              {advancedOpen && (
-                <div className="mt-2 grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3">
-                  <div>
-                    <label className="mb-1 block text-xs text-slate-600">Area code (optional)</label>
-                    <input
-                      value={areaCode}
-                      onChange={(e) => setAreaCode(e.target.value)}
-                      placeholder="e.g. 212"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs text-slate-600">Carrier (optional)</label>
-                    <input
-                      value={carrier}
-                      onChange={(e) => setCarrier(e.target.value)}
-                      placeholder="e.g. verizon"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900"
-                    />
-                  </div>
-                  <p className="col-span-2 text-xs text-slate-400">Support for these filters depends on the active provider.</p>
-                  {!!selectedService?.ltrDailyPriceCents && (
-                    <div className="col-span-2 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2">
-                      <div className="pr-3">
-                        <p className="text-xs font-medium text-slate-700">Long-term rental</p>
-                        <p className="mt-0.5 text-[11px] text-slate-400">
-                          Keeps this number active for repeat use — {formatPrice(selectedService.ltrDailyPriceCents)}/day, billed and auto-renewed daily until you turn it off.
-                        </p>
-                      </div>
-                      <ToggleSwitch
-                        checked={isLtr}
-                        onChange={() => setIsLtr((v) => !v)}
-                        label={isLtr ? 'Switch to short-term' : 'Switch to long-term'}
-                      />
-                    </div>
-                  )}
-                </div>
+                <p className="col-span-full py-6 text-center text-sm text-slate-400">
+                  {eligibleServices.length === 0
+                    ? 'No services currently offer long-term rentals.'
+                    : `No services match "${query}".`}
+                </p>
               )}
             </div>
 
             {error && <p className="text-sm text-rose-600">{error}</p>}
 
-            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <div>
-                <p className="text-xs text-slate-500">Selected service</p>
-                <p className="text-sm font-medium text-slate-900">{selectedService?.name ?? '—'}</p>
+            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Service:</span>
+                <span className="font-medium text-slate-900">{selectedService?.name ?? '—'}</span>
               </div>
-              <div className="text-right">
-                <p className="text-xs text-slate-500">{activeLtr ? 'Price / day' : 'Price'}</p>
-                <p className="text-sm font-semibold text-slate-900">{unitPriceCents !== undefined ? formatPrice(unitPriceCents) : '—'}</p>
+              <div className="flex justify-between border-t border-slate-200 pt-1.5">
+                <span className="text-slate-500">{activeLtr ? 'Price / day:' : 'Total Rental Cost:'}</span>
+                <span className="font-semibold text-indigo-600">
+                  {unitPriceCents !== undefined ? formatPrice(unitPriceCents) : '—'}
+                </span>
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={renting || !selectedCode}
-              className="w-full rounded-lg bg-indigo-600 py-2.5 font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
-            >
-              {renting
-                ? 'Renting…'
-                : unitPriceCents !== undefined
-                  ? `Rent for ${formatPrice(unitPriceCents)}${activeLtr ? '/day' : ''}`
-                  : 'Rent Number'}
-            </button>
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-slate-400">
+                Available Balance: {balanceCents !== null ? formatPrice(balanceCents) : '—'}
+              </span>
+              {!activeLtr && selectedService && (
+                <span className="font-medium text-emerald-600">
+                  Auto-refunds if no SMS received in {selectedService.rentMinutes}m
+                </span>
+              )}
+            </div>
+
+            <div className="flex gap-2 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="flex-1 rounded-lg border border-slate-200 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={renting || !selectedCode}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 py-2.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+              >
+                {renting
+                  ? 'Renting…'
+                  : unitPriceCents !== undefined
+                    ? `Get Number (${formatPrice(unitPriceCents)}${activeLtr ? '/day' : ''})`
+                    : 'Get Number'}
+              </button>
+            </div>
           </form>
         </Modal>
       )}

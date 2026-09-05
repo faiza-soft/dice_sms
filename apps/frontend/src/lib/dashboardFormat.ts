@@ -6,6 +6,8 @@ export interface ServiceOption {
   priceCents: number;
   /** Daily price for long-term rental — unset/0 means this service doesn't offer LTR. */
   ltrDailyPriceCents?: number | null;
+  /** Minutes before an unfulfilled short-term rental auto-refunds — real per-service value, not a fixed window. */
+  rentMinutes: number;
 }
 
 export interface SmsCode {
