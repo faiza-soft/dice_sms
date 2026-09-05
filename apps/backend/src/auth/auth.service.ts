@@ -651,8 +651,18 @@ export class AuthService {
     return { secret, otpauthUrl };
   }
 
-  /** Confirms the authenticator app is actually working before turning 2FA on. */
-  async enableTwoFactor(userId: string, dto: EnableTwoFactorDto): Promise<{ enabled: true }> {
+  /**
+   * Confirms the authenticator app is actually working before turning 2FA
+   * on. Also bumps tokenVersion — same pattern as resetPassword/
+   * deleteAccount below — and re-issues a fresh session for the tab that
+   * just did this, so turning 2FA on doesn't also silently log this device
+   * out. Without the bump, any *other* still-valid session (a second
+   * device, or simply an old cookie nobody logged out of) would go on
+   * skipping the 2FA prompt forever: login() only ever checks
+   * twoFactorEnabled while actually issuing a new token, not against
+   * tokens that already exist.
+   */
+  async enableTwoFactor(userId: string, dto: EnableTwoFactorDto) {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
     if (!user.twoFactorSecret) {
       throw new UnauthorizedException('Call /auth/2fa/setup first');
@@ -665,21 +675,25 @@ export class AuthService {
     if (!result.valid) {
       throw new UnauthorizedException('Invalid two-factor code');
     }
-    await this.prisma.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
-    return { enabled: true };
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { twoFactorEnabled: true, tokenVersion: { increment: 1 } },
+    });
+    return { enabled: true as const, ...this.issueSession(updated, this.roleOf(updated)) };
   }
 
-  async disableTwoFactor(userId: string, dto: DisableTwoFactorDto): Promise<{ enabled: false }> {
+  /** Same session-invalidation reasoning as enableTwoFactor above, in reverse. */
+  async disableTwoFactor(userId: string, dto: DisableTwoFactorDto) {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
     const passwordValid = await argon2.verify(user.passwordHash, dto.password);
     if (!passwordValid) {
       throw new UnauthorizedException('Incorrect password');
     }
-    await this.prisma.user.update({
+    const updated = await this.prisma.user.update({
       where: { id: userId },
-      data: { twoFactorEnabled: false, twoFactorSecret: null },
+      data: { twoFactorEnabled: false, twoFactorSecret: null, tokenVersion: { increment: 1 } },
     });
-    return { enabled: false };
+    return { enabled: false as const, ...this.issueSession(updated, this.roleOf(updated)) };
   }
 
   /**
