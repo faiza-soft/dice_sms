@@ -15,15 +15,18 @@ const CORE_API_URL_PUBLIC = process.env.CORE_API_URL ?? 'http://backend:3000';
  * component doing all the fetching, state, and rendering itself.
  */
 export default async function DashboardPage() {
-  const [rentalsRes, walletRes, servicesRes] = await Promise.all([
+  const [rentalsRes, walletRes, servicesRes, meRes] = await Promise.all([
     backendFetch('/rentals'),
     backendFetch('/wallet'),
     fetch(`${CORE_API_URL_PUBLIC}/services`, { cache: 'no-store' }),
+    backendFetch('/auth/me'),
   ]);
 
   const rentals: Rental[] = rentalsRes.ok ? await rentalsRes.json() : [];
   const wallet: WalletData | null = walletRes.ok ? await walletRes.json() : null;
   const services: ServiceOption[] = servicesRes.ok ? await servicesRes.json() : [];
+  const me: { referredCount?: number } | null = meRes.ok ? await meRes.json() : null;
+  const referredCount = me?.referredCount ?? 0;
 
   return (
     <div>
@@ -35,7 +38,7 @@ export default async function DashboardPage() {
         <RentNumberButton services={services} />
       </div>
 
-      <DashboardStats initialRentals={rentals} initialWallet={wallet} />
+      <DashboardStats initialRentals={rentals} initialWallet={wallet} referredCount={referredCount} />
       <ActiveRentalsTable initialRentals={rentals} />
       <RecentActivity initialWallet={wallet} />
     </div>

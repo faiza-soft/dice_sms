@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityChart } from '@/components/ActivityChart';
 import { StatCard } from '@/components/StatCard';
-import { MessageSquareIcon, PhoneIcon, PlusIcon, TrendingUpIcon, WalletIcon } from '@/components/icons';
+import { MessageSquareIcon, PhoneIcon, PlusIcon, UsersIcon, WalletIcon } from '@/components/icons';
 import { formatPrice } from '@/lib/format';
 import { CHARGED_STATUSES, type Rental, type WalletData } from '@/lib/dashboardFormat';
 import { useRentalsPolling, useRentalsStore } from '@/stores/rentalsStore';
@@ -12,9 +12,11 @@ import { useWalletPolling, useWalletStore } from '@/stores/walletStore';
 export function DashboardStats({
   initialRentals,
   initialWallet,
+  referredCount,
 }: {
   initialRentals: Rental[];
   initialWallet: WalletData | null;
+  referredCount: number;
 }) {
   const rentals = useRentalsStore((s) => s.rentals);
   const balanceCents = useWalletStore((s) => s.balanceCents);
@@ -53,25 +55,31 @@ export function DashboardStats({
           value={balanceCents !== null ? formatPrice(balanceCents) : '—'}
           subtext="Live balance"
           icon={<WalletIcon />}
+          accent="emerald"
+        />
+        <StatCard
+          label="Orders"
+          value={String(rentals.length)}
+          subtext={successRate !== null ? `${successRate}% verification rate` : 'No orders yet'}
+          subtextTone="positive"
+          icon={<MessageSquareIcon />}
+          accent="indigo"
         />
         <StatCard
           label="Active Rentals"
           value={String(activeCount).padStart(2, '0')}
-          subtext={`${rentals.length} recent rentals`}
+          subtext={`${rentals.length} all-time rentals`}
           icon={<PhoneIcon />}
+          accent="sky"
+          href="/rentals"
         />
         <StatCard
-          label="SMS Received"
-          value={String(receivedCount)}
-          subtext={successRate !== null ? `${successRate}% verification rate` : 'No rentals yet'}
-          subtextTone="positive"
-          icon={<MessageSquareIcon />}
-        />
-        <StatCard
-          label="Total Spent"
-          value={formatPrice(totalSpentCents)}
-          subtext="Based on recent rentals"
-          icon={<TrendingUpIcon />}
+          label="Referrals"
+          value={String(referredCount)}
+          subtext="Friends invited"
+          icon={<UsersIcon />}
+          accent="amber"
+          href="/referrals"
         />
       </div>
 

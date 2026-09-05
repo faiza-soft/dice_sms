@@ -36,29 +36,26 @@ interface NavGroup {
 const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Main',
-    items: [{ href: '/dashboard', label: 'Dashboard', icon: <DashboardIcon />, badge: <ActiveRentalsBadge /> }],
+    items: [{ href: '/dashboard', label: 'Dashboard', icon: <DashboardIcon /> }],
   },
   {
-    label: 'Rentals',
-    items: [{ href: '/rentals', label: 'Rentals', icon: <HistoryIcon /> }],
+    label: 'Rentals & Service',
+    items: [
+      { href: '/rentals', label: 'Rentals', icon: <HistoryIcon />, badge: <ActiveRentalsBadge /> },
+      { href: '/services', label: 'Services', icon: <GridIcon /> },
+    ],
   },
   {
     label: 'Wallet',
     items: [{ href: '/wallet', label: 'Wallet', icon: <WalletIcon /> }],
   },
   {
-    label: 'History',
+    label: 'Other',
     items: [
       { href: '/stats', label: 'Stats', icon: <BarChartIcon /> },
       { href: '/payments', label: 'Payments', icon: <CreditCardIcon /> },
-    ],
-  },
-  {
-    label: 'Other',
-    items: [
       { href: '/referrals', label: 'Referrals', icon: <UsersIcon /> },
       { href: '/news', label: 'News', icon: <NewspaperIcon /> },
-      { href: '/services', label: 'Services', icon: <GridIcon /> },
       { href: '/profile', label: 'Profile', icon: <UserCircleIcon /> },
     ],
   },
