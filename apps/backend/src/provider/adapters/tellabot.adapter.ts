@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import axios, { AxiosInstance } from 'axios';
 import {
   ProviderAdapter,
+  ProviderCatalogEntry,
   ProviderStatusResult,
   RentNumberParams,
   RentedNumber,
@@ -76,7 +77,9 @@ export class TellabotAdapter implements ProviderAdapter {
       // An empty mdn here means it was queued as "Awaiting MDN" instead —
       // treated as a hard failure rather than tracking a new pending state,
       // to keep rental creation's synchronous contract (REQ-010) intact.
-      throw new Error('Tell A Bot getNumber returned no number (unexpected "Awaiting MDN" state)');
+      throw new Error(
+        'Tell A Bot getNumber returned no number (unexpected "Awaiting MDN" state)',
+      );
     }
 
     return {
@@ -86,7 +89,10 @@ export class TellabotAdapter implements ProviderAdapter {
       // as sms-man.adapter.ts — RentalsService prices from
       // ProviderServiceMap.providerCostCents, never a wholesale echo.
       costCents: 0,
-      expiresInSeconds: entry.till_expiration !== undefined ? Number(entry.till_expiration) : undefined,
+      expiresInSeconds:
+        entry.till_expiration !== undefined
+          ? Number(entry.till_expiration)
+          : undefined,
     };
   }
 
@@ -124,9 +130,45 @@ export class TellabotAdapter implements ProviderAdapter {
 
   async cancel(providerActivationId: string): Promise<void> {
     try {
-      await this.http.get('', { params: { cmd: 'reject', id: providerActivationId } });
+      await this.http.get('', {
+        params: { cmd: 'reject', id: providerActivationId },
+      });
     } catch (err) {
-      this.logger.warn(`Failed to reject Tell A Bot MDN ${providerActivationId}: ${err}`);
+      this.logger.warn(
+        `Failed to reject Tell A Bot MDN ${providerActivationId}: ${err}`,
+      );
     }
+  }
+
+  /**
+   * `list_services` — confirmed against Tell A Bot's own published API
+   * reference (api_command_reference.php): omitting the `service` param
+   * lists every service, each entry carrying `name`, `otp_available`
+   * (short-term stock — the docs call this figure "approximate", not
+   * live-exact) and `ltr_available` (long-term stock, when the service
+   * supports LTR). Not wired into any rental-creation logic — this exists
+   * only for real, non-fabricated stock display (see ServicesService).
+   */
+  async getServiceCatalog(): Promise<ProviderCatalogEntry[]> {
+    const { data } = await this.http.get('', {
+      params: { cmd: 'list_services' },
+    });
+    if (data.status !== 'ok') {
+      throw new Error(`Tell A Bot list_services failed: ${data.message}`);
+    }
+    return (
+      data.message as {
+        name: string;
+        otp_available: string;
+        ltr_available?: string;
+      }[]
+    ).map((entry) => ({
+      providerServiceCode: entry.name,
+      shortTermAvailable: Number(entry.otp_available),
+      longTermAvailable:
+        entry.ltr_available !== undefined
+          ? Number(entry.ltr_available)
+          : undefined,
+    }));
   }
 }

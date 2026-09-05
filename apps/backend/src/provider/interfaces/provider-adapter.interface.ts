@@ -27,6 +27,15 @@ export interface ProviderStatusResult {
   fullText?: string;
 }
 
+export interface ProviderCatalogEntry {
+  /** The provider's own service code/name — joined back to our Service via ProviderServiceMap.providerServiceCode, not used as a display value directly. */
+  providerServiceCode: string;
+  /** Short-term (one-time) number availability. Providers that document this call it "approximate", not a live-exact count — surface it as such, never as a precise number. */
+  shortTermAvailable: number;
+  /** Long-term rental availability, only for providers/services that distinguish it. */
+  longTermAvailable?: number;
+}
+
 /**
  * One interface, one implementation per wholesale supplier. See
  * docs/ARCHITECTURE_DECISIONS.md ADR-003 — this exists from day one because
@@ -45,6 +54,14 @@ export interface ProviderAdapter {
   getNumber(params: RentNumberParams): Promise<RentedNumber>;
   getStatus(providerActivationId: string): Promise<ProviderStatusResult>;
   cancel(providerActivationId: string): Promise<void>;
+  /**
+   * Real live-catalog query (service names/prices/available counts) — for
+   * providers whose API supports it, e.g. Tell A Bot's `list_services`.
+   * Optional: most providers (mock, sms-man) have no equivalent and simply
+   * don't implement this. Callers must treat its absence, or a rejected
+   * promise, as "no stock data available" — never fall back to a guess.
+   */
+  getServiceCatalog?(): Promise<ProviderCatalogEntry[]>;
 }
 
 export const PROVIDER_ADAPTER = Symbol('PROVIDER_ADAPTERS');

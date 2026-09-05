@@ -1,6 +1,16 @@
-import { ServicesClient, type FullServiceOption } from '@/components/ServicesClient';
+import { backendFetch } from '@/lib/serverApi';
+import { ServicesClient, type BrowseService } from '@/components/ServicesClient';
+import { DEFAULT_PAGE_SIZE, DEFAULT_TAB_KEY, TERM_TABS } from '@/lib/rentalTabs';
 
-const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
+interface PaginatedServices {
+  items: BrowseService[];
+  total: number;
+  page: number;
+  limit: number;
+  pageCount: number;
+}
+
+const EMPTY_HISTORY: PaginatedServices = { items: [], total: 0, page: 1, limit: DEFAULT_PAGE_SIZE, pageCount: 1 };
 
 export default async function ServicesPage({
   searchParams,
@@ -8,12 +18,28 @@ export default async function ServicesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
-  // Lets the TopBar search dropdown deep-link straight into a filtered
-  // view (`/services?q=whatsapp`) instead of landing on the unfiltered list.
-  const initialQuery = typeof sp.q === 'string' ? sp.q : '';
+  const rawTab = typeof sp.tab === 'string' ? sp.tab : undefined;
+  const tabKey = TERM_TABS.some((t) => t.key === rawTab) ? rawTab! : DEFAULT_TAB_KEY;
+  const page = Math.max(1, Number(sp.page) || 1);
+  // Deep-links from the TopBar search dropdown (`/services?q=whatsapp`) use
+  // `q`; the page's own search box syncs to `search` — both land here.
+  const search = typeof sp.search === 'string' ? sp.search : typeof sp.q === 'string' ? sp.q : '';
 
-  const res = await fetch(`${CORE_API_URL}/services`, { cache: 'no-store' });
-  const services: FullServiceOption[] = res.ok ? await res.json() : [];
+  const params = new URLSearchParams({ page: String(page), limit: String(DEFAULT_PAGE_SIZE) });
+  if (search) params.set('search', search);
+  params.set('type', TERM_TABS.find((t) => t.key === tabKey)!.isLtr ? 'long' : 'short');
 
-  return <ServicesClient initialServices={services} initialQuery={initialQuery} />;
+  const res = await backendFetch(`/services/browse?${params.toString()}`);
+  const initialHistory: PaginatedServices = res.ok ? await res.json() : EMPTY_HISTORY;
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="mb-6 shrink-0">
+        <h1 className="text-2xl font-bold text-slate-900">Services</h1>
+        <p className="mt-1 text-sm text-slate-500">Browse supported online platforms and instant SMS verification availability.</p>
+      </div>
+
+      <ServicesClient initialHistory={initialHistory} initialTabKey={tabKey} initialSearch={search} />
+    </div>
+  );
 }

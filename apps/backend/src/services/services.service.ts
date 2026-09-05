@@ -1,9 +1,28 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
+import { ProviderRouterService } from '../provider/provider-router.service';
+
+// Real rentals that actually produced a code — the same "success" definition
+// DashboardStats already uses client-side (r.code !== null), just computed
+// here across every user's rentals for a given service instead of one
+// user's own.
+const SUCCESS_STATUSES: Prisma.RentalWhereInput['status'] = {
+  in: ['RECEIVED', 'FINISHED'],
+};
+
+// How many of the catalog's most-rented services get the "Popular" badge —
+// a plain top-N by real volume, not a percentage or magic threshold that
+// would behave oddly on a young, low-volume catalog.
+const POPULAR_COUNT = 10;
 
 @Injectable()
 export class ServicesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly providerRouter: ProviderRouterService,
+  ) {}
 
   async findAllActive() {
     const services = await this.prisma.service.findMany({
@@ -19,5 +38,161 @@ export class ServicesService {
       multipleSms: s.multipleSms,
       rentMinutes: s.rentMinutes,
     }));
+  }
+
+  /**
+   * Real stock, summed across every currently-active provider whose
+   * adapter supports a live catalog query (today: only Tell A Bot, and
+   * only once it has a real, active ProviderAccount row — neither is true
+   * yet, so this resolves to an empty map and every card simply omits the
+   * stock line, which is the honest state). Never invented when a provider
+   * doesn't support this or a service has no mapping to one that does.
+   */
+  private async getStockByService(
+    serviceIds: string[],
+  ): Promise<Record<string, { shortTerm: number; longTerm: number }>> {
+    const candidates = await this.providerRouter.getAvailable().catch(() => []);
+    const catalogCapable = candidates.filter(
+      (c) => typeof c.adapter.getServiceCatalog === 'function',
+    );
+    if (catalogCapable.length === 0 || serviceIds.length === 0) return {};
+
+    const [catalogs, maps] = await Promise.all([
+      Promise.all(
+        catalogCapable.map(async (c) => {
+          try {
+            return {
+              accountId: c.account.id,
+              entries: await c.adapter.getServiceCatalog!(),
+            };
+          } catch {
+            // One provider's catalog call failing shouldn't take stock
+            // display down for every other provider or the whole page.
+            return { accountId: c.account.id, entries: [] };
+          }
+        }),
+      ),
+      this.prisma.providerServiceMap.findMany({
+        where: {
+          serviceId: { in: serviceIds },
+          providerAccountId: { in: catalogCapable.map((c) => c.account.id) },
+        },
+      }),
+    ]);
+
+    const catalogByAccount = new Map(
+      catalogs.map((c) => [c.accountId, c.entries]),
+    );
+    const stock: Record<string, { shortTerm: number; longTerm: number }> = {};
+    for (const map of maps) {
+      const entry = catalogByAccount
+        .get(map.providerAccountId)
+        ?.find((e) => e.providerServiceCode === map.providerServiceCode);
+      if (!entry) continue;
+      const current = stock[map.serviceId] ?? { shortTerm: 0, longTerm: 0 };
+      current.shortTerm += entry.shortTermAvailable;
+      current.longTerm += entry.longTermAvailable ?? 0;
+      stock[map.serviceId] = current;
+    }
+    return stock;
+  }
+
+  /**
+   * The Services page's real, paginated, stats-enriched view — kept
+   * separate from findAllActive() above (which several other pages fetch
+   * expecting the full flat array with no pagination) rather than changing
+   * that response shape and risking breaking them.
+   *
+   * successRatePercent and popular are both computed from real Rental rows
+   * (every user's, not just the caller's) — never invented. On a catalog
+   * this young, most services will show `successRatePercent: null` (no
+   * rentals yet) rather than a fabricated number.
+   */
+  async findBrowse({
+    page = 1,
+    limit = 12,
+    search = '',
+    type = '',
+  }: ListQueryDto) {
+    const isLtrFilter =
+      type === 'long' ? true : type === 'short' ? false : undefined;
+    const where: Prisma.ServiceWhereInput = {
+      isActive: true,
+      ...(search ? { name: { contains: search, mode: 'insensitive' } } : {}),
+      ...(isLtrFilter === true ? { ltrDailyPriceCents: { not: null } } : {}),
+    };
+
+    const [services, total] = await Promise.all([
+      this.prisma.service.findMany({
+        where,
+        orderBy: { name: 'asc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.service.count({ where }),
+    ]);
+
+    const serviceIds = services.map((s) => s.id);
+
+    // Global (whole-catalog, not just this page) ranking, so "Popular"
+    // means the same thing on every page rather than being relative to
+    // whichever dozen services happen to be showing.
+    const [totalGrouped, successGrouped, globalVolume] = await Promise.all([
+      this.prisma.rental.groupBy({
+        by: ['serviceId'],
+        where: { serviceId: { in: serviceIds } },
+        _count: { _all: true },
+      }),
+      this.prisma.rental.groupBy({
+        by: ['serviceId'],
+        where: { serviceId: { in: serviceIds }, status: SUCCESS_STATUSES },
+        _count: { _all: true },
+      }),
+      this.prisma.rental.groupBy({
+        by: ['serviceId'],
+        _count: { _all: true },
+        orderBy: { _count: { serviceId: 'desc' } },
+        take: POPULAR_COUNT,
+      }),
+    ]);
+
+    const totalByService = Object.fromEntries(
+      totalGrouped.map((g) => [g.serviceId, g._count._all]),
+    );
+    const successByService = Object.fromEntries(
+      successGrouped.map((g) => [g.serviceId, g._count._all]),
+    );
+    const popularServiceIds = new Set(globalVolume.map((g) => g.serviceId));
+    const stockByService = await this.getStockByService(serviceIds);
+
+    const items = services.map((s) => {
+      const totalRentals = totalByService[s.id] ?? 0;
+      const successCount = successByService[s.id] ?? 0;
+      const stock = stockByService[s.id];
+      return {
+        code: s.code,
+        name: s.name,
+        category: s.category,
+        priceCents: s.basePriceCents,
+        ltrDailyPriceCents: s.ltrDailyPriceCents,
+        multipleSms: s.multipleSms,
+        rentMinutes: s.rentMinutes,
+        totalRentals,
+        successRatePercent:
+          totalRentals > 0
+            ? Math.round((successCount / totalRentals) * 100)
+            : null,
+        popular: popularServiceIds.has(s.id),
+        // Real, provider-reported, approximate — null (not 0) when no
+        // active catalog-capable provider covers this service, so the
+        // frontend can tell "no data" apart from "actually zero left".
+        availableStock:
+          isLtrFilter === true
+            ? (stock?.longTerm ?? null)
+            : (stock?.shortTerm ?? null),
+      };
+    });
+
+    return paginate(items, total, page, limit);
   }
 }
