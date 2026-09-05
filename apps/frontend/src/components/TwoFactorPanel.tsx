@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { ToggleSwitch } from './ToggleSwitch';
 
 export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
   const [enabled, setEnabled] = useState(initialEnabled);
@@ -80,25 +81,16 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
             <p className="font-medium text-slate-700">Two-Factor Authentication (2FA)</p>
             <p className="text-xs text-slate-400">Protect your account with a code sent to your email at login</p>
           </div>
-          {/* A real toggle switch, not just a visual one — clicking it starts
-              the actual enable flow (emailed code) or the actual disable
-              flow (password confirm) below, same as the button it replaced. */}
-          <button
-            type="button"
-            role="switch"
-            aria-checked={enabled}
-            onClick={() => (enabled ? setStep('disable') : startSetup())}
+          {/* Same shared switch every other toggle in the app uses (Wallet &
+              Transfers, Webhook) — clicking it starts the actual enable flow
+              (emailed code) or the actual disable flow (password confirm)
+              below, same as the button it replaced. */}
+          <ToggleSwitch
+            checked={enabled}
+            onChange={() => (enabled ? setStep('disable') : startSetup())}
             disabled={loading}
-            className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-              enabled ? 'bg-indigo-600' : 'bg-slate-200'
-            }`}
-          >
-            <span
-              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                enabled ? 'translate-x-5' : 'translate-x-0.5'
-              }`}
-            />
-          </button>
+            label={enabled ? 'Disable two-factor authentication' : 'Enable two-factor authentication'}
+          />
         </div>
       )}
 
