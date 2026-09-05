@@ -9,13 +9,17 @@ import { ArrowRightIcon, LockIcon, MailIcon } from './icons';
 
 const HAS_GOOGLE_AUTH = Boolean(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID);
 
+// Read by /login/verify after a TWO_FACTOR_REQUIRED response — see
+// TwoFactorVerifyForm. sessionStorage rather than a URL param: it's cleared
+// as soon as the tab closes and never ends up in browser history or a
+// referrer header.
+export const PENDING_2FA_KEY = 'dicesms_pending_2fa';
+
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
-  const [needsTwoFactor, setNeedsTwoFactor] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -28,15 +32,20 @@ export function LoginForm() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(needsTwoFactor ? { email, password, code } : { email, password }),
+        body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
       if (!res.ok) {
-        if (data.message === 'TWO_FACTOR_REQUIRED') {
-          setNeedsTwoFactor(true);
+        if (data.message === 'TWO_FACTOR_REQUIRED' && data.pendingToken) {
+          // The password is already proven at this point — /login/verify
+          // only ever needs the pendingToken and the code from here on, not
+          // the password again.
+          const redirect = searchParams.get('redirect');
+          sessionStorage.setItem(PENDING_2FA_KEY, data.pendingToken);
+          router.push(redirect ? `/login/verify?redirect=${encodeURIComponent(redirect)}` : '/login/verify');
           return;
         }
-        setError(needsTwoFactor ? 'Invalid two-factor code' : (data.message ?? 'Invalid email or password'));
+        setError(data.message ?? 'Invalid email or password');
         return;
       }
       // An explicit ?redirect= (set by proxy.ts when it bounced someone to
@@ -53,47 +62,6 @@ export function LoginForm() {
     } finally {
       setLoading(false);
     }
-  }
-
-  if (needsTwoFactor) {
-    return (
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-300">Two-factor code</label>
-          <input
-            type="text"
-            inputMode="numeric"
-            autoFocus
-            required
-            maxLength={6}
-            placeholder="123456"
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-            className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-center tracking-[0.3em] text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
-          />
-          <p className="mt-1 text-xs text-slate-500">Enter the 6-digit code from your authenticator app.</p>
-        </div>
-        {error && <p className="text-sm text-rose-400">{error}</p>}
-        <button
-          type="submit"
-          disabled={loading || code.length !== 6}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-cyan-500 to-violet-600 py-2.5 font-medium text-white shadow-md shadow-cyan-500/20 transition-shadow hover:shadow-lg hover:shadow-cyan-500/30 disabled:opacity-50"
-        >
-          {loading ? 'Verifying…' : 'Verify & Sign In'}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setNeedsTwoFactor(false);
-            setCode('');
-            setError(null);
-          }}
-          className="w-full text-center text-xs text-slate-500 hover:text-slate-300"
-        >
-          Back to password
-        </button>
-      </form>
-    );
   }
 
   return (

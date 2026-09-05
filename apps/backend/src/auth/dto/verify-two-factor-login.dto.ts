@@ -1,0 +1,12 @@
+import { IsString, Length, Matches } from 'class-validator';
+
+export class VerifyTwoFactorLoginDto {
+  /** From login()'s TWO_FACTOR_REQUIRED response — see AuthService.issuePendingTwoFactorToken. */
+  @IsString()
+  pendingToken!: string;
+
+  @IsString()
+  @Length(6, 6)
+  @Matches(/^\d{6}$/, { message: 'Two-factor code must be 6 digits' })
+  code!: string;
+}

@@ -2,7 +2,6 @@ import { BadRequestException, ConflictException, Injectable, Logger, Unauthorize
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes, randomInt } from 'crypto';
-import { OTP } from 'otplib';
 import { OAuth2Client } from 'google-auth-library';
 import type { User } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -21,11 +20,10 @@ import { VerifyEmailDto } from './dto/verify-email.dto';
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
-// ±30s tolerance for ordinary clock drift between the server and the
-// authenticator app — RFC 6238 explicitly recommends allowing some skew.
-const TOTP_EPOCH_TOLERANCE_S = 30;
-
-const totp = new OTP({ strategy: 'totp' });
+// Short-lived by design — a 2FA code is meant to be used within the same
+// browser session that requested it, not saved for later like the
+// 24-hour email-verification link/code above.
+const TWO_FACTOR_CODE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
 export function hashApiKey(rawKey: string): string {
   // API keys are high-entropy random tokens, not user-chosen passwords, so a
@@ -213,20 +211,139 @@ export class AuthService {
     }
 
     if (user.twoFactorEnabled) {
-      if (!dto.code) {
-        throw new UnauthorizedException('TWO_FACTOR_REQUIRED');
-      }
-      if (!user.twoFactorSecret) {
-        throw new UnauthorizedException('Invalid two-factor code');
-      }
-      const result = await totp.verify({
-        secret: user.twoFactorSecret,
-        token: dto.code,
-        epochTolerance: TOTP_EPOCH_TOLERANCE_S,
+      // Email-delivered, so unlike the authenticator-app scheme this
+      // replaced there's no code sitting ready on the user's device — it
+      // has to be sent right now, every attempt, before the web frontend's
+      // /login/verify page can ask for it. The pendingToken carries proof
+      // that the password step already passed, so that page never needs
+      // the password again.
+      await this.issueAndSendTwoFactorCode(user.id, user.email);
+      throw new UnauthorizedException({
+        message: 'TWO_FACTOR_REQUIRED',
+        pendingToken: this.issuePendingTwoFactorToken(user.id),
       });
-      if (!result.valid) {
-        throw new UnauthorizedException('Invalid two-factor code');
-      }
+    }
+
+    return this.issueSession(user, this.roleOf(user));
+  }
+
+  /**
+   * Short-lived, single-purpose token: identifies "this exact account just
+   * proved its password" without being a usable session — JwtStrategy would
+   * reject it anyway (no role/tokenVersion claims to match), but
+   * verifyTwoFactorLogin also checks `purpose` explicitly rather than
+   * relying on that as the only guard. Same lifetime as the emailed code
+   * itself (TWO_FACTOR_CODE_TTL_MS) — a shorter one would make an
+   * otherwise-still-valid code unverifiable once this expired first.
+   */
+  private issuePendingTwoFactorToken(userId: string): string {
+    return this.jwt.sign(
+      { sub: userId, purpose: 'pending-2fa' },
+      { expiresIn: Math.floor(TWO_FACTOR_CODE_TTL_MS / 1000) },
+    );
+  }
+
+  /**
+   * Generates, stores (hashed), and emails a 6-digit code — shared by
+   * login()'s per-attempt challenge and requestEnableTwoFactorCode's
+   * confirm-before-enabling step, so the two can't drift.
+   */
+  private async issueAndSendTwoFactorCode(userId: string, email: string): Promise<void> {
+    const rawCode = generateVerificationCode();
+    await this.prisma.twoFactorCode.create({
+      data: {
+        userId,
+        codeHash: hashApiKey(rawCode),
+        expiresAt: new Date(Date.now() + TWO_FACTOR_CODE_TTL_MS),
+      },
+    });
+    await this.mail.sendMail(
+      email,
+      'Your DiceSMS verification code',
+      `Your two-factor verification code is: ${rawCode}\n\nThis code expires in 10 minutes. If you didn't request this, you can safely ignore this email.`,
+    );
+  }
+
+  /**
+   * Matches a code against the most recent unused, unexpired
+   * TwoFactorCode row for this user, and marks it used if it matches.
+   * Shared by verifyTwoFactorLogin and enableTwoFactor.
+   */
+  private async consumeTwoFactorCode(userId: string, code: string): Promise<boolean> {
+    // Looked up by user + recency first, *then* compared — not filtered by
+    // codeHash in the query itself. That's what makes only the latest code
+    // count: a resend (or a second login attempt) issues a new row without
+    // touching the old one, so if the match were "any unused, unexpired row
+    // with this hash" a stale code would keep working right up until its
+    // own 10-minute expiry, even after a newer one superseded it.
+    const record = await this.prisma.twoFactorCode.findFirst({
+      where: { userId, usedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!record || record.codeHash !== hashApiKey(code.trim())) return false;
+    await this.prisma.twoFactorCode.update({
+      where: { id: record.id },
+      data: { usedAt: new Date() },
+    });
+    return true;
+  }
+
+  /**
+   * Shared by verifyTwoFactorLogin and resendTwoFactorLoginCode: decodes and
+   * validates a pendingToken, then loads and re-checks the account it names
+   * (ban status, still has 2FA on) — both need this exact sequence, so it
+   * lives in one place rather than two copies that could drift.
+   */
+  private async resolvePendingTwoFactorUser(pendingToken: string): Promise<User> {
+    let payload: { sub: string; purpose: string };
+    try {
+      payload = await this.jwt.verifyAsync(pendingToken);
+    } catch {
+      throw new UnauthorizedException(
+        'This verification session has expired — please log in again',
+      );
+    }
+    if (payload.purpose !== 'pending-2fa') {
+      throw new UnauthorizedException(
+        'This verification session has expired — please log in again',
+      );
+    }
+
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: payload.sub },
+    });
+    if (user.isBanned) {
+      throw new UnauthorizedException('This account has been suspended');
+    }
+    if (!user.twoFactorEnabled) {
+      throw new UnauthorizedException(
+        'Two-factor authentication is not enabled on this account',
+      );
+    }
+    return user;
+  }
+
+  /**
+   * Resends the login code without asking for the password again — the
+   * still-valid pendingToken from the original login attempt is proof
+   * enough that this device already passed that step once.
+   */
+  async resendTwoFactorLoginCode(pendingToken: string): Promise<{ message: string }> {
+    const user = await this.resolvePendingTwoFactorUser(pendingToken);
+    await this.issueAndSendTwoFactorCode(user.id, user.email);
+    return { message: 'Verification code sent.' };
+  }
+
+  /**
+   * Step two of the web frontend's /login → /login/verify flow. Takes the
+   * pendingToken from step one instead of the password again — by the time
+   * someone reaches this page they've already proven the password once.
+   */
+  async verifyTwoFactorLogin(pendingToken: string, code: string) {
+    const user = await this.resolvePendingTwoFactorUser(pendingToken);
+    const valid = await this.consumeTwoFactorCode(user.id, code);
+    if (!valid) {
+      throw new UnauthorizedException('That code is incorrect or has expired');
     }
 
     return this.issueSession(user, this.roleOf(user));
@@ -642,38 +759,36 @@ export class AuthService {
     return { message: 'Email verified.' };
   }
 
-  /** Generates (but does not yet enable) a TOTP secret for this account. */
-  async setupTwoFactor(userId: string): Promise<{ secret: string; otpauthUrl: string }> {
+  /**
+   * Sends the confirmation code that has to be entered to actually turn 2FA
+   * on — proves the account's own inbox is reachable before enabling
+   * something that will gate every future login through it.
+   */
+  async requestEnableTwoFactorCode(userId: string): Promise<{ message: string }> {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    const secret = totp.generateSecret();
-    await this.prisma.user.update({ where: { id: userId }, data: { twoFactorSecret: secret } });
-    const otpauthUrl = totp.generateURI({ issuer: 'DiceSMS', label: user.email, secret });
-    return { secret, otpauthUrl };
+    if (user.twoFactorEnabled) {
+      throw new BadRequestException(
+        'Two-factor authentication is already enabled.',
+      );
+    }
+    await this.issueAndSendTwoFactorCode(user.id, user.email);
+    return { message: 'Verification code sent.' };
   }
 
   /**
-   * Confirms the authenticator app is actually working before turning 2FA
-   * on. Also bumps tokenVersion — same pattern as resetPassword/
-   * deleteAccount below — and re-issues a fresh session for the tab that
-   * just did this, so turning 2FA on doesn't also silently log this device
-   * out. Without the bump, any *other* still-valid session (a second
-   * device, or simply an old cookie nobody logged out of) would go on
-   * skipping the 2FA prompt forever: login() only ever checks
-   * twoFactorEnabled while actually issuing a new token, not against
-   * tokens that already exist.
+   * Confirms the emailed code before turning 2FA on. Also bumps
+   * tokenVersion — same pattern as resetPassword/deleteAccount below — and
+   * re-issues a fresh session for the tab that just did this, so turning
+   * 2FA on doesn't also silently log this device out. Without the bump,
+   * any *other* still-valid session (a second device, or simply an old
+   * cookie nobody logged out of) would go on skipping the 2FA challenge
+   * forever: login() only ever checks twoFactorEnabled while actually
+   * issuing a new token, not against tokens that already exist.
    */
   async enableTwoFactor(userId: string, dto: EnableTwoFactorDto) {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    if (!user.twoFactorSecret) {
-      throw new UnauthorizedException('Call /auth/2fa/setup first');
-    }
-    const result = await totp.verify({
-      secret: user.twoFactorSecret,
-      token: dto.code,
-      epochTolerance: TOTP_EPOCH_TOLERANCE_S,
-    });
-    if (!result.valid) {
-      throw new UnauthorizedException('Invalid two-factor code');
+    const valid = await this.consumeTwoFactorCode(userId, dto.code);
+    if (!valid) {
+      throw new UnauthorizedException('That code is incorrect or has expired');
     }
     const updated = await this.prisma.user.update({
       where: { id: userId },
@@ -691,7 +806,7 @@ export class AuthService {
     }
     const updated = await this.prisma.user.update({
       where: { id: userId },
-      data: { twoFactorEnabled: false, twoFactorSecret: null, tokenVersion: { increment: 1 } },
+      data: { twoFactorEnabled: false, tokenVersion: { increment: 1 } },
     });
     return { enabled: false as const, ...this.issueSession(updated, this.roleOf(updated)) };
   }

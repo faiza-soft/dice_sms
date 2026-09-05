@@ -30,7 +30,9 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { SignupDto } from './dto/signup.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdateTransfersDto } from './dto/update-transfers.dto';
+import { ResendTwoFactorLoginCodeDto } from './dto/resend-two-factor-login-code.dto';
 import { ValidateReferralCodeDto } from './dto/validate-referral-code.dto';
+import { VerifyTwoFactorLoginDto } from './dto/verify-two-factor-login.dto';
 import { VerifyEmailCodeDto } from './dto/verify-email-code.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
@@ -56,6 +58,26 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  // Step two of the web frontend's /login → /login/verify flow — same
+  // brute-force throttle as login() itself, since this is the endpoint that
+  // actually checks the 6-digit code.
+  @Post('2fa/verify-login')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  verifyTwoFactorLogin(@Body() dto: VerifyTwoFactorLoginDto) {
+    return this.authService.verifyTwoFactorLogin(dto.pendingToken, dto.code);
+  }
+
+  // Lets /login/verify get a fresh code without going back through the
+  // password step — throttled the same as verify-email/resend, for the
+  // same reason (mashing this is a way to spam someone's inbox).
+  @Post('2fa/resend-login-code')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  resendTwoFactorLoginCode(@Body() dto: ResendTwoFactorLoginCodeDto) {
+    return this.authService.resendTwoFactorLoginCode(dto.pendingToken);
   }
 
   // Same X-Client-IP as signup, and for the same reason — this endpoint
@@ -167,10 +189,13 @@ export class AuthController {
     return this.authService.resendVerificationEmail(user.sub);
   }
 
+  // Sends the emailed confirmation code — throttled against mashing this
+  // button into an inbox-flooding tool, same policy as verify-email/resend.
   @Post('2fa/setup')
   @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
   setupTwoFactor(@CurrentUser() user: JwtPayload) {
-    return this.authService.setupTwoFactor(user.sub);
+    return this.authService.requestEnableTwoFactorCode(user.sub);
   }
 
   @Post('2fa/enable')

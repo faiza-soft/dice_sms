@@ -117,7 +117,8 @@ model User {
   /// store (see auth.service.ts / jwt.strategy.ts).
   tokenVersion      Int      @default(0)
   emailVerifiedAt   DateTime?
-  twoFactorSecret   String?
+  /// Email-delivered 2FA (see TwoFactorCode) — no persistent secret is kept
+  /// here, unlike the authenticator-app (TOTP) scheme this replaced.
   twoFactorEnabled  Boolean  @default(false)
   /// Soft delete: financial history (rentals/transactions) must survive
   /// account deletion for audit purposes, so this never hard-deletes a User
@@ -138,6 +139,7 @@ model User {
   referralAsReferred  Referral?  @relation("ReferredRelation")
   passwordResetTokens PasswordResetToken[]
   emailVerificationTokens EmailVerificationToken[]
+  twoFactorCodes TwoFactorCode[]
   serviceSuggestions ServiceSuggestion[]
 
   @@map("users")
@@ -415,6 +417,24 @@ model EmailVerificationToken {
   createdAt DateTime  @default(now())
 
   @@map("email_verification_tokens")
+}
+
+/// Email-delivered 2FA codes — one row per code sent, whether that's a
+/// login challenge (AuthService.login) or the confirmation code sent when
+/// first turning 2FA on (requestEnableTwoFactorCode). Short-lived (10
+/// minutes) and single-use, unlike EmailVerificationToken's 24-hour window,
+/// since these are meant to be used within the same browser session that
+/// requested them.
+model TwoFactorCode {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  codeHash  String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@map("two_factor_codes")
 }
 
 model BlogPost {
