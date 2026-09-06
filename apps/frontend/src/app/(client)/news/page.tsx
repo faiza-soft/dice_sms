@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import { CalendarIcon, ClockIcon } from '@/components/icons';
 
 interface BlogPostSummary {
@@ -20,10 +21,10 @@ export default async function NewsPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">News & Updates</h1>
-        <p className="mt-1 text-sm text-slate-500">Platform announcements, carrier route expansions, and developer release notes.</p>
-      </div>
+      <DashboardPageHeader
+        title="News & Updates"
+        subtitle="Platform announcements, carrier route expansions, and developer release notes."
+      />
 
       {posts.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">

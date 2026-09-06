@@ -174,7 +174,6 @@ export function PaymentsClient({
                 <th className="pb-2 font-medium">Amount</th>
                 <th className="pb-2 font-medium">Transaction ID</th>
                 <th className="pb-2 font-medium">Status</th>
-                <th className="pb-2 font-medium">Fee</th>
                 <th className="pb-2 font-medium text-right">Action</th>
               </tr>
             </thead>
@@ -217,7 +216,6 @@ export function PaymentsClient({
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Completed
                       </span>
                     </td>
-                    <td className="py-3 text-slate-500">$0.00 (0%)</td>
                     <td className="py-3 text-right">
                       <button
                         onClick={() => handleCopy(txId)}
