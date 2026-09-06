@@ -37,17 +37,11 @@ export function ProfileClient({ me, activeCount, webhook }: { me: Me; activeCoun
   const shortId = `${me.id.slice(0, 8).toUpperCase()}…`;
 
   // Full Name / Backup Phone are real and persist via PATCH /auth/profile.
-  // Email notifications is the one field left local-only — no backend ever
-  // sends a "balance alert" or "SMS received" email today (webhook
-  // delivery covers the latter for users who set one up; see WebhookPanel
-  // above), so persisting this preference would just be recording a
-  // no-op. Email itself is read-only, not editable — it's the login
-  // identifier and changing it needs its own verification flow, which
-  // doesn't exist, so it's shown rather than offered as something Save
-  // would silently drop.
+  // Email itself is read-only, not editable — it's the login identifier and
+  // changing it needs its own verification flow, which doesn't exist, so
+  // it's shown rather than offered as something Save would silently drop.
   const [fullName, setFullName] = useState(me.fullName ?? '');
   const [phone, setPhone] = useState(me.backupPhone ?? '');
-  const [notifyEmail, setNotifyEmail] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveState, setSaveState] = useState<'idle' | 'saved' | 'error'>('idle');
 
@@ -166,15 +160,6 @@ export function ProfileClient({ me, activeCount, webhook }: { me: Me; activeCoun
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
               />
             </div>
-            <label className="flex items-center gap-2 text-slate-700">
-              <input
-                type="checkbox"
-                checked={notifyEmail}
-                onChange={(e) => setNotifyEmail(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/30"
-              />
-              Email notifications for balance alerts &amp; incoming SMS
-            </label>
           </div>
 
           <dl className="mt-5 space-y-3 border-t border-slate-100 pt-4 text-sm">
