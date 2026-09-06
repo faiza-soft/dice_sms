@@ -9,7 +9,7 @@ import { SearchInput } from './SearchInput';
 import { LoadingOverlay } from './LoadingOverlay';
 import { TabBar } from './TabBar';
 import { CountrySelect } from './CountrySelect';
-import { ArrowDownCircleIcon, ArrowUpCircleIcon, PlusIcon, WalletIcon } from './icons';
+import { ArrowDownCircleIcon, ArrowUpCircleIcon, CopyIcon, PlusIcon, WalletIcon } from './icons';
 import { formatPrice } from '@/lib/format';
 import { TX_LABELS, type Transaction, type TransactionCounts, type WalletData } from '@/lib/dashboardFormat';
 import { useWalletPolling, useWalletStore } from '@/stores/walletStore';
@@ -34,18 +34,43 @@ type TabKey = (typeof TABS)[number]['key'];
 
 const EMPTY_COUNTS: TransactionCounts = { all: 0, deposits: 0, rentals: 0, refunds: 0, referrals: 0 };
 
+/** Known gateway currency codes formatted for display — falls back to the raw code (uppercased) for anything new. */
+const PAY_CURRENCY_LABELS: Record<string, string> = {
+  btc: 'BTC',
+  eth: 'ETH',
+  usdttrc20: 'USDT (TRC-20)',
+  usdterc20: 'USDT (ERC-20)',
+  usdtbep20: 'USDT (BEP-20)',
+  ltc: 'LTC',
+  doge: 'DOGE',
+};
+
+function formatPayCurrency(code: string): string {
+  return PAY_CURRENCY_LABELS[code.toLowerCase()] ?? code.toUpperCase();
+}
+
 /** Every transaction type carries different meta — build a human description from whichever field it has. */
 function describeTransaction(tx: Transaction): string {
   const label = TX_LABELS[tx.type] ?? tx.type;
+  if (tx.type === 'DEPOSIT' && tx.meta?.payCurrency) return `${label} — ${formatPayCurrency(tx.meta.payCurrency)}`;
   if (tx.meta?.service) return `${label} (${tx.meta.service})`;
   if (tx.meta?.toEmail) return `${label} — to ${tx.meta.toEmail}`;
   if (tx.meta?.fromEmail) return `${label} — from ${tx.meta.fromEmail}`;
   return label;
 }
 
-/** Short, still-real reference derived from the transaction's own id — not a separate fabricated code. */
+/** The gateway's own payment id for deposits that have one, otherwise a short reference derived from the transaction's own id — never a fabricated code. */
 function referenceOf(tx: Transaction): string {
+  if (tx.type === 'DEPOSIT' && tx.meta?.gatewayPaymentId) return tx.meta.gatewayPaymentId;
   return `#${tx.id.replace(/-/g, '').slice(-8).toUpperCase()}`;
+}
+
+async function copyReference(value: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+  } catch {
+    // Clipboard access can be denied by the browser — silently ignored, the value is still visible to select/copy manually.
+  }
 }
 
 export function WalletClient({
@@ -153,22 +178,30 @@ export function WalletClient({
           subtext="Ready for immediate rentals"
           subtextTone="positive"
           icon={<WalletIcon />}
+          accent="emerald"
         />
         <StatCard
           label="Total Deposited"
           value={formatPrice(totalDepositedCents)}
           subtext="All-time incoming funding"
           icon={<ArrowDownCircleIcon />}
+          accent="sky"
         />
         <StatCard
           label="Total Spent"
           value={formatPrice(totalSpentCents)}
           subtext="Across verified rentals"
           icon={<ArrowUpCircleIcon />}
+          accent="amber"
         />
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mb-4 shrink-0">
+          <h2 className="text-base font-semibold text-slate-900">All Transaction History</h2>
+          <p className="mt-0.5 text-sm text-slate-500">Every deposit, rental charge, refund, and referral payout on your account.</p>
+        </div>
+
         <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
           <TabBar
             tabs={TABS.map((t) => ({ ...t, count: counts[t.key] }))}
@@ -228,7 +261,17 @@ export function WalletClient({
                     </span>
                   </td>
                   <td className="py-2.5 font-medium text-slate-900">{describeTransaction(tx)}</td>
-                  <td className="py-2.5 font-mono text-xs text-slate-400">{referenceOf(tx)}</td>
+                  <td className="py-2.5">
+                    <button
+                      type="button"
+                      onClick={() => copyReference(referenceOf(tx))}
+                      title="Copy reference"
+                      className="group flex items-center gap-1.5 font-mono text-xs text-slate-400 hover:text-slate-600"
+                    >
+                      {referenceOf(tx)}
+                      <CopyIcon width={12} height={12} className="shrink-0 opacity-0 group-hover:opacity-100" />
+                    </button>
+                  </td>
                   <td className="py-2.5">
                     <span className="flex items-center gap-1.5 text-xs font-medium text-emerald-600">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Completed
@@ -241,6 +284,7 @@ export function WalletClient({
                   >
                     {tx.amountCents >= 0 ? '+' : ''}
                     {formatPrice(tx.amountCents)}
+                    <span className="ml-1 text-xs font-normal text-slate-400">USD</span>
                   </td>
                 </tr>
               ))}

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Modal } from './Modal';
-import { BoltIcon } from './icons';
+import { BoltIcon, CreditCardIcon } from './icons';
 import { formatPrice } from '@/lib/format';
 
 const DEPOSIT_MIN_USD = 5;
@@ -151,12 +151,25 @@ export function AddFundsModal({
             )}
           </div>
 
-          <div className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
-            <BoltIcon width={14} height={14} className="mt-0.5 shrink-0 text-indigo-500" />
-            <span>
-              You&apos;ll be taken to our payment gateway&apos;s secure checkout to pay with crypto (BTC, USDT, and
-              more) — the currency is chosen there.
-            </span>
+          <div>
+            <p className="mb-2 text-sm font-medium text-slate-700">Payment Gateway</p>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-indigo-500 bg-indigo-50/60 p-3 ring-1 ring-indigo-500">
+              <div className="flex items-center gap-3">
+                <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-indigo-600">
+                  <span className="h-1.5 w-1.5 rounded-full bg-indigo-600" />
+                </span>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
+                  <CreditCardIcon width={16} height={16} />
+                </span>
+                <div>
+                  <p className="text-sm font-medium text-slate-900">Crypto Checkout</p>
+                  <p className="text-xs text-slate-500">BTC, USDT and more — currency is chosen at checkout</p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-600">
+                0% Fee
+              </span>
+            </div>
           </div>
 
           <div className="space-y-1.5 rounded-lg bg-slate-50 p-3 text-sm">
