@@ -1,4 +1,9 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { DepositStatus, Prisma, TransactionType } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -39,7 +44,11 @@ export class WalletService {
   async getWallet(userId: string) {
     const [user, transactions, deposited, spent, byType] = await Promise.all([
       this.prisma.user.findUniqueOrThrow({ where: { id: userId } }),
-      this.prisma.transaction.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 20 }),
+      this.prisma.transaction.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      }),
       this.prisma.transaction.aggregate({
         where: { userId, type: TransactionType.DEPOSIT },
         _sum: { amountCents: true },
@@ -48,11 +57,17 @@ export class WalletService {
         where: { userId, type: TransactionType.RENTAL_CHARGE },
         _sum: { amountCents: true },
       }),
-      this.prisma.transaction.groupBy({ by: ['type'], where: { userId }, _count: { _all: true } }),
+      this.prisma.transaction.groupBy({
+        by: ['type'],
+        where: { userId },
+        _count: { _all: true },
+      }),
     ]);
 
     const countOf = (types: TransactionType[]) =>
-      byType.filter((row) => types.includes(row.type)).reduce((sum, row) => sum + row._count._all, 0);
+      byType
+        .filter((row) => types.includes(row.type))
+        .reduce((sum, row) => sum + row._count._all, 0);
 
     return {
       balanceCents: user.balanceCents,
@@ -87,9 +102,12 @@ export class WalletService {
     const explicitTypes = tab ? TAB_TYPE_MAP[tab] : undefined;
     const trimmedSearch = search.trim();
 
-    const matchingTypes = !explicitTypes && trimmedSearch
-      ? Object.values(TransactionType).filter((t) => t.toLowerCase().includes(trimmedSearch.toLowerCase()))
-      : undefined;
+    const matchingTypes =
+      !explicitTypes && trimmedSearch
+        ? Object.values(TransactionType).filter((t) =>
+            t.toLowerCase().includes(trimmedSearch.toLowerCase()),
+          )
+        : undefined;
 
     // meta.service is stored with the Service table's own casing (e.g.
     // "WhatsApp") and Prisma's JSON string_contains has no case-insensitive
@@ -106,10 +124,20 @@ export class WalletService {
         select: { name: true },
       });
       const serviceOr = matchingServices.length
-        ? matchingServices.map(({ name }) => ({ meta: { path: ['service'], string_contains: name } }))
+        ? matchingServices.map(({ name }) => ({
+            meta: { path: ['service'], string_contains: name },
+          }))
         : [{ meta: { path: ['service'], string_contains: trimmedSearch } }]; // no service matched — fall back to a literal (case-sensitive) match
       serviceNameFilter = {
-        OR: [...serviceOr, { meta: { path: ['gatewayPaymentId'], string_contains: trimmedSearch } }],
+        OR: [
+          ...serviceOr,
+          {
+            meta: {
+              path: ['gatewayPaymentId'],
+              string_contains: trimmedSearch,
+            },
+          },
+        ],
       };
     }
 
@@ -127,7 +155,11 @@ export class WalletService {
         select: { id: true },
       });
       countryFilter = matchingRentals.length
-        ? { OR: matchingRentals.map(({ id }) => ({ meta: { path: ['rentalId'], equals: id } })) }
+        ? {
+            OR: matchingRentals.map(({ id }) => ({
+              meta: { path: ['rentalId'], equals: id },
+            })),
+          }
         : { id: '__no_match__' }; // no rental in this country — force zero results instead of matching everything
     }
 
@@ -137,7 +169,14 @@ export class WalletService {
       andConditions.push(
         explicitTypes
           ? serviceNameFilter
-          : { OR: [...(matchingTypes?.length ? [{ type: { in: matchingTypes } }] : []), serviceNameFilter] },
+          : {
+              OR: [
+                ...(matchingTypes?.length
+                  ? [{ type: { in: matchingTypes } }]
+                  : []),
+                serviceNameFilter,
+              ],
+            },
       );
     }
     if (countryFilter) andConditions.push(countryFilter);
@@ -160,9 +199,17 @@ export class WalletService {
     return paginate(items, total, page, limit);
   }
 
-  async createDeposit(userId: string, amountCents: number, payCurrency?: string) {
+  async createDeposit(
+    userId: string,
+    amountCents: number,
+    payCurrency?: string,
+  ) {
     const orderId = randomUUID();
-    const payment = await this.gateway.createPayment(orderId, amountCents, payCurrency);
+    const payment = await this.gateway.createPayment(
+      orderId,
+      amountCents,
+      payCurrency,
+    );
 
     await this.prisma.pendingDeposit.create({
       data: {
@@ -175,7 +222,10 @@ export class WalletService {
     return payment;
   }
 
-  async handleDepositWebhook(rawBody: string, signatureHeader: string | undefined) {
+  async handleDepositWebhook(
+    rawBody: string,
+    signatureHeader: string | undefined,
+  ) {
     const result = this.gateway.parseWebhook(rawBody, signatureHeader);
 
     const deposit = await this.prisma.pendingDeposit.findUnique({
@@ -183,17 +233,30 @@ export class WalletService {
     });
     if (!deposit) return; // unknown payment id — ignore rather than error, gateways retry IPNs
 
-    if (deposit.status === 'FINISHED') return; // already credited, webhook retries are expected
+    if (deposit.status === 'FINISHED') return; // fast-path skip — the conditional update below is the real guard
 
     if (result.status !== 'finished') {
       await this.prisma.pendingDeposit.update({
         where: { id: deposit.id },
-        data: { status: GATEWAY_TO_DEPOSIT_STATUS[result.status] ?? DepositStatus.WAITING },
+        data: {
+          status:
+            GATEWAY_TO_DEPOSIT_STATUS[result.status] ?? DepositStatus.WAITING,
+        },
       });
       return;
     }
 
     await this.prisma.$transaction(async (tx) => {
+      // Conditional on the WHERE clause, not a separate read-then-write —
+      // payment gateways retry IPNs aggressively, and this endpoint has no
+      // rate limit, so two concurrent deliveries for the same payment can no
+      // longer both pass a stale status check and double-credit the balance.
+      const claimed = await tx.pendingDeposit.updateMany({
+        where: { id: deposit.id, status: { not: 'FINISHED' } },
+        data: { status: 'FINISHED' },
+      });
+      if (claimed.count === 0) return; // another concurrent delivery already finished this deposit
+
       const user = await tx.user.update({
         where: { id: deposit.userId },
         data: { balanceCents: { increment: result.priceAmountCents } },
@@ -211,16 +274,13 @@ export class WalletService {
           },
         },
       });
-
-      await tx.pendingDeposit.update({
-        where: { id: deposit.id },
-        data: { status: 'FINISHED' },
-      });
     });
   }
 
   async transfer(fromUserId: string, toEmail: string, amountCents: number) {
-    const fromUser = await this.prisma.user.findUniqueOrThrow({ where: { id: fromUserId } });
+    const fromUser = await this.prisma.user.findUniqueOrThrow({
+      where: { id: fromUserId },
+    });
     if (!fromUser.transfersEnabled) {
       throw new BadRequestException('TRANSFERS_DISABLED');
     }
@@ -228,8 +288,12 @@ export class WalletService {
       throw new BadRequestException('CANNOT_TRANSFER_TO_SELF');
     }
 
-    const toUser = await this.prisma.user.findUnique({ where: { email: toEmail } });
-    if (!toUser) {
+    const toUser = await this.prisma.user.findUnique({
+      where: { email: toEmail },
+    });
+    // Deleted/banned accounts can't log in to ever spend a received transfer
+    // — treated the same as "not found" rather than leaking account status.
+    if (!toUser || toUser.deletedAt || toUser.isBanned) {
       throw new NotFoundException('Recipient not found');
     }
 
@@ -245,7 +309,9 @@ export class WalletService {
         throw new BadRequestException('NOT_ENOUGH_BALANCE');
       }
 
-      const sender = await tx.user.findUniqueOrThrow({ where: { id: fromUser.id } });
+      const sender = await tx.user.findUniqueOrThrow({
+        where: { id: fromUser.id },
+      });
       const recipient = await tx.user.update({
         where: { id: toUser.id },
         data: { balanceCents: { increment: amountCents } },

@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminAuditService } from './admin-audit.service';
 import { GrantAdminDto } from './dto/grant-admin.dto';
@@ -46,16 +50,22 @@ export class AdminSettingsService {
   }
 
   async grantAdmin(adminId: string, dto: GrantAdminDto) {
-    const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
     if (!user) {
-      throw new NotFoundException('No account found with that email — they need to sign up first');
+      throw new NotFoundException(
+        'No account found with that email — they need to sign up first',
+      );
     }
     const updated = await this.prisma.user.update({
       where: { id: user.id },
       data: { role: 'admin' },
       select: ADMIN_SELECT,
     });
-    await this.audit.log(adminId, 'settings.admin.grant', user.id, { email: user.email });
+    await this.audit.log(adminId, 'settings.admin.grant', user.id, {
+      email: user.email,
+    });
     return updated;
   }
 
@@ -63,11 +73,22 @@ export class AdminSettingsService {
     if (targetUserId === adminId) {
       throw new BadRequestException('You cannot remove your own admin access');
     }
-    const user = await this.prisma.user.findUnique({ where: { id: targetUserId } });
+    const user = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+    });
     if (!user) throw new NotFoundException('User not found');
 
-    await this.prisma.user.update({ where: { id: targetUserId }, data: { role: 'user' } });
-    await this.audit.log(adminId, 'settings.admin.revoke', targetUserId, { email: user.email });
+    // Unlike isBanned/deletedAt, role is baked into the JWT at issue time and
+    // JwtStrategy never re-reads it from the DB — only tokenVersion, so
+    // without this bump a revoked admin keeps working admin API access on
+    // their existing token for up to its full 7-day lifetime.
+    await this.prisma.user.update({
+      where: { id: targetUserId },
+      data: { role: 'user', tokenVersion: { increment: 1 } },
+    });
+    await this.audit.log(adminId, 'settings.admin.revoke', targetUserId, {
+      email: user.email,
+    });
     return this.listAdmins();
   }
 }
