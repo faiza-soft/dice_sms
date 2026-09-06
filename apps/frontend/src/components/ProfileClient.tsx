@@ -1,15 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { AvatarUploader } from './AvatarUploader';
 import { ApiKeyPanel } from './ApiKeyPanel';
 import { TwoFactorPanel } from './TwoFactorPanel';
-import { DeleteAccountPanel } from './DeleteAccountPanel';
 import { DashboardPageHeader } from './DashboardPageHeader';
-import { ToggleSwitch } from './ToggleSwitch';
 import { WebhookPanel } from './WebhookPanel';
-import { KeyIcon, LinkIcon, LockIcon, SaveIcon, UserCircleIcon, WalletIcon } from './icons';
+import { KeyIcon, LinkIcon, LockIcon, SaveIcon, UserCircleIcon } from './icons';
 
 interface Me {
   id: string;
@@ -17,13 +14,9 @@ interface Me {
   avatarUrl: string | null;
   fullName: string | null;
   backupPhone: string | null;
-  rentalLimit: number;
-  referralCode: string;
   createdAt: string;
-  emailVerified: boolean;
   twoFactorEnabled: boolean;
   hasApiKey: boolean;
-  transfersEnabled: boolean;
 }
 
 interface WebhookState {
@@ -32,7 +25,7 @@ interface WebhookState {
   isActive: boolean;
 }
 
-export function ProfileClient({ me, activeCount, webhook }: { me: Me; activeCount: number; webhook: WebhookState }) {
+export function ProfileClient({ me, webhook }: { me: Me; webhook: WebhookState }) {
   const memberSince = new Date(me.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
   const shortId = `${me.id.slice(0, 8).toUpperCase()}…`;
 
@@ -44,55 +37,6 @@ export function ProfileClient({ me, activeCount, webhook }: { me: Me; activeCoun
   const [phone, setPhone] = useState(me.backupPhone ?? '');
   const [saving, setSaving] = useState(false);
   const [saveState, setSaveState] = useState<'idle' | 'saved' | 'error'>('idle');
-
-  // This one IS real and persists immediately — unlike the fields above, it
-  // has a real backend field and business logic (WalletService.transfer's
-  // TRANSFERS_DISABLED guard) already built; it was just unreachable with
-  // no UI anywhere to turn it on (docs/11-maintenance/known-limitations.md).
-  const [transfersEnabled, setTransfersEnabled] = useState(me.transfersEnabled);
-  const [savingTransfers, setSavingTransfers] = useState(false);
-
-  async function handleToggleTransfers() {
-    const next = !transfersEnabled;
-    setTransfersEnabled(next); // optimistic — reverted below on failure
-    setSavingTransfers(true);
-    try {
-      const res = await fetch('/api/auth/transfers-enabled', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled: next }),
-      });
-      if (!res.ok) setTransfersEnabled(!next);
-    } catch {
-      setTransfersEnabled(!next);
-    } finally {
-      setSavingTransfers(false);
-    }
-  }
-
-  // The "Unverified" badge below used to be a dead end — the only
-  // verification email ever sent was the one at signup, so a user who lost
-  // it had no way to ask for another.
-  const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
-  const [resendError, setResendError] = useState<string | null>(null);
-
-  async function handleResendVerification() {
-    setResendError(null);
-    setResendState('sending');
-    try {
-      const res = await fetch('/api/auth/verify-email/resend', { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) {
-        setResendError(data.message ?? 'Could not send the email — try again in a minute.');
-        setResendState('idle');
-        return;
-      }
-      setResendState('sent');
-    } catch {
-      setResendError('Could not send the email — try again in a minute.');
-      setResendState('idle');
-    }
-  }
 
   async function handleSave() {
     setSaving(true);
@@ -112,9 +56,6 @@ export function ProfileClient({ me, activeCount, webhook }: { me: Me; activeCoun
   }
 
   return (
-    // Plain div, not <form> — TwoFactorPanel/DeleteAccountPanel each render
-    // their own nested <form> for their own submit flows, and HTML forms
-    // can't nest.
     <div>
       <DashboardPageHeader
         title="Profile & Settings"
@@ -161,19 +102,6 @@ export function ProfileClient({ me, activeCount, webhook }: { me: Me; activeCoun
               />
             </div>
           </div>
-
-          <dl className="mt-5 space-y-3 border-t border-slate-100 pt-4 text-sm">
-            <div className="flex items-center justify-between">
-              <dt className="text-slate-500">Member Since</dt>
-              <dd className="font-medium text-slate-900">{memberSince}</dd>
-            </div>
-            <div className="flex items-center justify-between">
-              <dt className="text-slate-500">Active Rentals</dt>
-              <dd className="font-medium text-slate-900">
-                {activeCount} / {me.rentalLimit}
-              </dd>
-            </div>
-          </dl>
         </div>
 
         <div className="space-y-4">
@@ -211,53 +139,8 @@ export function ProfileClient({ me, activeCount, webhook }: { me: Me; activeCoun
             <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-900">
               <LockIcon width={16} height={16} className="text-indigo-600" /> Security &amp; Authentication
             </h2>
-            <div className="space-y-4 text-sm">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-slate-500">Email verification</span>
-                <div className="flex items-center gap-2">
-                  {!me.emailVerified && (
-                    <button
-                      type="button"
-                      onClick={handleResendVerification}
-                      disabled={resendState === 'sending' || resendState === 'sent'}
-                      className="text-xs font-medium text-indigo-600 hover:underline disabled:no-underline disabled:opacity-50"
-                    >
-                      {resendState === 'sending' ? 'Sending…' : resendState === 'sent' ? 'Email sent' : 'Resend email'}
-                    </button>
-                  )}
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                      me.emailVerified ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
-                    }`}
-                  >
-                    {me.emailVerified ? 'Verified' : 'Unverified'}
-                  </span>
-                </div>
-              </div>
-              {resendError && <p className="-mt-2 text-xs text-rose-600">{resendError}</p>}
+            <div className="text-sm">
               <TwoFactorPanel initialEnabled={me.twoFactorEnabled} />
-            </div>
-          </div>
-
-          {/* ================= Wallet & Transfers ================= */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <WalletIcon width={16} height={16} className="text-indigo-600" /> Wallet &amp; Transfers
-            </h2>
-            <div className="flex items-center justify-between text-sm">
-              <div className="pr-4">
-                <p className="font-medium text-slate-700">Allow sending balance to other users</p>
-                <p className="mt-0.5 text-xs text-slate-400">
-                  Off by default. Turn this on to send part of your balance to another DiceSMS account from the
-                  Wallet page.
-                </p>
-              </div>
-              <ToggleSwitch
-                checked={transfersEnabled}
-                onChange={handleToggleTransfers}
-                disabled={savingTransfers}
-                label={transfersEnabled ? 'Disable transfers' : 'Enable transfers'}
-              />
             </div>
           </div>
         </div>
@@ -275,19 +158,6 @@ export function ProfileClient({ me, activeCount, webhook }: { me: Me; activeCoun
           <SaveIcon width={15} height={15} /> {saving ? 'Saving…' : 'Save Account Settings'}
         </button>
       </div>
-
-      <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-3 text-sm font-semibold text-slate-900">Danger Zone</h2>
-        <DeleteAccountPanel />
-      </div>
-
-      <p className="mt-4 text-center text-xs text-slate-400">
-        Referral program details live on your{' '}
-        <Link href="/referrals" className="font-medium text-indigo-600 hover:underline">
-          Referrals page
-        </Link>
-        .
-      </p>
     </div>
   );
 }
