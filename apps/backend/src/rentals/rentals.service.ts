@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { Prisma, RentalStatus } from '@prisma/client';
@@ -25,7 +30,9 @@ export class RentalsService {
   ) {}
 
   async create(userId: string, dto: CreateRentalDto) {
-    const service = await this.prisma.service.findUnique({ where: { code: dto.serviceCode } });
+    const service = await this.prisma.service.findUnique({
+      where: { code: dto.serviceCode },
+    });
     if (!service || !service.isActive) {
       throw new NotFoundException('Unknown or inactive service');
     }
@@ -36,13 +43,17 @@ export class RentalsService {
     // LTR is billed a day at a time at ltrDailyPriceCents rather than the
     // usual pay-on-success basePriceCents — everywhere below that used to
     // read service.basePriceCents for pricing now reads this instead.
-    const unitCostCents = dto.isLtr ? service.ltrDailyPriceCents! : service.basePriceCents;
+    const unitCostCents = dto.isLtr
+      ? service.ltrDailyPriceCents!
+      : service.basePriceCents;
 
     if (dto.maxPriceCents !== undefined && unitCostCents > dto.maxPriceCents) {
       throw new BadRequestException('MAX_PRICE_EXCEEDED');
     }
 
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
     if (user.balanceCents < unitCostCents) {
       throw new BadRequestException('NOT_ENOUGH_BALANCE');
     }
@@ -80,16 +91,30 @@ export class RentalsService {
         usedProviderAccountId = candidate.account.id;
         break;
       } catch (err) {
-        failures.push(`${candidate.adapter.name}: ${err instanceof Error ? err.message : String(err)}`);
-        this.logger.warn(`Provider "${candidate.adapter.name}" failed to fulfil a number, trying the next one: ${err}`);
+        failures.push(
+          `${candidate.adapter.name}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        this.logger.warn(
+          `Provider "${candidate.adapter.name}" failed to fulfil a number, trying the next one: ${err}`,
+        );
       }
     }
 
     if (!mappingFound) {
-      throw new NotFoundException('Service not available from any active provider');
+      throw new NotFoundException(
+        'Service not available from any active provider',
+      );
     }
     if (!rented || !usedAdapter || !usedProviderAccountId) {
-      throw new BadRequestException(`NO_NUMBERS_AVAILABLE: every active provider failed (${failures.join('; ')})`);
+      // Raw provider failure messages can embed request details (some
+      // adapters build URLs containing their API key) — logged in full
+      // server-side, but never returned to the end user.
+      this.logger.error(
+        `NO_NUMBERS_AVAILABLE for service "${dto.serviceCode}": ${failures.join('; ')}`,
+      );
+      throw new BadRequestException(
+        'NO_NUMBERS_AVAILABLE: no provider could fulfil this request right now',
+      );
     }
 
     // LTR runs on its own daily billing cycle (LtrBillingCron), independent
@@ -113,7 +138,9 @@ export class RentalsService {
       // reservation loses.
       const rental = await this.prisma.$transaction(
         async (tx) => {
-          const activeCount = await tx.rental.count({ where: { userId, status: 'WAITING' } });
+          const activeCount = await tx.rental.count({
+            where: { userId, status: 'WAITING' },
+          });
           if (activeCount >= user.rentalLimit) {
             throw new BadRequestException('TOO_MANY_ACTIVE_RENTALS');
           }
@@ -122,9 +149,9 @@ export class RentalsService {
             data: {
               userId,
               serviceId: service.id,
-              providerAccountId: usedProviderAccountId!,
-              providerActivationId: rented!.providerActivationId,
-              phoneNumber: rented!.phoneNumber,
+              providerAccountId: usedProviderAccountId,
+              providerActivationId: rented.providerActivationId,
+              phoneNumber: rented.phoneNumber,
               costCents: unitCostCents,
               areaCode: dto.areaCode,
               carrier: dto.carrier,
@@ -155,17 +182,29 @@ export class RentalsService {
               throw new BadRequestException('NOT_ENOUGH_BALANCE');
             }
 
-            const billedUser = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+            const billedUser = await tx.user.findUniqueOrThrow({
+              where: { id: userId },
+            });
             await tx.transaction.create({
               data: {
                 userId,
                 type: 'RENTAL_CHARGE',
                 amountCents: -unitCostCents,
                 balanceAfterCents: billedUser.balanceCents,
-                meta: { rentalId: created.id, service: service.name, ltr: true },
+                meta: {
+                  rentalId: created.id,
+                  service: service.name,
+                  ltr: true,
+                },
               },
             });
-            await applyReferralCommission(tx, billedUser, created.id, unitCostCents, this.logger);
+            await applyReferralCommission(
+              tx,
+              billedUser,
+              created.id,
+              unitCostCents,
+              this.logger,
+            );
           }
 
           return created;
@@ -177,7 +216,9 @@ export class RentalsService {
         'poll',
         { rentalId: rental.id },
         {
-          delay: dto.isLtr ? LTR_POLL_INTERVAL_MS : (usedAdapter.pollIntervalMs ?? POLL_INTERVAL_MS),
+          delay: dto.isLtr
+            ? LTR_POLL_INTERVAL_MS
+            : (usedAdapter.pollIntervalMs ?? POLL_INTERVAL_MS),
           removeOnComplete: true,
           removeOnFail: true,
         },
@@ -189,13 +230,18 @@ export class RentalsService {
       // transaction for a serialization conflict (two concurrent creates
       // racing the same count) — either way a real number is already
       // allocated from the provider, so release it before erroring out.
-      await usedAdapter.cancel(rented.providerActivationId).catch((cancelErr) => {
-        this.logger.warn(
-          `Failed to release provider number ${rented!.providerActivationId} after a failed rental create: ${cancelErr}`,
-        );
-      });
+      await usedAdapter
+        .cancel(rented.providerActivationId)
+        .catch((cancelErr) => {
+          this.logger.warn(
+            `Failed to release provider number ${rented.providerActivationId} after a failed rental create: ${cancelErr}`,
+          );
+        });
 
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2034') {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2034'
+      ) {
         throw new BadRequestException('TOO_MANY_ACTIVE_RENTALS');
       }
       throw err;
@@ -223,16 +269,31 @@ export class RentalsService {
   /** Real pagination for the Rentals page (docs C-09: previously no way to page further back than the fixed 50-row cap). */
   async findHistoryForUser(
     userId: string,
-    { page = 1, limit = 20, search = '', status = '', country = '', type = '' }: ListQueryDto,
+    {
+      page = 1,
+      limit = 20,
+      search = '',
+      status = '',
+      country = '',
+      type = '',
+    }: ListQueryDto,
   ) {
     // Comma-separated status list — kept as a general filter capability even
     // though the Rentals page itself now splits by term (see `type` below),
     // not status.
-    const ALL_STATUSES = ['WAITING', 'RECEIVED', 'CANCELLED', 'EXPIRED', 'FINISHED'] as const;
+    const ALL_STATUSES = [
+      'WAITING',
+      'RECEIVED',
+      'CANCELLED',
+      'EXPIRED',
+      'FINISHED',
+    ] as const;
     const statuses = status
       .split(',')
       .map((s) => s.trim().toUpperCase())
-      .filter((s): s is RentalStatus => (ALL_STATUSES as readonly string[]).includes(s));
+      .filter((s): s is RentalStatus =>
+        (ALL_STATUSES as readonly string[]).includes(s),
+      );
 
     // The Country filter is a calling-code prefix match, not a real stored
     // field — Rental has no country column, so this mirrors the same
@@ -242,11 +303,14 @@ export class RentalsService {
 
     // "long" / "short" — the Rentals page's own tab strip, backed by the
     // real isLtr flag rather than a separate invented category.
-    const isLtrFilter = type === 'long' ? true : type === 'short' ? false : undefined;
+    const isLtrFilter =
+      type === 'long' ? true : type === 'short' ? false : undefined;
 
     const where: Prisma.RentalWhereInput = {
       userId,
-      ...(search ? { service: { name: { contains: search, mode: 'insensitive' } } } : {}),
+      ...(search
+        ? { service: { name: { contains: search, mode: 'insensitive' } } }
+        : {}),
       ...(countryFilter ? { phoneNumber: { startsWith: countryFilter } } : {}),
       ...(statuses.length > 0 ? { status: { in: statuses } } : {}),
       ...(isLtrFilter !== undefined ? { isLtr: isLtrFilter } : {}),
@@ -263,7 +327,12 @@ export class RentalsService {
       this.prisma.rental.count({ where }),
     ]);
 
-    return paginate(rentals.map((r) => this.toDto(r)), total, page, limit);
+    return paginate(
+      rentals.map((r) => this.toDto(r)),
+      total,
+      page,
+      limit,
+    );
   }
 
   async findOne(userId: string, rentalId: string) {
@@ -286,7 +355,9 @@ export class RentalsService {
 
     // Must be the provider that actually fulfilled this rental, not
     // "whatever is primary right now" — see ProviderRouterService docstring.
-    const adapter = this.providerRouter.getByProviderName(rental.providerAccount.providerName);
+    const adapter = this.providerRouter.getByProviderName(
+      rental.providerAccount.providerName,
+    );
     await adapter.cancel(rental.providerActivationId);
 
     await this.prisma.rental.update({
@@ -306,13 +377,20 @@ export class RentalsService {
    * acknowledged/closed by the user.
    */
   async finish(userId: string, rentalId: string) {
-    const rental = await this.prisma.rental.findFirst({ where: { id: rentalId, userId } });
+    const rental = await this.prisma.rental.findFirst({
+      where: { id: rentalId, userId },
+    });
     if (!rental) throw new NotFoundException('Rental not found');
     if (rental.status !== 'RECEIVED') {
-      throw new BadRequestException('Only a rental that has received a code can be finished');
+      throw new BadRequestException(
+        'Only a rental that has received a code can be finished',
+      );
     }
 
-    await this.prisma.rental.update({ where: { id: rental.id }, data: { status: 'FINISHED' } });
+    await this.prisma.rental.update({
+      where: { id: rental.id },
+      data: { status: 'FINISHED' },
+    });
     return { success: true };
   }
 
@@ -323,10 +401,14 @@ export class RentalsService {
    * another day; turning it back on before then resumes normal renewal.
    */
   async setAutoRenew(userId: string, rentalId: string, enabled: boolean) {
-    const rental = await this.prisma.rental.findFirst({ where: { id: rentalId, userId } });
+    const rental = await this.prisma.rental.findFirst({
+      where: { id: rentalId, userId },
+    });
     if (!rental) throw new NotFoundException('Rental not found');
     if (!rental.isLtr) {
-      throw new BadRequestException('Auto-renew only applies to long-term rentals');
+      throw new BadRequestException(
+        'Auto-renew only applies to long-term rentals',
+      );
     }
     if (rental.status !== 'WAITING') {
       throw new BadRequestException('This rental is no longer active');
@@ -350,7 +432,12 @@ export class RentalsService {
     expiresAt: Date;
     createdAt: Date;
     service: { name: string };
-    smsCodes: { id: string; code: string; fullText: string | null; receivedAt: Date }[];
+    smsCodes: {
+      id: string;
+      code: string;
+      fullText: string | null;
+      receivedAt: Date;
+    }[];
   }) {
     return {
       id: rental.id,
@@ -361,7 +448,11 @@ export class RentalsService {
       // almost always has 0 or 1 (nothing re-polls after the first code
       // arrives), but an LTR rental keeps receiving codes for as long as
       // it stays alive, so this can legitimately grow much longer for those.
-      smsCodes: rental.smsCodes.map((c) => ({ code: c.code, fullText: c.fullText, receivedAt: c.receivedAt })),
+      smsCodes: rental.smsCodes.map((c) => ({
+        code: c.code,
+        fullText: c.fullText,
+        receivedAt: c.receivedAt,
+      })),
       status: rental.status,
       costCents: rental.costCents,
       // isLtr/autoRenew: false/false for every ordinary short rental — only

@@ -1,10 +1,18 @@
-import { BadRequestException, Controller, Get, Header, Query, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Header,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import type { User } from '@prisma/client';
 import { CurrentApiUser } from '../auth/decorators/current-api-user.decorator';
 import { ApiKeyGuard } from '../auth/guards/api-key.guard';
 import { RentalsService } from '../rentals/rentals.service';
 import { ServicesService } from '../services/services.service';
+import { LegacyApiQueryDto } from './dto/legacy-api-query.dto';
 
 /**
  * Drop-in sms-activate-compatible surface — see docs/REQUIREMENTS.md §4 and
@@ -28,7 +36,10 @@ export class LegacyApiController {
 
   @Get()
   @Header('Content-Type', 'text/plain')
-  async handle(@CurrentApiUser() user: User, @Query() query: Record<string, string>) {
+  async handle(
+    @CurrentApiUser() user: User,
+    @Query() query: LegacyApiQueryDto,
+  ) {
     switch (query.action) {
       case 'getBalance':
         return `ACCESS_BALANCE:${(user.balanceCents / 100).toFixed(2)}`;
@@ -50,7 +61,7 @@ export class LegacyApiController {
     }
   }
 
-  private async getNumber(user: User, query: Record<string, string>) {
+  private async getNumber(user: User, query: LegacyApiQueryDto) {
     if (!query.service) throw new BadRequestException('BAD_SERVICE');
 
     try {
@@ -58,7 +69,9 @@ export class LegacyApiController {
         serviceCode: query.service,
         areaCode: query.areas,
         carrier: query.carriers,
-        maxPriceCents: query.max_price ? Math.round(Number(query.max_price) * 100) : undefined,
+        maxPriceCents: query.max_price
+          ? Math.round(Number(query.max_price) * 100)
+          : undefined,
       });
       return `ACCESS_NUMBER:${rental.id}:${rental.phoneNumber}`;
     } catch (err) {
@@ -66,7 +79,7 @@ export class LegacyApiController {
     }
   }
 
-  private async getStatus(user: User, query: Record<string, string>) {
+  private async getStatus(user: User, query: LegacyApiQueryDto) {
     if (!query.id) return 'BAD_ID';
     const rental = await this.rentalsService.findOne(user.id, query.id);
     if (!rental) return 'BAD_ID';
@@ -81,7 +94,7 @@ export class LegacyApiController {
     }
   }
 
-  private async setStatus(user: User, query: Record<string, string>) {
+  private async setStatus(user: User, query: LegacyApiQueryDto) {
     if (!query.id) return 'BAD_ID';
 
     // status=8 cancel, status=6 finish — mirrors the sms-activate convention.
@@ -107,14 +120,19 @@ export class LegacyApiController {
     // sms-activate-compatible clients JSON.parse() this response regardless
     // of the declared content type, matching the documented convention in
     // docs/REQUIREMENTS.md §4.
-    return JSON.stringify(Object.fromEntries(services.map((s) => [s.code, (s.priceCents / 100).toFixed(2)])));
+    return JSON.stringify(
+      Object.fromEntries(
+        services.map((s) => [s.code, (s.priceCents / 100).toFixed(2)]),
+      ),
+    );
   }
 
   private mapRentalError(err: unknown): string {
     const message = err instanceof Error ? err.message : '';
     if (message.includes('MAX_PRICE_EXCEEDED')) return 'MAX_PRICE_EXCEEDED';
     if (message.includes('NOT_ENOUGH_BALANCE')) return 'NO_BALANCE';
-    if (message.includes('TOO_MANY_ACTIVE_RENTALS')) return 'TOO_MANY_ACTIVE_RENTALS';
+    if (message.includes('TOO_MANY_ACTIVE_RENTALS'))
+      return 'TOO_MANY_ACTIVE_RENTALS';
     if (message.includes('Unknown or inactive service')) return 'BAD_SERVICE';
     return 'NO_NUMBERS';
   }
