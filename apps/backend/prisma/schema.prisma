@@ -141,6 +141,7 @@ model User {
   emailVerificationTokens EmailVerificationToken[]
   twoFactorCodes TwoFactorCode[]
   serviceSuggestions ServiceSuggestion[]
+  adminAuditLogs AdminAuditLog[]
 
   @@map("users")
 }
@@ -265,6 +266,10 @@ model Referral {
   totalEarnedCents Int    @default(0)
   createdAt      DateTime @default(now())
 
+  /// referredId already has one via its @unique — this is the many side
+  /// (a referrer has many Referral rows), read on every referral dashboard
+  /// and admin-referrals listing.
+  @@index([referrerId])
   @@map("referrals")
 }
 
@@ -416,6 +421,8 @@ model EmailVerificationToken {
   usedAt    DateTime?
   createdAt DateTime  @default(now())
 
+  /// Looked up by userId on every email-verification attempt.
+  @@index([userId])
   @@map("email_verification_tokens")
 }
 
@@ -434,6 +441,9 @@ model TwoFactorCode {
   usedAt    DateTime?
   createdAt DateTime  @default(now())
 
+  /// Looked up by userId on every 2FA login attempt — the highest-churn
+  /// query against this table.
+  @@index([userId])
   @@map("two_factor_codes")
 }
 
@@ -481,11 +491,19 @@ model SiteSetting {
 model AdminAuditLog {
   id        String   @id @default(uuid())
   adminId   String
+  /// Restrict, not Cascade — an audit row must survive whoever performed the
+  /// action, including an admin who is later demoted/deleted. Deletion is
+  /// soft-delete only (see User.deletedAt) so this is a documented intent,
+  /// not an active constraint on today's deletion flow.
+  admin     User     @relation(fields: [adminId], references: [id], onDelete: Restrict)
   action    String
   target    String?
   meta      Json?
   createdAt DateTime @default(now())
 
+  /// The admin-audit-log page paginates with orderBy: { createdAt: 'desc' }
+  /// over what is, by design, an append-only, ever-growing table.
+  @@index([createdAt])
   @@map("admin_audit_log")
 }
 
