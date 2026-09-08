@@ -18,8 +18,17 @@ export class AdminProvidersController {
     return this.adminProvidersService.findAll(query);
   }
 
+  @Get(':id/catalog')
+  getCatalog(@Param('id') id: string) {
+    return this.adminProvidersService.getCatalog(id);
+  }
+
   @Patch(':id')
-  setActive(@CurrentUser() admin: JwtPayload, @Param('id') id: string, @Body() dto: SetProviderActiveDto) {
+  setActive(
+    @CurrentUser() admin: JwtPayload,
+    @Param('id') id: string,
+    @Body() dto: SetProviderActiveDto,
+  ) {
     return this.adminProvidersService.setActive(admin.sub, id, dto.isActive);
   }
 }

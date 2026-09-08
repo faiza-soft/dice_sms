@@ -1,4 +1,8 @@
-const PAGE_SIZE_OPTIONS = [10, 25, 50];
+'use client';
+
+import { useState } from 'react';
+import { ChevronLeftIcon, ChevronRightIcon } from './icons';
+import { PAGE_SIZE_OPTIONS } from '@/lib/rentalTabs';
 
 interface TablePaginationProps {
   page: number;
@@ -9,25 +13,6 @@ interface TablePaginationProps {
   onPageSizeChange?: (pageSize: number) => void;
 }
 
-/**
- * Builds a windowed page-number list with '…' gaps — always shows page 1,
- * the last page, and up to 2 neighbors on each side of the current page, so
- * the row stays a fixed, reasonable width even with hundreds of pages.
- */
-function pageWindow(page: number, pageCount: number): (number | '…')[] {
-  const pages = new Set<number>([1, pageCount, page, page - 1, page - 2, page + 1, page + 2]);
-  const sorted = [...pages].filter((p) => p >= 1 && p <= pageCount).sort((a, b) => a - b);
-
-  const result: (number | '…')[] = [];
-  let prev = 0;
-  for (const p of sorted) {
-    if (prev && p - prev > 1) result.push('…');
-    result.push(p);
-    prev = p;
-  }
-  return result;
-}
-
 export function TablePagination({
   page,
   pageCount,
@@ -36,10 +21,31 @@ export function TablePagination({
   pageSize,
   onPageSizeChange,
 }: TablePaginationProps) {
+  // Typing a page number is a separate draft from the committed `page` prop
+  // — it only navigates on Enter/blur, so a mid-edit input (e.g. clearing
+  // the field to type "12") never fires a jump to page 0 first. Resetting
+  // the draft when `page` changes elsewhere (Prev/Next, a new search) is
+  // done during render — the React-recommended way to adjust state in
+  // response to a prop change — rather than in an effect, which would
+  // cause an extra render pass on every page change.
+  const [prevPage, setPrevPage] = useState(page);
+  const [pageInput, setPageInput] = useState(String(page));
+  if (page !== prevPage) {
+    setPrevPage(page);
+    setPageInput(String(page));
+  }
+
   if (totalItems === 0) return null;
 
   const start = pageSize ? (page - 1) * pageSize + 1 : 1;
   const end = pageSize ? Math.min(page * pageSize, totalItems) : totalItems;
+
+  function commitPageInput() {
+    const parsed = Math.round(Number(pageInput));
+    const clamped = Number.isFinite(parsed) ? Math.min(Math.max(parsed, 1), pageCount) : page;
+    setPageInput(String(clamped));
+    if (clamped !== page) onPageChange(clamped);
+  }
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white pt-3 text-sm">
@@ -62,38 +68,42 @@ export function TablePagination({
           </label>
         )}
       </span>
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-2">
         <button
           onClick={() => onPageChange(page - 1)}
           disabled={page <= 1}
-          className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-transparent"
+          aria-label="Previous page"
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-transparent"
         >
-          Previous
+          <ChevronLeftIcon width={16} height={16} />
         </button>
-        {pageWindow(page, pageCount).map((p, i) =>
-          p === '…' ? (
-            <span key={`gap-${i}`} className="px-1.5 text-slate-400">
-              …
-            </span>
-          ) : (
-            <button
-              key={p}
-              onClick={() => onPageChange(p)}
-              aria-current={p === page ? 'page' : undefined}
-              className={`h-9 min-w-9 rounded-lg px-2 font-medium transition-colors ${
-                p === page ? 'bg-indigo-600 text-white' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              {p}
-            </button>
-          ),
-        )}
+        <span className="flex items-center gap-1.5 text-slate-500">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={pageCount}
+            value={pageInput}
+            onChange={(e) => setPageInput(e.target.value)}
+            onBlur={commitPageInput}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitPageInput();
+              }
+            }}
+            aria-label="Page number"
+            className="h-9 w-14 rounded-lg border border-slate-200 bg-white px-2 text-center font-medium text-slate-700 [appearance:textfield] focus:outline-none focus:ring-2 focus:ring-indigo-500/30 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          />
+          <span>of {pageCount}</span>
+        </span>
         <button
           onClick={() => onPageChange(page + 1)}
           disabled={page >= pageCount}
-          className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-transparent"
+          aria-label="Next page"
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-transparent"
         >
-          Next
+          <ChevronRightIcon width={16} height={16} />
         </button>
       </div>
     </div>

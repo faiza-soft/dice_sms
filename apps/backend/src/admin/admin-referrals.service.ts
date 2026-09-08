@@ -7,7 +7,7 @@ import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
 export class AdminReferralsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll({ page = 1, limit = 10, search = '' }: ListQueryDto) {
+  async findAll({ page = 1, limit = 20, search = '' }: ListQueryDto) {
     const where: Prisma.ReferralWhereInput = search
       ? {
           OR: [
@@ -24,7 +24,7 @@ export class AdminReferralsService {
           referrer: { select: { email: true } },
           referred: { select: { email: true } },
         },
-        orderBy: { totalEarnedCents: 'desc' },
+        orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
       }),

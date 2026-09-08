@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ProviderModule } from '../provider/provider.module';
 import { AdminAuditLogController } from './admin-audit-log.controller';
 import { AdminAuditService } from './admin-audit.service';
 import { AdminBlogController } from './admin-blog.controller';
@@ -32,6 +33,7 @@ import { AdminUsersController } from './admin-users.controller';
 import { AdminUsersService } from './admin-users.service';
 
 @Module({
+  imports: [ProviderModule],
   controllers: [
     AdminOverviewController,
     AdminServicesController,

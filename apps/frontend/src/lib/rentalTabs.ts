@@ -24,7 +24,15 @@ export const TERM_TABS: TermTab[] = [
 // opt-in feature — so that's the tab someone lands on by default.
 export const DEFAULT_TAB_KEY = 'short';
 export const PAGE_SIZES = [10, 25, 50] as const;
-export const DEFAULT_PAGE_SIZE = 10;
+export const DEFAULT_PAGE_SIZE = 20;
+
+/**
+ * Rows-per-page choices offered by TablePagination's selector. Defined here
+ * (a plain module) rather than in TablePagination.tsx itself — that file is
+ * 'use client', and a server component importing a plain value from a
+ * client module doesn't get the real array across the RSC boundary.
+ */
+export const PAGE_SIZE_OPTIONS = [20, 40, 50];
 
 export function findTab(key: string | undefined): TermTab {
   return TERM_TABS.find((t) => t.key === key) ?? TERM_TABS[0];

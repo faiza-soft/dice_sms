@@ -20,7 +20,7 @@ interface PaginatedTransactions {
   pageCount: number;
 }
 
-const EMPTY_HISTORY: PaginatedTransactions = { items: [], total: 0, page: 1, limit: 10, pageCount: 1 };
+const EMPTY_HISTORY: PaginatedTransactions = { items: [], total: 0, page: 1, limit: 20, pageCount: 1 };
 
 /** Real labels for the only two gateways actually wired up — see AddFundsModal's PAYMENT_METHODS. */
 const METHOD_LABELS: Record<string, string> = {

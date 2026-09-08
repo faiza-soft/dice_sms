@@ -58,25 +58,37 @@ export function ServicesClient({
   const [tab, setTab] = useState(initialTabKey);
   const [history, setHistory] = useState(initialHistory);
   const [page, setPage] = useState(initialHistory.page);
+  const [limit, setLimit] = useState(initialHistory.limit);
   const [searchInput, setSearchInput] = useState(initialSearch);
   const [search, setSearch] = useState(initialSearch);
   const [loading, setLoading] = useState(false);
   const [rentingCode, setRentingCode] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  function syncUrl(next: { tab?: string; page?: number; search?: string }) {
-    const merged = { tab: next.tab ?? tab, page: next.page ?? page, search: next.search ?? search };
+  function syncUrl(next: { tab?: string; page?: number; limit?: number; search?: string }) {
+    const merged = {
+      tab: next.tab ?? tab,
+      page: next.page ?? page,
+      limit: next.limit ?? limit,
+      search: next.search ?? search,
+    };
     const params = new URLSearchParams();
     if (merged.tab !== DEFAULT_TAB_KEY) params.set('tab', merged.tab);
     if (merged.page !== 1) params.set('page', String(merged.page));
+    if (merged.limit !== DEFAULT_PAGE_SIZE) params.set('limit', String(merged.limit));
     if (merged.search) params.set('search', merged.search);
     const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
 
-  function refetch(overrides: { tab?: string; page?: number; search?: string } = {}) {
-    const merged = { tab: overrides.tab ?? tab, page: overrides.page ?? page, search: overrides.search ?? search };
-    const params = new URLSearchParams({ page: String(merged.page), limit: String(DEFAULT_PAGE_SIZE) });
+  function refetch(overrides: { tab?: string; page?: number; limit?: number; search?: string } = {}) {
+    const merged = {
+      tab: overrides.tab ?? tab,
+      page: overrides.page ?? page,
+      limit: overrides.limit ?? limit,
+      search: overrides.search ?? search,
+    };
+    const params = new URLSearchParams({ page: String(merged.page), limit: String(merged.limit) });
     if (merged.search) params.set('search', merged.search);
     params.set('type', findTab(merged.tab).isLtr ? 'long' : 'short');
     setLoading(true);
@@ -96,7 +108,7 @@ export function ServicesClient({
     }
     refetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, search, tab]);
+  }, [page, limit, search, tab]);
 
   function handleTabClick(key: string) {
     setTab(key);
@@ -107,6 +119,12 @@ export function ServicesClient({
   function handlePageChange(next: number) {
     setPage(next);
     syncUrl({ page: next });
+  }
+
+  function handlePageSizeChange(size: number) {
+    setLimit(size);
+    setPage(1);
+    syncUrl({ limit: size, page: 1 });
   }
 
   function handleSearchSubmit(e: React.FormEvent) {
@@ -271,7 +289,8 @@ export function ServicesClient({
           pageCount={history.pageCount}
           totalItems={history.total}
           onPageChange={handlePageChange}
-          pageSize={DEFAULT_PAGE_SIZE}
+          pageSize={limit}
+          onPageSizeChange={handlePageSizeChange}
         />
       </div>
     </div>

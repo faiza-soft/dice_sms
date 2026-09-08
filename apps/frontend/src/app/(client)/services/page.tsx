@@ -1,6 +1,6 @@
 import { backendFetch } from '@/lib/serverApi';
 import { ServicesClient, type BrowseService } from '@/components/ServicesClient';
-import { DEFAULT_PAGE_SIZE, DEFAULT_TAB_KEY, TERM_TABS } from '@/lib/rentalTabs';
+import { DEFAULT_PAGE_SIZE, DEFAULT_TAB_KEY, PAGE_SIZE_OPTIONS, TERM_TABS } from '@/lib/rentalTabs';
 
 interface PaginatedServices {
   items: BrowseService[];
@@ -21,11 +21,12 @@ export default async function ServicesPage({
   const rawTab = typeof sp.tab === 'string' ? sp.tab : undefined;
   const tabKey = TERM_TABS.some((t) => t.key === rawTab) ? rawTab! : DEFAULT_TAB_KEY;
   const page = Math.max(1, Number(sp.page) || 1);
+  const limit = PAGE_SIZE_OPTIONS.includes(Number(sp.limit)) ? Number(sp.limit) : DEFAULT_PAGE_SIZE;
   // Deep-links from the TopBar search dropdown (`/services?q=whatsapp`) use
   // `q`; the page's own search box syncs to `search` — both land here.
   const search = typeof sp.search === 'string' ? sp.search : typeof sp.q === 'string' ? sp.q : '';
 
-  const params = new URLSearchParams({ page: String(page), limit: String(DEFAULT_PAGE_SIZE) });
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (search) params.set('search', search);
   params.set('type', TERM_TABS.find((t) => t.key === tabKey)!.isLtr ? 'long' : 'short');
 

@@ -13,7 +13,7 @@ export class AdminFeaturesService {
     private readonly audit: AdminAuditService,
   ) {}
 
-  async findAll({ page = 1, limit = 10, search = '', status = '' }: ListQueryDto) {
+  async findAll({ page = 1, limit = 20, search = '', status = '' }: ListQueryDto) {
     const baseWhere: Prisma.FeatureWhereInput = search
       ? {
           OR: [
@@ -30,7 +30,7 @@ export class AdminFeaturesService {
     const [items, total, grouped] = await Promise.all([
       this.prisma.feature.findMany({
         where,
-        orderBy: { sortOrder: 'asc' },
+        orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
       }),

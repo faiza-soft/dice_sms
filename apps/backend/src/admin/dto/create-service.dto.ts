@@ -1,4 +1,11 @@
-import { IsBoolean, IsInt, IsOptional, IsPositive, IsString, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Min,
+} from 'class-validator';
 
 export class CreateServiceDto {
   @IsString()
@@ -32,4 +39,9 @@ export class CreateServiceDto {
   @IsInt()
   @IsPositive()
   providerCostCents!: number;
+
+  /** Which ProviderAccount to map this service to — the one the admin actually browsed/picked in the catalog picker. Falls back to the current highest-priority active provider when omitted (e.g. the manual-entry path, which never browsed a specific provider's catalog). */
+  @IsOptional()
+  @IsString()
+  providerAccountId?: string;
 }

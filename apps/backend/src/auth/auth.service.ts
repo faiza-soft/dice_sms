@@ -517,7 +517,7 @@ export class AuthService {
    * has at least one charged rental — an actual paying customer, not just
    * a signup.
    */
-  async myReferrals(userId: string, { page = 1, limit = 10, search = '' }: { page?: number; limit?: number; search?: string }) {
+  async myReferrals(userId: string, { page = 1, limit = 20, search = '' }: { page?: number; limit?: number; search?: string }) {
     const trimmedSearch = search.trim();
     const where = {
       referrerId: userId,

@@ -96,7 +96,7 @@ export class WalletService {
    */
   async getTransactionHistory(
     userId: string,
-    { page = 1, limit = 10, search = '', country = '' }: ListQueryDto,
+    { page = 1, limit = 20, search = '', country = '' }: ListQueryDto,
     tab?: string,
   ) {
     const explicitTypes = tab ? TAB_TYPE_MAP[tab] : undefined;

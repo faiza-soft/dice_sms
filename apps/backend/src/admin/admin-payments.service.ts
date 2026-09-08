@@ -26,7 +26,7 @@ export class AdminPaymentsService {
     return search ? { user: { email: { contains: search, mode: 'insensitive' } } } : {};
   }
 
-  async findAll({ page = 1, limit = 10, search = '', status = '' }: ListQueryDto) {
+  async findAll({ page = 1, limit = 20, search = '', status = '' }: ListQueryDto) {
     const baseWhere = this.buildWhere(search);
     const types = TAB_TYPE_MAP[status];
     const where: Prisma.TransactionWhereInput = { ...baseWhere, ...(types ? { type: { in: types } } : {}) };

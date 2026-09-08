@@ -32,7 +32,7 @@ interface ReferralHistory {
   successfulReferrals: number;
 }
 
-const EMPTY_HISTORY: ReferralHistory = { items: [], total: 0, page: 1, limit: 10, pageCount: 1, successfulReferrals: 0 };
+const EMPTY_HISTORY: ReferralHistory = { items: [], total: 0, page: 1, limit: 20, pageCount: 1, successfulReferrals: 0 };
 
 const STATUS_STYLES: Record<ReferralRow['status'], { dot: string; text: string; label: string }> = {
   verified: { dot: 'bg-emerald-500', text: 'text-emerald-600', label: 'Verified' },

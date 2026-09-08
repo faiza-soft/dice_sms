@@ -34,6 +34,10 @@ export interface ProviderCatalogEntry {
   shortTermAvailable: number;
   /** Long-term rental availability, only for providers/services that distinguish it. */
   longTermAvailable?: number;
+  /** Provider's own wholesale price per short-term rental, in cents — only present for providers whose catalog reports one. Never a retail suggestion; the admin sets retail price separately. */
+  wholesaleCostCents?: number;
+  /** Provider's own wholesale price per long-term-rental day, in cents, when reported. */
+  ltrWholesaleCostCents?: number;
 }
 
 /**
@@ -62,6 +66,19 @@ export interface ProviderAdapter {
    * promise, as "no stock data available" — never fall back to a guess.
    */
   getServiceCatalog?(): Promise<ProviderCatalogEntry[]>;
+  /**
+   * True when getServiceCatalog() (and every other real API call this
+   * adapter makes) has real credentials configured and would hit the real
+   * provider — false means calls would fail/be meaningless right now (e.g.
+   * env vars unset in this environment). Optional; only meaningful for
+   * adapters implementing getServiceCatalog. Lets admin-only UI (the "Add
+   * Service" catalog picker) fall back to clearly-labeled sample data
+   * before credentials exist, without ever affecting real, customer-facing
+   * data — anything reading getServiceCatalog() directly (e.g. the public
+   * Services page's stock display) is untouched by this and always gets
+   * real data or a real failure, never a demo substitute.
+   */
+  isCatalogLive?(): boolean;
 }
 
 export const PROVIDER_ADAPTER = Symbol('PROVIDER_ADAPTERS');

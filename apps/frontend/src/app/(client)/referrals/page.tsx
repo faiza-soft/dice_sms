@@ -1,7 +1,7 @@
 import { backendFetch } from '@/lib/serverApi';
 import { ReferralsClient, type ReferralsMe } from '@/components/ReferralsClient';
 
-const EMPTY_HISTORY = { items: [], total: 0, page: 1, limit: 10, pageCount: 1, successfulReferrals: 0 };
+const EMPTY_HISTORY = { items: [], total: 0, page: 1, limit: 20, pageCount: 1, successfulReferrals: 0 };
 
 export default async function ReferralsPage({
   searchParams,

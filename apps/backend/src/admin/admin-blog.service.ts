@@ -13,7 +13,7 @@ export class AdminBlogService {
     private readonly audit: AdminAuditService,
   ) {}
 
-  async findAll({ page = 1, limit = 10, search = '', status = '' }: ListQueryDto) {
+  async findAll({ page = 1, limit = 20, search = '', status = '' }: ListQueryDto) {
     const baseWhere: Prisma.BlogPostWhereInput = search
       ? {
           OR: [

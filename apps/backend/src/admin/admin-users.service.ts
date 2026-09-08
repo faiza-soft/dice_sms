@@ -34,7 +34,7 @@ export class AdminUsersService {
     return {};
   }
 
-  async findAll({ page = 1, limit = 10, search = '', status = '' }: ListQueryDto) {
+  async findAll({ page = 1, limit = 20, search = '', status = '' }: ListQueryDto) {
     // baseWhere excludes status so the tab counts below reflect the current
     // search across every status at once, not just whichever tab is active.
     const baseWhere = this.buildWhere(search);

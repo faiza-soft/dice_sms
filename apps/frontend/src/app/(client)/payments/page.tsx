@@ -10,7 +10,7 @@ interface PaginatedTransactions {
   pageCount: number;
 }
 
-const EMPTY_HISTORY: PaginatedTransactions = { items: [], total: 0, page: 1, limit: 10, pageCount: 1 };
+const EMPTY_HISTORY: PaginatedTransactions = { items: [], total: 0, page: 1, limit: 20, pageCount: 1 };
 
 /**
  * Deposit-only view of the wallet ledger (docs: the mockup's separate

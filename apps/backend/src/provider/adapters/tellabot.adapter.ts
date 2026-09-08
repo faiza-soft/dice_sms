@@ -48,6 +48,13 @@ export class TellabotAdapter implements ProviderAdapter {
     });
   }
 
+  isCatalogLive(): boolean {
+    return (
+      Boolean(this.config.get<string>('TELLABOT_USER')) &&
+      Boolean(this.config.get<string>('TELLABOT_API_KEY'))
+    );
+  }
+
   async getBalanceCents(): Promise<number> {
     const { data } = await this.http.get('', { params: { cmd: 'balance' } });
     if (data.status !== 'ok') {
@@ -145,9 +152,14 @@ export class TellabotAdapter implements ProviderAdapter {
    * reference (api_command_reference.php): omitting the `service` param
    * lists every service, each entry carrying `name`, `otp_available`
    * (short-term stock — the docs call this figure "approximate", not
-   * live-exact) and `ltr_available` (long-term stock, when the service
-   * supports LTR). Not wired into any rental-creation logic — this exists
-   * only for real, non-fabricated stock display (see ServicesService).
+   * live-exact), `ltr_available` (long-term stock, when the service
+   * supports LTR), and the provider's own wholesale `price`/`ltr_price`
+   * (dollar strings, same convention as `getBalanceCents` above). Used both
+   * for real, non-fabricated stock display (see ServicesService) and to
+   * populate the admin "Add Service" flow's provider-catalog picker
+   * (see AdminProvidersService.getCatalog) — `recommended_markup` is
+   * deliberately not parsed here: retail pricing is always an admin
+   * decision, never provider-suggested.
    */
   async getServiceCatalog(): Promise<ProviderCatalogEntry[]> {
     const { data } = await this.http.get('', {
@@ -161,6 +173,8 @@ export class TellabotAdapter implements ProviderAdapter {
         name: string;
         otp_available: string;
         ltr_available?: string;
+        price?: string;
+        ltr_price?: string;
       }[]
     ).map((entry) => ({
       providerServiceCode: entry.name,
@@ -168,6 +182,14 @@ export class TellabotAdapter implements ProviderAdapter {
       longTermAvailable:
         entry.ltr_available !== undefined
           ? Number(entry.ltr_available)
+          : undefined,
+      wholesaleCostCents:
+        entry.price !== undefined
+          ? Math.round(Number(entry.price) * 100)
+          : undefined,
+      ltrWholesaleCostCents:
+        entry.ltr_price !== undefined
+          ? Math.round(Number(entry.ltr_price) * 100)
           : undefined,
     }));
   }
