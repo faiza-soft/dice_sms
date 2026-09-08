@@ -77,6 +77,17 @@ enum DepositStatus {
   EXPIRED
 }
 
+// Lowercase members (unlike every enum above) so the exact existing string
+// values ('unknown', 'healthy' in prisma/seed.ts; 'healthy'/'degraded' string
+// comparisons in the admin frontend) keep working unchanged — Prisma exposes
+// an enum's client-facing value as its literal declared member name.
+enum ProviderHealthStatus {
+  unknown
+  healthy
+  degraded
+  down
+}
+
 model User {
   id                String   @id @default(uuid())
   email             String   @unique
@@ -174,7 +185,7 @@ model ProviderAccount {
   liveBalanceCents Int    @default(0)
   priority       Int      @default(100) // lower = tried first
   isActive       Boolean  @default(true)
-  healthStatus   String   @default("unknown") // healthy | degraded | down
+  healthStatus   ProviderHealthStatus @default(unknown)
   createdAt      DateTime @default(now())
 
   serviceMappings ProviderServiceMap[]
@@ -254,6 +265,11 @@ model Transaction {
   createdAt       DateTime        @default(now())
 
   @@index([userId, createdAt])
+  // Backs the Wallet page's per-tab (Deposits/Rentals/Refunds/Referrals)
+  // history query, which always filters on userId+type together, not just
+  // userId — the plain [userId, createdAt] index above doesn't cover the
+  // type predicate.
+  @@index([userId, type, createdAt])
   @@map("transactions")
 }
 
@@ -457,6 +473,11 @@ model BlogPost {
   excerpt       String
   content       String
   coverImageUrl String?
+  /// Free-text, admin-editable — same intentional pattern as Service.category
+  /// elsewhere in this schema (not a fixed enum; expected to grow over time).
+  category      String    @default("Announcement")
+  authorName    String    @default("Platform Operations")
+  authorRole    String    @default("Team")
   /// New posts are live immediately (no draft step in the create modal) —
   /// the admin table's on/off toggle is what takes a post down afterward.
   isPublished   Boolean   @default(true)

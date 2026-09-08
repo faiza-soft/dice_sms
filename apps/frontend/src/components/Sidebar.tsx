@@ -7,8 +7,6 @@ import { ActiveRentalsBadge } from './ActiveRentalsBadge';
 import { CarrierStatus } from './CarrierStatus';
 import { useUiStore } from '@/stores/uiStore';
 import {
-  BarChartIcon,
-  CreditCardIcon,
   DashboardIcon,
   GridIcon,
   HistoryIcon,
@@ -52,8 +50,6 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Other',
     items: [
-      { href: '/stats', label: 'Stats', icon: <BarChartIcon /> },
-      { href: '/payments', label: 'Payments', icon: <CreditCardIcon /> },
       { href: '/referrals', label: 'Referrals', icon: <UsersIcon /> },
       { href: '/news', label: 'News', icon: <NewspaperIcon /> },
       { href: '/profile', label: 'Profile', icon: <UserCircleIcon /> },

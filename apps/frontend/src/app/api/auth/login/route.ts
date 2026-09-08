@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { setSessionCookie } from '@/lib/session';
-import { readJsonBody } from '@/lib/serverApi';
-
-const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
+import { backendFetchRaw, readJsonBody } from '@/lib/serverApi';
 
 export async function POST(request: NextRequest) {
   const body = await readJsonBody(request);
@@ -12,11 +10,9 @@ export async function POST(request: NextRequest) {
 
   let backendRes: Response;
   try {
-    backendRes = await fetch(`${CORE_API_URL}/auth/login`, {
+    backendRes = await backendFetchRaw('/auth/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-      cache: 'no-store',
     });
   } catch {
     return NextResponse.json({ message: 'Could not reach the server. Please try again.' }, { status: 502 });

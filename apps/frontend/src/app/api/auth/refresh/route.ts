@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE_NAME } from '@/lib/auth';
 import { setSessionCookie } from '@/lib/session';
-
-const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
+import { backendFetchRaw } from '@/lib/serverApi';
 
 /**
  * Swaps the current session cookie for a freshly-signed one. Needed right
@@ -18,10 +17,9 @@ export async function POST(request: NextRequest) {
 
   let backendRes: Response;
   try {
-    backendRes = await fetch(`${CORE_API_URL}/auth/refresh`, {
+    backendRes = await backendFetchRaw('/auth/refresh', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
-      cache: 'no-store',
     });
   } catch {
     return NextResponse.json({ message: 'Could not reach the server. Please try again.' }, { status: 502 });

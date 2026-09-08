@@ -101,6 +101,11 @@ export class MerchantGatewayGateway implements PaymentGateway {
         }`,
         variables: { input: { slug: this.slug, amountUsd, returnUrl } },
       }),
+      // Matches SmsManAdapter/TellabotAdapter's 10s timeout — without this, a
+      // hung upstream gateway call blocked the whole deposit request
+      // indefinitely instead of failing fast (the one integration where a
+      // stuck call is most costly: the customer is waiting on a checkout URL).
+      signal: AbortSignal.timeout(10_000),
     });
 
     const body = (await res.json()) as CreateInvoiceResponse;

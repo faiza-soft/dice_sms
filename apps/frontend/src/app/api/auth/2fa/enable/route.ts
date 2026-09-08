@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { setSessionCookie } from '@/lib/session';
-import { SESSION_COOKIE_NAME } from '@/lib/auth';
-import { readJsonBody } from '@/lib/serverApi';
-
-const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
+import { backendFetch, readJsonBody } from '@/lib/serverApi';
 
 export async function POST(request: NextRequest) {
   const body = await readJsonBody(request);
@@ -11,17 +8,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: 'Invalid request body' }, { status: 400 });
   }
 
-  const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
   let backendRes: Response;
   try {
-    backendRes = await fetch(`${CORE_API_URL}/auth/2fa/enable`, {
+    backendRes = await backendFetch('/auth/2fa/enable', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
       body: JSON.stringify(body),
-      cache: 'no-store',
     });
   } catch {
     return NextResponse.json({ message: 'Could not reach the server. Please try again.' }, { status: 502 });

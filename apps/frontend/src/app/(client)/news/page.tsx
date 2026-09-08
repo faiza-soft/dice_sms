@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import { CalendarIcon, ClockIcon } from '@/components/icons';
+import { categoryColor } from '@/lib/categoryColor';
 
 interface BlogPostSummary {
   id: string;
@@ -8,6 +9,9 @@ interface BlogPostSummary {
   title: string;
   excerpt: string;
   coverImageUrl: string | null;
+  category: string;
+  authorName: string;
+  authorRole: string;
   publishedAt: string;
   readMinutes: number;
 }
@@ -32,35 +36,48 @@ export default async function NewsPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {posts.map((post) => (
-            <Link
-              key={post.id}
-              href={`/news/${post.slug}`}
-              className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-colors hover:border-indigo-200 hover:shadow-md"
-            >
-              <div className="flex items-start justify-between gap-3">
-                {post.coverImageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={post.coverImageUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
-                ) : (
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-indigo-500" />
-                )}
-                <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-slate-400">
-                  <CalendarIcon width={13} height={13} />
-                  {new Date(post.publishedAt).toLocaleDateString(undefined, { month: 'short', day: '2-digit', year: 'numeric' })}
-                </span>
-              </div>
-              <h2 className="mt-3 text-lg font-semibold text-slate-900">{post.title}</h2>
-              <p className="mt-1.5 flex-1 text-sm text-slate-500">{post.excerpt}</p>
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
-                <span className="flex items-center gap-1.5 text-slate-400">
-                  <ClockIcon width={13} height={13} />
-                  {post.readMinutes} min read
-                </span>
-                <span className="font-medium text-indigo-600">Read More →</span>
-              </div>
-            </Link>
-          ))}
+          {posts.map((post) => {
+            const color = categoryColor(post.category);
+            return (
+              <Link
+                key={post.id}
+                href={`/news/${post.slug}`}
+                className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-colors hover:border-indigo-200 hover:shadow-md"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${color.bg} ${color.text}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${color.dot}`} />
+                    {post.category}
+                  </span>
+                  {post.coverImageUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={post.coverImageUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+                  )}
+                  <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-slate-400">
+                    <CalendarIcon width={13} height={13} />
+                    {new Date(post.publishedAt).toLocaleDateString(undefined, { month: 'short', day: '2-digit', year: 'numeric' })}
+                  </span>
+                </div>
+                <h2 className="mt-3 text-lg font-semibold text-slate-900">{post.title}</h2>
+                <p className="mt-1.5 flex-1 text-sm text-slate-500">{post.excerpt}</p>
+                <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
+                  <span className="flex items-center gap-2 text-slate-500">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-semibold text-slate-500">
+                      {post.authorName.charAt(0)}
+                    </span>
+                    <span className="flex flex-col leading-tight">
+                      <span className="font-medium text-slate-600">{post.authorName}</span>
+                      <span className="text-slate-400">{post.authorRole}</span>
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1.5 text-slate-400">
+                    <ClockIcon width={13} height={13} />
+                    {post.readMinutes} min read
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>

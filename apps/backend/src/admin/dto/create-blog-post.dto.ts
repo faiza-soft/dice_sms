@@ -18,4 +18,19 @@ export class CreateBlogPostDto {
   @IsUrl()
   @MaxLength(2000)
   coverImageUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  category?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  authorName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  authorRole?: string;
 }

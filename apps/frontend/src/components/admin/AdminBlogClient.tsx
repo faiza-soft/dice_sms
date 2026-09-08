@@ -17,6 +17,9 @@ interface BlogPost {
   excerpt: string;
   content: string;
   coverImageUrl: string | null;
+  category: string;
+  authorName: string;
+  authorRole: string;
   isPublished: boolean;
   publishedAt: string | null;
   createdAt: string;
@@ -30,7 +33,15 @@ interface PaginatedBlog {
   pageCount: number;
 }
 
-const EMPTY_FORM = { title: '', excerpt: '', content: '', coverImageUrl: '' };
+const EMPTY_FORM = {
+  title: '',
+  excerpt: '',
+  content: '',
+  coverImageUrl: '',
+  category: 'Announcement',
+  authorName: 'Platform Operations',
+  authorRole: 'Team',
+};
 
 export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog }) {
   const [posts, setPosts] = useState(initialData.items);
@@ -95,6 +106,9 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
       excerpt: post.excerpt,
       content: post.content,
       coverImageUrl: post.coverImageUrl ?? '',
+      category: post.category,
+      authorName: post.authorName,
+      authorRole: post.authorRole,
     });
     setError(null);
     setModalOpen(true);
@@ -251,6 +265,29 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
               onChange={(e) => setForm({ ...form, coverImageUrl: e.target.value })}
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
             />
+            <input
+              placeholder="Category"
+              required
+              value={form.category}
+              onChange={(e) => setForm({ ...form, category: e.target.value })}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+            />
+            <div className="flex gap-3">
+              <input
+                placeholder="Author name"
+                required
+                value={form.authorName}
+                onChange={(e) => setForm({ ...form, authorName: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+              />
+              <input
+                placeholder="Author role"
+                required
+                value={form.authorRole}
+                onChange={(e) => setForm({ ...form, authorRole: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+              />
+            </div>
             <textarea
               placeholder="Short excerpt (shown on the blog list page)"
               required

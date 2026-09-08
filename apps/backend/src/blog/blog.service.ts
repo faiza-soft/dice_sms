@@ -14,7 +14,18 @@ export class BlogService {
     const posts = await this.prisma.blogPost.findMany({
       where: { isPublished: true },
       orderBy: { publishedAt: 'desc' },
-      select: { id: true, slug: true, title: true, excerpt: true, content: true, coverImageUrl: true, publishedAt: true },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        excerpt: true,
+        content: true,
+        coverImageUrl: true,
+        category: true,
+        authorName: true,
+        authorRole: true,
+        publishedAt: true,
+      },
     });
     // content itself is dropped from the list response — the list view only
     // ever needed the derived minute count, not the full article text.
@@ -33,7 +44,17 @@ export class BlogService {
       where: { isPublished: true, slug: { not: excludeSlug } },
       orderBy: { publishedAt: 'desc' },
       take,
-      select: { id: true, slug: true, title: true, excerpt: true, coverImageUrl: true, publishedAt: true },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        excerpt: true,
+        coverImageUrl: true,
+        category: true,
+        authorName: true,
+        authorRole: true,
+        publishedAt: true,
+      },
     });
     return posts;
   }

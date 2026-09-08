@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { CopyIcon, TrendingUpIcon, UsersIcon, WalletIcon } from './icons';
 import { TablePagination } from './TablePagination';
 import { DashboardPageHeader } from './DashboardPageHeader';
+import { StatCard } from './StatCard';
 import { SearchInput } from './SearchInput';
 import { LoadingOverlay } from './LoadingOverlay';
 import { formatPrice } from '@/lib/format';
@@ -149,24 +150,10 @@ export function ReferralsClient({
           <span className="inline-block rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-indigo-600">
             5% Commission · $1,000 cap · 40-day window
           </span>
-          <h2 className="mt-2 text-base font-semibold text-slate-900">Your Personal Referral Link</h2>
+          <h2 className="mt-2.5 text-base font-semibold text-slate-900">Your Personal Referral Link</h2>
           <p className="mt-1 text-xs text-slate-500">
-            Share this link — anyone who signs up through it and rents a number credits you automatically.
-          </p>
-          {/* The code on its own, for when the link isn't practical: it can be
-              read out or sent in a message, and typed into the signup form's
-              referral field. */}
-          <p className="mt-3 flex items-center gap-2 text-xs text-slate-500">
-            Or share just your code:
-            <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-sm font-semibold tracking-wider text-slate-900">
-              {me?.referralCode ?? '—'}
-            </span>
-            <button
-              onClick={() => handleCopy('code')}
-              className="flex items-center gap-1 font-medium text-indigo-600 hover:underline"
-            >
-              <CopyIcon width={12} height={12} /> {copied === 'code' ? 'Copied' : 'Copy'}
-            </button>
+            Share this link. When users sign up and rent a number, you automatically receive commission payouts
+            directly to your wallet balance.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -185,38 +172,30 @@ export function ReferralsClient({
       </div>
 
       <div className="mb-6 grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-start justify-between">
-            <p className="text-sm text-slate-500">Referral Earnings</p>
-            <span className="rounded-lg bg-emerald-50 p-2 text-emerald-600">
-              <WalletIcon />
-            </span>
-          </div>
-          <p className="mt-3 text-3xl font-bold text-slate-900">{me ? formatPrice(me.totalReferralEarningsCents) : '—'}</p>
-          <p className="mt-1 text-xs text-emerald-600">Withdrawable to balance</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-start justify-between">
-            <p className="text-sm text-slate-500">Total Referrals</p>
-            <span className="rounded-lg bg-indigo-50 p-2 text-indigo-600">
-              <UsersIcon />
-            </span>
-          </div>
-          <p className="mt-3 text-3xl font-bold text-slate-900">{me?.referredCount ?? '—'}</p>
-          <p className="mt-1 text-xs text-slate-400">Users registered via your link</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-start justify-between">
-            <p className="text-sm text-slate-500">Successful Referrals</p>
-            <span className="rounded-lg bg-indigo-50 p-2 text-indigo-600">
-              <TrendingUpIcon />
-            </span>
-          </div>
-          <p className="mt-3 text-3xl font-bold text-slate-900">{safeHistory.successfulReferrals}</p>
-          <p className="mt-1 text-xs text-slate-400">
-            {me?.referredCount ? `${Math.round((safeHistory.successfulReferrals / me.referredCount) * 100)}% of referrals paid` : 'Active paying customers'}
-          </p>
-        </div>
+        <StatCard
+          label="Referral Earnings"
+          value={me ? formatPrice(me.totalReferralEarningsCents) : '—'}
+          subtext="Withdrawable to balance"
+          subtextTone="positive"
+          icon={<WalletIcon />}
+          accent="emerald"
+        />
+        <StatCard
+          label="Total Referrals"
+          value={me?.referredCount != null ? String(me.referredCount) : '—'}
+          subtext="Users registered via your link"
+          icon={<UsersIcon />}
+        />
+        <StatCard
+          label="Successful Referrals"
+          value={String(safeHistory.successfulReferrals)}
+          subtext={
+            me?.referredCount
+              ? `${Math.round((safeHistory.successfulReferrals / me.referredCount) * 100)}% of referrals paid`
+              : 'Active paying customers'
+          }
+          icon={<TrendingUpIcon />}
+        />
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

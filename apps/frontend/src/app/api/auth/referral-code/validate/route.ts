@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-
-const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
+import { backendFetchRaw } from '@/lib/serverApi';
 
 /**
  * Live check for the signup form's referral-code field. Unauthenticated by
@@ -15,9 +14,8 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const backendRes = await fetch(
-      `${CORE_API_URL}/auth/referral-code/validate?code=${encodeURIComponent(code)}`,
-      { cache: 'no-store' },
+    const backendRes = await backendFetchRaw(
+      `/auth/referral-code/validate?code=${encodeURIComponent(code)}`,
     );
     if (!backendRes.ok) {
       return NextResponse.json({ valid: false }, { status: backendRes.status });

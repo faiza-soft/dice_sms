@@ -3,11 +3,15 @@ import { notFound } from 'next/navigation';
 import DOMPurify from 'isomorphic-dompurify';
 import { ShareLinkButton } from '@/components/ShareLinkButton';
 import { CalendarIcon, ClockIcon } from '@/components/icons';
+import { categoryColor } from '@/lib/categoryColor';
 
 interface BlogPost {
   title: string;
   content: string;
   coverImageUrl: string | null;
+  category: string;
+  authorName: string;
+  authorRole: string;
   publishedAt: string | null;
   readMinutes: number;
 }
@@ -37,6 +41,7 @@ export default async function NewsDetailPage({ params }: { params: Promise<{ slu
   const publishedLabel = post.publishedAt
     ? new Date(post.publishedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
     : null;
+  const color = categoryColor(post.category);
 
   return (
     <div>
@@ -48,7 +53,23 @@ export default async function NewsDetailPage({ params }: { params: Promise<{ slu
       </div>
 
       <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${color.bg} ${color.text}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${color.dot}`} />
+          {post.category}
+        </span>
+
+        <h1 className="mt-3 text-2xl font-bold leading-tight text-slate-900 sm:text-3xl">{post.title}</h1>
+
+        <div className="mt-4 flex flex-wrap items-center gap-4 border-b border-slate-100 pb-4 text-xs text-slate-400">
+          <span className="flex items-center gap-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-500">
+              {post.authorName.charAt(0)}
+            </span>
+            <span className="flex flex-col leading-tight">
+              <span className="font-medium text-slate-600">{post.authorName}</span>
+              <span className="text-slate-400">{post.authorRole}</span>
+            </span>
+          </span>
           {publishedLabel && (
             <span className="flex items-center gap-1.5">
               <CalendarIcon width={13} height={13} /> {publishedLabel}
@@ -58,8 +79,6 @@ export default async function NewsDetailPage({ params }: { params: Promise<{ slu
             <ClockIcon width={13} height={13} /> {post.readMinutes} min read
           </span>
         </div>
-
-        <h1 className="mt-3 text-2xl font-bold leading-tight text-slate-900 sm:text-3xl">{post.title}</h1>
 
         {post.coverImageUrl && (
           // eslint-disable-next-line @next/next/no-img-element

@@ -21,6 +21,21 @@ export class UpdateBlogPostDto {
   @MaxLength(2000)
   coverImageUrl?: string;
 
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  category?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  authorName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  authorRole?: string;
+
   /** The admin table's on/off toggle PATCHes just this field. */
   @IsOptional()
   @IsBoolean()

@@ -2,6 +2,7 @@ import { backendFetch } from '@/lib/serverApi';
 import { RentNumberButton } from '@/components/dashboard/RentNumberButton';
 import { DashboardStats } from '@/components/dashboard/DashboardStats';
 import { ActiveRentalsTable } from '@/components/dashboard/ActiveRentalsTable';
+import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import type { Rental, ServiceOption, WalletData } from '@/lib/dashboardFormat';
 
 const CORE_API_URL_PUBLIC = process.env.CORE_API_URL ?? 'http://backend:3000';
@@ -28,13 +29,11 @@ export default async function DashboardPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
-          <p className="mt-1 text-sm text-slate-500">Overview of your account activity, active rentals, and verification usage.</p>
-        </div>
-        <RentNumberButton services={services} />
-      </div>
+      <DashboardPageHeader
+        title="Dashboard"
+        subtitle="Overview of your account activity, active rentals, and verification usage."
+        action={<RentNumberButton services={services} />}
+      />
 
       <DashboardStats initialRentals={rentals} initialWallet={wallet} referredCount={referredCount} />
       <ActiveRentalsTable initialRentals={rentals} />

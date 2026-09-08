@@ -22,4 +22,10 @@ RUN npx prisma generate
 
 EXPOSE 3000
 
-CMD ["npm", "run", "start:dev"]
+# node_modules is a named volume, persisted across restarts — the build-time
+# `prisma generate` above only ever runs once when that volume is first
+# created. Without regenerating here too, a schema.prisma edit made after
+# that (the bind-mounted source) picks up instantly but the generated client
+# silently stays stale until someone remembers to run `prisma generate` by
+# hand — this caused a real incident (37 stale-client compile errors).
+CMD ["sh", "-c", "npx prisma generate && npm run start:dev"]

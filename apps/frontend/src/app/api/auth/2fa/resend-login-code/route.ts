@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { readJsonBody } from '@/lib/serverApi';
-
-const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
+import { proxyToBackend, readJsonBody } from '@/lib/serverApi';
 
 /**
  * Lets /login/verify get a fresh code without going back through /login —
@@ -14,16 +12,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: 'Invalid request body' }, { status: 400 });
   }
 
-  try {
-    const backendRes = await fetch(`${CORE_API_URL}/auth/2fa/resend-login-code`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      cache: 'no-store',
-    });
-    const data = await backendRes.json().catch(() => ({}));
-    return NextResponse.json(data, { status: backendRes.status });
-  } catch {
-    return NextResponse.json({ message: 'Could not reach the server. Please try again.' }, { status: 502 });
-  }
+  return proxyToBackend('/auth/2fa/resend-login-code', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
 }

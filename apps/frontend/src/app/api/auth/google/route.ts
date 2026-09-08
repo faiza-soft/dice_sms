@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { setSessionCookie } from '@/lib/session';
-import { readJsonBody } from '@/lib/serverApi';
+import { backendFetchRaw, readJsonBody } from '@/lib/serverApi';
 import { getClientIp } from '@/lib/clientIp';
-
-const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
 export async function POST(request: NextRequest) {
   const body = await readJsonBody(request);
@@ -18,14 +16,10 @@ export async function POST(request: NextRequest) {
 
   let backendRes: Response;
   try {
-    backendRes = await fetch(`${CORE_API_URL}/auth/google`, {
+    backendRes = await backendFetchRaw('/auth/google', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(clientIp ? { 'X-Client-IP': clientIp } : {}),
-      },
+      headers: clientIp ? { 'X-Client-IP': clientIp } : {},
       body: JSON.stringify(body),
-      cache: 'no-store',
     });
   } catch {
     return NextResponse.json({ message: 'Could not reach the server. Please try again.' }, { status: 502 });
