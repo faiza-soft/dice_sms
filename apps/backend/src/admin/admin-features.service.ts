@@ -14,11 +14,14 @@ export class AdminFeaturesService {
   ) {}
 
   async findAll({ page = 1, limit = 20, search = '', status = '' }: ListQueryDto) {
-    const baseWhere: Prisma.FeatureWhereInput = search
+    // Trimmed so a copy-pasted search with stray leading/trailing
+    // whitespace still matches instead of silently returning nothing.
+    const trimmedSearch = (search ?? '').trim();
+    const baseWhere: Prisma.FeatureWhereInput = trimmedSearch
       ? {
           OR: [
-            { title: { contains: search, mode: 'insensitive' } },
-            { body: { contains: search, mode: 'insensitive' } },
+            { title: { contains: trimmedSearch, mode: 'insensitive' } },
+            { body: { contains: trimmedSearch, mode: 'insensitive' } },
           ],
         }
       : {};

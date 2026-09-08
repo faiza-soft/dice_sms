@@ -14,11 +14,14 @@ export class AdminBlogService {
   ) {}
 
   async findAll({ page = 1, limit = 20, search = '', status = '' }: ListQueryDto) {
-    const baseWhere: Prisma.BlogPostWhereInput = search
+    // Trimmed so a copy-pasted search with stray leading/trailing
+    // whitespace still matches instead of silently returning nothing.
+    const trimmedSearch = (search ?? '').trim();
+    const baseWhere: Prisma.BlogPostWhereInput = trimmedSearch
       ? {
           OR: [
-            { title: { contains: search, mode: 'insensitive' } },
-            { slug: { contains: search, mode: 'insensitive' } },
+            { title: { contains: trimmedSearch, mode: 'insensitive' } },
+            { slug: { contains: trimmedSearch, mode: 'insensitive' } },
           ],
         }
       : {};

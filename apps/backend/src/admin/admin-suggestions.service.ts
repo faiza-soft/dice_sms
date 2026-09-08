@@ -15,8 +15,11 @@ export class AdminSuggestionsService {
   ) {}
 
   async findAll({ page = 1, limit = 20, search = '', status = '' }: ListQueryDto) {
-    const baseWhere: Prisma.ServiceSuggestionWhereInput = search
-      ? { name: { contains: search, mode: 'insensitive' } }
+    // Trimmed so a copy-pasted search with stray leading/trailing
+    // whitespace still matches instead of silently returning nothing.
+    const trimmedSearch = (search ?? '').trim();
+    const baseWhere: Prisma.ServiceSuggestionWhereInput = trimmedSearch
+      ? { name: { contains: trimmedSearch, mode: 'insensitive' } }
       : {};
     const statusValue = (ALL_STATUSES as readonly string[]).includes(status.toUpperCase())
       ? (status.toUpperCase() as SuggestionStatus)

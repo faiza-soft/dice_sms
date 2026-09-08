@@ -8,11 +8,14 @@ export class AdminReferralsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll({ page = 1, limit = 20, search = '' }: ListQueryDto) {
-    const where: Prisma.ReferralWhereInput = search
+    // Trimmed so a copy-pasted search with stray leading/trailing
+    // whitespace still matches instead of silently returning nothing.
+    const trimmedSearch = (search ?? '').trim();
+    const where: Prisma.ReferralWhereInput = trimmedSearch
       ? {
           OR: [
-            { referrer: { email: { contains: search, mode: 'insensitive' } } },
-            { referred: { email: { contains: search, mode: 'insensitive' } } },
+            { referrer: { email: { contains: trimmedSearch, mode: 'insensitive' } } },
+            { referred: { email: { contains: trimmedSearch, mode: 'insensitive' } } },
           ],
         }
       : {};

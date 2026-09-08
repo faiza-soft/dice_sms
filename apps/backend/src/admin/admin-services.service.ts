@@ -24,13 +24,16 @@ export class AdminServicesService {
     search = '',
     status = '',
   }: ListQueryDto) {
+    // Trimmed so a copy-pasted search with stray leading/trailing
+    // whitespace still matches instead of silently returning nothing.
+    const trimmedSearch = (search ?? '').trim();
     // baseWhere excludes isActive so the tab counts below reflect the
     // current search across both states at once, not just the active tab.
-    const baseWhere: Prisma.ServiceWhereInput = search
+    const baseWhere: Prisma.ServiceWhereInput = trimmedSearch
       ? {
           OR: [
-            { name: { contains: search, mode: 'insensitive' } },
-            { code: { contains: search, mode: 'insensitive' } },
+            { name: { contains: trimmedSearch, mode: 'insensitive' } },
+            { code: { contains: trimmedSearch, mode: 'insensitive' } },
           ],
         }
       : {};

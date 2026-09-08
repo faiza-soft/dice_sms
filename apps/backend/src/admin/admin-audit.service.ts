@@ -15,11 +15,14 @@ export class AdminAuditService {
 
   /** Was previously write-only from the interface's perspective (docs C-28: no UI to read this trail, only direct DB access). */
   async findAll({ page = 1, limit = 20, search = '' }: ListQueryDto) {
-    const where: Prisma.AdminAuditLogWhereInput = search
+    // Trimmed so a copy-pasted search with stray leading/trailing
+    // whitespace still matches instead of silently returning nothing.
+    const trimmedSearch = (search ?? '').trim();
+    const where: Prisma.AdminAuditLogWhereInput = trimmedSearch
       ? {
           OR: [
-            { action: { contains: search, mode: 'insensitive' } },
-            { target: { contains: search, mode: 'insensitive' } },
+            { action: { contains: trimmedSearch, mode: 'insensitive' } },
+            { target: { contains: trimmedSearch, mode: 'insensitive' } },
           ],
         }
       : {};

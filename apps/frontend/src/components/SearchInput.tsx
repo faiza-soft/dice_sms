@@ -8,7 +8,7 @@ interface SearchInputProps {
   placeholder: string;
   /** Tailwind width class for the wrapper — defaults to the size used across every list page. */
   className?: string;
-  /** Submit-based search (Enter to search, matches every list page in the app). Omit for instant client-side filtering (e.g. Services, which filters an already-loaded list). */
+  /** Submit-based search (Enter to search, matches every list page in the app, including Services — real server-side search, not client-side filtering of a preloaded list). Omit only for genuine instant client-side filtering, if a page ever needs it. */
   onSubmit?: (e: React.FormEvent) => void;
   /** Shows the clear ("x") button when `value` is non-empty. Only meaningful alongside `onSubmit` — instant-filter mode clears by just backspacing. */
   onClear?: () => void;

@@ -14,12 +14,15 @@ export class AdminFaqService {
   ) {}
 
   async findAll({ page = 1, limit = 20, search = '', status = '' }: ListQueryDto) {
-    const baseWhere: Prisma.FaqItemWhereInput = search
+    // Trimmed so a copy-pasted search with stray leading/trailing
+    // whitespace still matches instead of silently returning nothing.
+    const trimmedSearch = (search ?? '').trim();
+    const baseWhere: Prisma.FaqItemWhereInput = trimmedSearch
       ? {
           OR: [
-            { category: { contains: search, mode: 'insensitive' } },
-            { question: { contains: search, mode: 'insensitive' } },
-            { answer: { contains: search, mode: 'insensitive' } },
+            { category: { contains: trimmedSearch, mode: 'insensitive' } },
+            { question: { contains: trimmedSearch, mode: 'insensitive' } },
+            { answer: { contains: trimmedSearch, mode: 'insensitive' } },
           ],
         }
       : {};

@@ -75,8 +75,11 @@ export class AdminProvidersService {
     search = '',
     status = '',
   }: ListQueryDto) {
-    const baseWhere: Prisma.ProviderAccountWhereInput = search
-      ? { providerName: { contains: search, mode: 'insensitive' } }
+    // Trimmed so a copy-pasted search with stray leading/trailing
+    // whitespace still matches instead of silently returning nothing.
+    const trimmedSearch = (search ?? '').trim();
+    const baseWhere: Prisma.ProviderAccountWhereInput = trimmedSearch
+      ? { providerName: { contains: trimmedSearch, mode: 'insensitive' } }
       : {};
     const where: Prisma.ProviderAccountWhereInput = {
       ...baseWhere,

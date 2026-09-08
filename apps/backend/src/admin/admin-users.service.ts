@@ -24,7 +24,10 @@ export class AdminUsersService {
   ) {}
 
   private buildWhere(search?: string): Prisma.UserWhereInput {
-    return search ? { email: { contains: search, mode: 'insensitive' } } : {};
+    // Trimmed so a copy-pasted search with stray leading/trailing
+    // whitespace still matches instead of silently returning nothing.
+    const trimmedSearch = (search ?? '').trim();
+    return trimmedSearch ? { email: { contains: trimmedSearch, mode: 'insensitive' } } : {};
   }
 
   /** Tab strip → the exact isBanned value each tab shows. */

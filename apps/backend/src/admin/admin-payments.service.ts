@@ -23,7 +23,10 @@ export class AdminPaymentsService {
   ) {}
 
   private buildWhere(search?: string): Prisma.TransactionWhereInput {
-    return search ? { user: { email: { contains: search, mode: 'insensitive' } } } : {};
+    // Trimmed so a copy-pasted search with stray leading/trailing
+    // whitespace still matches instead of silently returning nothing.
+    const trimmedSearch = (search ?? '').trim();
+    return trimmedSearch ? { user: { email: { contains: trimmedSearch, mode: 'insensitive' } } } : {};
   }
 
   async findAll({ page = 1, limit = 20, search = '', status = '' }: ListQueryDto) {

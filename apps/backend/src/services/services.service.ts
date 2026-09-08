@@ -116,9 +116,12 @@ export class ServicesService {
   }: ListQueryDto) {
     const isLtrFilter =
       type === 'long' ? true : type === 'short' ? false : undefined;
+    // Trimmed so a copy-pasted search with stray leading/trailing
+    // whitespace still matches instead of silently returning nothing.
+    const trimmedSearch = (search ?? '').trim();
     const where: Prisma.ServiceWhereInput = {
       isActive: true,
-      ...(search ? { name: { contains: search, mode: 'insensitive' } } : {}),
+      ...(trimmedSearch ? { name: { contains: trimmedSearch, mode: 'insensitive' } } : {}),
       ...(isLtrFilter === true ? { ltrDailyPriceCents: { not: null } } : {}),
     };
 
