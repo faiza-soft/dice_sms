@@ -5,7 +5,7 @@ import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
 import { SearchInput } from '@/components/SearchInput';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
-import { TabBar } from '@/components/TabBar';
+import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { RichTextEditor } from './RichTextEditor';
@@ -22,28 +22,15 @@ interface BlogPost {
   createdAt: string;
 }
 
-interface StatusCounts {
-  all: number;
-  published: number;
-  draft: number;
-}
-
 interface PaginatedBlog {
   items: BlogPost[];
   total: number;
   page: number;
   limit: number;
   pageCount: number;
-  statusCounts?: StatusCounts;
 }
 
 const EMPTY_FORM = { title: '', excerpt: '', content: '', coverImageUrl: '' };
-const EMPTY_COUNTS: StatusCounts = { all: 0, published: 0, draft: 0 };
-const TABS = [
-  { key: '', label: 'All' },
-  { key: 'published', label: 'Published' },
-  { key: 'draft', label: 'Draft' },
-];
 
 export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog }) {
   const [posts, setPosts] = useState(initialData.items);
@@ -53,8 +40,6 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
   const [limit, setLimit] = useState(initialData.limit);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
-  const [statusTab, setStatusTab] = useState('');
-  const [counts, setCounts] = useState<StatusCounts>(initialData.statusCounts ?? EMPTY_COUNTS);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -65,7 +50,6 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
   async function fetchList() {
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (search) params.set('search', search);
-    if (statusTab) params.set('status', statusTab);
     setLoading(true);
     try {
       const res = await fetch(`/api/admin/blog?${params.toString()}`, { cache: 'no-store' });
@@ -74,7 +58,6 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
         setPosts(data.items);
         setTotal(data.total);
         setPageCount(data.pageCount);
-        if (data.statusCounts) setCounts(data.statusCounts);
       }
     } finally {
       setLoading(false);
@@ -84,12 +67,7 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
   useEffect(() => {
     fetchList();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, search, statusTab]);
-
-  function handleTabChange(key: string) {
-    setStatusTab(key);
-    setPage(1);
-  }
+  }, [page, limit, search]);
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -165,97 +143,95 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
-        <TabBar
-          tabs={[
-            { ...TABS[0], count: counts.all },
-            { ...TABS[1], count: counts.published },
-            { ...TABS[2], count: counts.draft },
-          ]}
-          active={statusTab}
-          onChange={handleTabChange}
-        />
-        <div className="flex items-center gap-2">
-          <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search posts..." />
+    <div className="flex h-full flex-col">
+      <DashboardPageHeader
+        title="Blog"
+        subtitle="Manage posts shown on the public blog and the in-app News page."
+        action={
           <button
             onClick={openCreate}
             className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
           >
             <PlusIcon width={16} height={16} /> Add Post
           </button>
-        </div>
+        }
+      />
+
+      <div className="mb-4 shrink-0">
+        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search posts..." />
       </div>
 
-      <div className="relative min-h-0 flex-1 overflow-auto">
-        {loading && <LoadingOverlay />}
-        <table className="w-full min-w-[720px] text-sm">
-          <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
-            <tr>
-              <th className="pb-2 font-medium">Title</th>
-              <th className="pb-2 font-medium">Slug</th>
-              <th className="pb-2 font-medium">Status</th>
-              <th className="pb-2 font-medium" />
-            </tr>
-          </thead>
-          <tbody>
-            {posts.map((post) => (
-              <tr key={post.id} className="border-t border-slate-100">
-                <td className="py-2 text-slate-900">{post.title}</td>
-                <td className="py-2 font-mono text-xs text-slate-500">{post.slug}</td>
-                <td className="py-2">
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                      post.isPublished ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
-                    }`}
-                  >
-                    {post.isPublished ? 'Active' : 'Inactive'}
-                  </span>
-                </td>
-                <td className="py-2 text-right whitespace-nowrap">
-                  <span className="inline-flex items-center gap-2">
-                    <ToggleSwitch
-                      checked={post.isPublished}
-                      onChange={() => togglePublished(post)}
-                      label={post.isPublished ? 'Deactivate' : 'Activate'}
-                    />
-                    <button
-                      onClick={() => openEdit(post)}
-                      title="Edit"
-                      aria-label="Edit"
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
-                    >
-                      <EditIcon width={15} height={15} />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(post)}
-                      title="Delete"
-                      aria-label="Delete"
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
-                    >
-                      <TrashIcon width={15} height={15} />
-                    </button>
-                  </span>
-                </td>
+      <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="relative min-h-0 flex-1 overflow-auto">
+          {loading && <LoadingOverlay />}
+          <table className="w-full min-w-[720px] text-sm">
+            <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
+              <tr>
+                <th className="pb-2 font-medium">Title</th>
+                <th className="pb-2 font-medium">Slug</th>
+                <th className="pb-2 font-medium">Status</th>
+                <th className="pb-2 font-medium" />
               </tr>
-            ))}
-          </tbody>
-        </table>
-        {posts.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No posts found.</p>}
-      </div>
+            </thead>
+            <tbody>
+              {posts.map((post) => (
+                <tr key={post.id} className="border-t border-slate-100">
+                  <td className="py-2 text-slate-900">{post.title}</td>
+                  <td className="py-2 font-mono text-xs text-slate-500">{post.slug}</td>
+                  <td className="py-2">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                        post.isPublished ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      {post.isPublished ? 'Active' : 'Inactive'}
+                    </span>
+                  </td>
+                  <td className="py-2 text-right whitespace-nowrap">
+                    <span className="inline-flex items-center gap-2">
+                      <ToggleSwitch
+                        checked={post.isPublished}
+                        onChange={() => togglePublished(post)}
+                        label={post.isPublished ? 'Deactivate' : 'Activate'}
+                      />
+                      <button
+                        onClick={() => openEdit(post)}
+                        title="Edit"
+                        aria-label="Edit"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
+                      >
+                        <EditIcon width={15} height={15} />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(post)}
+                        title="Delete"
+                        aria-label="Delete"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                      >
+                        <TrashIcon width={15} height={15} />
+                      </button>
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {posts.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No posts found.</p>}
+        </div>
 
-      <div className="mt-3 shrink-0">
-        <TablePagination
-          page={page}
-          pageCount={pageCount}
-          totalItems={total}
-          onPageChange={setPage}
-          pageSize={limit}
-          onPageSizeChange={(size) => {
-            setLimit(size);
-            setPage(1);
-          }}
-        />
+        <div className="mt-3 shrink-0">
+          <TablePagination
+            page={page}
+            pageCount={pageCount}
+            totalItems={total}
+            onPageChange={setPage}
+            pageSize={limit}
+            onPageSizeChange={(size) => {
+              setLimit(size);
+              setPage(1);
+            }}
+          />
+        </div>
       </div>
 
       {modalOpen && (
