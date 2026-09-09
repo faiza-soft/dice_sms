@@ -59,6 +59,8 @@ jobs:
         working-directory: apps/frontend
       - run: npm run lint
         working-directory: apps/frontend
+      - run: npm test
+        working-directory: apps/frontend
       # Build-correctness check only, per ci-cd.md. No backend is reachable
       # from this job, but that's fine: every page that calls backendFetch
       # (e.g. the homepage's `cache: 'no-store'` fetches) is opted out of

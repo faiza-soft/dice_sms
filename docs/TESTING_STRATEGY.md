@@ -2,7 +2,11 @@
 
 ## 1. Current state (honest baseline)
 
-**150 automated tests across 15 spec files today** (`npx jest` in `apps/backend`): every §3 priority module is covered, plus `RentalPollingProcessor` (the "no code, no charge" guarantee's other half — charging only happens on code receipt, never at rental creation), `loginWithGoogle`, `AdminPaymentsService.refundRental` (the one real money-movement path outside Wallet/Rentals), `WebhookDeliveryService` (SSRF-guard integration, HMAC signature shape, and that every failure mode returns a clean result instead of throwing), every provider adapter that makes real outbound HTTP calls (`sms-man`, `tellabot`, `getatext`), and `MailService`'s Postmark/Gmail/log fallback chain. Still genuinely 0% covered: `AdminReferralsService` (a single trivial read/search method — low risk), `FraudDetectionCron` (can't be imported directly by Jest — `@nestjs/schedule` ships ESM and errors on `export`; verified live against the real DB instead, see `known-limitations.md`), and the entire frontend. Everything else continues to rely on manual curl verification, same as the original QA pass this document describes below.
+**Backend: 150 automated tests across 15 spec files** (`npx jest` in `apps/backend`): every §3 priority module is covered, plus `RentalPollingProcessor` (the "no code, no charge" guarantee's other half — charging only happens on code receipt, never at rental creation), `loginWithGoogle`, `AdminPaymentsService.refundRental` (the one real money-movement path outside Wallet/Rentals), `WebhookDeliveryService` (SSRF-guard integration, HMAC signature shape, and that every failure mode returns a clean result instead of throwing), every provider adapter that makes real outbound HTTP calls (`sms-man`, `tellabot`, `getatext`), and `MailService`'s Postmark/Gmail/log fallback chain. Still genuinely 0% covered on the backend: `AdminReferralsService` (a single trivial read/search method — low risk) and `FraudDetectionCron` (can't be imported directly by Jest — `@nestjs/schedule` ships ESM and errors on `export`; verified live against the real DB instead, see `known-limitations.md`).
+
+**Frontend: 15 automated tests across 3 spec files, just started** (`npx jest` in `apps/frontend`, via `next/jest`) — `formatPrice`/`formatDate` and the two dialog components every page in the app shares (`Modal`, `ConfirmDialog`). The overwhelming majority of the frontend — every page, every admin *Client.tsx component, all form validation — is still untested; this is a beachhead, not real coverage yet.
+
+Everything not listed above continues to rely on manual curl/browser verification, same as the original QA pass this document describes below.
 
 ## 2. Test types and where they apply
 
@@ -10,7 +14,7 @@
 |---|---|---|
 | **Unit tests** | Jest (already configured per `apps/backend/package.json`) | Service-layer business logic in isolation, with Prisma/provider/gateway dependencies mocked |
 | **Integration/API tests** | Jest + Supertest | Full HTTP request → NestJS module → (test) database round trip |
-| **Frontend component tests** | (not yet configured — add `@testing-library/react` + Jest/Vitest when frontend logic grows past simple forms) | Form validation, conditional rendering (e.g. RBAC-aware nav) |
+| **Frontend component tests** | Jest + `@testing-library/react` (`apps/frontend/jest.config.ts`, via `next/jest`) — 3 spec files, 15 tests today (`format.spec.ts`, `ConfirmDialog.spec.tsx`, `Modal.spec.tsx`) | Shared components used across many pages first (a bug there is the widest-blast-radius kind); form validation and conditional rendering (e.g. RBAC-aware nav) next |
 | **End-to-end tests** | (not yet configured — Playwright is the natural fit given Next.js) | Full browser flows: signup → dashboard → rent → wallet |
 
 At MVP scale, **unit + integration tests on the backend are the priority** — that's where the money logic lives. Frontend and E2E tests matter more once the UI stabilizes past its current MVP form.
@@ -46,10 +50,10 @@ Integration tests need a real (test) PostgreSQL instance, not a mock — Prisma'
 
 ## 6. CI integration
 
-Per `CICD_SPECIFICATION.md` §3, the test suite runs on every PR and must pass before merge into `dev`. Until real coverage exists, the CI test stage should still run (reporting "0 tests" rather than being omitted) so the gap stays visible in every PR rather than being forgotten.
+`.github/workflows/ci.yml` runs both suites (`npm test` in `apps/backend` and `apps/frontend`) on every pull request and every push to `main` — see [`../08-devops/ci-cd.md`](../08-devops/ci-cd.md).
 
 ## 7. Action items before production
 
-1. Write unit tests for the five modules in §3, covering the edge cases in §4 — this is the single highest-leverage engineering task before real money flows through the system unattended.
-2. Stand up the CI test stage (`CICD_SPECIFICATION.md`) so this coverage doesn't silently regress.
-3. Add at least one end-to-end smoke test (signup → rent → wallet) before the first production release, as a final safety net beyond unit tests.
+1. ~~Write unit tests for the five modules in §3~~ — done, see §1/§3 above.
+2. ~~Stand up the CI test stage~~ — done, see §6 above.
+3. Add at least one end-to-end smoke test (signup → rent → wallet) before the first production release, as a final safety net beyond unit tests — still open; Playwright is the natural fit given Next.js (§2), nothing configured yet.

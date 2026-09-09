@@ -1,40 +1,42 @@
 # CI/CD
 
-## Current Status: Not Implemented
+## Current Status: Implemented
 
-No `.github/workflows/` directory, no other CI configuration file (`.gitlab-ci.yml`, `Jenkinsfile`, `.circleci/`, etc.) exists anywhere in the repository. Tests, linting, and builds are run manually today.
+`.github/workflows/ci.yml` exists and runs on every pull request, every push to `main`, and on demand (`workflow_dispatch`).
 
 ## Git Workflow (What Exists)
 
 - Branches are organized **per work area**, not per app: `client-dashboard/<name>`, `admin-dashboard/<name>`, `website/<name>`, `backend/<name>`, `infra/<name>`, `mobile-bff/<name>`, `dev`, `main` were observed in the repository's branch list. All of them target the same single `apps/frontend`/`apps/backend` — the naming reflects area of work, not a separate deployable.
-- The established working convention (per this project's own practice, not a tooling-enforced rule): work happens on a named branch, never directly on `main`; `main` is only updated by an explicit merge once changes are verified.
+- The established working convention (per this project's own practice, not a tooling-enforced rule): work happens on a named branch, never directly on `main`; `main` is only updated by an explicit merge once changes are verified. In practice this means a direct fast-forward merge, not a GitHub pull request — the workflow's `push: branches: [main]` trigger exists specifically because `pull_request` alone would mean CI never fires.
 
-## What a CI Pipeline Would Run (Recommended, Not Built)
-
-Given what already exists and passes manually:
+## What the Pipeline Runs
 
 ```yaml
-# Illustrative only — no such file exists in the repository today.
-on: [pull_request]
+# See .github/workflows/ci.yml for the real, current file.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
 jobs:
   backend:
     steps:
-      - run: npm install --workspace=@odosms/backend
-      - run: npx tsc --noEmit          # typecheck
+      - run: npm install --workspace=@odosms/backend --include-workspace-root
+      - run: npx prisma generate         # no postinstall hook — see Dockerfile.dev
+      - run: npx tsc --noEmit            # typecheck
       - run: npm run lint
-      - run: npm test                   # 4 spec files today
+      - run: npm test                     # 15 spec files, 150 tests today
   frontend:
     steps:
-      - run: npm install --workspace=@odosms/frontend
+      - run: npm install --workspace=@odosms/frontend --include-workspace-root
       - run: npx tsc --noEmit
       - run: npm run lint
-      - run: npm run build              # next build as a build-correctness check
+      - run: npm test                     # jest + @testing-library/react, 3 spec files today
+      - run: npm run build                # next build as a build-correctness check
 ```
+
+No database/queue services are spun up for either job — every backend spec mocks `PrismaService` directly, and the frontend suite is pure component/unit tests (jsdom, no network). `next build` succeeds without a reachable backend too: every page that calls `backendFetch` uses `cache: 'no-store'`, which opts it out of static generation, so `next build` never actually calls out during the build itself (confirmed locally with `CORE_API_URL` pointed at an unreachable host — exit 0, all such routes rendered `ƒ`/dynamic).
 
 ## Deployment Promotion
 
 **Not implemented.** No environment-promotion pipeline (dev → staging → production) exists in tooling; any promotion today is manual (merge to `main`, then a manual deploy step — see [`deployment.md`](deployment.md)).
-
-## Recommendation
-
-Given the backend already has a configured Jest suite and both apps have working `lint`/`build` scripts, the highest-leverage first CI addition is a pull-request-triggered workflow running exactly the four backend steps above plus the frontend build/typecheck — this would catch regressions before merge without requiring any new tooling to be built, only wired up.
