@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { ProviderAccount } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProviderAdapter } from './interfaces/provider-adapter.interface';
+import { GetatextAdapter } from './adapters/getatext.adapter';
 import { MockProviderAdapter } from './adapters/mock.adapter';
 import { SmsManAdapter } from './adapters/sms-man.adapter';
 import { TellabotAdapter } from './adapters/tellabot.adapter';
@@ -20,9 +21,9 @@ export interface ProviderCandidate {
  *    order at *creation* time (real automatic failover: it moves to the
  *    next candidate only if the current one's getNumber() call itself
  *    throws — see rentals.service.ts). Newest-first rather than an
- *    admin-set priority number: with at most 3 possible providers ever
- *    (one per coded adapter), a manual ranking was more UI complexity than
- *    the system needs — see the "Add Provider" plan.
+ *    admin-set priority number: with a small, fixed set of possible
+ *    providers (one per coded adapter), a manual ranking was more UI
+ *    complexity than the system needs — see the "Add Provider" plan.
  *  - getByAccountId() — resolves the adapter for one specific, already-
  *    fulfilled rental's providerAccountId, for polling/cancelling it later.
  *    This must NEVER fall back to "whatever is primary right now": once
@@ -48,11 +49,13 @@ export class ProviderRouterService {
     mockAdapter: MockProviderAdapter,
     smsManAdapter: SmsManAdapter,
     tellabotAdapter: TellabotAdapter,
+    getatextAdapter: GetatextAdapter,
   ) {
     this.adaptersByName = {
       [mockAdapter.name]: mockAdapter,
       [smsManAdapter.name]: smsManAdapter,
       [tellabotAdapter.name]: tellabotAdapter,
+      [getatextAdapter.name]: getatextAdapter,
     };
     const mode = this.config.get<string>('PROVIDER_MODE', 'mock');
     const adaptersByMode: Record<string, ProviderAdapter> = {
@@ -98,10 +101,10 @@ export class ProviderRouterService {
 
   /**
    * Every providerName a ProviderAccount row could ever meaningfully have —
-   * one entry per coded adapter (mock/sms-man/tellabot today). Single
-   * source of truth for both the admin "Add Provider" flow's create-time
-   * validation and its "which providers are left to add" lookup, instead
-   * of hardcoding this list a second time elsewhere.
+   * one entry per coded adapter (mock/sms-man/tellabot/getatext today).
+   * Single source of truth for both the admin "Add Provider" flow's
+   * create-time validation and its "which providers are left to add"
+   * lookup, instead of hardcoding this list a second time elsewhere.
    */
   getKnownProviderNames(): string[] {
     return Object.keys(this.adaptersByName);

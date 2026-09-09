@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { LiveInboxDemo } from '@/components/marketing/LiveInboxDemo';
+import { HeroMedia } from '@/components/marketing/HeroMedia';
 import { FaqAccordion } from '@/components/marketing/FaqAccordion';
 import { ScrollParallax } from '@/components/marketing/ScrollParallax';
 import { ServiceAvatar } from '@/components/marketing/ServiceAvatar';
@@ -137,7 +137,7 @@ export default async function LandingPage() {
             </div>
           </div>
 
-          <LiveInboxDemo services={services} />
+          <HeroMedia />
         </div>
       </section>
 

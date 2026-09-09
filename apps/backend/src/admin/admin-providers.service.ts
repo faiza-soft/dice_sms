@@ -55,6 +55,36 @@ const DEMO_CATALOG_BY_PROVIDER: Record<string, ProviderCatalogEntry[]> = {
       wholesaleCostCents: 40,
     },
   ],
+  // No longTermAvailable — the real adapter never reports one for
+  // Getatext (getServiceCatalog() is out-of-scope for LTR, see
+  // getatext.adapter.ts's docstring), so the demo shape matches.
+  getatext: [
+    {
+      providerServiceCode: 'whatsapp',
+      shortTermAvailable: 1200,
+      wholesaleCostCents: 55,
+    },
+    {
+      providerServiceCode: 'telegram',
+      shortTermAvailable: 980,
+      wholesaleCostCents: 45,
+    },
+    {
+      providerServiceCode: 'google',
+      shortTermAvailable: 1500,
+      wholesaleCostCents: 30,
+    },
+    {
+      providerServiceCode: 'discord',
+      shortTermAvailable: 400,
+      wholesaleCostCents: 38,
+    },
+    {
+      providerServiceCode: 'instagram',
+      shortTermAvailable: 650,
+      wholesaleCostCents: 42,
+    },
+  ],
 };
 
 @Injectable()
@@ -155,10 +185,10 @@ export class AdminProvidersService {
   }
 
   /**
-   * Every coded adapter (mock/sms-man/tellabot) that doesn't already have a
-   * ProviderAccount row — since providerName is @unique, this is exactly
-   * what's left to onboard. Backs both the "Add Provider" dropdown and its
-   * disabled-when-empty state.
+   * Every coded adapter (mock/sms-man/tellabot/getatext) that doesn't
+   * already have a ProviderAccount row — since providerName is @unique,
+   * this is exactly what's left to onboard. Backs both the "Add Provider"
+   * dropdown and its disabled-when-empty state.
    */
   async getAvailableProviderNames(): Promise<string[]> {
     const known = this.providerRouter.getKnownProviderNames();

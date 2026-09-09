@@ -44,6 +44,7 @@ const CREDENTIAL_FIELDS: Record<string, { key: 'apiUsername' | 'apiKey'; label: 
     { key: 'apiUsername', label: 'Username' },
     { key: 'apiKey', label: 'API Key' },
   ],
+  getatext: [{ key: 'apiKey', label: 'API Key' }],
 };
 
 type CredentialDraft = { apiUsername: string; apiKey: string };
