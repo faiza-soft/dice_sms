@@ -1,20 +1,21 @@
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import * as argon2 from 'argon2';
+import { OAuth2Client } from 'google-auth-library';
 import { AuthService, hashApiKey } from './auth.service';
+
+jest.mock('google-auth-library');
 
 /**
  * Covers TESTING_STRATEGY.md §3 priority #3 (AuthService): password
  * hashing/verification, JWT issuance, the ADMIN_EMAILS role-bootstrap
  * logic, and API key hashing/lookup — plus the other highest-risk flows
  * (2FA, password reset, ban enforcement, forgotPassword's
- * email-enumeration-safety guarantee). Real argon2 hashing is used
- * throughout rather than mocked — it's fast enough for a suite this size,
- * and mocking it would mean never actually exercising the hash/verify
- * round trip this file exists to protect.
+ * email-enumeration-safety guarantee, loginWithGoogle). Real argon2
+ * hashing is used throughout rather than mocked — it's fast enough for a
+ * suite this size, and mocking it would mean never actually exercising the
+ * hash/verify round trip this file exists to protect.
  *
- * Not covered here: loginWithGoogle (needs mocking google-auth-library's
- * OAuth2Client, a separate, lower-risk surface — Google has already
- * verified the email), and the lower-risk profile/avatar/referrals-list/
+ * Not covered here: the lower-risk profile/avatar/referrals-list/
  * transfersEnabled CRUD methods, consistent with §3's "everything else...
  * lower risk, thinner coverage."
  */
@@ -24,10 +25,23 @@ describe('AuthService', () => {
   let mail: any;
   let cloudinary: any;
   let service: AuthService;
+  let mockVerifyIdToken: jest.Mock;
   const ORIGINAL_ENV = process.env;
 
   beforeEach(() => {
-    process.env = { ...ORIGINAL_ENV, ADMIN_EMAILS: '' };
+    process.env = {
+      ...ORIGINAL_ENV,
+      ADMIN_EMAILS: '',
+      GOOGLE_CLIENT_ID: 'test-google-client-id',
+    };
+
+    // OAuth2Client is constructed once, inline, as an AuthService class
+    // field (`new OAuth2Client(...)`) — this has to be wired before
+    // `new AuthService(...)` below, since that's what actually runs it.
+    mockVerifyIdToken = jest.fn();
+    (OAuth2Client as unknown as jest.Mock).mockImplementation(() => ({
+      verifyIdToken: mockVerifyIdToken,
+    }));
 
     prisma = {
       user: {
@@ -521,6 +535,90 @@ describe('AuthService', () => {
           email: 'deleted_user-1_a@example.com',
         },
       });
+    });
+  });
+
+  describe('loginWithGoogle', () => {
+    it('rejects when GOOGLE_CLIENT_ID is unset, without ever calling verifyIdToken', async () => {
+      delete process.env.GOOGLE_CLIENT_ID;
+      await expect(service.loginWithGoogle({ idToken: 'x' })).rejects.toThrow(
+        'Google sign-in is not configured',
+      );
+      expect(mockVerifyIdToken).not.toHaveBeenCalled();
+    });
+
+    it('rejects an ID token Google itself refuses to verify', async () => {
+      mockVerifyIdToken.mockRejectedValue(new Error('invalid signature'));
+      await expect(service.loginWithGoogle({ idToken: 'bad' })).rejects.toThrow(
+        'Invalid Google credential',
+      );
+    });
+
+    it('rejects a Google account with no verified email', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        getPayload: () => ({ email: 'a@example.com', email_verified: false }),
+      });
+      await expect(service.loginWithGoogle({ idToken: 'x' })).rejects.toThrow(
+        'This Google account has no verified email',
+      );
+    });
+
+    it('rejects a banned existing account', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        getPayload: () => ({ email: 'a@example.com', email_verified: true }),
+      });
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        isBanned: true,
+      });
+
+      await expect(service.loginWithGoogle({ idToken: 'x' })).rejects.toThrow(
+        'This account has been suspended',
+      );
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it('logs an existing, non-banned account in without creating a new user', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        getPayload: () => ({ email: 'a@example.com', email_verified: true }),
+      });
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        email: 'a@example.com',
+        isBanned: false,
+        tokenVersion: 0,
+        emailVerifiedAt: new Date(),
+        role: 'user',
+      });
+
+      const result = await service.loginWithGoogle({ idToken: 'x' });
+      expect(result.accessToken).toBe('signed.jwt.token');
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it('creates a new, already-email-verified account for a first-time Google sign-in', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        getPayload: () => ({ email: 'new@example.com', email_verified: true }),
+      });
+      prisma.user.findUnique.mockResolvedValue(null);
+      prisma.user.create.mockResolvedValue({
+        id: 'user-2',
+        email: 'new@example.com',
+        tokenVersion: 0,
+        emailVerifiedAt: new Date(),
+        role: 'user',
+      });
+
+      const result = await service.loginWithGoogle({ idToken: 'x' });
+
+      expect(result.user).toEqual({
+        id: 'user-2',
+        email: 'new@example.com',
+        role: 'user',
+      });
+      const createArgs = prisma.user.create.mock.calls[0][0].data;
+      expect(createArgs.emailVerifiedAt).toBeInstanceOf(Date); // Google already verified it — no separate flow needed
+      expect(createArgs.passwordHash).toBeTruthy(); // random, unusable password — Google-only account
     });
   });
 });

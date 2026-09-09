@@ -1,0 +1,264 @@
+import { RentalPollingProcessor } from './rental-polling.processor';
+
+/**
+ * Covers the "no code, no charge" guarantee's other half — RentalsService
+ * (already tested) only covers rejection paths at *creation* time; this is
+ * where a code actually turns into (or doesn't turn into) a real charge.
+ * Not in TESTING_STRATEGY.md's original §3 list by name, but squarely the
+ * same priority #2 risk ("a bug here either loses revenue... or breaks the
+ * core promise") the doc calls out RentalsService for.
+ */
+describe('RentalPollingProcessor', () => {
+  let prisma: any;
+  let providerRouter: any;
+  let events: any;
+  let pollingQueue: any;
+  let adapter: any;
+  let processor: RentalPollingProcessor;
+
+  const baseRental = {
+    id: 'rental-1',
+    userId: 'user-1',
+    status: 'WAITING',
+    isLtr: false,
+    costCents: 50,
+    providerActivationId: 'act-1',
+    expiresAt: new Date(Date.now() + 60_000), // not yet expired
+    service: { name: 'Craigslist' },
+    providerAccount: { providerName: 'mock' },
+  };
+
+  beforeEach(() => {
+    prisma = {
+      rental: { findUnique: jest.fn(), update: jest.fn() },
+      smsCode: { create: jest.fn() },
+      user: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        update: jest
+          .fn()
+          .mockResolvedValue({ id: 'referrer-1', balanceCents: 100 }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({
+          id: 'user-1',
+          balanceCents: 950,
+          referredById: null,
+        }),
+      },
+      transaction: { create: jest.fn() },
+      notification: { create: jest.fn() },
+      referral: {
+        findUnique: jest.fn().mockResolvedValue(null), // no referrer by default
+        update: jest.fn(),
+      },
+      $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) =>
+        cb(prisma),
+      ),
+    };
+    adapter = { name: 'mock', getStatus: jest.fn(), pollIntervalMs: undefined };
+    providerRouter = { getByProviderName: jest.fn().mockReturnValue(adapter) };
+    events = { publishSmsReceived: jest.fn().mockResolvedValue(undefined) };
+    pollingQueue = { add: jest.fn().mockResolvedValue(undefined) };
+
+    processor = new RentalPollingProcessor(
+      prisma,
+      providerRouter,
+      events,
+      pollingQueue,
+    );
+  });
+
+  function job(data: Record<string, unknown> = {}) {
+    return { data: { rentalId: 'rental-1', ...data } } as any;
+  }
+
+  it('does nothing when the rental no longer exists', async () => {
+    prisma.rental.findUnique.mockResolvedValue(null);
+    await processor.process(job());
+    expect(adapter.getStatus).not.toHaveBeenCalled();
+    expect(pollingQueue.add).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when the rental is no longer WAITING (already resolved/cancelled)', async () => {
+    prisma.rental.findUnique.mockResolvedValue({
+      ...baseRental,
+      status: 'RECEIVED',
+    });
+    await processor.process(job());
+    expect(adapter.getStatus).not.toHaveBeenCalled();
+  });
+
+  it('expires a non-LTR rental past its expiresAt without ever calling the provider', async () => {
+    prisma.rental.findUnique.mockResolvedValue({
+      ...baseRental,
+      expiresAt: new Date(Date.now() - 1000),
+    });
+    await processor.process(job());
+    expect(prisma.rental.update).toHaveBeenCalledWith({
+      where: { id: 'rental-1' },
+      data: { status: 'EXPIRED' },
+    });
+    expect(adapter.getStatus).not.toHaveBeenCalled();
+  });
+
+  it('keeps polling an LTR rental past its expiresAt instead of expiring it (LtrBillingCron owns that decision)', async () => {
+    prisma.rental.findUnique.mockResolvedValue({
+      ...baseRental,
+      isLtr: true,
+      expiresAt: new Date(Date.now() - 1000),
+    });
+    adapter.getStatus.mockResolvedValue({ status: 'waiting', code: null });
+    await processor.process(job());
+    expect(prisma.rental.update).not.toHaveBeenCalled();
+    expect(adapter.getStatus).toHaveBeenCalled();
+  });
+
+  it('re-queues (does not throw/drop the job) when the provider status check itself fails', async () => {
+    prisma.rental.findUnique.mockResolvedValue(baseRental);
+    adapter.getStatus.mockRejectedValue(new Error('provider timeout'));
+
+    await expect(processor.process(job())).resolves.toBeUndefined();
+    expect(pollingQueue.add).toHaveBeenCalledWith(
+      'poll',
+      { rentalId: 'rental-1' },
+      expect.objectContaining({ delay: expect.any(Number) }),
+    );
+    expect(prisma.rental.update).not.toHaveBeenCalled();
+  });
+
+  describe('code received (non-LTR)', () => {
+    it('creates the SMS code, marks RECEIVED, debits the balance, and ledgers a RENTAL_CHARGE transaction', async () => {
+      prisma.rental.findUnique.mockResolvedValue(baseRental);
+      adapter.getStatus.mockResolvedValue({
+        status: 'received',
+        code: '123456',
+        fullText: 'Your code is 123456',
+      });
+
+      await processor.process(job());
+
+      expect(prisma.smsCode.create).toHaveBeenCalledWith({
+        data: {
+          rentalId: 'rental-1',
+          code: '123456',
+          fullText: 'Your code is 123456',
+        },
+      });
+      expect(prisma.rental.update).toHaveBeenCalledWith({
+        where: { id: 'rental-1' },
+        data: { status: 'RECEIVED' },
+      });
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: 'user-1', balanceCents: { gte: 50 } },
+        data: { balanceCents: { decrement: 50 } },
+      });
+      expect(prisma.transaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            type: 'RENTAL_CHARGE',
+            amountCents: -50,
+          }),
+        }),
+      );
+      expect(events.publishSmsReceived).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'user-1',
+          rentalId: 'rental-1',
+          code: '123456',
+        }),
+      );
+    });
+
+    it('still delivers the code even when the balance-debit loses a concurrency race (no charge, code still shown)', async () => {
+      prisma.rental.findUnique.mockResolvedValue(baseRental);
+      adapter.getStatus.mockResolvedValue({
+        status: 'received',
+        code: '654321',
+      });
+      prisma.user.updateMany.mockResolvedValue({ count: 0 }); // lost the race — balance was already insufficient
+
+      await processor.process(job());
+
+      expect(prisma.smsCode.create).toHaveBeenCalled(); // code is shown regardless
+      expect(prisma.rental.update).toHaveBeenCalledWith({
+        where: { id: 'rental-1' },
+        data: { status: 'RECEIVED' },
+      });
+      expect(prisma.transaction.create).not.toHaveBeenCalled(); // but never charged
+    });
+
+    it('credits the referrer their commission when the charged user was referred', async () => {
+      prisma.rental.findUnique.mockResolvedValue(baseRental);
+      adapter.getStatus.mockResolvedValue({
+        status: 'received',
+        code: '111111',
+      });
+      prisma.user.findUniqueOrThrow.mockResolvedValue({
+        id: 'user-1',
+        balanceCents: 950,
+        referredById: 'referrer-1',
+      });
+      prisma.referral.findUnique.mockResolvedValue({
+        id: 'ref-1',
+        referrerId: 'referrer-1',
+        createdAt: new Date(), // well within the 40-day attribution window
+        totalEarnedCents: 0,
+      });
+
+      await processor.process(job());
+
+      // 5% of 50 cents = 2.5, rounded to 3
+      expect(prisma.transaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            userId: 'referrer-1',
+            type: 'REFERRAL_COMMISSION',
+            amountCents: 3,
+          }),
+        }),
+      );
+    });
+  });
+
+  it('records the code but never charges or debits for an LTR rental, and re-polls at the slower LTR cadence', async () => {
+    prisma.rental.findUnique.mockResolvedValue({ ...baseRental, isLtr: true });
+    adapter.getStatus.mockResolvedValue({ status: 'received', code: '999999' });
+
+    await processor.process(job());
+
+    expect(prisma.smsCode.create).toHaveBeenCalled();
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    expect(prisma.transaction.create).not.toHaveBeenCalled();
+    expect(events.publishSmsReceived).toHaveBeenCalled();
+    expect(pollingQueue.add).toHaveBeenCalledWith(
+      'poll',
+      { rentalId: 'rental-1' },
+      expect.objectContaining({ delay: 5 * 60_000 }),
+    );
+  });
+
+  it('marks the rental CANCELLED when the provider reports it cancelled', async () => {
+    prisma.rental.findUnique.mockResolvedValue(baseRental);
+    adapter.getStatus.mockResolvedValue({ status: 'cancelled', code: null });
+
+    await processor.process(job());
+
+    expect(prisma.rental.update).toHaveBeenCalledWith({
+      where: { id: 'rental-1' },
+      data: { status: 'CANCELLED' },
+    });
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('re-queues at the provider-specific interval when still waiting', async () => {
+    prisma.rental.findUnique.mockResolvedValue(baseRental);
+    adapter.getStatus.mockResolvedValue({ status: 'waiting', code: null });
+    adapter.pollIntervalMs = 15_000; // e.g. Tell A Bot's stricter minimum
+
+    await processor.process(job());
+
+    expect(pollingQueue.add).toHaveBeenCalledWith(
+      'poll',
+      { rentalId: 'rental-1' },
+      expect.objectContaining({ delay: 15_000 }),
+    );
+  });
+});
