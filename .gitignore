@@ -36,3 +36,6 @@ coverage/
 
 # Docker volumes data (if ever bind-mounted locally)
 docker/volumes/
+
+# Local DB dumps from scripts/backup-db.sh — real user data, never committed
+backups/

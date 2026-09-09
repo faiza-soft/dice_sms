@@ -30,8 +30,13 @@ describe('WalletService', () => {
         create: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
+        // Defaults to "won the race" (count: 1) — the one test that cares
+        // about losing it overrides this per-call.
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
-      $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma)),
+      $transaction: jest.fn(
+        async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma),
+      ),
     };
     gateway = {
       createPayment: jest.fn(),
@@ -61,7 +66,13 @@ describe('WalletService', () => {
         transactions: [{ id: 'tx1' }],
         totalDepositedCents: 5000,
         totalSpentCents: 3200,
-        transactionCounts: { all: 7, deposits: 2, rentals: 3, refunds: 1, referrals: 1 },
+        transactionCounts: {
+          all: 7,
+          deposits: 2,
+          rentals: 3,
+          refunds: 1,
+          referrals: 1,
+        },
       });
       expect(prisma.transaction.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { userId: 'user-1' }, take: 20 }),
@@ -70,37 +81,48 @@ describe('WalletService', () => {
   });
 
   describe('transfer', () => {
-    const fromUser = { id: 'user-1', email: 'sender@example.com', transfersEnabled: true, balanceCents: 1000 };
+    const fromUser = {
+      id: 'user-1',
+      email: 'sender@example.com',
+      transfersEnabled: true,
+      balanceCents: 1000,
+    };
 
     it('blocks the transfer when transfersEnabled is false', async () => {
-      prisma.user.findUniqueOrThrow.mockResolvedValue({ ...fromUser, transfersEnabled: false });
+      prisma.user.findUniqueOrThrow.mockResolvedValue({
+        ...fromUser,
+        transfersEnabled: false,
+      });
 
-      await expect(service.transfer('user-1', 'recipient@example.com', 100)).rejects.toThrow(
-        new BadRequestException('TRANSFERS_DISABLED'),
-      );
+      await expect(
+        service.transfer('user-1', 'recipient@example.com', 100),
+      ).rejects.toThrow(new BadRequestException('TRANSFERS_DISABLED'));
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('blocks sending to your own email (case-insensitive)', async () => {
       prisma.user.findUniqueOrThrow.mockResolvedValue(fromUser);
 
-      await expect(service.transfer('user-1', 'SENDER@example.com', 100)).rejects.toThrow(
-        new BadRequestException('CANNOT_TRANSFER_TO_SELF'),
-      );
+      await expect(
+        service.transfer('user-1', 'SENDER@example.com', 100),
+      ).rejects.toThrow(new BadRequestException('CANNOT_TRANSFER_TO_SELF'));
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('blocks the transfer when the balance is insufficient', async () => {
       prisma.user.findUniqueOrThrow.mockResolvedValue(fromUser);
-      prisma.user.findUnique.mockResolvedValue({ id: 'user-2', email: 'recipient@example.com' });
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-2',
+        email: 'recipient@example.com',
+      });
       // Conditional on the WHERE clause, not a separate read-then-write check
       // (see wallet.service.ts) — count: 0 is how "insufficient balance" is
       // discovered, from inside the transaction it races against.
       prisma.user.updateMany.mockResolvedValue({ count: 0 });
 
-      await expect(service.transfer('user-1', 'recipient@example.com', 5000)).rejects.toThrow(
-        new BadRequestException('NOT_ENOUGH_BALANCE'),
-      );
+      await expect(
+        service.transfer('user-1', 'recipient@example.com', 5000),
+      ).rejects.toThrow(new BadRequestException('NOT_ENOUGH_BALANCE'));
       expect(prisma.$transaction).toHaveBeenCalled();
       expect(prisma.user.update).not.toHaveBeenCalled();
     });
@@ -109,7 +131,9 @@ describe('WalletService', () => {
       prisma.user.findUniqueOrThrow.mockResolvedValue(fromUser);
       prisma.user.findUnique.mockResolvedValue(null);
 
-      await expect(service.transfer('user-1', 'ghost@example.com', 100)).rejects.toThrow(NotFoundException);
+      await expect(
+        service.transfer('user-1', 'ghost@example.com', 100),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('atomically debits the sender and credits the recipient on success', async () => {
@@ -121,7 +145,11 @@ describe('WalletService', () => {
       prisma.user.updateMany.mockResolvedValue({ count: 1 });
       prisma.user.update.mockResolvedValue({ id: 'user-2', balanceCents: 100 }); // recipient after increment
 
-      const result = await service.transfer('user-1', 'recipient@example.com', 100);
+      const result = await service.transfer(
+        'user-1',
+        'recipient@example.com',
+        100,
+      );
 
       expect(result).toEqual({ success: true });
       // Conditional on the WHERE clause, not a separate read-then-write —
@@ -137,12 +165,20 @@ describe('WalletService', () => {
       });
       expect(prisma.transaction.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ userId: 'user-1', type: 'TRANSFER_OUT', amountCents: -100 }),
+          data: expect.objectContaining({
+            userId: 'user-1',
+            type: 'TRANSFER_OUT',
+            amountCents: -100,
+          }),
         }),
       );
       expect(prisma.transaction.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ userId: 'user-2', type: 'TRANSFER_IN', amountCents: 100 }),
+          data: expect.objectContaining({
+            userId: 'user-2',
+            type: 'TRANSFER_IN',
+            amountCents: 100,
+          }),
         }),
       );
     });
@@ -154,7 +190,9 @@ describe('WalletService', () => {
         throw new BadRequestException('Invalid IPN signature');
       });
 
-      await expect(service.handleDepositWebhook('{}', 'bad-sig')).rejects.toThrow('Invalid IPN signature');
+      await expect(
+        service.handleDepositWebhook('{}', 'bad-sig'),
+      ).rejects.toThrow('Invalid IPN signature');
       expect(prisma.pendingDeposit.findUnique).not.toHaveBeenCalled();
     });
 
@@ -177,7 +215,11 @@ describe('WalletService', () => {
         status: 'finished',
         priceAmountCents: 1000,
       });
-      prisma.pendingDeposit.findUnique.mockResolvedValue({ id: 'dep-1', status: 'FINISHED', userId: 'user-1' });
+      prisma.pendingDeposit.findUnique.mockResolvedValue({
+        id: 'dep-1',
+        status: 'FINISHED',
+        userId: 'user-1',
+      });
 
       await service.handleDepositWebhook('{}', 'sig');
 
@@ -191,7 +233,11 @@ describe('WalletService', () => {
         status: 'confirming',
         priceAmountCents: 1000,
       });
-      prisma.pendingDeposit.findUnique.mockResolvedValue({ id: 'dep-1', status: 'WAITING', userId: 'user-1' });
+      prisma.pendingDeposit.findUnique.mockResolvedValue({
+        id: 'dep-1',
+        status: 'WAITING',
+        userId: 'user-1',
+      });
 
       await service.handleDepositWebhook('{}', 'sig');
 
@@ -208,8 +254,15 @@ describe('WalletService', () => {
         status: 'finished',
         priceAmountCents: 1000,
       });
-      prisma.pendingDeposit.findUnique.mockResolvedValue({ id: 'dep-1', status: 'WAITING', userId: 'user-1' });
-      prisma.user.update.mockResolvedValue({ id: 'user-1', balanceCents: 1990 });
+      prisma.pendingDeposit.findUnique.mockResolvedValue({
+        id: 'dep-1',
+        status: 'WAITING',
+        userId: 'user-1',
+      });
+      prisma.user.update.mockResolvedValue({
+        id: 'user-1',
+        balanceCents: 1990,
+      });
 
       await service.handleDepositWebhook('{}', 'sig');
 
@@ -219,13 +272,40 @@ describe('WalletService', () => {
       });
       expect(prisma.transaction.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ userId: 'user-1', type: 'DEPOSIT', amountCents: 1000, balanceAfterCents: 1990 }),
+          data: expect.objectContaining({
+            userId: 'user-1',
+            type: 'DEPOSIT',
+            amountCents: 1000,
+            balanceAfterCents: 1990,
+          }),
         }),
       );
-      expect(prisma.pendingDeposit.update).toHaveBeenCalledWith({
-        where: { id: 'dep-1' },
+      // The FINISHED write is the conditional updateMany itself (see the
+      // service's comment on why) — there's no separate .update() call for
+      // it on the success path.
+      expect(prisma.pendingDeposit.updateMany).toHaveBeenCalledWith({
+        where: { id: 'dep-1', status: { not: 'FINISHED' } },
         data: { status: 'FINISHED' },
       });
+    });
+
+    it('skips crediting the balance when a concurrent delivery already finished the deposit', async () => {
+      gateway.parseWebhook.mockReturnValue({
+        gatewayPaymentId: 'payment-1',
+        status: 'finished',
+        priceAmountCents: 1000,
+      });
+      prisma.pendingDeposit.findUnique.mockResolvedValue({
+        id: 'dep-1',
+        status: 'WAITING',
+        userId: 'user-1',
+      });
+      prisma.pendingDeposit.updateMany.mockResolvedValue({ count: 0 });
+
+      await service.handleDepositWebhook('{}', 'sig');
+
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.transaction.create).not.toHaveBeenCalled();
     });
   });
 });

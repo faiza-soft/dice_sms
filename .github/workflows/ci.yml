@@ -1,0 +1,69 @@
+name: CI
+
+# See docs/08-devops/ci-cd.md — this is the "highest-leverage first CI
+# addition" that doc recommended: typecheck + lint + test/build for both
+# apps. No database/queue services are spun up here — every backend spec
+# mocks PrismaService directly (see e.g. rentals.service.spec.ts), so the
+# suite genuinely needs nothing beyond node + a generated Prisma client.
+#
+# Also runs on push to main: this project's actual practice today is a
+# direct fast-forward merge into main (docs/08-devops/ci-cd.md's own "Git
+# Workflow" section), not a GitHub PR — pull_request alone would mean this
+# workflow never fires in practice. Both triggers stay on so it runs
+# whichever way a change actually lands.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '20'
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm install --workspace=@odosms/backend --include-workspace-root
+      # Generated client isn't committed and has no postinstall hook — see
+      # apps/backend/Dockerfile.dev's identical step and its comment on why
+      # this can't be skipped.
+      - run: npx prisma generate
+        working-directory: apps/backend
+      - run: npx tsc --noEmit
+        working-directory: apps/backend
+      - run: npm run lint
+        working-directory: apps/backend
+      - run: npm test
+        working-directory: apps/backend
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm install --workspace=@odosms/frontend --include-workspace-root
+      - run: npx tsc --noEmit
+        working-directory: apps/frontend
+      - run: npm run lint
+        working-directory: apps/frontend
+      # Build-correctness check only, per ci-cd.md. No backend is reachable
+      # from this job, but that's fine: every page that calls backendFetch
+      # (e.g. the homepage's `cache: 'no-store'` fetches) is opted out of
+      # static generation, so `next build` never actually calls out during
+      # the build itself — confirmed locally with CORE_API_URL pointed at an
+      # unreachable host (exit 0, all such routes rendered ƒ/dynamic).
+      - run: npm run build
+        working-directory: apps/frontend

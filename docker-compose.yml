@@ -88,8 +88,11 @@ services:
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
       # Real transactional email (password reset, verification) — see
-      # mail.service.ts. Unset in local dev by default; falls back to
-      # logging the email instead of sending it until these are provided.
+      # mail.service.ts. Postmark is tried first, then Gmail; unset in
+      # local dev by default, which falls back to logging the email
+      # instead of sending it until one of these pairs is provided.
+      POSTMARK_SERVER_TOKEN: ${POSTMARK_SERVER_TOKEN:-}
+      POSTMARK_FROM_EMAIL: ${POSTMARK_FROM_EMAIL:-}
       GMAIL_USER: ${GMAIL_USER:-}
       GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
       # Crypto deposits — see MerchantGatewayGateway. Unset in local dev by

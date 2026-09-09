@@ -6,17 +6,15 @@ Stated plainly, with impact and a recommended path forward for each.
 
 Sending balance was gated by `User.transfersEnabled` (default `false`) with nothing to ever set it `true` — a self-service toggle now exists on the Profile page's "Wallet & Transfers" card (`PATCH /auth/transfers-enabled`), and the admin user-adjust flow can set it directly too.
 
-## Email Delivery Requires Manual Gmail Setup, or Silently Falls Back
+## ~~Email Delivery Requires Manual Gmail Setup, or Silently Falls Back~~ (Postmark added)
 
-**Limitation:** Without `GMAIL_USER`/`GMAIL_APP_PASSWORD`, password-reset and verification emails are only ever logged, never sent.
-**Impact:** Password reset is unusable for real users until real SMTP credentials are configured. A Gmail personal-account SMTP relay is also not a scalable production email solution (rate limits, deliverability).
-**Recommended fix:** A transactional email provider (Postmark, SendGrid, etc.) before real launch — `.env.example` already gestures at Postmark, but no code implements it.
+`MailService` now tries Postmark first (`POSTMARK_SERVER_TOKEN`/`POSTMARK_FROM_EMAIL`), falling back to Gmail SMTP, then to the dev-only log line — see `mail.service.ts`. Postmark still needs a real account and a verified Sender Signature/domain before it actually sends anything; until `POSTMARK_SERVER_TOKEN`/`POSTMARK_FROM_EMAIL` (or the Gmail pair) are set, the log-fallback behavior below is unchanged.
 
-## No Automated Backups
+## No Automated (Scheduled, Offsite) Backups Yet
 
-**Limitation:** No backup pipeline exists for a database holding real financial balances.
-**Impact:** A database loss or corruption event has no recovery path today beyond whatever the hosting platform itself might provide.
-**Recommended fix:** See [`../08-devops/backup-recovery.md`](../08-devops/backup-recovery.md) — treat as blocking before handling real user funds.
+**Limitation:** `scripts/backup-db.sh`/`restore-db.sh` now exist and are tested (dump → restore → row counts verified), but nothing schedules the backup script or copies its output off the database's own host — both need a hosting decision that hasn't been made.
+**Impact:** A database loss or corruption event still has no recovery path today beyond whatever the hosting platform itself might provide — the scripts are a ready mechanism, not a running safety net, until they're actually wired up.
+**Recommended fix:** See [`../08-devops/backup-recovery.md`](../08-devops/backup-recovery.md) — once hosting is decided, schedule `backup-db.sh` and add an offsite copy step; treat as blocking before handling real user funds.
 
 ## Long-Term Rental Not Implemented
 

@@ -4,9 +4,9 @@ Based on the actual architecture and the gaps identified through direct code ins
 
 ## Short-Term (fixes to already-built, currently-broken/unreachable functionality)
 
-1. **Real transactional email** — replace/supplement the Gmail SMTP fallback with a real provider before password reset needs to work for real users at any volume.
-2. **Database backups** — automate before real funds accumulate. Currently the single highest-risk gap.
-3. **CI pipeline** — wire the existing 36-test suite + lint + build into a pull-request check. Low effort, meaningful regression protection.
+1. ~~**Real transactional email**~~ — `MailService` now tries Postmark first, falling back to Gmail then the dev-log line (see [known-limitations.md](../11-maintenance/known-limitations.md)). Needs a real Postmark account + verified sender before it actually sends anything.
+2. **Database backups** — dump/restore mechanism now exists and is tested (`scripts/backup-db.sh`/`restore-db.sh`), but still not scheduled or copied offsite — both depend on a hosting decision not yet made. Still the single highest-risk gap until that happens.
+3. ~~**CI pipeline**~~ — `.github/workflows/ci.yml` now runs typecheck + lint + test (backend) and typecheck + lint + build (frontend) on every pull request.
 
 ## Medium-Term (real, scoped features)
 

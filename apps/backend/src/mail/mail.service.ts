@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import axios from 'axios';
 import * as nodemailer from 'nodemailer';
 
 @Injectable()
@@ -21,36 +22,75 @@ export class MailService {
   }
 
   /**
-   * Falls back to logging the email instead of sending when Gmail
-   * credentials aren't configured — same graceful-degradation pattern as
-   * PROVIDER_MODE=mock for SMS providers. Lets the whole reset flow be
-   * built and tested before real credentials exist.
+   * Postmark first (real transactional provider — see
+   * docs/11-maintenance/known-limitations.md), then Gmail SMTP, then a
+   * dev-only log fallback. Each rung is independent of the ones below it:
+   * an operator can run on Gmail alone (nothing changes for them), add
+   * Postmark later without touching Gmail's config, or run neither in dev.
    *
-   * Production never takes this path: `text` carries 2FA login codes,
-   * email-verification codes, and password-reset tokens, so logging it
-   * would put real auth secrets in plaintext logs — and the caller's flow
-   * would look like it "succeeded" while nothing was actually delivered.
-   * Missing credentials in production should fail loudly instead.
+   * Production never falls all the way through to the log line: `text`
+   * carries 2FA login codes, email-verification codes, and password-reset
+   * tokens, so logging it would put real auth secrets in plaintext logs —
+   * and the caller's flow would look like it "succeeded" while nothing was
+   * actually delivered. Missing credentials in production fails loudly
+   * instead.
    */
   async sendMail(to: string, subject: string, text: string): Promise<void> {
+    if (await this.trySendViaPostmark(to, subject, text)) return;
+
     const transporter = this.getTransporter();
-    if (!transporter) {
-      if (process.env.NODE_ENV === 'production') {
-        throw new Error(
-          'Mail is not configured (GMAIL_USER/GMAIL_APP_PASSWORD unset) — cannot send in production',
-        );
-      }
-      this.logger.warn(
-        `[mail:dev-fallback] would send to ${to} — ${subject}\n${text}`,
-      );
+    if (transporter) {
+      await transporter.sendMail({
+        from: process.env.GMAIL_USER,
+        to,
+        subject,
+        text,
+      });
       return;
     }
 
-    await transporter.sendMail({
-      from: process.env.GMAIL_USER,
-      to,
-      subject,
-      text,
-    });
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error(
+        'Mail is not configured (POSTMARK_SERVER_TOKEN, or GMAIL_USER/GMAIL_APP_PASSWORD, unset) — cannot send in production',
+      );
+    }
+    this.logger.warn(
+      `[mail:dev-fallback] would send to ${to} — ${subject}\n${text}`,
+    );
+  }
+
+  /**
+   * Returns false (never throws) when Postmark isn't configured, so
+   * sendMail's Gmail/dev-log fallback chain keeps working unchanged. A
+   * configured-but-failing Postmark call *does* throw — a silent swallow
+   * there would mean a real misconfiguration (bad token, unverified
+   * sender) quietly degrades to Gmail/log instead of surfacing.
+   */
+  private async trySendViaPostmark(
+    to: string,
+    subject: string,
+    text: string,
+  ): Promise<boolean> {
+    const token = process.env.POSTMARK_SERVER_TOKEN;
+    const from = process.env.POSTMARK_FROM_EMAIL;
+    if (!token || !from) return false;
+
+    await axios.post(
+      'https://api.postmarkapp.com/email',
+      {
+        From: from,
+        To: to,
+        Subject: subject,
+        TextBody: text,
+        MessageStream: 'outbound',
+      },
+      {
+        headers: {
+          Accept: 'application/json',
+          'X-Postmark-Server-Token': token,
+        },
+      },
+    );
+    return true;
   }
 }
