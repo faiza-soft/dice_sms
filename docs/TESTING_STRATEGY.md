@@ -6,6 +6,8 @@
 
 **Frontend: 40 automated tests across 7 spec files, just started** (`npx jest` in `apps/frontend`, via `next/jest`) — `formatPrice`/`formatDate`; every page's `Modal`/`ConfirmDialog` dialog pair; `TablePagination`'s range math and page-input clamp-and-commit logic; `SearchInput`'s form-vs-instant-filter modes and clear-button visibility rule; `ToggleSwitch`; and `RoleGuard` (the client/admin role-mismatch redirect, with `next/navigation` and `sonner` mocked). All picked for being shared across many pages, so a bug there is maximally wide-blast-radius. The overwhelming majority of the frontend — every page, every admin `*Client.tsx` component, all form validation — is still untested; this is a beachhead, not real coverage yet.
 
+**E2E: 1 real end-to-end test** (`apps/frontend/e2e/`, Playwright — `npm run test:e2e` in `apps/frontend`, real browser against the real running dev stack, no mocking at any layer): signup → email verification → login → fund wallet → rent a real number against the real mock provider → wait for it to actually deliver a code → confirm the balance debit. Two deliberate DB backdoors (email verification, wallet funding — this environment has no real SMTP or crypto deposit gateway to do either through the UI); everything else goes through the UI exactly as a user would. **Not wired into CI** — it needs the full docker-compose stack (backend, Postgres, Redis, RabbitMQ) running, which the CI runners don't have; it's a manual/pre-release check, not a PR gate. Finding and fixing this was itself the test's first real payoff: it caught a genuine bug in `RentalsClient.tsx` — the "real-time" Rentals table never actually updated after renting or after a code arrived, because it read from its own `history` state, decoupled from the store `useRentalsStore` polls; fixed with a plain 3s background refetch, see the commit history.
+
 Everything not listed above continues to rely on manual curl/browser verification, same as the original QA pass this document describes below.
 
 ## 2. Test types and where they apply
@@ -15,7 +17,7 @@ Everything not listed above continues to rely on manual curl/browser verificatio
 | **Unit tests** | Jest (already configured per `apps/backend/package.json`) | Service-layer business logic in isolation, with Prisma/provider/gateway dependencies mocked |
 | **Integration/API tests** | Jest + Supertest | Full HTTP request → NestJS module → (test) database round trip |
 | **Frontend component tests** | Jest + `@testing-library/react` (`apps/frontend/jest.config.ts`, via `next/jest`) — 3 spec files, 15 tests today (`format.spec.ts`, `ConfirmDialog.spec.tsx`, `Modal.spec.tsx`) | Shared components used across many pages first (a bug there is the widest-blast-radius kind); form validation and conditional rendering (e.g. RBAC-aware nav) next |
-| **End-to-end tests** | (not yet configured — Playwright is the natural fit given Next.js) | Full browser flows: signup → dashboard → rent → wallet |
+| **End-to-end tests** | Playwright (`apps/frontend/e2e/`, `npm run test:e2e`) | Full browser flows: signup → dashboard → rent → wallet (1 test today) |
 
 At MVP scale, **unit + integration tests on the backend are the priority** — that's where the money logic lives. Frontend and E2E tests matter more once the UI stabilizes past its current MVP form.
 
@@ -56,4 +58,4 @@ Integration tests need a real (test) PostgreSQL instance, not a mock — Prisma'
 
 1. ~~Write unit tests for the five modules in §3~~ — done, see §1/§3 above.
 2. ~~Stand up the CI test stage~~ — done, see §6 above.
-3. Add at least one end-to-end smoke test (signup → rent → wallet) before the first production release, as a final safety net beyond unit tests — still open; Playwright is the natural fit given Next.js (§2), nothing configured yet.
+3. ~~Add at least one end-to-end smoke test (signup → rent → wallet)~~ — done, see §1. Playwright, `apps/frontend/e2e/`.

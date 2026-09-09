@@ -99,10 +99,11 @@ export function SignupForm() {
     <>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-300">Email Address</label>
+          <label htmlFor="signup-email" className="mb-1 block text-sm font-medium text-slate-300">Email Address</label>
           <div className="relative">
             <MailIcon width={16} height={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
             <input
+              id="signup-email"
               type="email"
               required
               value={email}
@@ -112,10 +113,11 @@ export function SignupForm() {
           </div>
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-300">Password</label>
+          <label htmlFor="signup-password" className="mb-1 block text-sm font-medium text-slate-300">Password</label>
           <div className="relative">
             <LockIcon width={16} height={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
             <input
+              id="signup-password"
               type={showPassword ? 'text' : 'password'}
               required
               minLength={6}

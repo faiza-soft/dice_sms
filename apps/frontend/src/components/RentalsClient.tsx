@@ -78,7 +78,10 @@ export function RentalsClient({
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
 
-  function refetch(overrides: { tab?: string; page?: number; limit?: number; search?: string; country?: string } = {}) {
+  function refetch(
+    overrides: { tab?: string; page?: number; limit?: number; search?: string; country?: string } = {},
+    opts: { silent?: boolean } = {},
+  ) {
     const query = buildHistoryQuery({
       tabKey: overrides.tab ?? statusTab,
       page: overrides.page ?? page,
@@ -86,13 +89,15 @@ export function RentalsClient({
       search: overrides.search ?? search,
       country: overrides.country ?? country,
     });
-    setLoading(true);
+    if (!opts.silent) setLoading(true);
     return fetch(`/api/rentals/history?${query.toString()}`, { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: PaginatedRentals | null) => {
         if (data) setHistory(data);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!opts.silent) setLoading(false);
+      });
   }
 
   // The very first render's data already came from the server component
@@ -107,6 +112,23 @@ export function RentalsClient({
     refetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, limit, search, statusTab, country]);
+
+  // This table (not useRentalsStore's own `rentals`, used elsewhere for the
+  // sidebar badge/dashboard stats) is what actually renders here, but
+  // nothing used to keep it in sync — renting a new number, or a code
+  // arriving on an existing one, never updated this page's own `history`
+  // until a filter change or a manual reload, directly contradicting the
+  // "in real-time" promise in the heading above. A plain interval, same
+  // 3s cadence as useRentalsPolling()'s own — `silent: true` so this
+  // background sync never flashes the loading overlay the way a
+  // user-initiated filter change should.
+  useEffect(() => {
+    const interval = setInterval(() => {
+      refetch({}, { silent: true });
+    }, 3000);
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function handleTabClick(tabKey: string) {
     setStatusTab(tabKey);

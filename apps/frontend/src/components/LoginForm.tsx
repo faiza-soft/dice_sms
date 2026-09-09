@@ -68,10 +68,11 @@ export function LoginForm() {
     <>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-300">Email Address</label>
+          <label htmlFor="login-email" className="mb-1 block text-sm font-medium text-slate-300">Email Address</label>
           <div className="relative">
             <MailIcon width={16} height={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
             <input
+              id="login-email"
               type="email"
               required
               value={email}
@@ -82,7 +83,7 @@ export function LoginForm() {
         </div>
         <div>
           <div className="mb-1 flex items-center justify-between">
-            <label className="text-sm font-medium text-slate-300">Password</label>
+            <label htmlFor="login-password" className="text-sm font-medium text-slate-300">Password</label>
             <Link href="/forgot-password" className="text-xs font-medium text-cyan-400 hover:underline">
               Forgot password?
             </Link>
@@ -90,6 +91,7 @@ export function LoginForm() {
           <div className="relative">
             <LockIcon width={16} height={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
             <input
+              id="login-password"
               type={showPassword ? 'text' : 'password'}
               required
               value={password}

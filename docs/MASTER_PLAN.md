@@ -483,24 +483,15 @@ Controller → Service → Prisma — স্তর আলাদা রাখা 
 
 ## ২.২০ Testing Strategy (সম্পূর্ণ) — আংশিক
 
-**বর্তমান অবস্থা**: স্বয়ংক্রিয় টেস্ট কভারেজ **০%**। NestJS স্ক্যাফোল্ডের ডিফল্ট `app.controller.spec.ts` মুছে ফেলা হয়েছিল (placeholder এন্ডপয়েন্ট আর নেই বলে) এবং Auth/Rentals/Wallet/Provider/Admin মডিউলের জন্য কোনো প্রতিস্থাপন টেস্ট লেখা হয়নি। এখন পর্যন্ত সবকিছু (সাইনআপ→লগইন→রেন্ট→পোল→চার্জ ফ্লো, Legacy API, RBAC রিডাইরেক্ট) **ম্যানুয়ালি curl দিয়ে** যাচাই করা হয়েছে QA পাসের সময়। সেই ম্যানুয়াল পাস মূল্যবান ছিল কিন্তু পুনরাবৃত্তিযোগ্য বা regression-প্রুফ না।
+**বর্তমান অবস্থা** (আপডেটেড — বিস্তারিত [`TESTING_STRATEGY.md`](TESTING_STRATEGY.md)-এ): আর ০% না। Backend-এ **150 টেস্ট, ১৫টা spec file** — উপরের পাঁচটা priority module (WalletService, RentalsService+RentalPollingProcessor, AuthService+loginWithGoogle, AdminUsersService/AdminServicesService, তিনটা guard) সবই covered, প্লাস AdminPaymentsService.refundRental, WebhookDeliveryService, সব provider adapter, MailService। Frontend-এ **40 টেস্ট, ৭টা spec file** (Jest + Testing Library) — shared component গুলো (Modal, ConfirmDialog, TablePagination, SearchInput, ToggleSwitch, RoleGuard)। প্লাস **১টা real end-to-end test** (Playwright, `apps/frontend/e2e/`) — signup→verify→login→wallet fund→rent→SMS delivery→balance debit, আসল ব্রাউজারে আসল dev stack-এর বিরুদ্ধে (CI-তে wired না, শুধু ম্যানুয়াল/pre-release check, কারণ পুরো docker-compose stack লাগে)। এই E2E টেস্ট বানাতে গিয়েই একটা রিয়েল ফ্রন্টএন্ড বাগ ধরা পড়েছিল ও ফিক্স হয়েছে (Rentals পেজের টেবিল rent করার পর/SMS আসার পর নিজে থেকে refresh হতো না)।
 
-**Test ধরন**: Unit tests (Jest — সার্ভিস-স্তরের লজিক আইসোলেশনে, Prisma/provider/gateway মক করে), Integration/API tests (Jest+Supertest — পুরো HTTP request→module→টেস্ট-ডেটাবেজ round trip), Frontend component tests (এখনো সেটআপ করা হয়নি), End-to-end tests (এখনো সেটআপ করা হয়নি, Playwright natural fit)। MVP স্কেলে ব্যাকএন্ডের unit+integration টেস্টই অগ্রাধিকার — কারণ টাকার লজিক সেখানেই থাকে।
+**Test ধরন**: Unit tests (Jest), Integration/API tests (মূলত mocked Prisma দিয়ে covered, আলাদা রিয়েল টেস্ট-ডাটাবেজ ব্যবহার করা হয়নি), Frontend component tests (Jest + Testing Library, শুরু হয়েছে), End-to-end tests (Playwright, ১টা flow covered)।
 
-**অগ্রাধিকার ক্রম (সবচেয়ে বেশি ঝুঁকিপূর্ণ প্রথমে)**:
-১. `WalletService` — balance arithmetic, transfer atomicity, deposit webhook idempotency (একই IPN কল আবার এলে ব্যালেন্স দুইবার ক্রেডিট হওয়া চলবে না)।
-২. `RentalsService` + `RentalPollingProcessor` — "কোড না পেলে চার্জ নেই" পুরো বিজনেস মডেলের বিশ্বাসের ভিত্তি; এখানে বাগ মানে রাজস্ব হারানো (কোড পেয়েও চার্জ না করা) অথবা মূল প্রতিশ্রুতি ভাঙা (ডেলিভারি ছাড়া চার্জ করা)।
-৩. `AuthService` — পাসওয়ার্ড হ্যাশিং/ভেরিফিকেশন, JWT ইস্যু, `ADMIN_EMAILS` role-bootstrap লজিক, API key হ্যাশিং/লুকআপ।
-৪. `AdminUsersService` / `AdminServicesService` — balance adjustment ও pricing পরিবর্তন admin-trusted কিন্তু তবুও সঠিকতা-টেস্ট দরকার।
-৫. `ApiKeyGuard` / `JwtAuthGuard` / `RolesGuard` — auth বাগ মানে হয় বৈধ ইউজার লক-আউট, নাহলে আরও খারাপ, অননুমোদিত অ্যাক্সেস।
+**এখনো genuinely uncovered**: `AdminReferralsService` (trivial, কম ঝুঁকি), `FraudDetectionCron` (Jest দিয়ে সরাসরি import করা যায় না — `@nestjs/schedule` ESM, লাইভ DB-তে ভেরিফাই করা হয়েছে বদলে), frontend-এর বাকি প্রায় সবকিছু (প্রতিটা পেজ, প্রতিটা admin `*Client.tsx`, ফর্ম ভ্যালিডেশন)।
 
-**"ভালো কভারেজ" মানে কী — happy path-এর বাইরে**: প্রতিটা মডিউলে টেস্ট করতে হবে — সাফল্যের পথ, অপর্যাপ্ত ব্যালেন্স/অজানা সার্ভিস/max-price অতিক্রম (প্রতিটার নিজস্ব error code আছে), concurrency limit অতিক্রম, banned user, self-transfer ও transfers-disabled, invalid/expired session, invalid API key, webhook replay/bad signature (idempotency গ্যারান্টি), provider failure।
+**CI integration**: `.github/workflows/ci.yml` প্রতিটা PR ও `main`-এ push-এ backend+frontend দুই suite-ই চালায় (E2E বাদে, উপরে বলা কারণে)।
 
-**Test environment**: Integration test-এর জন্য একটা রিয়েল (টেস্ট) PostgreSQL ইনস্ট্যান্স দরকার, mock না — Prisma-র আচরণ (unique constraint, cascading relation, transaction semantics) নিজেই যাচাইয়ের অংশ। আলাদা `odosms_test` ডেটাবেজ ব্যবহার করা, dev ডেটাবেজ কখনো না।
-
-**CI integration**: প্রতিটা PR-এ টেস্ট স্যুট চলবে ও `dev`-এ merge-এর আগে পাস করতে হবে। বাস্তব কভারেজ না আসা পর্যন্তও CI-এর টেস্ট স্টেজ চালু রাখা উচিত ("0 tests" রিপোর্ট করে হলেও), যাতে গ্যাপটা প্রতিটা PR-এ দৃশ্যমান থাকে, ভুলে না যায়।
-
-**Production-এর আগে অ্যাকশন আইটেম**: (১) উপরের পাঁচটা মডিউলের ইউনিট টেস্ট লেখা — টাকা unattended চলার আগে সবচেয়ে বেশি-লিভারেজ কাজ। (২) CI test stage দাঁড় করানো। (৩) অন্তত একটা end-to-end smoke test (সাইনআপ→রেন্ট→ওয়ালেট)।
+**Production-এর আগে বাকি অ্যাকশন আইটেম**: Frontend/E2E কভারেজ এখনো অনেক পাতলা — আরও বাড়ানো চলতে পারে, কিন্তু launch-blocking না।
 
 ## ২.২১ QA ও Bug Management — আংশিক
 

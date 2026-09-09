@@ -11,11 +11,13 @@
 
 ## Deployment Checklist (derived from the codebase's own guardrails)
 
-1. **Secrets** — every dev-default value (`JWT_SECRET`, DB password, `NOWPAYMENTS_*`, `GOOGLE_CLIENT_ID`) must be replaced with real, rotated production values, sourced from a real secret manager, not committed anywhere. The backend **refuses to boot** in `NODE_ENV=production` if `CORS_ORIGIN` is unset, or if `JWT_SECRET` is left at its known dev-default — these are hard-coded safety checks in `main.ts`/`auth.ts`, not just documentation reminders.
-2. **Database** — provision PostgreSQL reachable only from the application's own network (not publicly exposed); take a backup immediately before the first `migrate deploy` run against real data.
+1. **Secrets** — every dev-default value (`JWT_SECRET`, `CREDENTIALS_ENCRYPTION_KEY`, DB password, `MERCHANT_GATEWAY_*`, `GOOGLE_CLIENT_ID`) must be replaced with real, rotated production values, sourced from a real secret manager, not committed anywhere. The backend **refuses to boot** in `NODE_ENV=production` if `CORS_ORIGIN` is unset, or if `JWT_SECRET` is left at its known dev-default — these are hard-coded safety checks in `main.ts`/`auth.ts`, not just documentation reminders.
+2. **Database** — provision PostgreSQL reachable only from the application's own network (not publicly exposed); schedule `scripts/backup-db.sh` and copy its output offsite (see [`backup-recovery.md`](backup-recovery.md) — the script exists and is tested, but nothing runs it automatically yet); take a backup immediately before the first `migrate deploy` run against real data.
 3. **Domain &amp; TLS** — a reverse proxy terminating TLS in front of both the frontend (port 3001) and backend (port 3000) containers; `NEXT_PUBLIC_API_URL` (browser-facing) and `CORE_API_URL` (server-to-server) must resolve correctly for the chosen topology — these are deliberately different values.
-4. **NOWPayments** — `NOWPAYMENTS_IPN_URL` must be a real, internet-reachable HTTPS URL (never `localhost`) for deposit webhooks to arrive.
-5. **Smoke test after deploy** — signup → login → rent a number against a real (or seeded) service → confirm `RECEIVED` and a balance debit; confirm a deposit request returns a real pay address; confirm `/admin` is reachable only by an `ADMIN_EMAILS`/`role: admin` account.
+4. **Merchant gateway** (crypto deposits) — the gateway's webhook must be configured to hit a real, internet-reachable HTTPS URL (never `localhost`/an ngrok tunnel) for deposit confirmations to arrive; `MERCHANT_GATEWAY_WEBHOOK_SECRET` must match what's configured on the gateway's own side.
+5. **Real email** — `POSTMARK_SERVER_TOKEN`/`POSTMARK_FROM_EMAIL` (a real Postmark account with a verified Sender Signature/domain) or the `GMAIL_USER`/`GMAIL_APP_PASSWORD` pair — without one of these, password reset and email verification silently fall back to a server-log line.
+6. **At least one real wholesale SMS provider active** — `mock` is safe for dev but obviously can't fulfil real rentals; configure real credentials for `sms-man`/`tellabot`/`getatext` via the admin Providers page and confirm with the "Verify" health check before flipping it Active.
+7. **Smoke test after deploy** — signup → login → rent a number against a real (or seeded) service → confirm `RECEIVED` and a balance debit; confirm a deposit request returns a real pay address; confirm `/admin` is reachable only by an `ADMIN_EMAILS`/`role: admin` account.
 
 ## Environment-Specific Configuration
 

@@ -13,7 +13,11 @@ const config: Config = {
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
   },
-  testPathIgnorePatterns: ['<rootDir>/.next/', '<rootDir>/node_modules/'],
+  // e2e/ is Playwright's own suite (`npm run test:e2e`), driven by a real
+  // browser against the running dev stack — a different `test`/`expect`
+  // than Jest's, so it has to be excluded here rather than picked up as a
+  // (broken) unit test.
+  testPathIgnorePatterns: ['<rootDir>/.next/', '<rootDir>/node_modules/', '<rootDir>/e2e/'],
   // Without this, jest-haste-map also scans .next/standalone's bundled copy
   // of package.json (left over from `next build`) and collides with the
   // real one on the "@odosms/frontend" name — this is what actually
