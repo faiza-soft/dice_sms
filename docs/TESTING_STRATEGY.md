@@ -2,7 +2,7 @@
 
 ## 1. Current state (honest baseline)
 
-**60 automated tests across 6 spec files today** (`npx jest` in `apps/backend`): `WalletService` (§3 priority #1) and `RentalsService` (§3 priority #2) are both covered, plus every provider adapter that makes real outbound HTTP calls (`sms-man`, `tellabot`, `getatext`) and `MailService`'s Postmark/Gmail/log fallback chain. Still genuinely 0% covered: `AuthService`, `AdminUsersService`/`AdminServicesService`, the auth guards (§3 priorities #3–#5 below), `RentalPollingProcessor` itself (only the `RentalsService` methods it calls are tested), and the entire frontend. Everything else continues to rely on manual curl verification, same as the original QA pass this document describes below.
+**120 automated tests across 12 spec files today** (`npx jest` in `apps/backend`): every §3 priority module (`WalletService`, `RentalsService`, `AuthService`, `AdminUsersService`/`AdminServicesService`, the auth guards) is covered, plus every provider adapter that makes real outbound HTTP calls (`sms-man`, `tellabot`, `getatext`) and `MailService`'s Postmark/Gmail/log fallback chain. Still genuinely 0% covered: `RentalPollingProcessor` itself (only the `RentalsService` methods it calls are tested), `loginWithGoogle`, the rest of the admin services (payments/referrals/fraud), and the entire frontend. Everything else continues to rely on manual curl verification, same as the original QA pass this document describes below.
 
 ## 2. Test types and where they apply
 
@@ -19,9 +19,11 @@ At MVP scale, **unit + integration tests on the backend are the priority** — t
 
 1. ~~**`WalletService`**~~ — done (`wallet.service.spec.ts`): balance arithmetic, transfer atomicity, deposit webhook idempotency, including the conditional-update race-safety path.
 2. ~~**`RentalsService`**~~ — done (`rentals.service.spec.ts`): the "no code, no charge" guarantee's rejection paths and happy path. `RentalPollingProcessor` itself (the BullMQ processor wrapping these calls) is still untested directly.
-3. **`AuthService`** — password hashing/verification, JWT issuance, the `ADMIN_EMAILS` role-bootstrap logic, API key hashing/lookup.
-4. **`AdminUsersService` / `AdminServicesService`** — balance adjustments and service pricing changes are admin-trusted but still need correctness tests (an off-by-one in a balance adjustment is still real money).
-5. **`ApiKeyGuard` / `JwtAuthGuard` / `RolesGuard`** — auth bugs here mean either locked-out legitimate users or, worse, unauthorized access.
+3. ~~**`AuthService`**~~ — done (`auth.service.spec.ts`, 26 tests): password hashing/verification (real argon2, not mocked), JWT issuance, the `ADMIN_EMAILS` role-bootstrap logic, API key hashing/lookup, 2FA, password reset, ban enforcement, forgotPassword's email-enumeration-safety guarantee. `loginWithGoogle` is not covered (would need mocking google-auth-library's `OAuth2Client`) — lower risk, since Google has already verified the email.
+4. ~~**`AdminUsersService` / `AdminServicesService`**~~ — done (`admin-users.service.spec.ts`, `admin-services.service.spec.ts`): balance-adjustment correctness (credit/debit/no-op-when-omitted/no-op-when-zero), the provider-mapping resolution bug this file's own docstring describes fixing, and the rental-history delete guard.
+5. ~~**`ApiKeyGuard` / `JwtAuthGuard` / `RolesGuard`**~~ — done. `ApiKeyGuard`/`RolesGuard` each have their own spec; `JwtAuthGuard` itself is a one-line Passport wrapper with no logic of its own, so `jwt.strategy.spec.ts` covers the real risk behind it instead — the session-revocation (`tokenVersion`) and live ban/delete re-check in `JwtStrategy.validate()`.
+
+All five §3 priorities are now covered. Next-highest-value gaps, not yet written: `RentalPollingProcessor` itself (point 2 above), `loginWithGoogle` (point 3), and the rest of the admin services (payments, referrals, fraud) — all lower-risk than what's covered so far.
 
 Everything else (Services listing, Provider health display, static pages) is lower risk and can have thinner coverage.
 

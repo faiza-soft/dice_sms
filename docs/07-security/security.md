@@ -7,9 +7,9 @@ Status legend: ✅ Implemented and verified in code · ⚠️ Partially implemen
 - ✅ Passwords hashed with **argon2** (`AuthService.signup`/`login`) — never stored or logged in plaintext.
 - ✅ Sessions are JWTs (7-day expiry) in an **httpOnly, `sameSite: lax`** cookie — never readable by client-side JS. `secure: true` auto-enforced once `NODE_ENV=production`.
 - ✅ **Session revocation** — `User.tokenVersion`, bumped on logout/password-reset, checked against the live database on every guarded backend request. Old tokens stop working immediately, not just at their 7-day natural expiry.
-- ✅ **2FA (TOTP)** — implemented, `otplib`, ±30s clock tolerance, QR generated client-side so the secret only ever touches the server and the user's authenticator app.
+- ✅ **2FA (emailed one-time code)** — a 6-digit code emailed on login when enabled (`AuthService.issueAndSendTwoFactorCode`/`consumeTwoFactorCode`, `TwoFactorCode` model), not TOTP — replaced the original authenticator-app design; the `otplib` dependency is an unused leftover from that.
 - ✅ **Google OAuth** — ID token verified server-side (signature + audience), never trusted from the client alone.
-- ⚠️ No dedicated rate limit on `/auth/login` specifically — only the global 120 req/min/IP limit, which is not tight enough to meaningfully slow a targeted credential-stuffing attempt against one account.
+- ✅ **Dedicated rate limit on `/auth/login`** (`@Throttle({ limit: 10, ttl: 60_000 })`, `auth.controller.ts`) — tighter than the global 120/min/IP default, specifically to slow a targeted credential-stuffing attempt against one account.
 
 ## Authorization
 
@@ -41,7 +41,7 @@ Status legend: ✅ Implemented and verified in code · ⚠️ Partially implemen
 
 - ✅ Global `ThrottlerModule` (120 req/min/IP) on every endpoint.
 - ✅ Per-account concurrent-rental limit enforced before any provider call is made.
-- ❌ No dedicated, tighter limit on `/auth/login`, `/auth/signup`, or `/wallet/transfer` specifically — the highest-value targets for credential stuffing, spam signups, and balance-drain attempts.
+- ✅ Dedicated, tighter limits on `/auth/login` (10/min), `/auth/signup` (5/min), and `/wallet/transfer` (10/min) — the highest-value targets for credential stuffing, spam signups, and balance-drain attempts — plus several other sensitive auth endpoints (`forgot-password`, `2fa/*`, `reset-password`).
 
 ## Webhook Security
 

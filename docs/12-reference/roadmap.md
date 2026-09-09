@@ -11,7 +11,7 @@ Based on the actual architecture and the gaps identified through direct code ins
 ## Medium-Term (real, scoped features)
 
 5. **A second live provider, activated** — `tellabot` already has adapter code and its own unit test; enabling it for real would let the existing failover architecture actually be exercised in production, not just in a test suite.
-6. **Broader test coverage** — `AuthService`, the admin mutation services, and a first end-to-end smoke test.
+6. ~~**Broader test coverage**~~ — `AuthService`, `AdminUsersService`/`AdminServicesService`, and the auth guards all now have unit tests (see `docs/TESTING_STRATEGY.md`); a full manual smoke test of the running stack (signup → rent → wallet → admin) has also been run and passed, though it isn't yet automated as a repeatable end-to-end test.
 7. **Card payment integration** — a real business decision (compliance/chargeback exposure), not just a technical addition — decide deliberately rather than defaulting into it.
 
 ## Long-Term (bigger scope, deferred by design)
