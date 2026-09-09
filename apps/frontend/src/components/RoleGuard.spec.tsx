@@ -1,0 +1,97 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import { RoleGuard } from './RoleGuard';
+
+const mockReplace = jest.fn();
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: mockReplace }),
+}));
+
+const mockToastInfo = jest.fn();
+jest.mock('sonner', () => ({
+  toast: { info: (...args: unknown[]) => mockToastInfo(...args) },
+}));
+
+/**
+ * proxy.ts (server-side) is the real authorization boundary — this is only
+ * a client-side safety net for a role that changes mid-session, and the
+ * only place that can show a redirect toast. Covers the one thing that
+ * would be a real bug: the client/admin role mapping, and that it only
+ * redirects on an actual mismatch, not on every render.
+ */
+describe('RoleGuard', () => {
+  let fetchMock: jest.Mock;
+
+  beforeEach(() => {
+    mockReplace.mockClear();
+    mockToastInfo.mockClear();
+    fetchMock = jest.fn();
+    (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
+  });
+
+  it('renders children immediately, before the role check resolves', () => {
+    fetchMock.mockReturnValue(new Promise(() => undefined)); // never resolves
+    render(
+      <RoleGuard area="admin">
+        <p>Admin page content</p>
+      </RoleGuard>,
+    );
+    expect(screen.getByText('Admin page content')).toBeInTheDocument();
+  });
+
+  it('keeps showing children and never redirects when the area matches', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ role: 'admin' }) });
+    render(
+      <RoleGuard area="admin">
+        <p>Admin page content</p>
+      </RoleGuard>,
+    );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(screen.getByText('Admin page content')).toBeInTheDocument();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('treats a "staff" role as the admin area, not client', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ role: 'staff' }) });
+    render(
+      <RoleGuard area="admin">
+        <p>Admin page content</p>
+      </RoleGuard>,
+    );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('redirects to /dashboard and shows a toast when an admin-area page is rendered for a plain user', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ role: 'user' }) });
+    render(
+      <RoleGuard area="admin">
+        <p>Admin page content</p>
+      </RoleGuard>,
+    );
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/dashboard'));
+    expect(mockToastInfo).toHaveBeenCalled();
+    expect(screen.queryByText('Admin page content')).not.toBeInTheDocument(); // swapped for the spinner
+  });
+
+  it('redirects to /admin when a client-area page is rendered for an admin', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ role: 'admin' }) });
+    render(
+      <RoleGuard area="client">
+        <p>Client page content</p>
+      </RoleGuard>,
+    );
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/admin'));
+  });
+
+  it('does not crash and keeps showing children when the role check itself fails', async () => {
+    fetchMock.mockRejectedValue(new Error('network error'));
+    render(
+      <RoleGuard area="admin">
+        <p>Admin page content</p>
+      </RoleGuard>,
+    );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(screen.getByText('Admin page content')).toBeInTheDocument();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
