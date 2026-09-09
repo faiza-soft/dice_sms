@@ -42,7 +42,6 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: '/admin/services', label: 'Services & Pricing', icon: TagIcon },
       { href: '/admin/providers', label: 'Providers', icon: LayersIcon },
-      { href: '/admin/suggestions', label: 'Service Suggestions', icon: MessageSquareIcon },
     ],
   },
   {

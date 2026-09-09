@@ -27,8 +27,6 @@ import { AdminServicesController } from './admin-services.controller';
 import { AdminServicesService } from './admin-services.service';
 import { AdminSettingsController } from './admin-settings.controller';
 import { AdminSettingsService } from './admin-settings.service';
-import { AdminSuggestionsController } from './admin-suggestions.controller';
-import { AdminSuggestionsService } from './admin-suggestions.service';
 import { AdminUsersController } from './admin-users.controller';
 import { AdminUsersService } from './admin-users.service';
 
@@ -48,7 +46,6 @@ import { AdminUsersService } from './admin-users.service';
     AdminBlogController,
     AdminReferralsController,
     AdminAuditLogController,
-    AdminSuggestionsController,
     AdminFraudController,
   ],
   providers: [
@@ -65,7 +62,6 @@ import { AdminUsersService } from './admin-users.service';
     AdminPagesService,
     AdminBlogService,
     AdminReferralsService,
-    AdminSuggestionsService,
     AdminFraudService,
     FraudDetectionCron,
   ],

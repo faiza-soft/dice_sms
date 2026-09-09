@@ -63,12 +63,6 @@ enum NotificationType {
   LTR_EXPIRED
 }
 
-enum SuggestionStatus {
-  PENDING
-  APPROVED
-  REJECTED
-}
-
 enum DepositStatus {
   WAITING
   CONFIRMING
@@ -151,7 +145,6 @@ model User {
   passwordResetTokens PasswordResetToken[]
   emailVerificationTokens EmailVerificationToken[]
   twoFactorCodes TwoFactorCode[]
-  serviceSuggestions ServiceSuggestion[]
   adminAuditLogs AdminAuditLog[]
 
   @@map("users")
@@ -532,22 +525,4 @@ model AdminAuditLog {
   /// over what is, by design, an append-only, ever-growing table.
   @@index([createdAt])
   @@map("admin_audit_log")
-}
-
-/// Public "suggest a service" submissions — reviewed by an admin, never
-/// auto-applied (approving one is a manual decision to actually go add the
-/// service, not an automated action).
-model ServiceSuggestion {
-  id             String           @id @default(uuid())
-  name           String
-  note           String?
-  submittedEmail String?
-  userId         String?
-  user           User?            @relation(fields: [userId], references: [id])
-  status         SuggestionStatus @default(PENDING)
-  createdAt      DateTime         @default(now())
-  reviewedAt     DateTime?
-
-  @@index([status, createdAt])
-  @@map("service_suggestions")
 }

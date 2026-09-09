@@ -22,7 +22,6 @@ export class AdminOverviewService {
       activeRentals,
       todaysCharges,
       newUsersThisWeek,
-      pendingSuggestions,
       rentalsLast30d,
       receivedRentalsLast30d,
       recentTransactions,
@@ -34,7 +33,6 @@ export class AdminOverviewService {
         _sum: { amountCents: true },
       }),
       this.prisma.user.count({ where: { createdAt: { gte: sevenDaysAgo } } }),
-      this.prisma.serviceSuggestion.count({ where: { status: 'PENDING' } }),
       this.prisma.rental.count({ where: { createdAt: { gte: thirtyDaysAgo } } }),
       // "Received" = actually got an SMS code, same criterion the client dashboard's own success-rate stat uses (StatsClient/DashboardStats: rentals with smsCodes.length > 0) — not just status, so a rental awaiting a code isn't counted as failed.
       this.prisma.rental.count({ where: { createdAt: { gte: thirtyDaysAgo }, smsCodes: { some: {} } } }),
@@ -51,7 +49,6 @@ export class AdminOverviewService {
       // RENTAL_CHARGE is stored as a negative amount from the user's perspective; flip the sign for "revenue".
       todaysRevenueCents: -(todaysCharges._sum.amountCents ?? 0),
       newUsersThisWeek,
-      pendingSuggestions,
       rentalSuccessRate: rentalsLast30d > 0 ? Math.round((receivedRentalsLast30d / rentalsLast30d) * 100) : null,
       recentActivity: recentTransactions.map((tx) => ({
         id: tx.id,
