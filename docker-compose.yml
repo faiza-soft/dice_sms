@@ -72,6 +72,9 @@ services:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
       REDIS_URL: redis://redis:6379
       JWT_SECRET: dev-secret-change-me
+      # Encrypts real provider (SMS-Man/Tell A Bot) credentials an admin
+      # enters via the Providers page — see common/crypto/secret-cipher.ts.
+      CREDENTIALS_ENCRYPTION_KEY: dev-credentials-key-change-me
       PORT: 3000
       PROVIDER_MODE: mock
       ADMIN_EMAILS: admin@odosms.local

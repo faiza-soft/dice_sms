@@ -17,9 +17,8 @@ async function main() {
     update: {},
     create: {
       providerName: 'mock',
-      apiKeyEncrypted: 'not-needed-for-mock',
+      apiKeyEncrypted: null,
       liveBalanceCents: 1_000_000_00,
-      priority: 100,
       isActive: true,
       healthStatus: 'healthy',
     },
@@ -126,9 +125,8 @@ async function main() {
     update: {},
     create: {
       providerName: 'tellabot',
-      apiKeyEncrypted: 'not-configured',
+      apiKeyEncrypted: null,
       liveBalanceCents: 0,
-      priority: 200,
       isActive: false,
       healthStatus: 'unknown',
     },

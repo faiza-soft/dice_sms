@@ -1,6 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios, { AxiosInstance } from 'axios';
+import { PrismaService } from '../../prisma/prisma.service';
+import {
+  decryptSecret,
+  resolveCredentialsEncryptionKey,
+} from '../../common/crypto/secret-cipher';
 import {
   ProviderAdapter,
   ProviderStatusResult,
@@ -27,32 +32,70 @@ export class SmsManAdapter implements ProviderAdapter {
   private readonly http: AxiosInstance;
   private readonly countryId: string;
 
-  constructor(private readonly config: ConfigService) {
+  constructor(
+    private readonly config: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
+    // No token baked in here — an admin can change it via the Providers
+    // page at any time, so every call resolves the *current* value itself
+    // (see resolveCredentials) rather than trusting whatever was true when
+    // this singleton was constructed.
     this.http = axios.create({
       baseURL: 'https://api.sms-man.com/control',
       timeout: 10_000,
-      params: { token: this.config.get<string>('SMS_MAN_API_KEY') },
     });
     // TODO(verify): confirm SMS-Man's numeric country_id for the target
     // market (US) against the live /countries endpoint before launch.
     this.countryId = this.config.get<string>('SMS_MAN_COUNTRY_ID', '12');
   }
 
+  /**
+   * DB-first: a real credential set via the admin Providers page
+   * (ProviderAccount.apiKeyEncrypted, AES-256-GCM — see
+   * common/crypto/secret-cipher.ts) always wins over SMS_MAN_API_KEY.
+   * Falls back to the env var so an existing env-var deployment keeps
+   * working unchanged. Throws when neither is configured.
+   */
+  private async resolveToken(): Promise<string> {
+    const account = await this.prisma.providerAccount.findUnique({
+      where: { providerName: this.name },
+      select: { apiKeyEncrypted: true },
+    });
+    if (account?.apiKeyEncrypted) {
+      return decryptSecret(
+        account.apiKeyEncrypted,
+        resolveCredentialsEncryptionKey(this.config),
+      );
+    }
+
+    const envKey = this.config.get<string>('SMS_MAN_API_KEY');
+    if (envKey) return envKey;
+
+    throw new Error(
+      'SMS-Man credentials are not configured — set them via the admin Providers page, or SMS_MAN_API_KEY.',
+    );
+  }
+
   async getBalanceCents(): Promise<number> {
-    const { data } = await this.http.get('/get-balance');
+    const token = await this.resolveToken();
+    const { data } = await this.http.get('/get-balance', { params: { token } });
     return Math.round(Number(data.balance) * 100);
   }
 
   async getNumber(params: RentNumberParams): Promise<RentedNumber> {
+    const token = await this.resolveToken();
     const { data } = await this.http.get('/get-number', {
       params: {
+        token,
         application_id: params.providerServiceCode,
         country_id: this.countryId,
       },
     });
 
     if (data.error_code || data.error_msg) {
-      throw new Error(`SMS-Man getNumber failed: ${data.error_msg ?? data.error_code}`);
+      throw new Error(
+        `SMS-Man getNumber failed: ${data.error_msg ?? data.error_code}`,
+      );
     }
 
     return {
@@ -66,12 +109,17 @@ export class SmsManAdapter implements ProviderAdapter {
   }
 
   async getStatus(providerActivationId: string): Promise<ProviderStatusResult> {
+    const token = await this.resolveToken();
     const { data } = await this.http.get('/get-sms', {
-      params: { request_id: providerActivationId },
+      params: { token, request_id: providerActivationId },
     });
 
     if (data.sms_code) {
-      return { status: 'received', code: String(data.sms_code), fullText: data.sms_text };
+      return {
+        status: 'received',
+        code: String(data.sms_code),
+        fullText: data.sms_text,
+      };
     }
     if (data.error_code === 'wait_sms' || !data.sms_code) {
       return { status: 'waiting', code: null };
@@ -81,13 +129,16 @@ export class SmsManAdapter implements ProviderAdapter {
 
   async cancel(providerActivationId: string): Promise<void> {
     try {
+      const token = await this.resolveToken();
       // status=8 mirrors the industry-standard "reject/cancel" code used by
       // sms-activate-compatible APIs; confirm SMS-Man accepts the same value.
       await this.http.get('/set-status', {
-        params: { request_id: providerActivationId, status: 8 },
+        params: { token, request_id: providerActivationId, status: 8 },
       });
     } catch (err) {
-      this.logger.warn(`Failed to cancel SMS-Man activation ${providerActivationId}: ${err}`);
+      this.logger.warn(
+        `Failed to cancel SMS-Man activation ${providerActivationId}: ${err}`,
+      );
     }
   }
 }

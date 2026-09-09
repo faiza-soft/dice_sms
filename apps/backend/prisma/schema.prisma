@@ -181,9 +181,15 @@ model Service {
 model ProviderAccount {
   id             String   @id @default(uuid())
   providerName   String   @unique // e.g. "sms-activate", "5sim"
-  apiKeyEncrypted String
+  /// AES-256-GCM ciphertext (see common/crypto/secret-cipher.ts), never
+  /// plaintext — null means no credential is configured for this provider
+  /// via the admin panel, in which case its adapter falls back to the
+  /// matching server environment variable (see provider/adapters/*.ts).
+  apiKeyEncrypted String?
+  /// Only Tell A Bot's paired "user" value uses this — null for every
+  /// other provider, including ones with a single-secret apiKeyEncrypted.
+  apiUsernameEncrypted String?
   liveBalanceCents Int    @default(0)
-  priority       Int      @default(100) // lower = tried first
   isActive       Boolean  @default(true)
   healthStatus   ProviderHealthStatus @default(unknown)
   createdAt      DateTime @default(now())

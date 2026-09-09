@@ -78,7 +78,7 @@ export interface ProviderAdapter {
    * Services page's stock display) is untouched by this and always gets
    * real data or a real failure, never a demo substitute.
    */
-  isCatalogLive?(): boolean;
+  isCatalogLive?(): Promise<boolean>;
 }
 
 export const PROVIDER_ADAPTER = Symbol('PROVIDER_ADAPTERS');

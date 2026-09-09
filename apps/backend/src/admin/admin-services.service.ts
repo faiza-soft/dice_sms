@@ -60,7 +60,6 @@ export class AdminServicesService {
                   id: true,
                   providerName: true,
                   liveBalanceCents: true,
-                  priority: true,
                   isActive: true,
                   healthStatus: true,
                   createdAt: true,
@@ -94,7 +93,7 @@ export class AdminServicesService {
    * — previously this always mapped to "whichever provider is currently
    * active" regardless of which provider's catalog the admin looked at,
    * which silently mismapped a service to the wrong provider whenever more
-   * than one ProviderAccount existed. Falls back to the highest-priority
+   * than one ProviderAccount existed. Falls back to the most-recently-added
    * active provider only when no specific one was picked (the manual-entry
    * path, which never browsed a catalog to pick from in the first place).
    */
@@ -111,7 +110,7 @@ export class AdminServicesService {
         })
       : await this.prisma.providerAccount.findFirst({
           where: { isActive: true },
-          orderBy: { priority: 'asc' },
+          orderBy: { createdAt: 'desc' },
         });
     if (!provider) {
       throw new NotFoundException(

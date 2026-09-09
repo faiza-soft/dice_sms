@@ -1,6 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios, { AxiosInstance } from 'axios';
+import { PrismaService } from '../../prisma/prisma.service';
+import {
+  decryptSecret,
+  resolveCredentialsEncryptionKey,
+} from '../../common/crypto/secret-cipher';
 import {
   ProviderAdapter,
   ProviderCatalogEntry,
@@ -37,26 +42,69 @@ export class TellabotAdapter implements ProviderAdapter {
   private readonly logger = new Logger(TellabotAdapter.name);
   private readonly http: AxiosInstance;
 
-  constructor(private readonly config: ConfigService) {
+  constructor(
+    private readonly config: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
+    // No credentials baked in here — an admin can change them via the
+    // Providers page at any time, so every call resolves the *current*
+    // value itself (see resolveCredentials) rather than trusting whatever
+    // was true when this singleton was constructed.
     this.http = axios.create({
       baseURL: 'https://www.tellabot.com/api_command.php',
       timeout: 10_000,
-      params: {
-        user: this.config.get<string>('TELLABOT_USER'),
-        api_key: this.config.get<string>('TELLABOT_API_KEY'),
-      },
     });
   }
 
-  isCatalogLive(): boolean {
-    return (
-      Boolean(this.config.get<string>('TELLABOT_USER')) &&
-      Boolean(this.config.get<string>('TELLABOT_API_KEY'))
+  /**
+   * DB-first: a real credential set via the admin Providers page
+   * (ProviderAccount.apiKeyEncrypted/apiUsernameEncrypted, AES-256-GCM —
+   * see common/crypto/secret-cipher.ts) always wins over the env vars.
+   * Falls back to TELLABOT_USER/TELLABOT_API_KEY so an existing env-var
+   * deployment keeps working unchanged. Throws when neither is configured
+   * — every call site needs both values to do anything real.
+   */
+  private async resolveCredentials(): Promise<{
+    user: string;
+    api_key: string;
+  }> {
+    const account = await this.prisma.providerAccount.findUnique({
+      where: { providerName: this.name },
+      select: { apiKeyEncrypted: true, apiUsernameEncrypted: true },
+    });
+    if (account?.apiKeyEncrypted && account.apiUsernameEncrypted) {
+      const encryptionKey = resolveCredentialsEncryptionKey(this.config);
+      return {
+        user: decryptSecret(account.apiUsernameEncrypted, encryptionKey),
+        api_key: decryptSecret(account.apiKeyEncrypted, encryptionKey),
+      };
+    }
+
+    const envUser = this.config.get<string>('TELLABOT_USER');
+    const envApiKey = this.config.get<string>('TELLABOT_API_KEY');
+    if (envUser && envApiKey) {
+      return { user: envUser, api_key: envApiKey };
+    }
+
+    throw new Error(
+      'Tell A Bot credentials are not configured — set them via the admin Providers page, or TELLABOT_USER/TELLABOT_API_KEY.',
     );
   }
 
+  async isCatalogLive(): Promise<boolean> {
+    try {
+      await this.resolveCredentials();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async getBalanceCents(): Promise<number> {
-    const { data } = await this.http.get('', { params: { cmd: 'balance' } });
+    const auth = await this.resolveCredentials();
+    const { data } = await this.http.get('', {
+      params: { ...auth, cmd: 'balance' },
+    });
     if (data.status !== 'ok') {
       throw new Error(`Tell A Bot getBalance failed: ${data.message}`);
     }
@@ -64,8 +112,10 @@ export class TellabotAdapter implements ProviderAdapter {
   }
 
   async getNumber(params: RentNumberParams): Promise<RentedNumber> {
+    const auth = await this.resolveCredentials();
     const { data } = await this.http.get('', {
       params: {
+        ...auth,
         cmd: 'request',
         service: params.providerServiceCode,
         areacode: params.areaCode,
@@ -104,8 +154,9 @@ export class TellabotAdapter implements ProviderAdapter {
   }
 
   async getStatus(providerActivationId: string): Promise<ProviderStatusResult> {
+    const auth = await this.resolveCredentials();
     const { data } = await this.http.get('', {
-      params: { cmd: 'request_status', id: providerActivationId },
+      params: { ...auth, cmd: 'request_status', id: providerActivationId },
     });
 
     if (data.status !== 'ok') {
@@ -117,7 +168,7 @@ export class TellabotAdapter implements ProviderAdapter {
 
     if (entry.status === 'Completed') {
       const sms = await this.http.get('', {
-        params: { cmd: 'read_sms', id: providerActivationId },
+        params: { ...auth, cmd: 'read_sms', id: providerActivationId },
       });
       const smsEntry = sms.data.status === 'ok' ? sms.data.message[0] : null;
       return {
@@ -137,8 +188,9 @@ export class TellabotAdapter implements ProviderAdapter {
 
   async cancel(providerActivationId: string): Promise<void> {
     try {
+      const auth = await this.resolveCredentials();
       await this.http.get('', {
-        params: { cmd: 'reject', id: providerActivationId },
+        params: { ...auth, cmd: 'reject', id: providerActivationId },
       });
     } catch (err) {
       this.logger.warn(
@@ -162,8 +214,9 @@ export class TellabotAdapter implements ProviderAdapter {
    * decision, never provider-suggested.
    */
   async getServiceCatalog(): Promise<ProviderCatalogEntry[]> {
+    const auth = await this.resolveCredentials();
     const { data } = await this.http.get('', {
-      params: { cmd: 'list_services' },
+      params: { ...auth, cmd: 'list_services' },
     });
     if (data.status !== 'ok') {
       throw new Error(`Tell A Bot list_services failed: ${data.message}`);

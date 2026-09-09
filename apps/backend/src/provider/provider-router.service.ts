@@ -15,23 +15,26 @@ export interface ProviderCandidate {
 /**
  * Resolves which ProviderAdapter(s) actually fulfil a rental. Two entry
  * points, deliberately different:
- *  - getAvailable() — priority-ordered ProviderAccount rows with isActive
- *    true, each paired with its adapter, for rentals.service.ts to try in
+ *  - getAvailable() — every ProviderAccount row with isActive true, newest
+ *    first, each paired with its adapter, for rentals.service.ts to try in
  *    order at *creation* time (real automatic failover: it moves to the
  *    next candidate only if the current one's getNumber() call itself
- *    throws — see rentals.service.ts).
+ *    throws — see rentals.service.ts). Newest-first rather than an
+ *    admin-set priority number: with at most 3 possible providers ever
+ *    (one per coded adapter), a manual ranking was more UI complexity than
+ *    the system needs — see the "Add Provider" plan.
  *  - getByAccountId() — resolves the adapter for one specific, already-
  *    fulfilled rental's providerAccountId, for polling/cancelling it later.
  *    This must NEVER fall back to "whatever is primary right now": once
- *    isActive/priority can make multiple providers legitimately live at
- *    once, a rental created via provider A has to keep being polled against
+ *    isActive can make multiple providers legitimately live at once, a
+ *    rental created via provider A has to keep being polled against
  *    provider A even if provider B becomes primary in the meantime.
  *
  * PROVIDER_MODE remains a deploy-time override (and the fallback when the
  * database has no active provider accounts at all, e.g. a fresh/unseeded
  * environment) — see docs/COMPLETE_SOFTWARE_DOCUMENTATION.md BR-030/C-29,
- * which this closes: ProviderAccount.isActive/priority now actually drive
- * routing instead of being a display-only admin toggle.
+ * which this closes: ProviderAccount.isActive now actually drives routing
+ * instead of being a display-only admin toggle.
  */
 @Injectable()
 export class ProviderRouterService {
@@ -61,11 +64,11 @@ export class ProviderRouterService {
     this.logger.log(`Provider router: PROVIDER_MODE="${mode}" (fallback adapter: ${this.fallbackAdapter.name})`);
   }
 
-  /** Priority-ordered candidates to try, in order, for a brand-new rental. */
+  /** Candidates to try, in order, for a brand-new rental — most-recently-added Active provider first. */
   async getAvailable(): Promise<ProviderCandidate[]> {
     const accounts = await this.prisma.providerAccount.findMany({
       where: { isActive: true },
-      orderBy: { priority: 'asc' },
+      orderBy: { createdAt: 'desc' },
     });
 
     const resolved = accounts
@@ -91,5 +94,16 @@ export class ProviderRouterService {
     const adapter = this.adaptersByName[providerName];
     if (!adapter) throw new NotFoundException(`No adapter registered for provider "${providerName}"`);
     return adapter;
+  }
+
+  /**
+   * Every providerName a ProviderAccount row could ever meaningfully have —
+   * one entry per coded adapter (mock/sms-man/tellabot today). Single
+   * source of truth for both the admin "Add Provider" flow's create-time
+   * validation and its "which providers are left to add" lookup, instead
+   * of hardcoding this list a second time elsewhere.
+   */
+  getKnownProviderNames(): string[] {
+    return Object.keys(this.adaptersByName);
   }
 }

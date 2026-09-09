@@ -1,10 +1,12 @@
 import { Logger, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { resolveCredentialsEncryptionKey } from './common/crypto/secret-cipher';
 
 /**
  * SECURITY_REQUIREMENTS.md §5 flagged `app.enableCors()` with no options as
@@ -52,6 +54,11 @@ async function bootstrap() {
 
   app.use(helmet());
   app.useGlobalFilters(new AllExceptionsFilter());
+
+  // Fails loud at boot, same reasoning as JWT_SECRET below — a
+  // misconfigured encryption key shouldn't surface only the first time an
+  // admin tries to save a real provider credential.
+  resolveCredentialsEncryptionKey(app.get(ConfigService));
 
   const corsOrigins = resolveCorsOrigins();
   app.enableCors({ origin: corsOrigins, credentials: true });

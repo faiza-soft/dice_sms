@@ -14,17 +14,18 @@ export class AdminOverviewService {
     const sevenDaysAgo = new Date(Date.now() - 7 * DAY_MS);
     const thirtyDaysAgo = new Date(Date.now() - 30 * DAY_MS);
 
+    // primaryProvider/providers used to feed the Overview page's "Provider
+    // Health" panel, removed earlier this session as not-really-live data —
+    // the queries were never cleaned up along with it until now.
     const [
       totalUsers,
       activeRentals,
       todaysCharges,
-      primaryProvider,
       newUsersThisWeek,
       pendingSuggestions,
       rentalsLast30d,
       receivedRentalsLast30d,
       recentTransactions,
-      providers,
     ] = await Promise.all([
       this.prisma.user.count(),
       this.prisma.rental.count({ where: { status: 'WAITING' } }),
@@ -32,7 +33,6 @@ export class AdminOverviewService {
         where: { type: 'RENTAL_CHARGE', createdAt: { gte: startOfToday } },
         _sum: { amountCents: true },
       }),
-      this.prisma.providerAccount.findFirst({ where: { isActive: true }, orderBy: { priority: 'asc' } }),
       this.prisma.user.count({ where: { createdAt: { gte: sevenDaysAgo } } }),
       this.prisma.serviceSuggestion.count({ where: { status: 'PENDING' } }),
       this.prisma.rental.count({ where: { createdAt: { gte: thirtyDaysAgo } } }),
@@ -43,10 +43,6 @@ export class AdminOverviewService {
         take: 8,
         include: { user: { select: { email: true } } },
       }),
-      this.prisma.providerAccount.findMany({
-        orderBy: { priority: 'asc' },
-        select: { id: true, providerName: true, isActive: true, healthStatus: true, liveBalanceCents: true },
-      }),
     ]);
 
     return {
@@ -54,9 +50,6 @@ export class AdminOverviewService {
       activeRentals,
       // RENTAL_CHARGE is stored as a negative amount from the user's perspective; flip the sign for "revenue".
       todaysRevenueCents: -(todaysCharges._sum.amountCents ?? 0),
-      primaryProvider: primaryProvider
-        ? { name: primaryProvider.providerName, liveBalanceCents: primaryProvider.liveBalanceCents, healthStatus: primaryProvider.healthStatus }
-        : null,
       newUsersThisWeek,
       pendingSuggestions,
       rentalSuccessRate: rentalsLast30d > 0 ? Math.round((receivedRentalsLast30d / rentalsLast30d) * 100) : null,
@@ -66,13 +59,6 @@ export class AdminOverviewService {
         amountCents: tx.amountCents,
         createdAt: tx.createdAt,
         userEmail: tx.user.email,
-      })),
-      providers: providers.map((p) => ({
-        id: p.id,
-        name: p.providerName,
-        isActive: p.isActive,
-        healthStatus: p.healthStatus,
-        liveBalanceCents: p.liveBalanceCents,
       })),
     };
   }

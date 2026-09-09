@@ -1,14 +1,22 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminAuditService } from './admin-audit.service';
 import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
 import { ProviderRouterService } from '../provider/provider-router.service';
 import type { ProviderCatalogEntry } from '../provider/interfaces/provider-adapter.interface';
+import {
+  encryptSecret,
+  resolveCredentialsEncryptionKey,
+} from '../common/crypto/secret-cipher';
+import { CreateProviderDto } from './dto/create-provider.dto';
+import { UpdateProviderDto } from './dto/update-provider.dto';
 
 /**
  * Sample data for the admin "Add Service" catalog picker, used only while a
@@ -53,21 +61,46 @@ const DEMO_CATALOG_BY_PROVIDER: Record<string, ProviderCatalogEntry[]> = {
 export class AdminProvidersService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
     private readonly audit: AdminAuditService,
     private readonly providerRouter: ProviderRouterService,
   ) {}
 
-  // Never select apiKeyEncrypted here — both methods below return their
-  // result directly in the API response (admin-providers.controller.ts).
-  private readonly safeSelect = {
+  // apiKeyEncrypted IS selected here (unlike before) so hasCredentials can
+  // be computed — but toResponseShape() below always strips the raw
+  // ciphertext back out before anything reaches the controller/response.
+  // apiUsernameEncrypted never needs selecting: apiKeyEncrypted alone is
+  // enough to know whether *a* credential is configured (Tell A Bot never
+  // has one without the other — see create()/update()).
+  private readonly rawSelect = {
     id: true,
     providerName: true,
     liveBalanceCents: true,
-    priority: true,
     isActive: true,
     healthStatus: true,
     createdAt: true,
+    apiKeyEncrypted: true,
   } as const;
+
+  private toResponseShape(row: {
+    id: string;
+    providerName: string;
+    liveBalanceCents: number;
+    isActive: boolean;
+    healthStatus: string;
+    createdAt: Date;
+    apiKeyEncrypted: string | null;
+  }) {
+    return {
+      id: row.id,
+      providerName: row.providerName,
+      liveBalanceCents: row.liveBalanceCents,
+      isActive: row.isActive,
+      healthStatus: row.healthStatus,
+      createdAt: row.createdAt,
+      hasCredentials: row.apiKeyEncrypted !== null,
+    };
+  }
 
   async findAll({
     page = 1,
@@ -94,7 +127,7 @@ export class AdminProvidersService {
       this.prisma.providerAccount.findMany({
         where,
         orderBy: { createdAt: 'desc' },
-        select: this.safeSelect,
+        select: this.rawSelect,
         skip: (page - 1) * limit,
         take: limit,
       }),
@@ -110,20 +143,158 @@ export class AdminProvidersService {
     const inactive = grouped.find((g) => !g.isActive)?._count._all ?? 0;
     const statusCounts = { all: active + inactive, active, inactive };
 
-    return { ...paginate(items, total, page, limit), statusCounts };
+    return {
+      ...paginate(
+        items.map((i) => this.toResponseShape(i)),
+        total,
+        page,
+        limit,
+      ),
+      statusCounts,
+    };
   }
 
-  /** Manual failover: flip which provider(s) are active while automated failover (Phase 2) isn't proven yet. */
-  async setActive(adminId: string, providerId: string, isActive: boolean) {
+  /**
+   * Every coded adapter (mock/sms-man/tellabot) that doesn't already have a
+   * ProviderAccount row — since providerName is @unique, this is exactly
+   * what's left to onboard. Backs both the "Add Provider" dropdown and its
+   * disabled-when-empty state.
+   */
+  async getAvailableProviderNames(): Promise<string[]> {
+    const known = this.providerRouter.getKnownProviderNames();
+    const existing = await this.prisma.providerAccount.findMany({
+      select: { providerName: true },
+    });
+    const taken = new Set(existing.map((e) => e.providerName));
+    return known.filter((name) => !taken.has(name));
+  }
+
+  /**
+   * Onboards one of the still-available coded adapters. apiKey/apiUsername
+   * are both optional — the credential can be set now or later via Edit;
+   * either way it's encrypted before it ever reaches the database (see
+   * common/crypto/secret-cipher.ts). Still starts inactive regardless of
+   * whether a credential was provided: the admin should verify it actually
+   * works (e.g. via the Add Service catalog picker) before it can take
+   * live traffic, not have it silently start routing rentals the moment
+   * it's created.
+   */
+  async create(adminId: string, dto: CreateProviderDto) {
+    const known = this.providerRouter.getKnownProviderNames();
+    if (!known.includes(dto.providerName)) {
+      throw new BadRequestException(
+        `"${dto.providerName}" isn't a supported provider — must be one of: ${known.join(', ')}`,
+      );
+    }
+
+    const existing = await this.prisma.providerAccount.findUnique({
+      where: { providerName: dto.providerName },
+    });
+    if (existing) {
+      throw new ConflictException(
+        `A provider account for "${dto.providerName}" already exists`,
+      );
+    }
+
+    const encryptionKey =
+      dto.apiKey || dto.apiUsername
+        ? resolveCredentialsEncryptionKey(this.config)
+        : null;
+
+    const provider = await this.prisma.providerAccount.create({
+      data: {
+        providerName: dto.providerName,
+        apiKeyEncrypted: dto.apiKey
+          ? encryptSecret(dto.apiKey, encryptionKey!)
+          : null,
+        apiUsernameEncrypted: dto.apiUsername
+          ? encryptSecret(dto.apiUsername, encryptionKey!)
+          : null,
+        isActive: false,
+      },
+      select: this.rawSelect,
+    });
+    await this.audit.log(adminId, 'provider.create', provider.id, {
+      providerName: provider.providerName,
+      credentialsProvided: Boolean(dto.apiKey || dto.apiUsername),
+    });
+    return this.toResponseShape(provider);
+  }
+
+  /**
+   * The table's Active/Deactivate toggle, plus the Edit modal's credential
+   * fields — one partial update covering whichever the caller actually
+   * sends. apiKey/apiUsername are write-only and optional: omitted (or
+   * blank) leaves the existing stored credential untouched, so editing
+   * just isActive (or just one of the two credential fields) never wipes
+   * the other. Never logs the actual credential value in the audit trail —
+   * only whether it changed. providerName/healthStatus/liveBalanceCents
+   * still aren't accepted here: providerName is an identity key tied to a
+   * specific coded adapter, and the other two are never real (see
+   * create()'s docstring).
+   */
+  async update(adminId: string, providerId: string, dto: UpdateProviderDto) {
+    const data: Prisma.ProviderAccountUpdateInput = {};
+    if (dto.isActive !== undefined) data.isActive = dto.isActive;
+    if (dto.apiKey) {
+      data.apiKeyEncrypted = encryptSecret(
+        dto.apiKey,
+        resolveCredentialsEncryptionKey(this.config),
+      );
+    }
+    if (dto.apiUsername) {
+      data.apiUsernameEncrypted = encryptSecret(
+        dto.apiUsername,
+        resolveCredentialsEncryptionKey(this.config),
+      );
+    }
+
     const provider = await this.prisma.providerAccount.update({
       where: { id: providerId },
-      data: { isActive },
-      select: this.safeSelect,
+      data,
+      select: this.rawSelect,
     });
-    await this.audit.log(adminId, 'provider.setActive', providerId, {
-      isActive,
+    await this.audit.log(adminId, 'provider.update', providerId, {
+      ...(dto.isActive !== undefined && { isActive: dto.isActive }),
+      ...(dto.apiKey && { apiKeyChanged: true }),
+      ...(dto.apiUsername && { apiUsernameChanged: true }),
     });
-    return provider;
+    return this.toResponseShape(provider);
+  }
+
+  /**
+   * A provider with any rental history can't be hard-deleted —
+   * Rental.providerAccountId is a required FK with no cascade, by design
+   * (deleting a provider should never silently destroy real rental
+   * history). Mirrors AdminServicesService.delete()'s identical guard —
+   * the Deactivate toggle is the real "stop using this provider"
+   * mechanism for one that's ever actually fulfilled a rental; this
+   * delete only ever succeeds for a provider nobody has used yet.
+   */
+  async delete(adminId: string, providerId: string) {
+    const provider = await this.prisma.providerAccount.findUnique({
+      where: { id: providerId },
+    });
+    if (!provider) throw new NotFoundException('Provider not found');
+
+    const rentalCount = await this.prisma.rental.count({
+      where: { providerAccountId: providerId },
+    });
+    if (rentalCount > 0) {
+      throw new BadRequestException(
+        `Can't delete — ${rentalCount} rental${rentalCount === 1 ? '' : 's'} were fulfilled through this provider. Deactivate it instead to stop new rentals.`,
+      );
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.providerServiceMap.deleteMany({
+        where: { providerAccountId: providerId },
+      }),
+      this.prisma.providerAccount.delete({ where: { id: providerId } }),
+    ]);
+    await this.audit.log(adminId, 'provider.delete', providerId, {
+      providerName: provider.providerName,
+    });
   }
 
   /**
@@ -135,7 +306,8 @@ export class AdminProvidersService {
    * frontend already handles by catching this error.
    *
    * When the provider is catalog-capable but has no real credentials
-   * configured yet (adapter.isCatalogLive() === false), this returns
+   * configured yet (adapter.isCatalogLive() === false — checked via either
+   * a DB-stored credential or the matching env vars), this returns
    * clearly-flagged sample data instead of attempting/failing a real call —
    * lets the whole Add Service flow be built and demoed now, and switches
    * to real data automatically the moment real credentials are set,
@@ -156,7 +328,7 @@ export class AdminProvidersService {
       );
     }
 
-    if (adapter.isCatalogLive && !adapter.isCatalogLive()) {
+    if (adapter.isCatalogLive && !(await adapter.isCatalogLive())) {
       return {
         isDemo: true,
         entries: DEMO_CATALOG_BY_PROVIDER[account.providerName] ?? [],
