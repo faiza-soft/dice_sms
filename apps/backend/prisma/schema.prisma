@@ -88,28 +88,28 @@ enum ProviderHealthStatus {
 }
 
 model User {
-  id                String   @id @default(uuid())
-  email             String   @unique
+  id                String    @id @default(uuid())
+  email             String    @unique
   passwordHash      String
   /// Cloudinary secure_url of the uploaded profile photo — the raw image
   /// itself lives on Cloudinary, not in this database.
   avatarUrl         String?
   fullName          String?
   backupPhone       String?
-  balanceCents      Int      @default(0)
-  apiKeyHash        String?  @unique
-  rentalLimit       Int      @default(20)
+  balanceCents      Int       @default(0)
+  apiKeyHash        String?   @unique
+  rentalLimit       Int       @default(20)
   /// Short, human-typable code (8 uppercase hex chars, e.g. "A3F92B7C") —
   /// people are told these verbally or over chat and type them into the
   /// signup form by hand, which a 25-character cuid made impractical.
   /// Generated in application code (generateReferralCode) rather than by a
   /// database default, since neither cuid() nor uuid() produces this shape.
-  referralCode      String   @unique
+  referralCode      String    @unique
   referredById      String?
-  referredBy        User?    @relation("Referrals", fields: [referredById], references: [id])
-  referredUsers     User[]   @relation("Referrals")
-  transfersEnabled  Boolean  @default(false)
-  newIpConfirmation Boolean  @default(true)
+  referredBy        User?     @relation("Referrals", fields: [referredById], references: [id])
+  referredUsers     User[]    @relation("Referrals")
+  transfersEnabled  Boolean   @default(false)
+  newIpConfirmation Boolean   @default(true)
   /// Client IP at signup (from the frontend's X-Client-IP header — see
   /// auth.controller.ts; null for anything that never went through that
   /// proxy hop, e.g. calls made directly against the API in dev). Used only
@@ -117,58 +117,58 @@ model User {
   /// a referrer and referred user skips creating the Referral row rather
   /// than paying commission on what's very likely the same person.
   signupIp          String?
-  isBanned          Boolean  @default(false)
+  isBanned          Boolean   @default(false)
   /// Primary source of admin status — ADMIN_EMAILS env var remains a
   /// permanent break-glass fallback on top of this (see auth.service.ts).
-  role              Role     @default(user)
+  role              Role      @default(user)
   /// Bumped on explicit logout / "log out everywhere" — every issued JWT
   /// carries the tokenVersion it was signed with, so bumping this instantly
   /// invalidates every previously-issued token without needing a session
   /// store (see auth.service.ts / jwt.strategy.ts).
-  tokenVersion      Int      @default(0)
+  tokenVersion      Int       @default(0)
   emailVerifiedAt   DateTime?
   /// Email-delivered 2FA (see TwoFactorCode) — no persistent secret is kept
   /// here, unlike the authenticator-app (TOTP) scheme this replaced.
-  twoFactorEnabled  Boolean  @default(false)
+  twoFactorEnabled  Boolean   @default(false)
   /// Soft delete: financial history (rentals/transactions) must survive
   /// account deletion for audit purposes, so this never hard-deletes a User
   /// row — it sets deletedAt + isBanned (reusing the existing login gate)
   /// and leaves everything else, including email, intact.
   deletedAt         DateTime?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
-  rentals      Rental[]
-  transactions Transaction[]
-  webhooks     Webhook[]
-  notifications Notification[]
-  fraudFlags    FraudFlag[]
-  pushDevices  PushDevice[]
-  pendingDeposits PendingDeposit[]
-  referralsAsReferrer Referral[] @relation("ReferrerRelation")
-  referralAsReferred  Referral?  @relation("ReferredRelation")
-  passwordResetTokens PasswordResetToken[]
+  rentals                 Rental[]
+  transactions            Transaction[]
+  webhooks                Webhook[]
+  notifications           Notification[]
+  fraudFlags              FraudFlag[]
+  pushDevices             PushDevice[]
+  pendingDeposits         PendingDeposit[]
+  referralsAsReferrer     Referral[]               @relation("ReferrerRelation")
+  referralAsReferred      Referral?                @relation("ReferredRelation")
+  passwordResetTokens     PasswordResetToken[]
   emailVerificationTokens EmailVerificationToken[]
-  twoFactorCodes TwoFactorCode[]
-  adminAuditLogs AdminAuditLog[]
+  twoFactorCodes          TwoFactorCode[]
+  adminAuditLogs          AdminAuditLog[]
 
   @@map("users")
 }
 
 model Service {
-  id               String   @id @default(uuid())
-  name             String
-  code             String   @unique
+  id                 String   @id @default(uuid())
+  name               String
+  code               String   @unique
   /// Broad grouping shown as filter tabs on /pricing (e.g. "Messaging & Social",
   /// "Banking & Crypto") — a real column now that the catalog is large enough
   /// that hand-maintaining a parallel frontend lookup table would drift.
-  category         String   @default("Other")
-  basePriceCents   Int
+  category           String   @default("Other")
+  basePriceCents     Int
   ltrDailyPriceCents Int?
-  multipleSms      Boolean  @default(false)
-  rentMinutes      Int      @default(7)
-  isActive         Boolean  @default(true)
-  createdAt        DateTime @default(now())
+  multipleSms        Boolean  @default(false)
+  rentMinutes        Int      @default(7)
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
 
   providerMappings ProviderServiceMap[]
   rentals          Rental[]
@@ -177,20 +177,20 @@ model Service {
 }
 
 model ProviderAccount {
-  id             String   @id @default(uuid())
-  providerName   String   @unique // e.g. "sms-activate", "5sim"
+  id                   String               @id @default(uuid())
+  providerName         String               @unique // e.g. "sms-activate", "5sim"
   /// AES-256-GCM ciphertext (see common/crypto/secret-cipher.ts), never
   /// plaintext — null means no credential is configured for this provider
   /// via the admin panel, in which case its adapter falls back to the
   /// matching server environment variable (see provider/adapters/*.ts).
-  apiKeyEncrypted String?
+  apiKeyEncrypted      String?
   /// Only Tell A Bot's paired "user" value uses this — null for every
   /// other provider, including ones with a single-secret apiKeyEncrypted.
   apiUsernameEncrypted String?
-  liveBalanceCents Int    @default(0)
-  isActive       Boolean  @default(true)
-  healthStatus   ProviderHealthStatus @default(unknown)
-  createdAt      DateTime @default(now())
+  liveBalanceCents     Int                  @default(0)
+  isActive             Boolean              @default(true)
+  healthStatus         ProviderHealthStatus @default(unknown)
+  createdAt            DateTime             @default(now())
 
   serviceMappings ProviderServiceMap[]
   rentals         Rental[]
@@ -199,39 +199,39 @@ model ProviderAccount {
 }
 
 model ProviderServiceMap {
-  id                String   @id @default(uuid())
-  serviceId         String
-  service           Service  @relation(fields: [serviceId], references: [id])
-  providerAccountId String
-  providerAccount   ProviderAccount @relation(fields: [providerAccountId], references: [id])
+  id                  String          @id @default(uuid())
+  serviceId           String
+  service             Service         @relation(fields: [serviceId], references: [id])
+  providerAccountId   String
+  providerAccount     ProviderAccount @relation(fields: [providerAccountId], references: [id])
   providerServiceCode String
-  providerCostCents Int
+  providerCostCents   Int
 
   @@unique([serviceId, providerAccountId])
   @@map("provider_service_map")
 }
 
 model Rental {
-  id                   String       @id @default(uuid())
+  id                   String          @id @default(uuid())
   userId               String
-  user                 User         @relation(fields: [userId], references: [id])
+  user                 User            @relation(fields: [userId], references: [id])
   serviceId            String
-  service              Service      @relation(fields: [serviceId], references: [id])
+  service              Service         @relation(fields: [serviceId], references: [id])
   providerAccountId    String
   providerAccount      ProviderAccount @relation(fields: [providerAccountId], references: [id])
   providerActivationId String
   phoneNumber          String
-  status               RentalStatus @default(WAITING)
+  status               RentalStatus    @default(WAITING)
   costCents            Int
   areaCode             String?
   carrier              String?
-  isLtr                Boolean      @default(false)
-  autoRenew            Boolean      @default(false)
+  isLtr                Boolean         @default(false)
+  autoRenew            Boolean         @default(false)
   /// Set once an admin issues a manual refund for this rental (guards
   /// against double-refunding the same complaint) — see admin-payments.
   refundedAt           DateTime?
   expiresAt            DateTime
-  createdAt            DateTime     @default(now())
+  createdAt            DateTime        @default(now())
 
   smsCodes SmsCode[]
 
@@ -259,14 +259,14 @@ model SmsCode {
 }
 
 model Transaction {
-  id              String          @id @default(uuid())
-  userId          String
-  user            User            @relation(fields: [userId], references: [id])
-  type            TransactionType
-  amountCents     Int
+  id                String          @id @default(uuid())
+  userId            String
+  user              User            @relation(fields: [userId], references: [id])
+  type              TransactionType
+  amountCents       Int
   balanceAfterCents Int
-  meta            Json?
-  createdAt       DateTime        @default(now())
+  meta              Json?
+  createdAt         DateTime        @default(now())
 
   @@index([userId, createdAt])
   // Backs the Wallet page's per-tab (Deposits/Rentals/Refunds/Referrals)
@@ -278,13 +278,13 @@ model Transaction {
 }
 
 model Referral {
-  id             String   @id @default(uuid())
-  referrerId     String
-  referrer       User     @relation("ReferrerRelation", fields: [referrerId], references: [id])
-  referredId     String   @unique
-  referred       User     @relation("ReferredRelation", fields: [referredId], references: [id])
-  totalEarnedCents Int    @default(0)
-  createdAt      DateTime @default(now())
+  id               String   @id @default(uuid())
+  referrerId       String
+  referrer         User     @relation("ReferrerRelation", fields: [referrerId], references: [id])
+  referredId       String   @unique
+  referred         User     @relation("ReferredRelation", fields: [referredId], references: [id])
+  totalEarnedCents Int      @default(0)
+  createdAt        DateTime @default(now())
 
   /// referredId already has one via its @unique — this is the many side
   /// (a referrer has many Referral rows), read on every referral dashboard
@@ -335,14 +335,14 @@ model Notification {
 /// gap for the two patterns cheap to detect from data already collected:
 /// shared signup IPs across accounts, and abnormal rental creation rate.
 model FraudFlag {
-  id         String           @id @default(uuid())
+  id         String          @id @default(uuid())
   type       FraudFlagType
   userId     String
-  user       User             @relation(fields: [userId], references: [id])
+  user       User            @relation(fields: [userId], references: [id])
   detail     String
   meta       Json?
-  status     FraudFlagStatus  @default(OPEN)
-  createdAt  DateTime         @default(now())
+  status     FraudFlagStatus @default(OPEN)
+  createdAt  DateTime        @default(now())
   reviewedAt DateTime?
 
   @@index([status, createdAt])
@@ -373,6 +373,9 @@ model PendingDeposit {
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
+  /// Covers PendingDepositExpiryCron's exact where clause (status: WAITING,
+  /// createdAt: lt) — otherwise a full-table scan every hour.
+  @@index([status, createdAt])
   @@map("pending_deposits")
 }
 
