@@ -16,11 +16,9 @@ Sending balance was gated by `User.transfersEnabled` (default `false`) with noth
 **Impact:** A database loss or corruption event still has no recovery path today beyond whatever the hosting platform itself might provide — the scripts are a ready mechanism, not a running safety net, until they're actually wired up.
 **Recommended fix:** See [`../08-devops/backup-recovery.md`](../08-devops/backup-recovery.md) — once hosting is decided, schedule `backup-db.sh` and add an offsite copy step; treat as blocking before handling real user funds.
 
-## Long-Term Rental Not Implemented
+## ~~Long-Term Rental Not Implemented~~ (built)
 
-**Limitation:** `Service.ltrDailyPriceCents` and `Rental.isLtr`/`autoRenew` exist in the schema; nothing reads or bills against them.
-**Impact:** Users cannot rent a number for an extended period with a daily auto-renewing fee — only short-term rentals work.
-**Recommended fix:** A billing cron reading `autoRenew`-flagged rentals daily, plus the corresponding UI — a real feature project, not a small fix.
+`LtrBillingCron` (`apps/backend/src/rentals/ltr-billing.cron.ts`, hourly) now bills every `isLtr` rental a day at a time: charges another 24h and pushes `expiresAt` forward when `autoRenew` is on and the balance covers it, otherwise lets it lapse to `EXPIRED`. Race-safe against overlapping cron ticks / multiple replicas (claims the billing cycle via a conditional `updateMany` before charging, same pattern `WalletService`'s transfer/deposit guards use).
 
 ## No Multi-Provider Failover in Practice
 
@@ -42,11 +40,9 @@ Real gaps still open: no ring-abuse detection (a referrer and several referred a
 
 **Update:** Outbound webhooks (user-configured HTTP callbacks) are now implemented — see `apps/backend/src/webhooks/`. `POST /webhooks/me` (via the Profile page's "Instant SMS Webhook URL" field) registers a URL; `sms.received` events are delivered as an HMAC-SHA256-signed POST via a BullMQ-retried queue (`WEBHOOK_DELIVERY_QUEUE`, 6 attempts with exponential backoff, matching the "retry-with-backoff on non-2xx" contract this doc used to describe as unbuilt).
 
-## No CI Pipeline
+## ~~No CI Pipeline~~ (built)
 
-**Limitation:** Nothing runs tests/lint/build automatically on a pull request.
-**Impact:** A regression can be merged without anyone running the test suite.
-**Recommended fix:** See [`../08-devops/ci-cd.md`](../08-devops/ci-cd.md) — low effort given the test suite already exists and passes.
+`.github/workflows/ci.yml` now runs typecheck + lint + test (backend) and typecheck + lint + build (frontend) on every pull request and every push to `main` — see [`../08-devops/ci-cd.md`](../08-devops/ci-cd.md).
 
 ## Platform Not Yet Deployed to Production
 

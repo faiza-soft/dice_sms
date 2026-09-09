@@ -13,9 +13,9 @@
 - Public service catalog with live pricing
 - API key generation + a legacy sms-activate/DaisySMS-compatible API surface
 - Referral program (commission, cap, attribution window)
-- Admin console: services/pricing, users, providers, payments (incl. manual refund and CSV export), referrals, service suggestions, audit log, settings
+- Admin console: services/pricing, users, providers (incl. real encrypted credentials and a one-click health/balance verification check), payments (incl. manual refund and CSV export), referrals, audit log, settings
 - Admin CMS: blog (rich-text editor), FAQ, features, static pages, announcement banner
-- Public marketing website: landing, pricing, features, API docs page, blog, FAQ, about, contact, status, suggest-a-service, referral program page, legal pages
+- Public marketing website: landing, pricing, features, API docs page, blog, FAQ, about, contact, status, referral program page, legal pages
 
 ## Out of Scope (Intentionally Not Supported)
 
@@ -23,7 +23,6 @@
 - Card / PayPal payments (crypto-only; the product UI shows these as "Coming Soon")
 - Push notification delivery to an actual device (`PushDevice` model and the mobile-bff's FCM pipeline exist; nothing currently registers a device, since no mobile client exists)
 - Simultaneous multi-provider active failover in production (the router/adapter architecture supports it; only one provider is configured active at a time today)
-- CI/CD pipeline (no `.github/workflows` or equivalent exists — **Not found in repository**)
 
 ## Future Scope (Candidate, Not Committed)
 
@@ -33,6 +32,5 @@ These are architecturally plausible given the existing code, but are **recommend
 - Building the React Native client against the existing mobile-bff
 - Card payment processor integration
 - Automated fraud detection rules on top of the existing `Rental`/`Transaction`/`User` data
-- A CI pipeline running the existing Jest test suite on every pull request
 
 See [`12-reference/roadmap.md`](../12-reference/roadmap.md) for a prioritized version of this list.

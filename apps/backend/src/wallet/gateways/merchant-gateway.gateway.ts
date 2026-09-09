@@ -86,29 +86,53 @@ export class MerchantGatewayGateway implements PaymentGateway {
     // customer back to once paid — same siteUrl convention as the reset/
     // verify-email links in auth.service.ts, except CORS_ORIGIN can be a
     // comma-separated allowlist in production, so take just the first origin.
-    const siteUrl = (process.env.CORS_ORIGIN ?? 'http://localhost:3001').split(',')[0].trim();
+    const siteUrl = (process.env.CORS_ORIGIN ?? 'http://localhost:3001')
+      .split(',')[0]
+      .trim();
     const returnUrl = `${siteUrl}/wallet`;
 
-    const res = await fetch(`${this.baseUrl}/graphql`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Basic ${auth}`,
-      },
-      body: JSON.stringify({
-        query: `mutation($input: CreateInvoiceInput!) {
-          createInvoice(input: $input) { invoiceNo checkoutUrl status amountUsd currency }
-        }`,
-        variables: { input: { slug: this.slug, amountUsd, returnUrl } },
-      }),
-      // Matches SmsManAdapter/TellabotAdapter's 10s timeout — without this, a
-      // hung upstream gateway call blocked the whole deposit request
-      // indefinitely instead of failing fast (the one integration where a
-      // stuck call is most costly: the customer is waiting on a checkout URL).
-      signal: AbortSignal.timeout(10_000),
-    });
+    // Network failure, timeout, and "responded but not with JSON" (e.g. an
+    // ngrok/proxy/edge error page in front of the real gateway — caught this
+    // exact case live: a stale tunnel returned an HTML 404, and an unguarded
+    // res.json() turned that into an unhandled 500 instead of a clean
+    // "deposits are down" response) are all real upstream-unavailable cases,
+    // not bugs in this app — all three become the same ServiceUnavailable
+    // instead of leaking as an unhandled exception.
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl}/graphql`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Basic ${auth}`,
+        },
+        body: JSON.stringify({
+          query: `mutation($input: CreateInvoiceInput!) {
+            createInvoice(input: $input) { invoiceNo checkoutUrl status amountUsd currency }
+          }`,
+          variables: { input: { slug: this.slug, amountUsd, returnUrl } },
+        }),
+        // Matches SmsManAdapter/TellabotAdapter's 10s timeout — without this, a
+        // hung upstream gateway call blocked the whole deposit request
+        // indefinitely instead of failing fast (the one integration where a
+        // stuck call is most costly: the customer is waiting on a checkout URL).
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch (err) {
+      throw new ServiceUnavailableException(
+        `Could not reach the deposit gateway: ${err instanceof Error ? err.message : 'network error'}`,
+      );
+    }
 
-    const body = (await res.json()) as CreateInvoiceResponse;
+    let body: CreateInvoiceResponse;
+    try {
+      body = (await res.json()) as CreateInvoiceResponse;
+    } catch {
+      throw new ServiceUnavailableException(
+        `Deposit gateway returned an unexpected response (HTTP ${res.status}) — it may be temporarily down.`,
+      );
+    }
+
     const checkoutUrl = body.data?.createInvoice.checkoutUrl;
     if (!res.ok || body.errors?.length || !body.data || !checkoutUrl) {
       throw new ServiceUnavailableException(

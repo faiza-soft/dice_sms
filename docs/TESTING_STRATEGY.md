@@ -2,7 +2,7 @@
 
 ## 1. Current state (honest baseline)
 
-**Automated test coverage is currently 0%.** The NestJS scaffold's default `app.controller.spec.ts` was deleted (it tested the placeholder "Hello World" endpoint that no longer exists) and no replacement tests have been written for any of the Auth, Rentals, Wallet, Provider, or Admin modules. Everything verified so far (the full signup → login → rent → poll → charge flow, the legacy API, RBAC redirects) was verified **manually**, via curl, during the QA pass documented in the `backend/mahbub` "make the stack actually build and run" commit. That manual pass was valuable but is not repeatable or regression-proof — this document defines what replaces it.
+**60 automated tests across 6 spec files today** (`npx jest` in `apps/backend`): `WalletService` (§3 priority #1) and `RentalsService` (§3 priority #2) are both covered, plus every provider adapter that makes real outbound HTTP calls (`sms-man`, `tellabot`, `getatext`) and `MailService`'s Postmark/Gmail/log fallback chain. Still genuinely 0% covered: `AuthService`, `AdminUsersService`/`AdminServicesService`, the auth guards (§3 priorities #3–#5 below), `RentalPollingProcessor` itself (only the `RentalsService` methods it calls are tested), and the entire frontend. Everything else continues to rely on manual curl verification, same as the original QA pass this document describes below.
 
 ## 2. Test types and where they apply
 
@@ -17,8 +17,8 @@ At MVP scale, **unit + integration tests on the backend are the priority** — t
 
 ## 3. Priority order (highest business risk first)
 
-1. **`WalletService`** — balance arithmetic, transfer atomicity, deposit webhook idempotency (a replayed IPN call must not double-credit a balance).
-2. **`RentalsService` + `RentalPollingProcessor`** — the "no code, no charge" guarantee is the entire business model's trust mechanism; a bug here either loses revenue (charging nothing on a received code) or breaks the core promise (charging without delivery).
+1. ~~**`WalletService`**~~ — done (`wallet.service.spec.ts`): balance arithmetic, transfer atomicity, deposit webhook idempotency, including the conditional-update race-safety path.
+2. ~~**`RentalsService`**~~ — done (`rentals.service.spec.ts`): the "no code, no charge" guarantee's rejection paths and happy path. `RentalPollingProcessor` itself (the BullMQ processor wrapping these calls) is still untested directly.
 3. **`AuthService`** — password hashing/verification, JWT issuance, the `ADMIN_EMAILS` role-bootstrap logic, API key hashing/lookup.
 4. **`AdminUsersService` / `AdminServicesService`** — balance adjustments and service pricing changes are admin-trusted but still need correctness tests (an off-by-one in a balance adjustment is still real money).
 5. **`ApiKeyGuard` / `JwtAuthGuard` / `RolesGuard`** — auth bugs here mean either locked-out legitimate users or, worse, unauthorized access.
