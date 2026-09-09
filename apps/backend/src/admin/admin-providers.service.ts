@@ -328,6 +328,43 @@ export class AdminProvidersService {
   }
 
   /**
+   * The only place ProviderAccount.healthStatus is ever written — a fresh
+   * row's `unknown` default sits untouched forever otherwise. Real call
+   * (adapter.getBalanceCents(), same DB-first/env-fallback credential
+   * resolution every adapter already does per-call), not a ping — this is
+   * an admin-triggered check, not a background poller, so a call that
+   * fails leaves liveBalanceCents at whatever it already was rather than
+   * zeroing out a number that's still probably accurate.
+   */
+  async verifyHealth(adminId: string, providerId: string) {
+    const account = await this.prisma.providerAccount.findUnique({
+      where: { id: providerId },
+    });
+    if (!account) throw new NotFoundException('Provider not found');
+
+    const adapter = this.providerRouter.getByProviderName(account.providerName);
+
+    let healthStatus: 'healthy' | 'down';
+    let liveBalanceCents = account.liveBalanceCents;
+    try {
+      liveBalanceCents = await adapter.getBalanceCents();
+      healthStatus = 'healthy';
+    } catch {
+      healthStatus = 'down';
+    }
+
+    const updated = await this.prisma.providerAccount.update({
+      where: { id: providerId },
+      data: { healthStatus, liveBalanceCents },
+      select: this.rawSelect,
+    });
+    await this.audit.log(adminId, 'provider.verify-health', providerId, {
+      healthStatus,
+    });
+    return this.toResponseShape(updated);
+  }
+
+  /**
    * Powers the admin "Add Service" flow's provider-catalog picker: pick a
    * provider first, then a service from its real, live catalog, instead of
    * hand-typing the provider's own service code and wholesale cost. Only

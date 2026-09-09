@@ -9,7 +9,7 @@ import { ToggleSwitch } from '../ToggleSwitch';
 import { Modal } from '../Modal';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { Tooltip, TooltipProvider } from '../Tooltip';
-import { EditIcon, PlusIcon, TrashIcon } from '../icons';
+import { CheckIcon, EditIcon, PlusIcon, TrashIcon, XIcon } from '../icons';
 import { formatPrice } from '@/lib/format';
 
 interface AdminProvider {
@@ -222,6 +222,29 @@ export function AdminProvidersClient({ initialData }: { initialData: PaginatedPr
     fetchList();
   }
 
+  // ============= Verify (real health check) =============
+  // healthStatus starts "unknown" and *stays* unknown forever unless an
+  // admin explicitly checks it here — nothing in the backend polls this on
+  // its own (see admin-providers.service.ts's verifyHealth() docstring).
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+
+  async function handleVerify(provider: AdminProvider) {
+    setVerifyingId(provider.id);
+    setVerifyError(null);
+    try {
+      const res = await fetch(`/api/admin/providers/${provider.id}/verify-health`, { method: 'POST' });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setVerifyError(data?.message ?? `Could not verify ${provider.providerName}.`);
+        return;
+      }
+      fetchList();
+    } finally {
+      setVerifyingId(null);
+    }
+  }
+
   const nothingLeftToAdd = availableNames !== null && availableNames.length === 0;
   const createFields = CREDENTIAL_FIELDS[providerName] ?? [];
   const editFields = editingProvider ? (CREDENTIAL_FIELDS[editingProvider.providerName] ?? []) : [];
@@ -259,6 +282,9 @@ export function AdminProvidersClient({ initialData }: { initialData: PaginatedPr
         {deleteError && (
           <p className="mb-2 shrink-0 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{deleteError}</p>
         )}
+        {verifyError && (
+          <p className="mb-2 shrink-0 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{verifyError}</p>
+        )}
 
         <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="relative min-h-0 flex-1 overflow-auto">
@@ -290,15 +316,25 @@ export function AdminProvidersClient({ initialData }: { initialData: PaginatedPr
                     </td>
                     <td className="py-2">
                       <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
                           p.healthStatus === 'healthy'
                             ? 'bg-emerald-50 text-emerald-600'
-                            : p.healthStatus === 'degraded'
-                              ? 'bg-amber-50 text-amber-600'
-                              : 'bg-slate-100 text-slate-500'
+                            : p.healthStatus === 'down'
+                              ? 'bg-rose-50 text-rose-600'
+                              : p.healthStatus === 'degraded'
+                                ? 'bg-amber-50 text-amber-600'
+                                : 'bg-slate-100 text-slate-500'
                         }`}
                       >
-                        {p.healthStatus}
+                        {p.healthStatus === 'healthy' && <CheckIcon width={11} height={11} />}
+                        {p.healthStatus === 'down' && <XIcon width={11} height={11} />}
+                        {p.healthStatus === 'healthy'
+                          ? 'Verified'
+                          : p.healthStatus === 'down'
+                            ? 'Down'
+                            : p.healthStatus === 'degraded'
+                              ? 'Degraded'
+                              : 'Not verified'}
                       </span>
                     </td>
                     <td className="py-2">
@@ -317,6 +353,19 @@ export function AdminProvidersClient({ initialData }: { initialData: PaginatedPr
                           onChange={() => setConfirmToggle(p)}
                           label={p.isActive ? 'Deactivate' : 'Activate'}
                         />
+                        <button
+                          onClick={() => handleVerify(p)}
+                          disabled={verifyingId === p.id}
+                          title="Verify — real API call, updates Health and Live balance"
+                          aria-label="Verify health"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-600 disabled:opacity-50"
+                        >
+                          <CheckIcon
+                            width={15}
+                            height={15}
+                            className={verifyingId === p.id ? 'animate-pulse' : undefined}
+                          />
+                        </button>
                         {(CREDENTIAL_FIELDS[p.providerName]?.length ?? 0) > 0 && (
                           <button
                             onClick={() => openEdit(p)}

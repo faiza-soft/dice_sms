@@ -38,6 +38,11 @@ export class AdminProvidersController {
     return this.adminProvidersService.getCatalog(id);
   }
 
+  @Post(':id/verify-health')
+  verifyHealth(@CurrentUser() admin: JwtPayload, @Param('id') id: string) {
+    return this.adminProvidersService.verifyHealth(admin.sub, id);
+  }
+
   @Post()
   create(@CurrentUser() admin: JwtPayload, @Body() dto: CreateProviderDto) {
     return this.adminProvidersService.create(admin.sub, dto);
