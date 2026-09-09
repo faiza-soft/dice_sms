@@ -49,6 +49,11 @@ enum Role {
 enum FraudFlagType {
   SHARED_SIGNUP_IP
   RENTAL_VELOCITY
+  /// One referrer, an unusually high number of referred signups in a short
+  /// window — the ring-abuse pattern SHARED_SIGNUP_IP can't catch on its
+  /// own, since coordinated signups from *different* IPs still show up
+  /// here (see FraudDetectionCron.detectReferralVelocity()).
+  REFERRAL_VELOCITY
 }
 
 enum FraudFlagStatus {

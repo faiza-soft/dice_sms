@@ -19,7 +19,7 @@ Based on the actual architecture and the gaps identified through direct code ins
 8. **Native mobile app** — the backend-for-frontend and push pipeline are already built and would need almost no backend change to support a real React Native client.
 9. **Multi-provider live failover as standard operating practice**, not just an available architecture.
 10. **Formal KPI/success-metric definition** — no target margin, growth rate, or rental-success-rate target is defined anywhere today (see [`../01-overview/business-requirements.md`](../01-overview/business-requirements.md)); worth defining once there's real usage data to set realistic targets against.
-11. **Ring-abuse / device-fingerprint fraud detection** — `FraudDetectionCron` (built — see [Known Limitations](../11-maintenance/known-limitations.md)) covers shared-signup-IP and rental-velocity only; coordinated abuse from different IPs, chargeback/dispute patterns, and behavioral signals beyond those two are still open.
+11. **Device-fingerprint fraud detection** — `FraudDetectionCron` (built — see [Known Limitations](../11-maintenance/known-limitations.md)) now covers shared-signup-IP, rental-velocity, and referral-velocity (a same-IP-independent ring-abuse signal); chargeback/dispute patterns and any behavioral signal beyond IP/rental/referral count are still open.
 
 ## Explicitly Not Recommended Without a Clear Business Case
 

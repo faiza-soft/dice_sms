@@ -10,7 +10,7 @@ import { DashboardPageHeader } from '../DashboardPageHeader';
 
 interface FraudFlag {
   id: string;
-  type: 'SHARED_SIGNUP_IP' | 'RENTAL_VELOCITY';
+  type: 'SHARED_SIGNUP_IP' | 'RENTAL_VELOCITY' | 'REFERRAL_VELOCITY';
   detail: string;
   status: 'OPEN' | 'DISMISSED';
   createdAt: string;
@@ -28,6 +28,7 @@ interface PaginatedFlags {
 const TYPE_LABELS: Record<FraudFlag['type'], string> = {
   SHARED_SIGNUP_IP: 'Shared signup IP',
   RENTAL_VELOCITY: 'Rental velocity',
+  REFERRAL_VELOCITY: 'Referral velocity',
 };
 
 const STATUS_STYLES: Record<FraudFlag['status'], string> = {
@@ -98,7 +99,7 @@ export function AdminFraudClient({ initialData }: { initialData: PaginatedFlags 
     <div className="flex h-full flex-col">
       <DashboardPageHeader
         title="Fraud & Risk"
-        subtitle="Automated signals for admin review — shared signup IPs and unusual rental velocity, checked hourly. Flag only, never auto-acted-on."
+        subtitle="Automated signals for admin review — shared signup IPs, unusual rental velocity, and referral rings, checked hourly. Flag only, never auto-acted-on."
       />
 
       <div className="mb-4 shrink-0">
