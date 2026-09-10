@@ -1,0 +1,254 @@
+# odoSMS / DiceSMS — Full Code Review
+
+_Senior-level review of the whole codebase (backend NestJS + frontend Next.js). Reviewed 2026-09-10 against `infra/mahbub` @ `d1850b0`._
+
+## Scope & method
+
+Read end-to-end: the backend's bootstrap, every domain module (auth, rentals, wallet, provider + adapters, admin, legacy-api, webhooks, events, mail, notifications, common), the crypto and pagination utilities, the Prisma layer; the frontend's proxy/middleware, the server-side API layer (`serverApi.ts`, `lib/auth.ts`, `lib/session.ts`), the Zustand stores, the 73 API route handlers, and a representative sample of the large `*Client.tsx` components.
+
+## Verdict
+
+This is a **mature, carefully-built codebase**, not a rescue job. It already does the things most projects at this stage don't: a CORS allowlist that fails loud when unset, `helmet`, a global exception filter, `ValidationPipe` with `whitelist`/`forbidNonWhitelisted`, session revocation via `tokenVersion` re-checked on every guarded request, AES-256-GCM encryption of provider credentials with a KDF and fail-loud key resolution, a genuinely thorough SSRF guard on outbound webhooks, race-safe money movement (conditional `updateMany`, Serializable transactions, provider calls kept outside the transaction), graceful RabbitMQ degradation, and 160 backend tests over the highest-risk logic. The inline comments capture *why* decisions were made, which is rare and valuable.
+
+The findings below are therefore mostly **consolidation, consistency, and a few latent bugs** — not architectural failure. Nothing here is business logic that needs to change; every recommendation preserves current behaviour.
+
+| Severity | Count | Theme |
+|---|---|---|
+| Critical | 0 | — |
+| High | 3 | god-service, adapter duplication, 73× route-handler boilerplate |
+| Medium | 8 | latent adapter bug, plaintext webhook secret, string-matched errors, missing timeouts, DNS-rebinding gap, silent frontend mutations, tsconfig strictness, store duplication |
+| Low | 7 | stale comments/docs, dead code, minor consistency |
+
+---
+
+## High
+
+### H-1 · `auth.service.ts` is a 881-line god-service (~25 public methods)
+
+**Where:** `apps/backend/src/auth/auth.service.ts`
+
+**Observation:** one `@Injectable()` owns signup, login, the emailed-code 2FA flow (issue/resend/verify pending token), Google OAuth, JWT/session issuance, `refresh`, `logout`, `me`, profile updates, avatar upload, referral listing + validation, API-key generation and lookup, transfer-toggle, the full forgot/reset-password flow, email verification (by code and by link), 2FA enable/disable, and account deletion. That is at least six cohesive responsibilities in one file.
+
+**Impact:** every one of those flows is harder to read, test, and change in isolation; the spec file is 624 lines mirroring the sprawl; a change to (say) the password-reset token lifetime forces a reviewer to reason about the whole surface.
+
+**Recommendation (no behaviour change):** split along the natural seams, keeping `AuthService` as the login/session core and extracting collaborators it delegates to:
+- `SessionService` — `issueSession`, `issuePendingTwoFactorToken`, `refresh`, `logout`, `roleOf` (JWT/token-version mechanics, the one place that mints tokens).
+- `PasswordResetService` — `forgotPassword`, `resetPassword` (token model + enumeration-safety guarantee live together).
+- `EmailVerificationService` — `verifyEmail`, `verifyEmailByCode`, `resendVerificationEmail`.
+- `TwoFactorService` — `requestEnableTwoFactorCode`, `enableTwoFactor`, `disableTwoFactor`, `resendTwoFactorLoginCode`, `verifyTwoFactorLogin`.
+- `ApiKeyService` — `regenerateApiKey`, `findByApiKey`.
+- `ProfileService` — `me`, `updateProfile`, `updateAvatar`, `setTransfersEnabled`, `myReferrals`, `validateReferralCode`, `deleteAccount`.
+
+The controller keeps the same routes; it just injects the narrower service. Move the corresponding `describe()` blocks into per-service specs. This is the single highest-leverage refactor in the repo.
+
+### H-2 · The four provider adapters duplicate credential resolution (and diverge on error handling)
+
+**Where:** `sms-man.adapter.ts` `resolveToken()`, `tellabot.adapter.ts` `resolveCredentials()`, `getatext.adapter.ts` `resolveApiKey()`, plus `mock.adapter.ts`.
+
+**Observation:** three adapters carry a near-identical block: `providerAccount.findUnique({ where: { providerName }, select: {...Encrypted} })` → `decryptSecret(..., resolveCredentialsEncryptionKey(config))` → env-var fallback → `throw new Error('… not configured …')`. The only real difference is single-key vs. user+key. `isCatalogLive()` is copy-pasted verbatim in the two adapters that implement it. Each adapter also re-creates its own `axios.create({ timeout: 10_000 })`.
+
+Error handling has drifted: `sms-man` and `tellabot` inspect `data.error_code` on a 200 body; `getatext` now uses `validateStatus` and interprets the body centrally (fixed in `d1850b0`). Response parsing everywhere is `Number(data.balance)` / `String(data.request_id)` with no shape validation.
+
+**Impact:** four places to keep in sync; a security-relevant change (e.g. key rotation semantics, adding a cache) has to be made and reviewed 3–4×; the divergent error handling means "why did the provider decline?" is answerable for one adapter and not the others.
+
+**Recommendation (no behaviour change):**
+- Extract a `ProviderCredentialResolver` service (inject `PrismaService` + `ConfigService`): `resolve(providerName, { keyEnvVar, userEnvVar? }): Promise<{ apiKey: string; user?: string }>`. Each adapter calls it; `isCatalogLive()` becomes `resolver.isConfigured(name)`.
+- Introduce an abstract `BaseHttpProviderAdapter` that owns the shared `axios` instance (with `validateStatus`, the 10s timeout, and a single `unwrapError(status, data)` helper matching the one just added to `getatext`). Adapters override only the endpoint-specific methods.
+- Add a thin response schema per call (zod, or hand-written type guards) so a malformed provider response is a clear typed error, not `NaN` flowing into `costCents`.
+
+### H-3 · 73 API route handlers are the same forwarding boilerplate
+
+**Where:** `apps/frontend/src/app/api/**/route.ts` (73 files).
+
+**Observation:** the overwhelming majority are `proxyToBackend(\`/x${new URL(request.url).search}\`)` for GET and `readJsonBody` → null-check → `proxyToBackend('/x', { method, body })` for writes, with `[id]` routes adding `const { id } = await context.params`. `serverApi.ts` already abstracts the hard part (auth, timeout, error shaping); the route files add nothing but the path string.
+
+**Impact:** 73 files to maintain; adding a header, a query-param passthrough rule, or a logging line is a 73-file change; genuine per-route logic (the auth routes that set cookies, `verify-health`, anything with real transformation) is lost in the noise.
+
+**Recommendation (no behaviour change):** collapse the pure-proxy routes into one catch-all `src/app/api/[...path]/route.ts` that forwards to the backend, gated by an **explicit allowlist of forwardable path prefixes** (so it can't become an open proxy). Keep as dedicated files only the routes that do more than forward: `auth/*` (cookie setting), anything that reshapes a request/response. Net effect: ~60 files → 1, ~12 files stay. Alternative if a catch-all feels too broad: a `createProxyRoute({ path, methods })` factory that each `route.ts` calls in one line.
+
+---
+
+## Medium
+
+### M-1 · `SmsManAdapter.getStatus()` can never report `cancelled` (latent bug)
+
+**Where:** `apps/backend/src/provider/adapters/sms-man.adapter.ts:117-127`
+
+```ts
+if (data.sms_code) { return { status: 'received', ... } }
+if (data.error_code === 'wait_sms' || !data.sms_code) { return { status: 'waiting', code: null } }
+return { status: 'cancelled', code: null }; // unreachable
+```
+
+Line 2's `|| !data.sms_code` is always true once line 1 has returned, so **every non-code response maps to `waiting`** and the `cancelled` branch is dead. A number that SMS-Man has actually cancelled/expired on its side would be polled by `RentalPollingProcessor` until the rental hits its own `expiresAt` instead of being closed promptly.
+
+**Impact:** currently latent (SMS-Man is `isActive: false`), but it's a real correctness bug the moment that provider is enabled.
+
+**Recommendation:** map SMS-Man's real terminal states explicitly (its docs use `error_code` values like `wait_sms`, and status codes for cancelled/finished) and only fall through to `waiting` for the genuine "still waiting" code. Add the `cancelled` case to `sms-man.adapter.spec.ts`.
+
+### M-2 · `Webhook.secretHash` stores the signing secret in plaintext at rest
+
+**Where:** `apps/backend/src/webhooks/webhooks.service.ts` (`generateSecret()` → `secretHash: secret`), column `Webhook.secretHash`.
+
+**Observation:** the outbound-webhook HMAC signing secret is stored raw. The file's own comment says this matches "`ProviderAccount.apiKeyEncrypted` (also plaintext despite its name)" — **that comment is now stale**: provider credentials *are* AES-256-GCM encrypted (`admin-providers.service.ts` calls `encryptSecret`). So webhook secrets are the one class of at-rest secret *not* encrypted, and the justification for that is a comment that no longer holds.
+
+**Impact:** a DB dump exposes every user's webhook signing secret, letting an attacker forge validly-signed `sms.received` payloads to that user's endpoint. Lower blast radius than a provider API key (no money), but it is a secret, and the inconsistency is the tell.
+
+**Recommendation:** encrypt it with the existing `secret-cipher` helper (the value is already read back server-side only, so decrypt-on-use is fine — same pattern as the adapters). Rename the column to something honest (`signingSecretEncrypted`) in the same migration. Fix the stale comment.
+
+### M-3 · `LegacyApiController` maps errors by substring-matching exception messages
+
+**Where:** `apps/backend/src/legacy-api/legacy-api.controller.ts:130-138`
+
+```ts
+if (message.includes('MAX_PRICE_EXCEEDED')) return 'MAX_PRICE_EXCEEDED';
+if (message.includes('NOT_ENOUGH_BALANCE')) return 'NO_BALANCE';
+...
+```
+
+**Observation:** `RentalsService` throws `new BadRequestException('NOT_ENOUGH_BALANCE')` etc. — the code *is* the message. The legacy controller then reverse-engineers it with `.includes()`. Rename a code, or wrap the message, and the legacy surface silently starts returning `NO_NUMBERS` for everything.
+
+**Impact:** brittle coupling between two layers via free-text; a refactor of `RentalsService` error messages breaks the sms-activate-compatible contract with no compile-time or test signal.
+
+**Recommendation:** give `RentalsService` a small typed error — either a `RentalError extends BadRequestException` carrying a `code: RentalErrorCode` enum, or export the code constants and throw `new BadRequestException({ code: RentalErrorCode.NOT_ENOUGH_BALANCE })`. The REST controller and the legacy controller both switch on `err.code`. Delete `mapRentalError`'s string matching.
+
+### M-4 · `MailService` makes network calls with no timeout
+
+**Where:** `apps/backend/src/mail/mail.service.ts` — `trySendViaPostmark` (`axios.post` to `api.postmarkapp.com`, no `timeout`), and the nodemailer transport (no `connectionTimeout`/`greetingTimeout`/`socketTimeout`).
+
+**Observation:** every other outbound integration in this codebase (all provider adapters, `MerchantGatewayGateway`, `WebhookDeliveryService`, `serverApi.ts`) has an explicit 8–15s timeout. Mail is the exception, and it sits directly in the signup / login-2FA / password-reset request path.
+
+**Impact:** a hung or slow Postmark/SMTP endpoint hangs the auth request until the platform's own outer timeout (or forever), holding a connection and a DB transaction context.
+
+**Recommendation:** `axios.post(url, body, { headers, timeout: 10_000 })`; pass `connectionTimeout`/`socketTimeout` to `nodemailer.createTransport`. Optionally move mail off the request path entirely onto the existing BullMQ infrastructure (a `MAIL_QUEUE`) — auth flows only need "we accepted your request", not "the SMTP handshake completed".
+
+### M-5 · SSRF guard has a residual DNS-rebinding window
+
+**Where:** `apps/backend/src/webhooks/ssrf-guard.ts` + `webhook-delivery.service.ts:31-55`
+
+**Observation:** `assertPublicWebhookUrl(url)` does its own `dns.lookup(hostname)` and validates the result; then `fetch(url)` does a **second, independent** DNS resolution to actually connect. The comment claims the send-time re-check closes the rebinding gap — it narrows it, but an attacker controlling the authoritative DNS for their domain can still answer "public IP" to the guard's lookup and "127.0.0.1 / 169.254.169.254" to `fetch`'s lookup milliseconds later.
+
+**Impact:** a determined attacker with a webhook configured can still pivot the server into making a request to an internal address / the cloud metadata endpoint. Real, but requires DNS control and precise timing; the guard already blocks the easy cases well.
+
+**Recommendation:** resolve once, validate the resolved IP, then connect to **that IP** with the original `Host` header preserved — either via an `undici` `Agent` with a `connect`/`lookup` hook that pins the validated address, or by building the request against `https://<ip>/...` + `headers: { Host: hostname }` (and `servername` for TLS SNI). This removes the second lookup entirely.
+
+### M-6 · Frontend mutations are fire-and-forget with no error handling
+
+**Where:** every admin `*Client.tsx` — e.g. `AdminUsersClient.tsx` `toggleBan`, `adjustBalance`:
+
+```ts
+async function toggleBan(user: AdminUser) {
+  await fetch(`/api/admin/users/${user.id}`, { method: 'PATCH', ... });
+  fetchList(); // runs whether the PATCH succeeded or not
+}
+```
+
+**Observation:** `res.ok` is never checked. A failed ban / balance adjustment / service edit shows no error; `fetchList()` then re-renders the *unchanged* data, so the admin sees "nothing happened" with no explanation. This pattern repeats across ~10 components.
+
+**Impact:** on an admin surface that moves money (`adjustBalance`) and enforces policy (`toggleBan`), a silently-swallowed failure is a real operational hazard — the admin believes an action took effect when it didn't.
+
+**Recommendation:** a shared mutation helper — `useMutation(fn, { onError })` or a plain `async function mutate(url, init)` that throws on `!res.ok` and surfaces the message via the existing `sonner` toast. Wire it into every mutating handler. (See also A-2 below — this falls out naturally from the `usePaginatedList` hook.)
+
+### M-7 · Backend `tsconfig` is not `strict`; `noImplicitAny: false`
+
+**Where:** `apps/backend/tsconfig.json`
+
+**Observation:** only `strictNullChecks` is on. `noImplicitAny`, `strictFunctionTypes`, `strictBindCallApply`, `strictPropertyInitialization`, `noImplicitThis`, `alwaysStrict` are off (some explicitly). `noFallthroughCasesInSwitch: false` is explicitly disabled despite `legacy-api.controller.ts` being a large `switch`. This is the direct cause of the "~70+ `@typescript-eslint/no-unsafe-*` per spec file" baseline the test suite tolerates.
+
+**Impact:** whole classes of bug (typos in property access, `any` propagation from untyped library returns, un-narrowed union access) are invisible to the compiler. The provider-adapter response parsing (H-2) is exactly this.
+
+**Recommendation:** turn on `noFallthroughCasesInSwitch` now (cheap, catches real bugs). Then `noImplicitAny: true` as a tracked effort — expect a few dozen annotations, mostly in adapters and admin services; each one is a place the compiler currently can't help. `"strict": true` is the destination.
+
+### M-8 · The two Zustand polling stores are duplicated
+
+**Where:** `apps/frontend/src/stores/rentalsStore.ts` and `walletStore.ts`
+
+**Observation:** identical structure — `create<...>` with `hydrate`/`refresh` (fetch + `res.ok` check + `set` + swallow-and-keep-last), plus a module-level `let subscriberCount` / `let intervalHandle` ref-counting hook (`useRentalsPolling` / `useWalletPolling`). Only the URL, the poll interval, and the state shape differ.
+
+**Impact:** two copies of the ref-counting logic (which is subtle — get it wrong and you leak intervals or stop polling early); `uiStore` is a third store with its own conventions.
+
+**Recommendation:** a `createPollingStore<T>({ endpoint, intervalMs, select })` factory returning `{ useStore, usePolling }`. The module-level mutable `subscriberCount`/`intervalHandle` should move into a closure the factory owns, not file-scope globals.
+
+---
+
+## Low
+
+### L-1 · Stale comments / doc drift
+
+- `main.ts:37` and `proxy.ts:41` still say "NOWPayments IPN" — it's `MerchantGatewayGateway` now.
+- `provider-router.service.ts` class docstring documents `getByAccountId()`; the method is `getByProviderName()`.
+- `webhooks.service.ts` comment claims `ProviderAccount.apiKeyEncrypted` is "plaintext despite its name" — it's AES-256-GCM encrypted (see M-2).
+- `rentals.service.ts:61` comment says providers are tried "in priority order" — `ProviderRouterService` has no priority, it's `createdAt desc`.
+
+### L-2 · `RentalsService.findHistoryForUser` hardcodes the status enum
+
+`const ALL_STATUSES = ['WAITING','RECEIVED','CANCELLED','EXPIRED','FINISHED']` duplicates Prisma's `RentalStatus`. Use `Object.values(RentalStatus)`.
+
+### L-3 · `RentalsService.toDto` takes a hand-written structural type
+
+Lines 425–441 spell out the shape inline. Use `Prisma.RentalGetPayload<{ include: { service: true; smsCodes: true } }>` so the DTO input stays in sync with the query automatically.
+
+### L-4 · `RentalsService.create()` is one ~217-line method
+
+The concurrency ordering is correct and the comments justify it, but it can still be read more easily as `#resolveService()` → `#reserveNumber()` (the failover loop) → `#persistRentalTx()` (the Serializable block) → `#enqueuePolling()`. Pure extraction, same order, same transaction boundaries.
+
+### L-5 · `findMineForDelivery` uses `findFirst` on a `@@unique` column
+
+`webhooks.service.ts` — everywhere else queries `webhook.findUnique({ where: { userId } })`; this one uses `findFirst({ where: { userId, isActive: true } })`. Harmless but inconsistent; `findUnique` + an `isActive` check (or a compound filter) is clearer about the 1:1 relationship.
+
+### L-6 · `EventsService` drops events when RabbitMQ is unavailable
+
+Graceful (logged, doesn't crash), but a dropped `sms.received` means that customer's webhook + push never fire for that code. If webhook delivery is a paid/SLA feature, consider a transactional outbox (write the event row in the same DB transaction as the SMS code, a worker publishes and marks it sent). Deferrable until webhooks matter commercially.
+
+### L-7 · No per-route-group frontend error boundaries
+
+`app/error.tsx` and `app/not-found.tsx` exist; `(admin)/error.tsx` and `(client)/error.tsx` would let a crash in one area fall back without blanking the whole shell.
+
+---
+
+## Architecture-level recommendations
+
+### A-1 · Introduce a domain-error convention (backend-wide)
+
+M-3 is one instance; the pattern recurs (`WalletService` throws `BadRequestException('TRANSFERS_DISABLED')`, `'CANNOT_TRANSFER_TO_SELF'`, `'NOT_ENOUGH_BALANCE'` as bare strings). Define `enum DomainError` (or per-module code enums) and a light `DomainException` that carries `{ code, httpStatus }`. Controllers, the legacy surface, and the frontend all key off `code`. `AllExceptionsFilter` already exists — extend it to render `{ code, message }` consistently. This is the backbone that makes M-3 and the frontend's error handling (M-6) clean instead of ad hoc.
+
+### A-2 · `usePaginatedList<T>(endpoint)` hook (frontend-wide)
+
+Every admin list component re-implements: the `Paginated<T>` interface, the `items/total/pageCount/page/limit/searchInput/search/loading` state cluster, a `fetchList()` with `URLSearchParams` + `setLoading` + `try/finally`, a `useEffect([page,limit,search])` with `// eslint-disable-next-line react-hooks/exhaustive-deps`, and `handleSearchSubmit`/`handleClearSearch`. One hook returns all of it (`{ items, total, pageCount, page, setPage, limit, setLimit, search, setSearchInput, submitSearch, clearSearch, loading, refetch }`) and centralises the `exhaustive-deps` suppression in one audited place. Pair it with the mutation helper from M-6. Removes ~50 lines from each of ~10 components and eliminates a class of copy-paste divergence (`AdminUsersClient` tracks `total`/`pageCount` in separate state; others don't — the hook makes it uniform).
+
+### A-3 · Shared `Paginated<T>` type across the boundary
+
+Backend `PaginatedResult<T>` (in `list-query.dto.ts`) and the frontend's per-component `PaginatedUsers`/`PaginatedServices`/… are the same shape declared ~15 times. Put one `Paginated<T>` in a shared location (a `packages/shared` types package, or at least `frontend/src/lib/pagination.ts`) and import it. Same for the rental/transaction DTO shapes the frontend redeclares.
+
+### A-4 · Consider splitting `AdminModule`
+
+Not urgent — the 14 controllers/services are individually small and well-scoped — but `AdminModule` importing 28 providers in one flat list is where it starts to strain. `AdminCmsModule` (faq/features/pages/blog/settings), `AdminUsersModule`, `AdminProvidersModule`, `AdminBillingModule` (payments/referrals/fraud), `AdminModule` composing them, would give each area its own testable boundary. Do this only if the admin surface keeps growing.
+
+---
+
+## What's already strong (leave alone)
+
+- **`main.ts` bootstrap** — CORS allowlist with production fail-loud, helmet, global filter, `ValidationPipe` config, `trust proxy`, shutdown hooks, opt-in Swagger, unhandled-rejection guard on `bootstrap()`.
+- **`secret-cipher.ts`** — correct AEAD (AES-256-GCM), scrypt KDF, self-contained `iv.tag.ct` format, fail-loud key resolution mirroring the JWT secret. Don't touch.
+- **`JwtStrategy.validate()`** — the `tokenVersion` + live ban/delete re-check on every request is exactly right and is what makes logout/ban actually revoke.
+- **`RentalsService.create()` concurrency design** — provider call outside the transaction, Serializable insert with the limit check inside it, conditional `updateMany` for the LTR debit, number released back to the provider on any failure. This is the hard part and it's done correctly.
+- **`WalletService.handleDepositWebhook`** (post-`d1850b0`) — invoice-amount crediting, idempotent conditional claim, mismatch handling.
+- **`ssrf-guard.ts`** — covers literal IPs, DNS results, IPv4-mapped IPv6, CGNAT, cloud-metadata, internal Docker hostnames, and re-checks at send time. M-5 is a refinement, not a rewrite.
+- **`proxy.ts`** — Origin/Referer CSRF check for `/api/**`, `X-Forwarded-*`-aware self-origin, three-tier route gating, sliding-session refresh that fails open on backend hiccups, admin API returns 401 (not a redirect).
+- **`serverApi.ts`** — single funnel for backend calls, timeout, malformed-response handling, session cookie read in exactly one place.
+- **`EventsService`** — the ready-promise to survive cross-module init ordering, degrade-don't-crash when RabbitMQ is down.
+- **Test coverage** — 160 backend tests concentrated on money and auth; the Playwright E2E that already caught two real bugs.
+
+---
+
+## Suggested sequencing
+
+1. **L-1** (stale comments) — 20 minutes, zero risk, do it first.
+2. **M-7** `noFallthroughCasesInSwitch: true` + fix whatever it flags.
+3. **A-1** domain-error convention → unblocks **M-3** and **M-6**.
+4. **H-2** provider adapter base class + credential resolver → folds in **M-1** (add the real terminal-state mapping while you're in there) and the `getatext` error handling becomes the shared default.
+5. **A-2 / A-3 / M-8** frontend consolidation (hook + shared types + polling-store factory) → then **M-6** mutation handling drops in.
+6. **H-1** split `auth.service.ts` — largest effort, do it when the above have reduced the surrounding churn.
+7. **H-3** route-handler collapse — independent, do any time.
+8. **M-2** encrypt webhook secret (needs a migration).
+9. **M-4** mail timeouts (quick), **M-5** SSRF pinning (needs an `undici` agent), **L-2–L-7** as touched.
