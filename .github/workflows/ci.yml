@@ -1,10 +1,10 @@
 name: CI
 
-# See docs/08-devops/ci-cd.md — this is the "highest-leverage first CI
-# addition" that doc recommended: typecheck + lint + test/build for both
-# apps. No database/queue services are spun up here — every backend spec
-# mocks PrismaService directly (see e.g. rentals.service.spec.ts), so the
-# suite genuinely needs nothing beyond node + a generated Prisma client.
+# See docs/08-devops/ci-cd.md — typecheck + lint + test/build for both apps,
+# plus a dependency-audit gate. No database/queue services are spun up here —
+# every backend spec mocks PrismaService directly (see e.g.
+# rentals.service.spec.ts), so the suite genuinely needs nothing beyond node
+# + a generated Prisma client.
 #
 # Also runs on push to main: this project's actual practice today is a
 # direct fast-forward merge into main (docs/08-devops/ci-cd.md's own "Git
@@ -25,6 +25,20 @@ env:
   NODE_VERSION: '20'
 
 jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # Fails the build on a *critical* advisory only — the tree currently
+      # carries known high/moderate issues (mostly firebase-admin's Google
+      # Cloud sub-tree) that are tracked separately; gating on `high` here
+      # would just make CI permanently red. `--audit-level=critical` catches
+      # the next one that lands (e.g. the Next.js RCE that prompted this).
+      - run: npm audit --audit-level=critical
+
   backend:
     runs-on: ubuntu-latest
     steps:
@@ -33,7 +47,10 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - run: npm install --workspace=@odosms/backend --include-workspace-root
+      # npm ci, not npm install — installs exactly what package-lock.json
+      # pins and fails on lockfile drift, instead of silently resolving a
+      # newer version or mutating the lockfile in CI.
+      - run: npm ci
       # Generated client isn't committed and has no postinstall hook — see
       # apps/backend/Dockerfile.dev's identical step and its comment on why
       # this can't be skipped.
@@ -45,6 +62,10 @@ jobs:
         working-directory: apps/backend
       - run: npm test
         working-directory: apps/backend
+      # Build the app, not just typecheck it — nest build (webpack) can fail
+      # on things tsc --noEmit alone doesn't surface.
+      - run: npm run build
+        working-directory: apps/backend
 
   frontend:
     runs-on: ubuntu-latest
@@ -54,7 +75,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - run: npm install --workspace=@odosms/frontend --include-workspace-root
+      - run: npm ci
       - run: npx tsc --noEmit
         working-directory: apps/frontend
       - run: npm run lint

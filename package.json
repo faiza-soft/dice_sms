@@ -6,6 +6,9 @@
   "workspaces": [
     "apps/*"
   ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
