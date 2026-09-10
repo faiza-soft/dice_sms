@@ -107,6 +107,14 @@ services:
     volumes:
       - ./apps/backend:/app/apps/backend
       - backend_node_modules:/app/apps/backend/node_modules
+    healthcheck:
+      # GET /health (AppController). node's global fetch — no curl in the image.
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      # nest start --watch does a cold TS compile on first boot.
+      start_period: 90s
 
   mobile-bff:
     build:
@@ -115,9 +123,15 @@ services:
     restart: unless-stopped
     depends_on:
       backend:
-        condition: service_started
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     environment:
       CORE_API_URL: http://backend:3000
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
@@ -135,7 +149,15 @@ services:
       dockerfile: apps/frontend/Dockerfile.dev
     restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      # next dev cold-compiles the first route on first hit.
+      start_period: 120s
     environment:
       # Used by the browser directly (e.g. the dashboard's service dropdown) —
       # must be reachable from the host machine, so localhost, not the Docker

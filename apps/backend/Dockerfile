@@ -49,6 +49,11 @@ USER node
 
 EXPOSE 3000
 
+# GET /health is served by AppController. node's global fetch keeps this
+# dependency-free (no curl/wget in the alpine image).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+  CMD node -e "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
 # Applies pending migrations before the app starts — safe to run on every
 # boot since `migrate deploy` is a no-op when the schema is already current.
 # Seed is upsert-based (fixed IDs for singleton/reference rows — see
