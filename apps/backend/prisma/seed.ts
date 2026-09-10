@@ -88,12 +88,14 @@ async function main() {
   for (const svc of services) {
     const service = await prisma.service.upsert({
       where: { code: svc.code },
-      // Deliberately NOT forcing isActive here on update — an admin may
-      // have paused a service on purpose (e.g. a provider outage), and
-      // every deploy re-runs this seed. Forcing it back on would silently
-      // undo that operational decision. isActive only matters at create
-      // time, where the schema default (true) applies.
-      update: { basePriceCents: svc.basePriceCents, category: svc.category },
+      // Create-only: once a service row exists, the seed never touches it
+      // again. Every deploy re-runs this seed, and basePriceCents is a live
+      // retail price an admin sets from the Services page for a real margin
+      // decision — overwriting it on boot silently reverts that (and the
+      // same is true for category and, as noted before, isActive). New
+      // entries in the list above still get created; existing ones are the
+      // admin's to manage.
+      update: {},
       create: { ...svc, rentMinutes: 7 },
     });
 
