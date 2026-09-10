@@ -28,6 +28,8 @@ COPY --from=builder /app/apps/mobile-bff/dist ./apps/mobile-bff/dist
 
 WORKDIR /app/apps/mobile-bff
 
+USER node
+
 EXPOSE 4001
 
 CMD ["node", "dist/main.js"]

@@ -27,9 +27,13 @@ ENV NODE_ENV=production
 # The standalone output re-creates the monorepo path structure it was
 # traced from (outputFileTracingRoot in next.config.ts) — apps/frontend
 # nesting below is intentional, not a mistake.
-COPY --from=builder /app/apps/frontend/.next/standalone ./
-COPY --from=builder /app/apps/frontend/.next/static ./apps/frontend/.next/static
-COPY --from=builder /app/apps/frontend/public ./apps/frontend/public
+# --chown so the standalone server owns its own tree (it may write a small
+# .next/cache at runtime) instead of running everything as root.
+COPY --from=builder --chown=node:node /app/apps/frontend/.next/standalone ./
+COPY --from=builder --chown=node:node /app/apps/frontend/.next/static ./apps/frontend/.next/static
+COPY --from=builder --chown=node:node /app/apps/frontend/public ./apps/frontend/public
+
+USER node
 
 EXPOSE 3001
 ENV PORT=3001

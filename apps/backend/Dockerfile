@@ -42,6 +42,11 @@ COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 
 WORKDIR /app/apps/backend
 
+# Drop root — everything below only reads the (root-owned, world-readable)
+# install and generated client; the app logs to stdout and uploads go
+# through in-memory multer, so nothing needs write access to the image.
+USER node
+
 EXPOSE 3000
 
 # Applies pending migrations before the app starts — safe to run on every
