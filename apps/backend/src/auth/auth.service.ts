@@ -126,7 +126,7 @@ export class AuthService {
     const isLikelySelfReferral = !!(referredBy && clientIp && referredBy.signupIp === clientIp);
     if (isLikelySelfReferral) {
       this.logger.warn(
-        `Referral code ${code} matched referrer ${referredBy!.id}'s own signup IP — skipping Referral creation (likely self-referral)`,
+        `Referral code ${code} matched referrer ${referredBy?.id}'s own signup IP — skipping Referral creation (likely self-referral)`,
       );
     }
 

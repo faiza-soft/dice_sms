@@ -93,16 +93,21 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     // second subscribe() call ever needs a different backpressure limit.
     await this.channel.prefetch(10);
 
-    this.channel.consume(queueName, async (msg) => {
+    // amqplib's consume() callback is void-returning; run the async work in
+    // a self-contained IIFE (every path is inside the try/catch, so it never
+    // rejects) rather than handing consume() a promise it would ignore.
+    this.channel.consume(queueName, (msg) => {
       if (!msg) return;
-      try {
-        const payload = JSON.parse(msg.content.toString()) as T;
-        await handler(payload);
-        this.channel!.ack(msg);
-      } catch (err) {
-        this.logger.error(`Handler for "${routingKey}" on queue "${queueName}" failed: ${err}`);
-        this.channel!.nack(msg, false, false);
-      }
+      void (async () => {
+        try {
+          const payload = JSON.parse(msg.content.toString()) as T;
+          await handler(payload);
+          this.channel!.ack(msg);
+        } catch (err) {
+          this.logger.error(`Handler for "${routingKey}" on queue "${queueName}" failed: ${err}`);
+          this.channel!.nack(msg, false, false);
+        }
+      })();
     });
   }
 }
