@@ -39,3 +39,6 @@ docker/volumes/
 
 # Local DB dumps from scripts/backup-db.sh — real user data, never committed
 backups/
+
+# Postman collections — contain real API credentials, never commit
+/postman/
