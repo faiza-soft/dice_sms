@@ -21,7 +21,9 @@ const app = express();
 app.set('trust proxy', 1);
 
 app.use(helmet());
-app.use(cors());
+// Native clients send no Origin, so this only gates browser callers — see
+// config.resolveCorsOrigins (default: no browser origin allowed).
+app.use(cors({ origin: config.corsOrigins, credentials: true }));
 app.use(express.json());
 app.use(pinoHttp({ logger, redact: ['req.headers.authorization'] }));
 app.use(
