@@ -185,7 +185,7 @@ export function AdminSettingsClient({
           </form>
           {adminError && <p className="mt-2 text-sm text-rose-600">{adminError}</p>}
           <p className="mt-2 text-xs text-slate-400">
-            They must already have a DiceSMS account — this promotes an existing user, it doesn't send an invite email.
+            They must already have a DiceSMS account — this promotes an existing user, it doesn&apos;t send an invite email.
           </p>
         </div>
       )}
