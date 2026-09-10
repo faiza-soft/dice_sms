@@ -6,7 +6,9 @@
 
 ## What the Code Supports
 
-- **Containerized deployment** — production `Dockerfile`s exist for all three apps (see [`docker.md`](docker.md)), suitable for any container host (a plain Docker host, Coolify, a Kubernetes cluster, etc.). **No specific hosting platform's configuration (e.g. a Coolify app definition, an ECS task definition, a Vercel project) was found in the repository** — the choice of platform is an infrastructure decision made outside this codebase.
+- **Containerized deployment** — production `Dockerfile`s exist for all three apps (see [`docker.md`](docker.md)), suitable for any container host (a plain Docker host, Coolify, a Kubernetes cluster, etc.).
+- **`docker-compose.prod.yml`** — a full production stack (Postgres + Redis + RabbitMQ + the three apps) built from the real `Dockerfile`s. It is **not** the dev `docker-compose.yml`: no source bind-mounts, no `nest start --watch` / `next dev`, non-root containers, infra services not published to the host, and every secret required via `${VAR:?…}` so `docker compose` refuses to start on a missing one. Copy `.env.prod.example` → `.env` (or set the vars in the platform's env UI) and run `docker compose -f docker-compose.prod.yml up -d --build`.
+  - ⚠️ **Do not deploy the plain `docker-compose.yml` to production** — it runs watch-mode dev servers (memory-heavy, crash-prone on a small host) and carries hard-coded dev secrets.
 - **Database migrations** — `npx prisma migrate deploy` (not `migrate dev`) is baked into the backend's production container startup command, applying pending migrations automatically and safely (no-op if already current) on every boot.
 
 ## Deployment Checklist (derived from the codebase's own guardrails)

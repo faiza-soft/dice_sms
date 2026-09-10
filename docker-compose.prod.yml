@@ -1,4 +1,22 @@
-name: dicesms
+name: odosms-prod
+
+# Production stack. Use with:
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Differences from the dev docker-compose.yml (which is dev-only —
+# `.dev` Dockerfiles running `nest start --watch` / `next dev`, source
+# bind-mounts, hard-coded dev secrets):
+#   - builds the real multi-stage `Dockerfile`s (compiled output, non-root
+#     `node` user, HEALTHCHECK baked in), not the `.dev` ones
+#   - no source bind-mounts — the image carries the built code
+#   - every secret comes from the environment; `${VAR:?message}` makes
+#     compose refuse to start if one is missing, so a misconfigured deploy
+#     fails immediately instead of crash-looping
+#   - Postgres / Redis / RabbitMQ are NOT published to the host — only the
+#     three app services are reachable from outside the compose network
+#
+# Copy .env.prod.example to .env and fill it in (or set these in the
+# hosting platform's own env UI) before deploying.
 
 services:
   postgres:
@@ -6,26 +24,12 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-odosms}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       POSTGRES_DB: ${POSTGRES_DB:-odosms}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-odosms}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  rabbitmq:
-    image: rabbitmq:3.13-management-alpine
-    restart: unless-stopped
-    environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-dicesms}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
-    volumes:
-      - rabbitmq_data:/var/lib/rabbitmq
-    healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -33,12 +37,27 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD must be set}"]
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
       timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-odosms}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD must be set}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
       retries: 10
 
   backend:
@@ -49,35 +68,46 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
       redis:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-odosms}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-odosms}
-      RABBITMQ_URL: amqp://${RABBITMQ_USER:-dicesms}:${RABBITMQ_PASSWORD}@rabbitmq:5672
-      REDIS_URL: redis://redis:6379
-      JWT_SECRET: ${JWT_SECRET}
-      PORT: 3000
       NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-odosms}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-odosms}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-odosms}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+      PORT: 3000
+      # Fail-loud in production (see main.ts / jwt-secret.ts / secret-cipher.ts):
+      # must be real, non-default, and CREDENTIALS_ENCRYPTION_KEY >= 32 chars.
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY:?CREDENTIALS_ENCRYPTION_KEY must be set}
+      CORS_ORIGIN: ${CORS_ORIGIN:?CORS_ORIGIN must be set (the public frontend origin)}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:?ADMIN_EMAILS must be set}
       PROVIDER_MODE: ${PROVIDER_MODE:-mock}
-      ADMIN_EMAILS: ${ADMIN_EMAILS}
-      CORS_ORIGIN: ${CORS_ORIGIN}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # Optional integrations — the app degrades gracefully (503 / dev-log)
+      # when these are unset, EXCEPT mail: with NODE_ENV=production and no
+      # Postmark/Gmail creds, any email send throws. Set at least one pair.
+      POSTMARK_SERVER_TOKEN: ${POSTMARK_SERVER_TOKEN:-}
+      POSTMARK_FROM_EMAIL: ${POSTMARK_FROM_EMAIL:-}
+      GMAIL_USER: ${GMAIL_USER:-}
+      GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      MERCHANT_GATEWAY_BASE_URL: ${MERCHANT_GATEWAY_BASE_URL:-}
+      MERCHANT_GATEWAY_KEY_ID: ${MERCHANT_GATEWAY_KEY_ID:-}
+      MERCHANT_GATEWAY_SECRET: ${MERCHANT_GATEWAY_SECRET:-}
+      MERCHANT_GATEWAY_SLUG: ${MERCHANT_GATEWAY_SLUG:-}
+      MERCHANT_GATEWAY_WEBHOOK_SECRET: ${MERCHANT_GATEWAY_WEBHOOK_SECRET:-}
       SMS_MAN_API_KEY: ${SMS_MAN_API_KEY:-}
       SMS_MAN_COUNTRY_ID: ${SMS_MAN_COUNTRY_ID:-12}
       TELLABOT_USER: ${TELLABOT_USER:-}
       TELLABOT_API_KEY: ${TELLABOT_API_KEY:-}
-      FIVESIM_API_KEY: ${FIVESIM_API_KEY:-}
-      GRIZZLYSMS_API_KEY: ${GRIZZLYSMS_API_KEY:-}
-      NOWPAYMENTS_API_KEY: ${NOWPAYMENTS_API_KEY:-}
-      NOWPAYMENTS_IPN_SECRET: ${NOWPAYMENTS_IPN_SECRET:-}
-      NOWPAYMENTS_IPN_URL: ${NOWPAYMENTS_IPN_URL:-}
-      POSTMARK_API_KEY: ${POSTMARK_API_KEY:-}
-      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
-      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
-      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      GETATEXT_API_KEY: ${GETATEXT_API_KEY:-}
     ports:
-      - "3000:3000"
+      - "${BACKEND_PORT:-3000}:3000"
 
   mobile-bff:
     build:
@@ -86,37 +116,45 @@ services:
     restart: unless-stopped
     depends_on:
       backend:
-        condition: service_started
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
     environment:
-      CORE_API_URL: http://backend:3000
-      RABBITMQ_URL: amqp://${RABBITMQ_USER:-dicesms}:${RABBITMQ_PASSWORD}@rabbitmq:5672
-      JWT_SECRET: ${JWT_SECRET}
-      PORT: 4001
       NODE_ENV: production
+      CORE_API_URL: http://backend:3000
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-odosms}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      PORT: 4001
+      CORS_ORIGIN: ${MOBILE_BFF_CORS_ORIGIN:-}
+      MIN_APP_VERSION: ${MIN_APP_VERSION:-1.0.0}
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
       FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-}
       FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY:-}
     ports:
-      - "4001:4001"
+      - "${MOBILE_BFF_PORT:-4001}:4001"
 
   frontend:
     build:
       context: .
       dockerfile: apps/frontend/Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        # Next.js inlines NEXT_PUBLIC_* at BUILD time — this must be the URL
+        # the browser will use to reach the backend, set before `up --build`.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL must be set}
     restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     environment:
+      NODE_ENV: production
       CORE_API_URL: http://backend:3000
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     ports:
-      - "3001:3001"
+      - "${FRONTEND_PORT:-3001}:3001"
 
 volumes:
   postgres_data:
-  rabbitmq_data:
   redis_data:
+  rabbitmq_data:
