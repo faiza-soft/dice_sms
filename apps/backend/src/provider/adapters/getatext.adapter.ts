@@ -57,14 +57,35 @@ export class GetatextAdapter implements ProviderAdapter {
     // at any time, so every call resolves the *current* value itself (see
     // resolveApiKey) rather than trusting whatever was true when this
     // singleton was constructed.
+    // Getatext signals most errors with an HTTP 4xx *and* a
+    // `{ status: 'error', message: ... }` body (verified live: a rent
+    // request on an unfunded account comes back 400, not a 200 with an
+    // error status). Without validateStatus, axios throws on the 4xx before
+    // the `data.status !== 'success'` checks below ever run, so the real
+    // reason is lost and the caller only sees "Request failed with status
+    // code 400". Letting every status through keeps the body-level error
+    // handling in each method as the single place errors are interpreted.
     this.http = axios.create({
       baseURL: 'https://getatext.com/api/v1',
       timeout: 10_000,
+      validateStatus: () => true,
     });
     this.legacyHttp = axios.create({
       baseURL: 'https://getatext.com/stubs',
       timeout: 10_000,
+      validateStatus: () => true,
     });
+  }
+
+  /** The gateway's own error text, or a fallback naming the HTTP status. */
+  private errorText(data: unknown, httpStatus: number): string {
+    if (data && typeof data === 'object') {
+      const d = data as { message?: unknown; errors?: unknown };
+      if (typeof d.message === 'string') return d.message;
+      if (typeof d.errors === 'string') return d.errors;
+      if (d.errors) return JSON.stringify(d.errors);
+    }
+    return `HTTP ${httpStatus}`;
   }
 
   /**
@@ -105,12 +126,12 @@ export class GetatextAdapter implements ProviderAdapter {
 
   async getBalanceCents(): Promise<number> {
     const apiKey = await this.resolveApiKey();
-    const { data } = await this.http.get('/balance', {
+    const { data, status } = await this.http.get('/balance', {
       headers: { Auth: apiKey },
     });
-    if (data.status !== 'success') {
+    if (status >= 400 || data?.status !== 'success') {
       throw new Error(
-        `Getatext getBalance failed: ${data.errors ?? 'unknown error'}`,
+        `Getatext getBalance failed: ${this.errorText(data, status)}`,
       );
     }
     return Math.round(Number(data.balance) * 100);
@@ -118,7 +139,7 @@ export class GetatextAdapter implements ProviderAdapter {
 
   async getNumber(params: RentNumberParams): Promise<RentedNumber> {
     const apiKey = await this.resolveApiKey();
-    const { data } = await this.http.post(
+    const { data, status } = await this.http.post(
       '/rent-a-number',
       {
         service: params.providerServiceCode,
@@ -134,9 +155,9 @@ export class GetatextAdapter implements ProviderAdapter {
       { headers: { Auth: apiKey } },
     );
 
-    if (data.status !== 'success') {
+    if (status >= 400 || data?.status !== 'success') {
       throw new Error(
-        `Getatext getNumber failed: ${data.message ?? data.errors ?? 'unknown error'}`,
+        `Getatext getNumber failed: ${this.errorText(data, status)}`,
       );
     }
 
@@ -153,11 +174,17 @@ export class GetatextAdapter implements ProviderAdapter {
 
   async getStatus(providerActivationId: string): Promise<ProviderStatusResult> {
     const apiKey = await this.resolveApiKey();
-    const { data } = await this.http.post(
+    const { data, status } = await this.http.post(
       '/rental-status',
       { id: Number(providerActivationId) },
       { headers: { Auth: apiKey } },
     );
+
+    if (status >= 400) {
+      throw new Error(
+        `Getatext getStatus failed: ${this.errorText(data, status)}`,
+      );
+    }
 
     if (data.code) {
       return { status: 'received', code: String(data.code) };
@@ -200,9 +227,15 @@ export class GetatextAdapter implements ProviderAdapter {
    */
   async getServiceCatalog(): Promise<ProviderCatalogEntry[]> {
     const apiKey = await this.resolveApiKey();
-    const { data } = await this.legacyHttp.get('/handler_api.php', {
+    const { data, status } = await this.legacyHttp.get('/handler_api.php', {
       params: { api_key: apiKey, action: 'getPrices', country: 'usa' },
     });
+
+    if (status >= 400) {
+      throw new Error(
+        `Getatext getPrices failed: ${this.errorText(data, status)}`,
+      );
+    }
 
     const usaServices = (data?.usa ?? {}) as Record<
       string,

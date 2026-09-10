@@ -44,6 +44,16 @@ Real gaps still open: no chargeback/dispute pattern, no device-fingerprint or be
 
 `.github/workflows/ci.yml` now runs typecheck + lint + test (backend) and typecheck + lint + build (frontend) on every pull request and every push to `main` — see [`../08-devops/ci-cd.md`](../08-devops/ci-cd.md).
 
+## Crypto Deposit Flow — Remaining Gaps
+
+The deposit path (`WalletService.handleDepositWebhook` + `MerchantGatewayGateway`) was exercised end-to-end against a mock gateway. Fixed as a result: the balance is now credited from the **invoice amount**, not the figure echoed in the webhook (a mismatch is logged, a large one fails the deposit — previously a webhook claiming any amount was credited verbatim); an empty/truncated signed webhook body now returns a clean 400 instead of an unhandled 500; an unrecognised gateway status is logged instead of silently treated as "waiting".
+
+**Still open:**
+- **No "deposit confirming" state in the UI.** `WAITING`/`CONFIRMING` `PendingDeposit` rows aren't surfaced anywhere — the Wallet page's Deposits tab only lists completed `DEPOSIT` transactions, and the gateway `returnUrl` is bare (`/wallet`, no marker). After paying on the hosted checkout the user sees the normal page with no indication their payment registered, until the webhook credits it (minutes, for crypto confirmations).
+- **No maximum deposit amount** (`@Min(500)` only) and **no per-user cap on concurrent `WAITING` deposits** — `POST /wallet/deposit` has only the app-wide throttle, so one account can create many pending rows / gateway invoices; the 24h `PendingDepositExpiryCron` is the only cleanup.
+- **Refund-after-credit isn't reconciled** — a `refunded` webhook arriving after a deposit was already credited maps to `FAILED` but does not claw back the balance (noted in `merchant-gateway.gateway.ts`).
+- The Add Funds modal shows "0% Fee" / "Processing Fee: $0.00"; the upstream processor (CoinGate, via our gateway) does take a fee.
+
 ## Platform Not Yet Deployed to Production
 
 **Limitation:** All verification has happened in a local Docker environment.

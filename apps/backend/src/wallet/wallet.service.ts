@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { DepositStatus, Prisma, TransactionType } from '@prisma/client';
@@ -30,6 +31,8 @@ const TAB_TYPE_MAP: Record<string, TransactionType[]> = {
 
 @Injectable()
 export class WalletService {
+  private readonly logger = new Logger(WalletService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway,
@@ -246,6 +249,35 @@ export class WalletService {
       return;
     }
 
+    // Credit the amount the invoice was actually created for — never the
+    // amount echoed back in the webhook. Trusting the webhook's figure means
+    // a gateway bug or a leaked webhook secret can inflate a balance to any
+    // number (a $50 deposit whose webhook claimed $999 credited $999). On a
+    // clean flow the two are equal; a small mismatch is logged, a large one
+    // fails the deposit outright.
+    const requestedCents = deposit.amountCents;
+    const reportedCents = result.priceAmountCents;
+    const mismatch = reportedCents > 0 && reportedCents !== requestedCents;
+    if (
+      mismatch &&
+      Math.abs(reportedCents - requestedCents) >
+        Math.max(50, requestedCents * 0.25)
+    ) {
+      this.logger.error(
+        `Deposit ${result.gatewayPaymentId}: webhook reported ${reportedCents}¢ but the invoice was for ${requestedCents}¢ — marking FAILED, not crediting`,
+      );
+      await this.prisma.pendingDeposit.updateMany({
+        where: { id: deposit.id, status: { not: 'FINISHED' } },
+        data: { status: DepositStatus.FAILED },
+      });
+      return;
+    }
+    if (mismatch) {
+      this.logger.warn(
+        `Deposit ${result.gatewayPaymentId}: webhook reported ${reportedCents}¢ vs invoice ${requestedCents}¢ — crediting the invoice amount`,
+      );
+    }
+
     await this.prisma.$transaction(async (tx) => {
       // Conditional on the WHERE clause, not a separate read-then-write —
       // payment gateways retry IPNs aggressively, and this endpoint has no
@@ -259,17 +291,18 @@ export class WalletService {
 
       const user = await tx.user.update({
         where: { id: deposit.userId },
-        data: { balanceCents: { increment: result.priceAmountCents } },
+        data: { balanceCents: { increment: requestedCents } },
       });
 
       await tx.transaction.create({
         data: {
           userId: deposit.userId,
           type: 'DEPOSIT',
-          amountCents: result.priceAmountCents,
+          amountCents: requestedCents,
           balanceAfterCents: user.balanceCents,
           meta: {
             gatewayPaymentId: result.gatewayPaymentId,
+            ...(mismatch && { reportedAmountCents: reportedCents }),
             ...(result.payCurrency && { payCurrency: result.payCurrency }),
           },
         },

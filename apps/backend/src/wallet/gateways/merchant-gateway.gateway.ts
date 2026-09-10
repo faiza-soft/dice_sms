@@ -1,5 +1,7 @@
 import {
+  BadRequestException,
   Injectable,
+  Logger,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -51,6 +53,7 @@ const STATUS_MAP: Record<string, PaymentWebhookResult['status']> = {
  */
 @Injectable()
 export class MerchantGatewayGateway implements PaymentGateway {
+  private readonly logger = new Logger(MerchantGatewayGateway.name);
   private readonly baseUrl: string;
   private readonly keyId: string;
   private readonly secret: string;
@@ -175,18 +178,44 @@ export class MerchantGatewayGateway implements PaymentGateway {
       throw new UnauthorizedException('Invalid webhook signature');
     }
 
-    const parsed = JSON.parse(rawBody) as {
-      invoiceNo: string;
-      status: string;
-      amountUsd: string | number;
-      currency?: string;
+    // Signature already checked above, so this is the gateway's own payload —
+    // but an empty or truncated delivery must still come back as a clean 400
+    // (and not an unhandled JSON.parse throw → 500, which the gateway then
+    // retries forever).
+    let parsed: {
+      invoiceNo?: unknown;
+      status?: unknown;
+      amountUsd?: unknown;
+      currency?: unknown;
     };
+    try {
+      parsed = JSON.parse(rawBody) as typeof parsed;
+    } catch {
+      throw new BadRequestException('Webhook body is not valid JSON');
+    }
+    if (!parsed || typeof parsed.invoiceNo !== 'string') {
+      throw new BadRequestException('Webhook body is missing invoiceNo');
+    }
+    const status = typeof parsed.status === 'string' ? parsed.status : '';
+
+    const mapped = STATUS_MAP[status];
+    if (!mapped) {
+      // A status the integration doesn't recognise — treat it as "still
+      // waiting" (safe default) but say so, or a future "partially_paid" /
+      // "overpaid" leaves deposits stuck with no trace of why.
+      this.logger.warn(
+        `Webhook for invoice ${parsed.invoiceNo}: unrecognised gateway status "${status}" — treating as waiting`,
+      );
+    }
 
     return {
-      gatewayPaymentId: String(parsed.invoiceNo),
-      status: STATUS_MAP[parsed.status] ?? 'waiting',
+      gatewayPaymentId: parsed.invoiceNo,
+      status: mapped ?? 'waiting',
       priceAmountCents: Math.round(Number(parsed.amountUsd) * 100),
-      payCurrency: parsed.currency?.toLowerCase(),
+      payCurrency:
+        typeof parsed.currency === 'string'
+          ? parsed.currency.toLowerCase()
+          : undefined,
     };
   }
 }

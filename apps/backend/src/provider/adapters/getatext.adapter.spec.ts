@@ -114,6 +114,16 @@ describe('GetatextAdapter', () => {
         adapter.getNumber({ providerServiceCode: 'whatsapp' }),
       ).rejects.toThrow('out of stock');
     });
+
+    it('surfaces the error body when Getatext replies with an HTTP 4xx (verified live: an unfunded account gets a 400)', async () => {
+      httpPost.mockResolvedValue({
+        status: 400,
+        data: { status: 'error', message: 'Insufficient balance' },
+      });
+      await expect(
+        adapter.getNumber({ providerServiceCode: 'whatsapp' }),
+      ).rejects.toThrow('Insufficient balance');
+    });
   });
 
   describe('getStatus', () => {

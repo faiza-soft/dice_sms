@@ -258,6 +258,7 @@ describe('WalletService', () => {
         id: 'dep-1',
         status: 'WAITING',
         userId: 'user-1',
+        amountCents: 1000,
       });
       prisma.user.update.mockResolvedValue({
         id: 'user-1',
@@ -299,6 +300,7 @@ describe('WalletService', () => {
         id: 'dep-1',
         status: 'WAITING',
         userId: 'user-1',
+        amountCents: 1000,
       });
       prisma.pendingDeposit.updateMany.mockResolvedValue({ count: 0 });
 
@@ -306,6 +308,87 @@ describe('WalletService', () => {
 
       expect(prisma.user.update).not.toHaveBeenCalled();
       expect(prisma.transaction.create).not.toHaveBeenCalled();
+    });
+
+    it('credits the amount the invoice was created for, not the amount echoed in the webhook', async () => {
+      // A leaked webhook secret / gateway bug claiming a huge figure must not
+      // inflate the balance — the deposit was for $10, so $10 is credited.
+      gateway.parseWebhook.mockReturnValue({
+        gatewayPaymentId: 'payment-1',
+        status: 'finished',
+        priceAmountCents: 99_900,
+      });
+      prisma.pendingDeposit.findUnique.mockResolvedValue({
+        id: 'dep-1',
+        status: 'WAITING',
+        userId: 'user-1',
+        amountCents: 1000,
+      });
+
+      await service.handleDepositWebhook('{}', 'sig');
+
+      // Way outside the tolerance band → deposit fails, nothing is credited.
+      expect(prisma.pendingDeposit.updateMany).toHaveBeenCalledWith({
+        where: { id: 'dep-1', status: { not: 'FINISHED' } },
+        data: { status: 'FAILED' },
+      });
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.transaction.create).not.toHaveBeenCalled();
+    });
+
+    it('credits the invoice amount (not the webhook figure) and records the mismatch on a small discrepancy', async () => {
+      gateway.parseWebhook.mockReturnValue({
+        gatewayPaymentId: 'payment-1',
+        status: 'finished',
+        priceAmountCents: 1010,
+      });
+      prisma.pendingDeposit.findUnique.mockResolvedValue({
+        id: 'dep-1',
+        status: 'WAITING',
+        userId: 'user-1',
+        amountCents: 1000,
+      });
+      prisma.user.update.mockResolvedValue({
+        id: 'user-1',
+        balanceCents: 2000,
+      });
+
+      await service.handleDepositWebhook('{}', 'sig');
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { balanceCents: { increment: 1000 } },
+      });
+      expect(prisma.transaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            amountCents: 1000,
+            meta: expect.objectContaining({ reportedAmountCents: 1010 }),
+          }),
+        }),
+      );
+    });
+
+    it('maps a non-finished gateway status onto the deposit and stops', async () => {
+      gateway.parseWebhook.mockReturnValue({
+        gatewayPaymentId: 'payment-1',
+        status: 'expired',
+        priceAmountCents: 1000,
+      });
+      prisma.pendingDeposit.findUnique.mockResolvedValue({
+        id: 'dep-1',
+        status: 'WAITING',
+        userId: 'user-1',
+        amountCents: 1000,
+      });
+
+      await service.handleDepositWebhook('{}', 'sig');
+
+      expect(prisma.pendingDeposit.update).toHaveBeenCalledWith({
+        where: { id: 'dep-1' },
+        data: { status: 'EXPIRED' },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });
 });
