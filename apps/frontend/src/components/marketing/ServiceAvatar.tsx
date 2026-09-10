@@ -1,12 +1,20 @@
 /**
- * Recognizable per-service marks for the services actually in the catalog.
- * These are hand-drawn simplified glyphs (not traced/copied logo files) used
- * purely to identify which real, rentable service each option is for — the
- * same nominative use every number-rental competitor's site relies on (see
- * the reference image itself). Anything not in this map — a future service
- * added before its icon is — falls back to a plain colored initial so a new
- * catalog entry never renders broken.
+ * Per-service marks, resolved in three tiers so a service always renders
+ * something recognizable and a new catalog entry never renders broken:
+ *
+ *  1. Real brand marks from `simple-icons` (CC0), baked into
+ *     `serviceIcons.generated.ts` for the services our catalog lists —
+ *     official path + official brand colour. Regenerate with
+ *     `npm run gen:service-icons` after adding a service.
+ *  2. The hand-drawn simplified glyphs below (not traced/copied logo files) —
+ *     kept as a fallback because simple-icons periodically removes major
+ *     consumer brands at the brand owner's request (Amazon, LinkedIn,
+ *     Microsoft, Slack are already gone), and this is the same nominative use
+ *     every number-rental competitor's site relies on.
+ *  3. A plain coloured initial.
  */
+import { SERVICE_ICONS, serviceIconKey } from '@/lib/serviceIcons.generated';
+
 function WhatsAppMark() {
   return (
     <svg viewBox="0 0 24 24" width="60%" height="60%" fill="white">
@@ -222,7 +230,34 @@ function fallbackColorFor(code: string): string {
   return FALLBACK_PALETTE[hash % FALLBACK_PALETTE.length];
 }
 
+/** True when a brand colour is too pale to sit on the white avatar tile. */
+function isTooPale(hex: string): boolean {
+  const n = parseInt(hex, 16);
+  const r = (n >> 16) & 0xff;
+  const g = (n >> 8) & 0xff;
+  const b = n & 0xff;
+  // Rec. 709 relative luminance, 0–1.
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.8;
+}
+
 export function ServiceAvatar({ name, code, size = 36 }: { name: string; code: string; size?: number }) {
+  const brand =
+    SERVICE_ICONS[serviceIconKey(name)] ?? (code ? SERVICE_ICONS[serviceIconKey(code)] : undefined);
+
+  if (brand) {
+    return (
+      <span
+        aria-hidden="true"
+        className="flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white"
+        style={{ width: size, height: size }}
+      >
+        <svg viewBox="0 0 24 24" width="58%" height="58%" fill={isTooPale(brand.hex) ? '#0f172a' : `#${brand.hex}`}>
+          <path d={brand.path} />
+        </svg>
+      </span>
+    );
+  }
+
   const logo = LOGO_MAP[code];
   return (
     <span
