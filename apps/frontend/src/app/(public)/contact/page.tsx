@@ -10,6 +10,7 @@ export default function ContactPage() {
         eyebrow="Contact"
         title="Talk to us"
         subtitle="We're a small team — every message gets read, and most get a reply within a day."
+        image="/backgrounds/starfield.jpg"
       />
       <section className="px-6 pb-24">
         <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-[1fr_1.2fr]">

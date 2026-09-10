@@ -53,6 +53,7 @@ export default async function AboutPage() {
         eyebrow="About"
         title="A number you can rent, not a number you have to give up."
         subtitle="DiceSMS is a virtual phone number rental platform built around one rule: pay only when the code actually arrives."
+        image="/backgrounds/aurora.jpg"
       />
 
       {/* ================= LEDE ================= */}

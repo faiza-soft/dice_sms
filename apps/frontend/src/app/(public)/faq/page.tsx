@@ -27,6 +27,7 @@ export default async function FaqPage() {
         eyebrow="FAQ"
         title="Frequently asked questions"
         subtitle="Billing, account security, the API, and support — the questions that come up most."
+        image="/backgrounds/aurora.jpg"
       />
       <section className="px-6 pb-24">
         <div className="mx-auto max-w-2xl space-y-10">

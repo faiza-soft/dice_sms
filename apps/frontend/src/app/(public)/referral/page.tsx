@@ -15,6 +15,7 @@ export default function ReferralMarketingPage() {
         eyebrow="Referrals"
         title="Get paid for the accounts you bring in."
         subtitle="Every DiceSMS account has its own referral link. Share it, and you earn a cut of what the people you refer spend."
+        image="/backgrounds/network.jpg"
       />
       <section className="px-6 pb-28">
         <div className="mx-auto max-w-4xl">

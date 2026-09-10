@@ -30,7 +30,11 @@ export default async function BlogPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Blog" title="News, guides, and notes from the DiceSMS team." />
+      <PageHeader
+        eyebrow="Blog"
+        title="News, guides, and notes from the DiceSMS team."
+        image="/backgrounds/starfield.jpg"
+      />
 
       {posts.length === 0 && (
         <section className="px-6 pb-24">

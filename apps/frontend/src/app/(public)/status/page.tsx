@@ -28,6 +28,7 @@ export default async function StatusPage() {
         eyebrow="Status"
         title="System status"
         subtitle="A live check against the core API — not a historical uptime record, which we'll publish once there's enough data to be meaningful."
+        image="/backgrounds/servers.jpg"
       />
       <section className="px-6 pb-24">
         <div className="mx-auto max-w-xl">

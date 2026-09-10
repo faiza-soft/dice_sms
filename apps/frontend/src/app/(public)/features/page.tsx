@@ -45,6 +45,7 @@ export default async function FeaturesPage() {
         eyebrow="Features"
         title="Everything the platform does, in detail."
         subtitle="Each capability below exists to make one thing true: renting a number should be fast, cheap, and risk-free."
+        image="/backgrounds/network.jpg"
       />
       <section className="px-6 pb-16">
         <div className="mx-auto max-w-4xl divide-y divide-white/10">

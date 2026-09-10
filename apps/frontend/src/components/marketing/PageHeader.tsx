@@ -7,13 +7,31 @@ interface PageHeaderProps {
   subtitle?: string;
   children?: ReactNode;
   align?: 'left' | 'center';
+  /**
+   * Optional decorative hero backdrop — a path under /public/backgrounds/
+   * (Pexels, free-to-use). Sits behind a dark gradient so text stays legible.
+   */
+  image?: string;
 }
 
-export function PageHeader({ eyebrow, title, subtitle, children, align = 'left' }: PageHeaderProps) {
+export function PageHeader({ eyebrow, title, subtitle, children, align = 'left', image }: PageHeaderProps) {
   const centered = align === 'center';
 
   return (
-    <section className="relative overflow-hidden px-6 pb-16 pt-20 sm:pt-24">
+    <section className="relative isolate overflow-hidden px-6 pb-16 pt-20 sm:pt-24">
+      {image && (
+        <>
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 -z-10 bg-cover bg-center"
+            style={{ backgroundImage: `url(${image})` }}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 -z-10 bg-gradient-to-b from-slate-950/50 via-slate-950/70 to-slate-950"
+          />
+        </>
+      )}
       <div
         aria-hidden="true"
         className="absolute -top-24 left-1/2 -z-10 h-72 w-[42rem] -translate-x-1/2 rounded-full bg-gradient-to-br from-cyan-500/20 via-violet-500/20 to-fuchsia-500/10 blur-3xl"

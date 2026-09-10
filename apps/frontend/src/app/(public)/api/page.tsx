@@ -22,7 +22,12 @@ export default function ApiDocsPage() {
 
   return (
     <div className="bg-white text-slate-900">
-      <section className="px-6 pb-12 pt-16 text-center sm:pt-20">
+      <section className="relative isolate overflow-hidden px-6 pb-12 pt-16 text-center sm:pt-20">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-cover bg-center opacity-[0.07] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,black,transparent)]"
+          style={{ backgroundImage: 'url(/backgrounds/network.jpg)' }}
+        />
         <span className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
           📄 HTTP API DOCUMENTATION
         </span>

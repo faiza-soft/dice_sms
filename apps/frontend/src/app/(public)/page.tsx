@@ -70,7 +70,12 @@ export default async function LandingPage() {
   return (
     <div className="bg-white text-slate-900">
       {/* ================= HERO ================= */}
-      <section className="relative overflow-hidden px-6 pb-20 pt-16 sm:pt-20">
+      <section className="relative isolate overflow-hidden px-6 pb-20 pt-16 sm:pt-20">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-cover bg-center opacity-[0.06] [mask-image:linear-gradient(to_right,transparent,black_55%)]"
+          style={{ backgroundImage: 'url(/backgrounds/aurora.jpg)' }}
+        />
         <ScrollParallax strength={50} className="pointer-events-none absolute inset-0 -z-10">
           <div
             aria-hidden="true"
