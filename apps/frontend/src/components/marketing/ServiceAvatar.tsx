@@ -193,6 +193,30 @@ function SlackMark() {
   );
 }
 
+// Wordmark-style glyphs for the last few brands with no usable favicon
+// (Google's is missing or wrong). Same approach as UberMark above.
+function SkypeMark() {
+  return (
+    <span className="font-extrabold italic text-white" style={{ fontSize: '0.9em' }}>
+      S
+    </span>
+  );
+}
+function CostcoMark() {
+  return (
+    <span className="font-extrabold text-white" style={{ fontSize: '0.5em', letterSpacing: '-0.02em' }}>
+      COSTCO
+    </span>
+  );
+}
+function OlaMark() {
+  return (
+    <span className="font-extrabold lowercase text-white" style={{ fontSize: '0.7em' }}>
+      ola
+    </span>
+  );
+}
+
 const LOGO_MAP: Record<string, { render: () => React.ReactElement; bg: string }> = {
   wa: { render: WhatsAppMark, bg: 'bg-[#25D366]' },
   tg: { render: TelegramMark, bg: 'bg-[#229ED9]' },
@@ -216,6 +240,10 @@ const LOGO_MAP: Record<string, { render: () => React.ReactElement; bg: string }>
   sm: { render: SteamMark, bg: 'bg-[#1B2838]' },
   tc: { render: TwitchMark, bg: 'bg-[#9146FF]' },
   sl: { render: SlackMark, bg: 'bg-white border border-slate-200' },
+  // keyed by normalised service name, not internal code
+  skype: { render: SkypeMark, bg: 'bg-[#00AFF0]' },
+  costco: { render: CostcoMark, bg: 'bg-[#E31837]' },
+  ola: { render: OlaMark, bg: 'bg-[#4CAF50]' },
 };
 
 const FALLBACK_PALETTE = [
@@ -281,7 +309,7 @@ export function ServiceAvatar({ name, code, size = 36 }: { name: string; code: s
     );
   }
 
-  const logo = LOGO_MAP[code];
+  const logo = LOGO_MAP[code] ?? LOGO_MAP[nameKey];
   return (
     <span
       aria-hidden="true"

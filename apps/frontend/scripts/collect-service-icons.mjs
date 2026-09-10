@@ -27,8 +27,24 @@ const normalize = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const faviconUrl = (domain) =>
   `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://${domain}&size=256`;
 
-/** [ext, width, height] for a png/jpeg/webp buffer, or null if unrecognised. */
+/**
+ * Services where Google's favicon is missing, tiny, or wrong (Skype's is now
+ * the Teams logo, etc.). Each is a list of URLs to try before the Google
+ * favicon; the first that returns a usable image wins.
+ */
+const SOURCE_OVERRIDES = {
+  'Lowes': ['https://unavatar.io/lowes.com?fallback=false'],
+  'T-Mobile': ['https://www.t-mobile.com/apple-touch-icon.png'],
+  'Yammer': ['https://www.yammer.com/apple-touch-icon.png'],
+  'Bybit': ['https://unavatar.io/bybit.com?fallback=false'],
+  'Amtrak': ['https://unavatar.io/amtrak.com?fallback=false'],
+};
+
+/** [ext, width, height] for an image buffer, or null if unrecognised. */
 function imageInfo(buf) {
+  if (buf.length > 50 && buf.toString('utf8', 0, 300).includes('<svg')) {
+    return ['svg', 512, 512];
+  }
   if (buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47) {
     return ['png', buf.readUInt32BE(16), buf.readUInt32BE(20)];
   }
@@ -63,16 +79,23 @@ const seen = new Map();
 for (const [name, domain] of Object.entries(SERVICE_DOMAINS)) {
   if (!domain) continue;
   const key = normalize(name);
+  const urls = [...(SOURCE_OVERRIDES[name] ?? []), faviconUrl(domain)];
   try {
-    const res = await fetch(faviconUrl(domain));
-    if (!res.ok) {
-      failed.push(`${name} (HTTP ${res.status})`);
-      continue;
+    let buf = null;
+    let info = null;
+    for (const url of urls) {
+      const res = await fetch(url, { redirect: 'follow' });
+      if (!res.ok) continue;
+      const b = Buffer.from(await res.arrayBuffer());
+      const i = imageInfo(b);
+      if (i) {
+        buf = b;
+        info = i;
+        break;
+      }
     }
-    const buf = Buffer.from(await res.arrayBuffer());
-    const info = imageInfo(buf);
-    if (!info) {
-      failed.push(`${name} (unrecognised image)`);
+    if (!buf || !info) {
+      failed.push(`${name} (no usable image)`);
       continue;
     }
     const [ext, w, h] = info;

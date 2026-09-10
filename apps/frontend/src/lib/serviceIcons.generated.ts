@@ -2,7 +2,7 @@
 // Regenerate with:  npm run gen:service-icons
 //
 // SERVICE_ICONS   — 155 real brand marks from the `simple-icons` package (CC0).
-// COLLECTED_ICONS — 77 favicons under public/service-icons/, collected by
+// COLLECTED_ICONS — 83 favicons under public/service-icons/, collected by
 //                   collect-service-icons.mjs for brands simple-icons has no entry for.
 // ServiceAvatar tries SERVICE_ICONS, then COLLECTED_ICONS, then a hand-drawn
 // glyph, then a coloured initial.
@@ -179,6 +179,7 @@ export const COLLECTED_ICONS: Record<string, string> = {
   "adobe": "adobe.png",
   "amazon": "amazon.png",
   "amazonprimevideo": "amazonprimevideo.png",
+  "amtrak": "amtrak.png",
   "appletvplus": "appletvplus.png",
   "asos": "asos.png",
   "att": "att.png",
@@ -189,6 +190,7 @@ export const COLLECTED_ICONS: Record<string, string> = {
   "bitstamp": "bitstamp.png",
   "bolt": "bolt.png",
   "bumble": "bumble.png",
+  "bybit": "bybit.png",
   "canva": "canva.png",
   "capitalone": "capitalone.png",
   "charlesschwab": "charlesschwab.png",
@@ -215,9 +217,11 @@ export const COLLECTED_ICONS: Record<string, string> = {
   "hulu": "hulu.png",
   "hyatt": "hyatt.png",
   "ihg": "ihg.png",
+  "imo": "imo.png",
   "kraken": "kraken.png",
   "ledger": "ledger.png",
   "linkedin": "linkedin.png",
+  "lowes": "lowes.svg",
   "matchcom": "matchcom.png",
   "mercari": "mercari.png",
   "microsoft": "microsoft.png",
@@ -244,6 +248,7 @@ export const COLLECTED_ICONS: Record<string, string> = {
   "tango": "tango.png",
   "tdbank": "tdbank.png",
   "telstra": "telstra.png",
+  "tmobile": "tmobile.png",
   "trainline": "trainline.png",
   "trustwallet": "trustwallet.png",
   "truthsocial": "truthsocial.png",
@@ -253,6 +258,7 @@ export const COLLECTED_ICONS: Record<string, string> = {
   "wayfair": "wayfair.png",
   "xboxlive": "xboxlive.png",
   "yahoo": "yahoo.png",
+  "yammer": "yammer.png",
 };
 
 /** Normalise a service name/code the same way the keys above were built. */
