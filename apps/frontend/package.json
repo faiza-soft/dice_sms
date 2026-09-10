@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "jest",
     "test:e2e": "playwright test",
+    "collect:service-icons": "node scripts/collect-service-icons.mjs",
     "gen:service-icons": "node scripts/gen-service-icons.mjs"
   },
   "dependencies": {
