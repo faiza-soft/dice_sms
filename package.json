@@ -9,6 +9,9 @@
   "engines": {
     "node": ">=20"
   },
+  "overrides": {
+    "multer": "^2.3.0"
+  },
   "scripts": {
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
