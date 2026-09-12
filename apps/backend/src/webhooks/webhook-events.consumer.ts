@@ -43,7 +43,7 @@ export class WebhookEventsConsumer implements OnModuleInit {
 
     await this.deliveryQueue.add('deliver', {
       url: webhook.url,
-      secret: webhook.secretHash,
+      secret: webhook.secret,
       payload: {
         event: 'sms.received',
         rentalId: event.rentalId,

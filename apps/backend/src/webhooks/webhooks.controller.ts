@@ -63,7 +63,7 @@ export class WebhooksController {
         'No active webhook configured — save a URL first',
       );
     }
-    return this.delivery.deliver(webhook.url, webhook.secretHash, {
+    return this.delivery.deliver(webhook.url, webhook.secret, {
       event: 'test',
       message: 'This is a test event from DiceSMS.',
       timestamp: new Date().toISOString(),

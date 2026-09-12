@@ -1,0 +1,11 @@
+-- A plain rename, not a drop+add — Prisma's own diff tool would generate a
+-- destructive DROP COLUMN + ADD COLUMN ... NOT NULL here (it has no way to
+-- know this is a rename, not a genuinely different field), which would fail
+-- outright against any table with existing rows. RenameColumn preserves the
+-- existing value under the new name instead.
+--
+-- Note: any row that already existed before this migration still holds its
+-- raw (unencrypted) secret under the new column name until the app writes
+-- it again (POST /webhooks/me, or the "regenerate secret" action) — this
+-- migration only renames the column, it does not re-encrypt existing data.
+ALTER TABLE "webhooks" RENAME COLUMN "secretHash" TO "signingSecretEncrypted";

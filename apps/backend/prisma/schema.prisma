@@ -292,13 +292,13 @@ model Referral {
 }
 
 model Webhook {
-  id         String   @id @default(uuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id])
-  url        String
-  secretHash String
-  isActive   Boolean  @default(true)
-  createdAt  DateTime @default(now())
+  id                     String   @id @default(uuid())
+  userId                 String
+  user                   User     @relation(fields: [userId], references: [id])
+  url                    String
+  signingSecretEncrypted String
+  isActive               Boolean  @default(true)
+  createdAt              DateTime @default(now())
 
   /// One webhook per user, enforced at the DB level (not just by
   /// find-then-create/update application logic, which a race between two

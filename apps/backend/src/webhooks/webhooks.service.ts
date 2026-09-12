@@ -3,8 +3,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { randomBytes } from 'crypto';
+import {
+  decryptSecret,
+  encryptSecret,
+  resolveCredentialsEncryptionKey,
+} from '../common/crypto/secret-cipher';
 import { PrismaService } from '../prisma/prisma.service';
 import { assertPublicWebhookUrl } from './ssrf-guard';
 
@@ -16,16 +22,20 @@ import { assertPublicWebhookUrl } from './ssrf-guard';
  * race between two concurrent PUT /webhooks/me requests could previously
  * have slipped past into two rows for the same user.
  *
- * Webhook.secretHash isn't actually hashed, despite the name — same
- * pattern already established by ProviderAccount.apiKeyEncrypted (also
- * plaintext despite its name, see admin-providers.service.ts): the raw
- * value has to be re-readable to HMAC-sign every outbound delivery, which
- * a one-way hash can't support. It's just never `select`ed back out to a
- * client except immediately after being (re)generated.
+ * Webhook.signingSecretEncrypted is AES-256-GCM encrypted at rest via
+ * secret-cipher.ts, the same helper and CREDENTIALS_ENCRYPTION_KEY
+ * ProviderAccount.apiKeyEncrypted already uses (see
+ * admin-providers.service.ts) — not a one-way hash, since the raw value
+ * has to be re-readable to HMAC-sign every outbound delivery. Only
+ * findMineForDelivery() ever decrypts it; it's never `select`ed back out
+ * to a client except immediately after being (re)generated.
  */
 @Injectable()
 export class WebhooksService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
+  ) {}
 
   /**
    * A consistent { hasWebhook, ... } shape rather than returning `null`
@@ -66,20 +76,33 @@ export class WebhooksService {
     }
 
     const secret = generateSecret();
+    const encrypted = encryptSecret(
+      secret,
+      resolveCredentialsEncryptionKey(this.config),
+    );
     await this.prisma.webhook.upsert({
       where: { userId },
-      create: { userId, url, secretHash: secret, isActive: true },
-      update: { url, secretHash: secret, isActive: true },
+      create: {
+        userId,
+        url,
+        signingSecretEncrypted: encrypted,
+        isActive: true,
+      },
+      update: { url, signingSecretEncrypted: encrypted, isActive: true },
     });
     return { url, secret };
   }
 
   async regenerateSecret(userId: string) {
     const secret = generateSecret();
+    const encrypted = encryptSecret(
+      secret,
+      resolveCredentialsEncryptionKey(this.config),
+    );
     try {
       await this.prisma.webhook.update({
         where: { userId },
-        data: { secretHash: secret },
+        data: { signingSecretEncrypted: encrypted },
       });
     } catch (err) {
       throw isRecordNotFound(err)
@@ -112,9 +135,21 @@ export class WebhooksService {
     return { success: true };
   }
 
-  /** Full row including the signing secret — only ever used server-side (delivery + the test endpoint), never returned to a client as-is. */
-  async findMineForDelivery(userId: string) {
-    return this.prisma.webhook.findFirst({ where: { userId, isActive: true } });
+  /** URL + decrypted signing secret — only ever used server-side (delivery + the test endpoint), never returned to a client as-is. */
+  async findMineForDelivery(
+    userId: string,
+  ): Promise<{ url: string; secret: string } | null> {
+    const webhook = await this.prisma.webhook.findFirst({
+      where: { userId, isActive: true },
+    });
+    if (!webhook) return null;
+    return {
+      url: webhook.url,
+      secret: decryptSecret(
+        webhook.signingSecretEncrypted,
+        resolveCredentialsEncryptionKey(this.config),
+      ),
+    };
   }
 }
 

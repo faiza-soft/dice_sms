@@ -135,7 +135,7 @@ Column-level detail for every table, taken directly from `apps/backend/prisma/sc
 | id | uuid PK | |
 | userId | uuid → `users.id`, **unique** | one webhook per user, enforced at the DB level (not just application logic) |
 | url | string | re-validated against the SSRF guard on every delivery, not just at save time |
-| secretHash | string | HMAC-SHA256 signs each delivery (`X-DiceSMS-Signature: sha256=<hex>`) |
+| signingSecretEncrypted | string | AES-256-GCM encrypted at rest (`secret-cipher.ts`); decrypted only to HMAC-SHA256 sign each delivery (`X-DiceSMS-Signature: sha256=<hex>`) |
 | isActive | bool, default true | |
 | createdAt | datetime | |
 

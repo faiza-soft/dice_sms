@@ -86,9 +86,11 @@ Line 2's `|| !data.sms_code` is always true once line 1 has returned, so **every
 
 **Recommendation:** map SMS-Man's real terminal states explicitly (its docs use `error_code` values like `wait_sms`, and status codes for cancelled/finished) and only fall through to `waiting` for the genuine "still waiting" code. Add the `cancelled` case to `sms-man.adapter.spec.ts`.
 
-### M-2 · `Webhook.secretHash` stores the signing secret in plaintext at rest
+### ~~M-2 · `Webhook.secretHash` stores the signing secret in plaintext at rest~~ (fixed)
 
 **Where:** `apps/backend/src/webhooks/webhooks.service.ts` (`generateSecret()` → `secretHash: secret`), column `Webhook.secretHash`.
+
+**Update:** fixed — the column is now `Webhook.signingSecretEncrypted`, AES-256-GCM encrypted via the same `secret-cipher.ts` helper `ProviderAccount.apiKeyEncrypted` uses, decrypted only in `WebhooksService.findMineForDelivery()`.
 
 **Observation:** the outbound-webhook HMAC signing secret is stored raw. The file's own comment says this matches "`ProviderAccount.apiKeyEncrypted` (also plaintext despite its name)" — **that comment is now stale**: provider credentials *are* AES-256-GCM encrypted (`admin-providers.service.ts` calls `encryptSecret`). So webhook secrets are the one class of at-rest secret *not* encrypted, and the justification for that is a comment that no longer holds.
 
