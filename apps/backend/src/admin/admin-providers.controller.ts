@@ -11,7 +11,7 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import { AdminOnly } from '../auth/decorators/admin-only.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import type { JwtPayload } from '../auth/auth.service';
+import type { JwtPayload } from '../auth/jwt-payload';
 import { AdminProvidersService } from './admin-providers.service';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { CreateProviderDto } from './dto/create-provider.dto';

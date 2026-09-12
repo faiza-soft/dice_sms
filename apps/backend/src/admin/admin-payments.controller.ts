@@ -3,7 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { StaffOrAdmin } from '../auth/decorators/admin-only.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
-import type { JwtPayload } from '../auth/auth.service';
+import type { JwtPayload } from '../auth/jwt-payload';
 import { AdminPaymentsService } from './admin-payments.service';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 

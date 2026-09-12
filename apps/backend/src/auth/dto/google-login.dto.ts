@@ -7,7 +7,7 @@ export class GoogleLoginDto {
   /**
    * referral_code of the user who referred this signup, if any. Only
    * applied when this call actually creates an account — see
-   * AuthService.loginWithGoogle.
+   * SessionService.loginWithGoogle.
    */
   @IsOptional()
   @IsString()

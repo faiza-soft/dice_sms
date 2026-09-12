@@ -10,7 +10,7 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import { AdminOnly } from '../auth/decorators/admin-only.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import type { JwtPayload } from '../auth/auth.service';
+import type { JwtPayload } from '../auth/jwt-payload';
 import { AdminSettingsService } from './admin-settings.service';
 import { GrantAdminDto } from './dto/grant-admin.dto';
 import { UpdateSiteSettingsDto } from './dto/update-site-settings.dto';

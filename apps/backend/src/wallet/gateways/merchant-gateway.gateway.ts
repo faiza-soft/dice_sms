@@ -87,7 +87,8 @@ export class MerchantGatewayGateway implements PaymentGateway {
     const auth = Buffer.from(`${this.keyId}:${this.secret}`).toString('base64');
     // Without this, the gateway's checkout page has nowhere to send the
     // customer back to once paid — same siteUrl convention as the reset/
-    // verify-email links in auth.service.ts, except CORS_ORIGIN can be a
+    // verify-email links in password-reset.service.ts/email-verification.service.ts,
+    // except CORS_ORIGIN can be a
     // comma-separated allowlist in production, so take just the first origin.
     const siteUrl = (process.env.CORS_ORIGIN ?? 'http://localhost:3001')
       .split(',')[0]

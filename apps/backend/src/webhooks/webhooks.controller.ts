@@ -12,7 +12,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import type { JwtPayload } from '../auth/auth.service';
+import type { JwtPayload } from '../auth/jwt-payload';
 import { SetWebhookDto } from './dto/set-webhook.dto';
 import { SetWebhookActiveDto } from './dto/set-webhook-active.dto';
 import { WebhookDeliveryService } from './webhook-delivery.service';

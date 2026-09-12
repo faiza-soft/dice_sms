@@ -5,7 +5,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { JwtPayload, UserRole } from '../auth.service';
+import type { JwtPayload, UserRole } from '../jwt-payload';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 
 /**

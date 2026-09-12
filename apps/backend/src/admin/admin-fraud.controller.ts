@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AdminOnly } from '../auth/decorators/admin-only.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import type { JwtPayload } from '../auth/auth.service';
+import type { JwtPayload } from '../auth/jwt-payload';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { AdminFraudService } from './admin-fraud.service';
 import { ReviewFraudFlagDto } from './dto/review-fraud-flag.dto';

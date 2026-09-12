@@ -11,7 +11,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import type { JwtPayload } from '../auth/auth.service';
+import type { JwtPayload } from '../auth/jwt-payload';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { CreateRentalDto } from './dto/create-rental.dto';
 import { SetAutoRenewDto } from './dto/set-auto-renew.dto';

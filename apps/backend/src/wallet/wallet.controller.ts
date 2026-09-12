@@ -14,7 +14,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import type { JwtPayload } from '../auth/auth.service';
+import type { JwtPayload } from '../auth/jwt-payload';
 import { CreateDepositDto } from './dto/create-deposit.dto';
 import { GetTransactionsQueryDto } from './dto/get-transactions-query.dto';
 import { TransferDto } from './dto/transfer.dto';

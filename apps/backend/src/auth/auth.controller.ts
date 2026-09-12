@@ -16,8 +16,13 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { ApiTags } from '@nestjs/swagger';
-import { AuthService } from './auth.service';
-import type { JwtPayload } from './auth.service';
+import { ApiKeyService } from './api-key.service';
+import { EmailVerificationService } from './email-verification.service';
+import { PasswordResetService } from './password-reset.service';
+import { ProfileService } from './profile.service';
+import { SessionService } from './session.service';
+import { TwoFactorService } from './two-factor.service';
+import type { JwtPayload } from './jwt-payload';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
@@ -40,7 +45,14 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly session: SessionService,
+    private readonly twoFactor: TwoFactorService,
+    private readonly passwordReset: PasswordResetService,
+    private readonly emailVerification: EmailVerificationService,
+    private readonly apiKey: ApiKeyService,
+    private readonly profile: ProfileService,
+  ) {}
 
   // Tighter than the app-wide 120/min default (docs/12-reference/roadmap.md
   // called this endpoint group out specifically) — mass account creation
@@ -48,7 +60,7 @@ export class AuthController {
   @Post('signup')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   signup(@Body() dto: SignupDto, @Headers('x-client-ip') clientIp?: string) {
-    return this.authService.signup(dto, clientIp);
+    return this.session.signup(dto, clientIp);
   }
 
   // Standard brute-force-login mitigation — 120/min per IP was cheap
@@ -57,7 +69,7 @@ export class AuthController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   login(@Body() dto: LoginDto) {
-    return this.authService.login(dto);
+    return this.session.login(dto);
   }
 
   // Step two of the web frontend's /login → /login/verify flow — same
@@ -67,7 +79,7 @@ export class AuthController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   verifyTwoFactorLogin(@Body() dto: VerifyTwoFactorLoginDto) {
-    return this.authService.verifyTwoFactorLogin(dto.pendingToken, dto.code);
+    return this.twoFactor.verifyTwoFactorLogin(dto.pendingToken, dto.code);
   }
 
   // Lets /login/verify get a fresh code without going back through the
@@ -77,7 +89,7 @@ export class AuthController {
   @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   resendTwoFactorLoginCode(@Body() dto: ResendTwoFactorLoginCodeDto) {
-    return this.authService.resendTwoFactorLoginCode(dto.pendingToken);
+    return this.twoFactor.resendTwoFactorLoginCode(dto.pendingToken);
   }
 
   // Same X-Client-IP as signup, and for the same reason — this endpoint
@@ -89,7 +101,7 @@ export class AuthController {
     @Body() dto: GoogleLoginDto,
     @Headers('x-client-ip') clientIp?: string,
   ) {
-    return this.authService.loginWithGoogle(dto, clientIp);
+    return this.session.loginWithGoogle(dto, clientIp);
   }
 
   // Public and unauthenticated by necessity — it runs while someone is
@@ -99,20 +111,20 @@ export class AuthController {
   @Get('referral-code/validate')
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   validateReferralCode(@Query() dto: ValidateReferralCodeDto) {
-    return this.authService.validateReferralCode(dto.code);
+    return this.session.validateReferralCode(dto.code);
   }
 
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
   logout(@CurrentUser() user: JwtPayload) {
-    return this.authService.logout(user.sub);
+    return this.session.logout(user.sub);
   }
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
   me(@CurrentUser() user: JwtPayload) {
-    return this.authService.me(user.sub);
+    return this.profile.me(user.sub);
   }
 
   @Patch('profile')
@@ -121,25 +133,25 @@ export class AuthController {
     @CurrentUser() user: JwtPayload,
     @Body() dto: UpdateProfileDto,
   ) {
-    return this.authService.updateProfile(user.sub, dto);
+    return this.profile.updateProfile(user.sub, dto);
   }
 
   @Get('referrals')
   @UseGuards(JwtAuthGuard)
   myReferrals(@CurrentUser() user: JwtPayload, @Query() query: ListQueryDto) {
-    return this.authService.myReferrals(user.sub, query);
+    return this.profile.myReferrals(user.sub, query);
   }
 
   @Post('refresh')
   @UseGuards(JwtAuthGuard)
   refresh(@CurrentUser() user: JwtPayload) {
-    return this.authService.refresh(user);
+    return this.session.refresh(user);
   }
 
   @Post('api-key/regenerate')
   @UseGuards(JwtAuthGuard)
   regenerateApiKey(@CurrentUser() user: JwtPayload) {
-    return this.authService.regenerateApiKey(user.sub);
+    return this.apiKey.regenerateApiKey(user.sub);
   }
 
   @Post('avatar')
@@ -152,7 +164,7 @@ export class AuthController {
     @UploadedFile() file?: Express.Multer.File,
   ) {
     if (!file) throw new BadRequestException('No file uploaded');
-    return this.authService.updateAvatar(user.sub, file);
+    return this.profile.updateAvatar(user.sub, file);
   }
 
   // Prevents email-bombing a victim address with repeated reset emails.
@@ -160,7 +172,7 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   forgotPassword(@Body() dto: ForgotPasswordDto) {
-    return this.authService.forgotPassword(dto);
+    return this.passwordReset.forgotPassword(dto);
   }
 
   // Defense-in-depth against reset-token guessing, same policy as login.
@@ -168,13 +180,13 @@ export class AuthController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   resetPassword(@Body() dto: ResetPasswordDto) {
-    return this.authService.resetPassword(dto);
+    return this.passwordReset.resetPassword(dto);
   }
 
   @Post('verify-email')
   @HttpCode(HttpStatus.OK)
   verifyEmail(@Body() dto: VerifyEmailDto) {
-    return this.authService.verifyEmail(dto);
+    return this.emailVerification.verifyEmail(dto);
   }
 
   // Six digits is a small space, so this is throttled harder than the
@@ -188,7 +200,7 @@ export class AuthController {
     @CurrentUser() user: JwtPayload,
     @Body() dto: VerifyEmailCodeDto,
   ) {
-    return this.authService.verifyEmailByCode(user.sub, dto.code);
+    return this.emailVerification.verifyEmailByCode(user.sub, dto.code);
   }
 
   // Self-service from the profile page's "Unverified" badge — tighter than
@@ -200,7 +212,7 @@ export class AuthController {
   @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   resendVerificationEmail(@CurrentUser() user: JwtPayload) {
-    return this.authService.resendVerificationEmail(user.sub);
+    return this.emailVerification.resendVerificationEmail(user.sub);
   }
 
   // Sends the emailed confirmation code — throttled against mashing this
@@ -209,7 +221,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @Throttle({ default: { limit: 3, ttl: 60_000 } })
   setupTwoFactor(@CurrentUser() user: JwtPayload) {
-    return this.authService.requestEnableTwoFactorCode(user.sub);
+    return this.twoFactor.requestEnableTwoFactorCode(user.sub);
   }
 
   @Post('2fa/enable')
@@ -218,7 +230,7 @@ export class AuthController {
     @CurrentUser() user: JwtPayload,
     @Body() dto: EnableTwoFactorDto,
   ) {
-    return this.authService.enableTwoFactor(user.sub, dto);
+    return this.twoFactor.enableTwoFactor(user.sub, dto);
   }
 
   @Post('2fa/disable')
@@ -227,7 +239,7 @@ export class AuthController {
     @CurrentUser() user: JwtPayload,
     @Body() dto: DisableTwoFactorDto,
   ) {
-    return this.authService.disableTwoFactor(user.sub, dto);
+    return this.twoFactor.disableTwoFactor(user.sub, dto);
   }
 
   @Patch('transfers-enabled')
@@ -236,7 +248,7 @@ export class AuthController {
     @CurrentUser() user: JwtPayload,
     @Body() dto: UpdateTransfersDto,
   ) {
-    return this.authService.setTransfersEnabled(user.sub, dto.enabled);
+    return this.profile.setTransfersEnabled(user.sub, dto.enabled);
   }
 
   @Post('delete-account')
@@ -245,6 +257,6 @@ export class AuthController {
     @CurrentUser() user: JwtPayload,
     @Body() dto: DeleteAccountDto,
   ) {
-    return this.authService.deleteAccount(user.sub, dto);
+    return this.session.deleteAccount(user.sub, dto);
   }
 }

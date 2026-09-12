@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../../prisma/prisma.service';
-import type { JwtPayload } from '../auth.service';
+import type { JwtPayload } from '../jwt-payload';
 import { resolveJwtSecret } from '../jwt-secret';
 
 @Injectable()
@@ -22,7 +22,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   /**
    * A cryptographically valid, unexpired token isn't sufficient on its own —
    * it also has to match the account's *current* tokenVersion (bumped by
-   * logout/password-reset/account-deletion, see auth.service.ts) and the
+   * logout/password-reset/account-deletion, see session.service.ts and
+   * password-reset.service.ts) and the
    * account has to still be in good standing right now, not just at the
    * moment the token was issued. This is what makes logout/ban actually
    * revoke access instead of just clearing a cookie — every guarded request

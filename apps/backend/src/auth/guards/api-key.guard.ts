@@ -5,7 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Request } from 'express';
-import { AuthService } from '../auth.service';
+import { ApiKeyService } from '../api-key.service';
 
 /**
  * Authenticates the legacy sms-activate-compatible surface
@@ -16,14 +16,14 @@ import { AuthService } from '../auth.service';
  */
 @Injectable()
 export class ApiKeyGuard implements CanActivate {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly apiKeyService: ApiKeyService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
     const apiKey = request.query.api_key as string | undefined;
     if (!apiKey) throw new UnauthorizedException('BAD_KEY');
 
-    const user = await this.authService.findByApiKey(apiKey);
+    const user = await this.apiKeyService.findByApiKey(apiKey);
     if (!user) throw new UnauthorizedException('BAD_KEY');
     if (user.isBanned) throw new UnauthorizedException('BANNED');
 

@@ -1,7 +1,7 @@
 import { IsString, Length, Matches } from 'class-validator';
 
 export class VerifyTwoFactorLoginDto {
-  /** From login()'s TWO_FACTOR_REQUIRED response — see AuthService.issuePendingTwoFactorToken. */
+  /** From login()'s TWO_FACTOR_REQUIRED response — see TwoFactorService.issuePendingTwoFactorToken. */
   @IsString()
   pendingToken!: string;
 
