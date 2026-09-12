@@ -39,7 +39,12 @@ app.use(healthRouter);
 app.use(appVersionGate);
 app.use(
   '/auth',
-  rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false }),
+  rateLimit({
+    windowMs: 60_000,
+    limit: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+  }),
 );
 app.use(authRouter);
 app.use(rentalsRouter);
@@ -53,4 +58,6 @@ app.listen(config.port, () => {
   logger.info(`mobile-bff listening on :${config.port}`);
 });
 
-startPushConsumer().catch((err) => logger.error({ err }, 'push consumer failed to start'));
+startPushConsumer().catch((err) =>
+  logger.error({ err }, 'push consumer failed to start'),
+);

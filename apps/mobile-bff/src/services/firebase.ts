@@ -6,8 +6,14 @@ let app: admin.app.App | null = null;
 
 export function getFirebaseApp(): admin.app.App | null {
   if (app) return app;
-  if (!config.firebase.projectId || !config.firebase.clientEmail || !config.firebase.privateKey) {
-    logger.warn('Firebase credentials not set — push notifications are disabled in this environment');
+  if (
+    !config.firebase.projectId ||
+    !config.firebase.clientEmail ||
+    !config.firebase.privateKey
+  ) {
+    logger.warn(
+      'Firebase credentials not set — push notifications are disabled in this environment',
+    );
     return null;
   }
   app = admin.initializeApp({
@@ -20,7 +26,12 @@ export function getFirebaseApp(): admin.app.App | null {
   return app;
 }
 
-export async function sendPush(deviceToken: string, title: string, body: string, data?: Record<string, string>) {
+export async function sendPush(
+  deviceToken: string,
+  title: string,
+  body: string,
+  data?: Record<string, string>,
+) {
   const firebaseApp = getFirebaseApp();
   if (!firebaseApp) return;
   try {

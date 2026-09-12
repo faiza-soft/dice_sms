@@ -24,17 +24,24 @@ function isOlder(a: number[], b: number[]): boolean {
  * no legacy population that predates this header to accommodate — the only
  * effect of a missing header today is a spoofable client bypassing the gate.
  */
-export function appVersionGate(req: Request, res: Response, next: NextFunction) {
+export function appVersionGate(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
   const clientVersion = req.header('x-app-version');
   if (!clientVersion) {
     return res.status(426).json({
       error: 'UPGRADE_REQUIRED',
-      message: 'This client is missing a required X-App-Version header. Please update the app.',
+      message:
+        'This client is missing a required X-App-Version header. Please update the app.',
       minVersion: config.minAppVersion,
     });
   }
 
-  if (isOlder(parseVersion(clientVersion), parseVersion(config.minAppVersion))) {
+  if (
+    isOlder(parseVersion(clientVersion), parseVersion(config.minAppVersion))
+  ) {
     return res.status(426).json({
       error: 'UPGRADE_REQUIRED',
       message: `App version ${clientVersion} is no longer supported. Please update to continue.`,

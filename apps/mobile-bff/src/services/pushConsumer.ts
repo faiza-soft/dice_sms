@@ -30,14 +30,16 @@ export async function startPushConsumer(): Promise<void> {
     // finished its own startup/healthcheck yet when this service starts.
     // Retry instead of giving up permanently.
     logger.error({ err }, 'could not connect to RabbitMQ — retrying in 5s');
-    setTimeout(startPushConsumer, 5000);
+    setTimeout(() => void startPushConsumer(), 5000);
     return;
   }
 
-  connection.on('error', (err) => logger.error({ err }, 'RabbitMQ connection error'));
+  connection.on('error', (err) =>
+    logger.error({ err }, 'RabbitMQ connection error'),
+  );
   connection.on('close', () => {
     logger.warn('RabbitMQ connection closed — retrying in 5s');
-    setTimeout(startPushConsumer, 5000);
+    setTimeout(() => void startPushConsumer(), 5000);
   });
 
   const channel = await connection.createChannel();
@@ -46,18 +48,20 @@ export async function startPushConsumer(): Promise<void> {
   await channel.bindQueue(QUEUE, EXCHANGE, ROUTING_KEY);
   await channel.prefetch(10);
 
-  channel.consume(QUEUE, async (msg) => {
+  void channel.consume(QUEUE, (msg) => {
     if (!msg) return;
-    try {
-      const event = JSON.parse(msg.content.toString()) as SmsReceivedEvent;
-      await handleSmsReceived(event);
-      channel.ack(msg);
-    } catch (err) {
-      logger.error({ err }, 'failed to process sms.received event');
-      // Don't requeue indefinitely on a poison message; dead-letter handling
-      // can be added via a DLX exchange once volume justifies it.
-      channel.nack(msg, false, false);
-    }
+    void (async () => {
+      try {
+        const event = JSON.parse(msg.content.toString()) as SmsReceivedEvent;
+        await handleSmsReceived(event);
+        channel.ack(msg);
+      } catch (err) {
+        logger.error({ err }, 'failed to process sms.received event');
+        // Don't requeue indefinitely on a poison message; dead-letter handling
+        // can be added via a DLX exchange once volume justifies it.
+        channel.nack(msg, false, false);
+      }
+    })();
   });
 
   logger.info('push consumer listening for sms.received events');

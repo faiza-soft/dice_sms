@@ -19,7 +19,9 @@ function required(name: string, fallback?: string): string {
 function resolveJwtSecret(): string {
   const secret = required('JWT_SECRET', DEV_JWT_SECRET);
   if (process.env.NODE_ENV === 'production' && secret === DEV_JWT_SECRET) {
-    throw new Error('JWT_SECRET must be set to a non-default value in production');
+    throw new Error(
+      'JWT_SECRET must be set to a non-default value in production',
+    );
   }
   return secret;
 }

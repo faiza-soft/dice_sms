@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { coreApi, withAuth } from '../coreApiClient';
 import { logger } from '../logger';
+import { asyncHandler } from '../middleware/asyncHandler';
 
 export const rentalsRouter = Router();
 
@@ -22,37 +23,50 @@ function toMobileRental(r: Record<string, unknown>) {
   };
 }
 
-rentalsRouter.get('/rentals', async (req, res) => {
-  try {
-    const { data } = await coreApi.get('/rentals', withAuth(bearer(req)));
-    const rentals = Array.isArray(data) ? data.map(toMobileRental) : data;
-    res.json(rentals);
-  } catch (err) {
-    forwardError(err, res);
-  }
-});
+rentalsRouter.get(
+  '/rentals',
+  asyncHandler(async (req, res) => {
+    try {
+      const { data } = await coreApi.get('/rentals', withAuth(bearer(req)));
+      const rentals = Array.isArray(data) ? data.map(toMobileRental) : data;
+      res.json(rentals);
+    } catch (err) {
+      forwardError(err, res);
+    }
+  }),
+);
 
-rentalsRouter.post('/rentals', async (req, res) => {
-  try {
-    const { data } = await coreApi.post('/rentals', req.body, withAuth(bearer(req)));
-    res.status(201).json(toMobileRental(data));
-  } catch (err) {
-    forwardError(err, res);
-  }
-});
+rentalsRouter.post(
+  '/rentals',
+  asyncHandler(async (req, res) => {
+    try {
+      const { data } = await coreApi.post(
+        '/rentals',
+        req.body,
+        withAuth(bearer(req)),
+      );
+      res.status(201).json(toMobileRental(data));
+    } catch (err) {
+      forwardError(err, res);
+    }
+  }),
+);
 
-rentalsRouter.post('/rentals/:id/cancel', async (req, res) => {
-  try {
-    const { data } = await coreApi.post(
-      `/rentals/${req.params.id}/cancel`,
-      {},
-      withAuth(bearer(req)),
-    );
-    res.json(data);
-  } catch (err) {
-    forwardError(err, res);
-  }
-});
+rentalsRouter.post(
+  '/rentals/:id/cancel',
+  asyncHandler(async (req, res) => {
+    try {
+      const { data } = await coreApi.post(
+        `/rentals/${req.params.id}/cancel`,
+        {},
+        withAuth(bearer(req)),
+      );
+      res.json(data);
+    } catch (err) {
+      forwardError(err, res);
+    }
+  }),
+);
 
 function forwardError(err: unknown, res: import('express').Response) {
   const axiosErr = err as { response?: { status: number; data: unknown } };
