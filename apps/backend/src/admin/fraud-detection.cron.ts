@@ -40,9 +40,29 @@ export class FraudDetectionCron {
 
   @Cron(CronExpression.EVERY_HOUR)
   async detect(): Promise<void> {
-    await this.detectSharedSignupIps();
-    await this.detectRentalVelocity();
-    await this.detectReferralVelocity();
+    // Each pass isolated — one throwing (e.g. a transient DB error partway
+    // through its own loop) previously aborted detect() entirely, silently
+    // skipping whichever passes hadn't run yet for that hour.
+    await this.runDetectionPass('detectSharedSignupIps', () =>
+      this.detectSharedSignupIps(),
+    );
+    await this.runDetectionPass('detectRentalVelocity', () =>
+      this.detectRentalVelocity(),
+    );
+    await this.runDetectionPass('detectReferralVelocity', () =>
+      this.detectReferralVelocity(),
+    );
+  }
+
+  private async runDetectionPass(
+    name: string,
+    fn: () => Promise<void>,
+  ): Promise<void> {
+    try {
+      await fn();
+    } catch (err) {
+      this.logger.error(`Fraud detection pass "${name}" failed: ${err}`);
+    }
   }
 
   /**
