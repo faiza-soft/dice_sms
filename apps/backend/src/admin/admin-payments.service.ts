@@ -153,6 +153,20 @@ export class AdminPaymentsService {
     const refundCents = Math.abs(charge.amountCents);
 
     const result = await this.prisma.$transaction(async (tx) => {
+      // Conditional on the WHERE clause, not a separate read-then-write —
+      // the refundedAt check above ran outside this transaction, so two
+      // concurrent refund calls (a double-click, or two admins) could both
+      // pass it before either transaction commits. Claiming refundedAt here
+      // first closes that race the same way wallet.service.ts's transfer/
+      // deposit-credit guards already do for balance changes.
+      const claimed = await tx.rental.updateMany({
+        where: { id: rental.id, refundedAt: null },
+        data: { refundedAt: new Date() },
+      });
+      if (claimed.count === 0) {
+        throw new BadRequestException('This rental has already been refunded');
+      }
+
       const user = await tx.user.update({
         where: { id: rental.userId },
         data: { balanceCents: { increment: refundCents } },
@@ -165,10 +179,6 @@ export class AdminPaymentsService {
           balanceAfterCents: user.balanceCents,
           meta: { rentalId: rental.id, originalTransactionId: charge.id },
         },
-      });
-      await tx.rental.update({
-        where: { id: rental.id },
-        data: { refundedAt: new Date() },
       });
       return refund;
     });

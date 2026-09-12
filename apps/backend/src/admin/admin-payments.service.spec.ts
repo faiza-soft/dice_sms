@@ -15,7 +15,10 @@ describe('AdminPaymentsService', () => {
 
   beforeEach(() => {
     prisma = {
-      rental: { findUnique: jest.fn(), update: jest.fn() },
+      rental: {
+        findUnique: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       transaction: { findFirst: jest.fn(), create: jest.fn() },
       user: { update: jest.fn() },
       $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) =>
@@ -101,8 +104,8 @@ describe('AdminPaymentsService', () => {
           meta: { rentalId: 'rental-1', originalTransactionId: 'tx-1' },
         },
       });
-      expect(prisma.rental.update).toHaveBeenCalledWith({
-        where: { id: 'rental-1' },
+      expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rental-1', refundedAt: null },
         data: { refundedAt: expect.any(Date) },
       });
       expect(audit.log).toHaveBeenCalledWith(
@@ -112,6 +115,29 @@ describe('AdminPaymentsService', () => {
         { refundCents: 75 },
       );
       expect(result).toEqual({ id: 'refund-1', amountCents: 75 });
+    });
+
+    it('rejects the second of two concurrent refund attempts on the same rental (lost the refundedAt claim)', async () => {
+      prisma.rental.findUnique.mockResolvedValue({
+        id: 'rental-1',
+        userId: 'user-1',
+        status: 'RECEIVED',
+        refundedAt: null,
+      });
+      prisma.transaction.findFirst.mockResolvedValue({
+        id: 'tx-1',
+        amountCents: -75,
+      });
+      // Simulates losing the race: the conditional updateMany matches zero
+      // rows because the other concurrent call's transaction already
+      // committed refundedAt first.
+      prisma.rental.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.refundRental('admin-1', 'rental-1')).rejects.toThrow(
+        'This rental has already been refunded',
+      );
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.transaction.create).not.toHaveBeenCalled();
     });
   });
 });
