@@ -29,6 +29,7 @@ jobs:
   frontend:
     steps:
       - run: npm install --workspace=@odosms/frontend --include-workspace-root
+      - run: npx next typegen              # generates LayoutProps/PageProps etc. into the gitignored .next/types — tsc fails without this on a fresh checkout
       - run: npx tsc --noEmit
       - run: npm run lint
       - run: npm test                     # jest + @testing-library/react, 3 spec files today
