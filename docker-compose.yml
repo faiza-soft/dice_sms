@@ -68,7 +68,13 @@ services:
       redis:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://odosms:odosms_dev_password@postgres:5432/odosms
+      # connection_limit=20 explicitly, not Prisma's own num_cpus*2+1 default
+      # — the rental-polling (concurrency 20) and webhook-delivery
+      # (concurrency 10) BullMQ workers alone can want ~30 DB connections at
+      # once; leaving it auto-detected risks a small, host-CPU-dependent
+      # pool becoming the next bottleneck. Postgres 16's own default
+      # max_connections=100 has plenty of headroom above this.
+      DATABASE_URL: postgresql://odosms:odosms_dev_password@postgres:5432/odosms?connection_limit=20
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
       REDIS_URL: redis://redis:6379
       JWT_SECRET: dev-secret-change-me

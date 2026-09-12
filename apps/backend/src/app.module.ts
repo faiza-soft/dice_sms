@@ -1,5 +1,6 @@
+import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
@@ -25,7 +26,22 @@ import { WebhooksModule } from './webhooks/webhooks.module';
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ScheduleModule.forRoot(),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    // Redis-backed storage, not the in-memory default — every @Throttle()
+    // below (signup, login, transfer, etc.) shares one counter across
+    // however many backend containers are running. With the default
+    // per-process storage, N replicas would each count independently and
+    // the real-world limit on a security-sensitive route like signup would
+    // silently become limit × N instead of the configured value.
+    ThrottlerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        throttlers: [{ ttl: 60_000, limit: 120 }],
+        storage: new ThrottlerStorageRedisService(
+          config.get<string>('REDIS_URL', 'redis://localhost:6379'),
+        ),
+      }),
+    }),
     PrismaModule,
     EventsModule,
     AuthModule,
