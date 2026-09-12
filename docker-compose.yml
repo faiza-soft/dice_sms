@@ -116,33 +116,6 @@ services:
       # nest start --watch does a cold TS compile on first boot.
       start_period: 90s
 
-  mobile-bff:
-    build:
-      context: .
-      dockerfile: apps/mobile-bff/Dockerfile.dev
-    restart: unless-stopped
-    depends_on:
-      backend:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:4001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-    environment:
-      CORE_API_URL: http://backend:3000
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
-      JWT_SECRET: dev-secret-change-me
-      PORT: 4001
-    ports:
-      - "4001:4001"
-    volumes:
-      - ./apps/mobile-bff:/app/apps/mobile-bff
-      - mobile_bff_node_modules:/app/apps/mobile-bff/node_modules
-
   frontend:
     build:
       context: .
@@ -181,5 +154,4 @@ volumes:
   rabbitmq_data:
   redis_data:
   backend_node_modules:
-  mobile_bff_node_modules:
   frontend_node_modules:

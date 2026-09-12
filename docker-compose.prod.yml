@@ -10,7 +10,8 @@ name: odosms-prod
 #     `node` user, HEALTHCHECK baked in), not the `.dev` ones
 #   - no source bind-mounts — the image carries the built code
 #   - Postgres / Redis / RabbitMQ are NOT published to the host — only the
-#     three app services are reachable from outside the compose network
+#     two app services (backend, frontend) are reachable from outside the
+#     compose network
 #
 # Secrets: the 5 below (POSTGRES/REDIS/RABBITMQ passwords, JWT_SECRET,
 # CREDENTIALS_ENCRYPTION_KEY) use Coolify's own "magic variable" convention
@@ -123,30 +124,6 @@ services:
       GETATEXT_API_KEY: ${GETATEXT_API_KEY:-}
     ports:
       - "${BACKEND_PORT:-3000}:3000"
-
-  mobile-bff:
-    build:
-      context: .
-      dockerfile: apps/mobile-bff/Dockerfile
-    restart: unless-stopped
-    depends_on:
-      backend:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-    environment:
-      NODE_ENV: production
-      CORE_API_URL: http://backend:3000
-      RABBITMQ_URL: amqp://${RABBITMQ_USER:-odosms}:${SERVICE_PASSWORD_64_RABBITMQ}@rabbitmq:5672
-      JWT_SECRET: ${SERVICE_PASSWORD_64_JWT}
-      PORT: 4001
-      CORS_ORIGIN: ${MOBILE_BFF_CORS_ORIGIN:-}
-      MIN_APP_VERSION: ${MIN_APP_VERSION:-1.0.0}
-      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
-      FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-}
-      FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY:-}
-    ports:
-      - "${MOBILE_BFF_PORT:-4001}:4001"
 
   frontend:
     build:

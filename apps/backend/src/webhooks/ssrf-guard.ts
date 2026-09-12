@@ -10,7 +10,6 @@ const BLOCKED_HOSTNAMES = new Set([
   'postgres',
   'redis',
   'rabbitmq',
-  'mobile-bff',
   'frontend',
 ]);
 

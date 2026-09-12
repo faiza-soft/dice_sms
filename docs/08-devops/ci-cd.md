@@ -26,12 +26,6 @@ jobs:
       - run: npx tsc --noEmit            # typecheck
       - run: npm run lint:ci
       - run: npm test                     # 15 spec files, 150 tests today
-  mobile-bff:
-    steps:
-      - run: npm install --workspace=@odosms/mobile-bff --include-workspace-root
-      - run: npx tsc --noEmit
-      - run: npm run lint:ci              # no test step — no test files/script exist yet
-      - run: npm run build
   frontend:
     steps:
       - run: npm install --workspace=@odosms/frontend --include-workspace-root
@@ -41,9 +35,9 @@ jobs:
       - run: npm run build                # next build as a build-correctness check
 ```
 
-No database/queue services are spun up for any job — every backend spec mocks `PrismaService` directly, and the frontend suite is pure component/unit tests (jsdom, no network). `next build` succeeds without a reachable backend too: every page that calls `backendFetch` uses `cache: 'no-store'`, which opts it out of static generation, so `next build` never actually calls out during the build itself (confirmed locally with `CORE_API_URL` pointed at an unreachable host — exit 0, all such routes rendered `ƒ`/dynamic).
+No database/queue services are spun up for either job — every backend spec mocks `PrismaService` directly, and the frontend suite is pure component/unit tests (jsdom, no network). `next build` succeeds without a reachable backend too: every page that calls `backendFetch` uses `cache: 'no-store'`, which opts it out of static generation, so `next build` never actually calls out during the build itself (confirmed locally with `CORE_API_URL` pointed at an unreachable host — exit 0, all such routes rendered `ƒ`/dynamic).
 
-The backend job uses `npm run lint:ci` (check-only, no `--fix`), not `npm run lint` — `--fix` would silently auto-correct formatting violations on CI's own ephemeral checkout and exit 0 without ever failing the build. `mobile-bff` follows the same `lint:ci` convention from the start.
+The backend job uses `npm run lint:ci` (check-only, no `--fix`), not `npm run lint` — `--fix` would silently auto-correct formatting violations on CI's own ephemeral checkout and exit 0 without ever failing the build.
 
 ## Deployment Promotion
 

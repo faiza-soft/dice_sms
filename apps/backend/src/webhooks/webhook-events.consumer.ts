@@ -14,10 +14,10 @@ interface SmsReceivedEvent {
 
 /**
  * Turns `sms.received` domain events (published by RentalPollingProcessor
- * over RabbitMQ — the same exchange the mobile-bff's push consumer binds
- * to) into queued webhook deliveries. Fills docs/05-api/webhooks.md's
- * "no delivery code exists" gap — the Webhook table and the Profile page's
- * URL field already existed with nothing behind them.
+ * over RabbitMQ, on the `odosms.events` exchange — see EventsService) into
+ * queued webhook deliveries. Fills docs/05-api/webhooks.md's "no delivery
+ * code exists" gap — the Webhook table and the Profile page's URL field
+ * already existed with nothing behind them.
  */
 @Injectable()
 export class WebhookEventsConsumer implements OnModuleInit {

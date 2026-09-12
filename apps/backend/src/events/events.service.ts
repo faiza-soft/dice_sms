@@ -10,10 +10,10 @@ import * as amqp from 'amqplib';
 const EXCHANGE = 'odosms.events';
 
 /**
- * Publishes domain events onto the `odosms.events` topic exchange. The
- * mobile-bff's push consumer (apps/mobile-bff/src/services/pushConsumer.ts)
- * binds a queue to the `sms.received` routing key from this same exchange —
- * keep the exchange name and event shape in sync with that file.
+ * Publishes domain events onto the `odosms.events` topic exchange.
+ * WebhookEventsConsumer (../webhooks/webhook-events.consumer.ts) binds a
+ * queue to the `sms.received` routing key from this same exchange — keep
+ * the exchange name and event shape in sync with that file.
  */
 @Injectable()
 export class EventsService implements OnModuleInit, OnModuleDestroy {
@@ -95,8 +95,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
    * Binds `queueName` to `routingKey` on the same exchange/connection this
    * service already publishes on, and hands every message body (parsed
    * JSON) to `handler`. Acks on success; on a thrown error, nacks without
-   * requeue — same "don't requeue a poison message indefinitely" choice
-   * the mobile-bff's own pushConsumer.ts already makes for this exchange.
+   * requeue — a poison message isn't requeued indefinitely.
    */
   async subscribe<T = Record<string, unknown>>(
     queueName: string,

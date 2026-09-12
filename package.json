@@ -2,7 +2,7 @@
   "name": "odosms",
   "private": true,
   "version": "0.1.0",
-  "description": "odoSMS monorepo — backend (NestJS), client-dashboard/admin-dashboard/website (Next.js), mobile-bff (Express.js)",
+  "description": "odoSMS monorepo — backend (NestJS), client-dashboard/admin-dashboard/website (Next.js)",
   "workspaces": [
     "apps/*"
   ],
