@@ -10,8 +10,13 @@ import type { WebhookDeliveryJobData } from '../webhook-delivery-job.interface';
  * delivery is deliberate — it's what makes BullMQ apply this queue's
  * defaultJobOptions retry/backoff (see queue.module.ts) instead of the
  * job silently vanishing after one failed attempt.
+ *
+ * `concurrency: 10` — same reasoning as RentalPollingProcessor: the
+ * BullMQ default of 1 would serialize every user's webhook delivery onto
+ * one slot, and a slow/unreachable third-party URL (an 8s timeout per
+ * webhooks.md) would stall every other user's delivery behind it.
  */
-@Processor(WEBHOOK_DELIVERY_QUEUE)
+@Processor(WEBHOOK_DELIVERY_QUEUE, { concurrency: 10 })
 export class WebhookDeliveryProcessor extends WorkerHost {
   private readonly logger = new Logger(WebhookDeliveryProcessor.name);
 

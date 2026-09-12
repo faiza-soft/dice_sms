@@ -26,8 +26,16 @@ interface PollJobData {
  * it's cancelled out from under this job. The client-facing GET endpoint
  * never talks to the provider directly — it only ever reads what this
  * worker has already written to Postgres.
+ *
+ * `concurrency: 20` — without it, BullMQ defaults a Worker to 1, meaning
+ * every active rental's ~3s poll serializes onto a single slot: each job is
+ * mostly waiting on a provider HTTP call, so with more than a handful of
+ * WAITING rentals at once the queue backs up and the real wait for a code
+ * grows well past 3s. This job is I/O-bound (one provider call, a couple of
+ * Postgres round-trips), not CPU-bound, so running many concurrently is
+ * safe — 20 is a starting point, not a measured ceiling.
  */
-@Processor(RENTAL_POLLING_QUEUE)
+@Processor(RENTAL_POLLING_QUEUE, { concurrency: 20 })
 export class RentalPollingProcessor extends WorkerHost {
   private readonly logger = new Logger(RentalPollingProcessor.name);
 
