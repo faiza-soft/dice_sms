@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as amqp from 'amqplib';
 
@@ -32,14 +37,19 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleInit() {
-    const url = this.config.get<string>('RABBITMQ_URL', 'amqp://guest:guest@localhost:5672');
+    const url = this.config.get<string>(
+      'RABBITMQ_URL',
+      'amqp://guest:guest@localhost:5672',
+    );
     try {
       this.connection = await amqp.connect(url);
       this.channel = await this.connection.createChannel();
       await this.channel.assertExchange(EXCHANGE, 'topic', { durable: true });
       this.logger.log('Connected to RabbitMQ for domain event publishing');
     } catch (err) {
-      this.logger.error(`Could not connect to RabbitMQ — events will be dropped: ${err}`);
+      this.logger.error(
+        `Could not connect to RabbitMQ — events will be dropped: ${err}`,
+      );
     } finally {
       // Resolve either way — a subscriber waiting on this should see the
       // (still-null) channel and log its own warning rather than hang
@@ -53,18 +63,31 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     await this.connection?.close();
   }
 
-  async publish(routingKey: string, payload: Record<string, unknown>): Promise<void> {
+  async publish(
+    routingKey: string,
+    payload: Record<string, unknown>,
+  ): Promise<void> {
     if (!this.channel) {
       this.logger.warn(`No RabbitMQ channel — dropping event ${routingKey}`);
       return;
     }
-    this.channel.publish(EXCHANGE, routingKey, Buffer.from(JSON.stringify(payload)), {
-      persistent: true,
-      contentType: 'application/json',
-    });
+    this.channel.publish(
+      EXCHANGE,
+      routingKey,
+      Buffer.from(JSON.stringify(payload)),
+      {
+        persistent: true,
+        contentType: 'application/json',
+      },
+    );
   }
 
-  publishSmsReceived(payload: { userId: string; rentalId: string; service: string; code: string }) {
+  publishSmsReceived(payload: {
+    userId: string;
+    rentalId: string;
+    service: string;
+    code: string;
+  }) {
     return this.publish('sms.received', payload);
   }
 
@@ -82,7 +105,9 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   ): Promise<void> {
     await this.ready;
     if (!this.channel) {
-      this.logger.warn(`No RabbitMQ channel — "${queueName}" will never receive "${routingKey}" events`);
+      this.logger.warn(
+        `No RabbitMQ channel — "${queueName}" will never receive "${routingKey}" events`,
+      );
       return;
     }
 
@@ -104,7 +129,9 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
           await handler(payload);
           this.channel!.ack(msg);
         } catch (err) {
-          this.logger.error(`Handler for "${routingKey}" on queue "${queueName}" failed: ${err}`);
+          this.logger.error(
+            `Handler for "${routingKey}" on queue "${queueName}" failed: ${err}`,
+          );
           this.channel!.nack(msg, false, false);
         }
       })();

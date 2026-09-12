@@ -24,9 +24,14 @@ export class WebhookDeliveryProcessor extends WorkerHost {
     const result = await this.delivery.deliver(url, secret, payload);
 
     if (!result.ok) {
-      throw new Error(result.error ?? `Webhook delivery failed with status ${result.status}`);
+      throw new Error(
+        result.error ?? `Webhook delivery failed with status ${result.status}`,
+      );
     }
-    const eventName = typeof payload.event === 'string' ? payload.event : 'event';
-    this.logger.log(`Delivered ${eventName} to ${url} (attempt ${job.attemptsMade + 1}, status ${result.status})`);
+    const eventName =
+      typeof payload.event === 'string' ? payload.event : 'event';
+    this.logger.log(
+      `Delivered ${eventName} to ${url} (attempt ${job.attemptsMade + 1}, status ${result.status})`,
+    );
   }
 }

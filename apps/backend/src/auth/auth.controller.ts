@@ -85,7 +85,10 @@ export class AuthController {
   // IP rather than the Next.js proxy's.
   @Post('google')
   @HttpCode(HttpStatus.OK)
-  googleLogin(@Body() dto: GoogleLoginDto, @Headers('x-client-ip') clientIp?: string) {
+  googleLogin(
+    @Body() dto: GoogleLoginDto,
+    @Headers('x-client-ip') clientIp?: string,
+  ) {
     return this.authService.loginWithGoogle(dto, clientIp);
   }
 
@@ -114,7 +117,10 @@ export class AuthController {
 
   @Patch('profile')
   @UseGuards(JwtAuthGuard)
-  updateProfile(@CurrentUser() user: JwtPayload, @Body() dto: UpdateProfileDto) {
+  updateProfile(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: UpdateProfileDto,
+  ) {
     return this.authService.updateProfile(user.sub, dto);
   }
 
@@ -138,8 +144,13 @@ export class AuthController {
 
   @Post('avatar')
   @UseGuards(JwtAuthGuard)
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
-  updateAvatar(@CurrentUser() user: JwtPayload, @UploadedFile() file?: Express.Multer.File) {
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }),
+  )
+  updateAvatar(
+    @CurrentUser() user: JwtPayload,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
     if (!file) throw new BadRequestException('No file uploaded');
     return this.authService.updateAvatar(user.sub, file);
   }
@@ -173,7 +184,10 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
-  verifyEmailByCode(@CurrentUser() user: JwtPayload, @Body() dto: VerifyEmailCodeDto) {
+  verifyEmailByCode(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: VerifyEmailCodeDto,
+  ) {
     return this.authService.verifyEmailByCode(user.sub, dto.code);
   }
 
@@ -200,25 +214,37 @@ export class AuthController {
 
   @Post('2fa/enable')
   @UseGuards(JwtAuthGuard)
-  enableTwoFactor(@CurrentUser() user: JwtPayload, @Body() dto: EnableTwoFactorDto) {
+  enableTwoFactor(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: EnableTwoFactorDto,
+  ) {
     return this.authService.enableTwoFactor(user.sub, dto);
   }
 
   @Post('2fa/disable')
   @UseGuards(JwtAuthGuard)
-  disableTwoFactor(@CurrentUser() user: JwtPayload, @Body() dto: DisableTwoFactorDto) {
+  disableTwoFactor(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: DisableTwoFactorDto,
+  ) {
     return this.authService.disableTwoFactor(user.sub, dto);
   }
 
   @Patch('transfers-enabled')
   @UseGuards(JwtAuthGuard)
-  setTransfersEnabled(@CurrentUser() user: JwtPayload, @Body() dto: UpdateTransfersDto) {
+  setTransfersEnabled(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: UpdateTransfersDto,
+  ) {
     return this.authService.setTransfersEnabled(user.sub, dto.enabled);
   }
 
   @Post('delete-account')
   @UseGuards(JwtAuthGuard)
-  deleteAccount(@CurrentUser() user: JwtPayload, @Body() dto: DeleteAccountDto) {
+  deleteAccount(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: DeleteAccountDto,
+  ) {
     return this.authService.deleteAccount(user.sub, dto);
   }
 }

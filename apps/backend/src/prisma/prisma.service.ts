@@ -9,7 +9,10 @@ import { PrismaClient } from '@prisma/client';
  * method that nothing ever called — removed as dead code).
  */
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+export class PrismaService
+  extends PrismaClient
+  implements OnModuleInit, OnModuleDestroy
+{
   async onModuleInit() {
     await this.$connect();
   }

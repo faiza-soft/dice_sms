@@ -18,7 +18,11 @@ export class AdminPagesController {
   }
 
   @Put(':slug')
-  update(@CurrentUser() admin: JwtPayload, @Param('slug') slug: string, @Body() dto: UpdateStaticPageDto) {
+  update(
+    @CurrentUser() admin: JwtPayload,
+    @Param('slug') slug: string,
+    @Body() dto: UpdateStaticPageDto,
+  ) {
     return this.adminPagesService.update(admin.sub, slug, dto);
   }
 }

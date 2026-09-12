@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma, TransactionType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { toCsv } from '../common/csv';
@@ -26,13 +30,23 @@ export class AdminPaymentsService {
     // Trimmed so a copy-pasted search with stray leading/trailing
     // whitespace still matches instead of silently returning nothing.
     const trimmedSearch = (search ?? '').trim();
-    return trimmedSearch ? { user: { email: { contains: trimmedSearch, mode: 'insensitive' } } } : {};
+    return trimmedSearch
+      ? { user: { email: { contains: trimmedSearch, mode: 'insensitive' } } }
+      : {};
   }
 
-  async findAll({ page = 1, limit = 20, search = '', status = '' }: ListQueryDto) {
+  async findAll({
+    page = 1,
+    limit = 20,
+    search = '',
+    status = '',
+  }: ListQueryDto) {
     const baseWhere = this.buildWhere(search);
     const types = TAB_TYPE_MAP[status];
-    const where: Prisma.TransactionWhereInput = { ...baseWhere, ...(types ? { type: { in: types } } : {}) };
+    const where: Prisma.TransactionWhereInput = {
+      ...baseWhere,
+      ...(types ? { type: { in: types } } : {}),
+    };
 
     const [items, total, grouped] = await Promise.all([
       this.prisma.transaction.findMany({
@@ -43,13 +57,18 @@ export class AdminPaymentsService {
         take: limit,
       }),
       this.prisma.transaction.count({ where }),
-      this.prisma.transaction.groupBy({ by: ['type'], where: baseWhere, _count: { _all: true } }),
+      this.prisma.transaction.groupBy({
+        by: ['type'],
+        where: baseWhere,
+        _count: { _all: true },
+      }),
     ]);
 
-    const countByType = Object.fromEntries(grouped.map((g) => [g.type, g._count._all])) as Partial<
-      Record<TransactionType, number>
-    >;
-    const countOf = (types: TransactionType[]) => types.reduce((sum, t) => sum + (countByType[t] ?? 0), 0);
+    const countByType = Object.fromEntries(
+      grouped.map((g) => [g.type, g._count._all]),
+    ) as Partial<Record<TransactionType, number>>;
+    const countOf = (types: TransactionType[]) =>
+      types.reduce((sum, t) => sum + (countByType[t] ?? 0), 0);
     const statusCounts = {
       all: grouped.reduce((sum, g) => sum + g._count._all, 0),
       deposits: countOf(TAB_TYPE_MAP.deposits),
@@ -66,7 +85,10 @@ export class AdminPaymentsService {
   /** Same filter as findAll, but the full matching set (capped) rather than one page — exports are a deliberate one-off pull, not a paginated view. */
   async exportCsv({ search = '', status = '' }: ListQueryDto): Promise<string> {
     const types = TAB_TYPE_MAP[status];
-    const where: Prisma.TransactionWhereInput = { ...this.buildWhere(search), ...(types ? { type: { in: types } } : {}) };
+    const where: Prisma.TransactionWhereInput = {
+      ...this.buildWhere(search),
+      ...(types ? { type: { in: types } } : {}),
+    };
     const EXPORT_ROW_CAP = 5_000;
 
     const transactions = await this.prisma.transaction.findMany({
@@ -77,8 +99,22 @@ export class AdminPaymentsService {
     });
 
     return toCsv(
-      ['id', 'userEmail', 'type', 'amountCents', 'balanceAfterCents', 'createdAt'],
-      transactions.map((tx) => [tx.id, tx.user.email, tx.type, tx.amountCents, tx.balanceAfterCents, tx.createdAt.toISOString()]),
+      [
+        'id',
+        'userEmail',
+        'type',
+        'amountCents',
+        'balanceAfterCents',
+        'createdAt',
+      ],
+      transactions.map((tx) => [
+        tx.id,
+        tx.user.email,
+        tx.type,
+        tx.amountCents,
+        tx.balanceAfterCents,
+        tx.createdAt.toISOString(),
+      ]),
     );
   }
 
@@ -90,18 +126,28 @@ export class AdminPaymentsService {
    * covers the case where a rental never gets charged in the first place.
    */
   async refundRental(adminId: string, rentalId: string) {
-    const rental = await this.prisma.rental.findUnique({ where: { id: rentalId } });
+    const rental = await this.prisma.rental.findUnique({
+      where: { id: rentalId },
+    });
     if (!rental) throw new NotFoundException('Rental not found');
-    if (rental.refundedAt) throw new BadRequestException('This rental has already been refunded');
+    if (rental.refundedAt)
+      throw new BadRequestException('This rental has already been refunded');
     if (rental.status !== 'RECEIVED') {
-      throw new BadRequestException('Only a rental that was actually charged (status RECEIVED) can be refunded');
+      throw new BadRequestException(
+        'Only a rental that was actually charged (status RECEIVED) can be refunded',
+      );
     }
 
     const charge = await this.prisma.transaction.findFirst({
-      where: { type: 'RENTAL_CHARGE', meta: { path: ['rentalId'], equals: rentalId } },
+      where: {
+        type: 'RENTAL_CHARGE',
+        meta: { path: ['rentalId'], equals: rentalId },
+      },
     });
     if (!charge) {
-      throw new BadRequestException('No charge was ever recorded for this rental — nothing to refund');
+      throw new BadRequestException(
+        'No charge was ever recorded for this rental — nothing to refund',
+      );
     }
 
     const refundCents = Math.abs(charge.amountCents);
@@ -120,11 +166,16 @@ export class AdminPaymentsService {
           meta: { rentalId: rental.id, originalTransactionId: charge.id },
         },
       });
-      await tx.rental.update({ where: { id: rental.id }, data: { refundedAt: new Date() } });
+      await tx.rental.update({
+        where: { id: rental.id },
+        data: { refundedAt: new Date() },
+      });
       return refund;
     });
 
-    await this.audit.log(adminId, 'payments.refundRental', rentalId, { refundCents });
+    await this.audit.log(adminId, 'payments.refundRental', rentalId, {
+      refundCents,
+    });
     return result;
   }
 }

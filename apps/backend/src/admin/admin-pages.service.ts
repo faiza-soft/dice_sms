@@ -18,10 +18,19 @@ export class AdminPagesService {
   ) {}
 
   async findAll() {
-    const existing = await this.prisma.staticPage.findMany({ where: { slug: { in: [...KNOWN_SLUGS] } } });
+    const existing = await this.prisma.staticPage.findMany({
+      where: { slug: { in: [...KNOWN_SLUGS] } },
+    });
     const bySlug = new Map(existing.map((p) => [p.slug, p]));
     return KNOWN_SLUGS.map(
-      (slug) => bySlug.get(slug) ?? { id: null, slug, title: DEFAULT_TITLES[slug], content: '', updatedAt: null },
+      (slug) =>
+        bySlug.get(slug) ?? {
+          id: null,
+          slug,
+          title: DEFAULT_TITLES[slug],
+          content: '',
+          updatedAt: null,
+        },
     );
   }
 

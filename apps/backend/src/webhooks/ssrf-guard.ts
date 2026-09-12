@@ -4,7 +4,15 @@ import { isIP } from 'net';
 // A hostname the DNS check below would never catch, since these only
 // resolve inside this app's own Docker network — an extra, cheap layer on
 // top of the IP-range check for this specific deployment shape.
-const BLOCKED_HOSTNAMES = new Set(['localhost', 'backend', 'postgres', 'redis', 'rabbitmq', 'mobile-bff', 'frontend']);
+const BLOCKED_HOSTNAMES = new Set([
+  'localhost',
+  'backend',
+  'postgres',
+  'redis',
+  'rabbitmq',
+  'mobile-bff',
+  'frontend',
+]);
 
 /**
  * True if `ip` (IPv4 or IPv6, dotted/colon notation) is loopback,
@@ -58,13 +66,17 @@ export async function assertPublicWebhookUrl(url: string): Promise<void> {
   }
 
   if (BLOCKED_HOSTNAMES.has(hostname.toLowerCase())) {
-    throw new Error('This URL points at an internal address and cannot be used as a webhook.');
+    throw new Error(
+      'This URL points at an internal address and cannot be used as a webhook.',
+    );
   }
 
   // A literal IP in the URL (no DNS involved) — check it directly.
   if (isIP(hostname)) {
     if (isPrivateOrReservedIp(hostname)) {
-      throw new Error('This URL points at an internal address and cannot be used as a webhook.');
+      throw new Error(
+        'This URL points at an internal address and cannot be used as a webhook.',
+      );
     }
     return;
   }
@@ -73,10 +85,12 @@ export async function assertPublicWebhookUrl(url: string): Promise<void> {
   try {
     addresses = await dns.lookup(hostname, { all: true });
   } catch {
-    throw new Error('Could not resolve this URL\'s host.');
+    throw new Error("Could not resolve this URL's host.");
   }
 
   if (addresses.some((a) => isPrivateOrReservedIp(a.address))) {
-    throw new Error('This URL points at an internal address and cannot be used as a webhook.');
+    throw new Error(
+      'This URL points at an internal address and cannot be used as a webhook.',
+    );
   }
 }

@@ -13,7 +13,12 @@ export class AdminFaqService {
     private readonly audit: AdminAuditService,
   ) {}
 
-  async findAll({ page = 1, limit = 20, search = '', status = '' }: ListQueryDto) {
+  async findAll({
+    page = 1,
+    limit = 20,
+    search = '',
+    status = '',
+  }: ListQueryDto) {
     // Trimmed so a copy-pasted search with stray leading/trailing
     // whitespace still matches instead of silently returning nothing.
     const trimmedSearch = (search ?? '').trim();
@@ -28,7 +33,11 @@ export class AdminFaqService {
       : {};
     const where: Prisma.FaqItemWhereInput = {
       ...baseWhere,
-      ...(status === 'active' ? { isActive: true } : status === 'disabled' ? { isActive: false } : {}),
+      ...(status === 'active'
+        ? { isActive: true }
+        : status === 'disabled'
+          ? { isActive: false }
+          : {}),
     };
 
     const [items, total, grouped] = await Promise.all([
@@ -39,7 +48,11 @@ export class AdminFaqService {
         take: limit,
       }),
       this.prisma.faqItem.count({ where }),
-      this.prisma.faqItem.groupBy({ by: ['isActive'], where: baseWhere, _count: { _all: true } }),
+      this.prisma.faqItem.groupBy({
+        by: ['isActive'],
+        where: baseWhere,
+        _count: { _all: true },
+      }),
     ]);
 
     const active = grouped.find((g) => g.isActive)?._count._all ?? 0;
@@ -51,7 +64,9 @@ export class AdminFaqService {
 
   async create(adminId: string, dto: CreateFaqItemDto) {
     const item = await this.prisma.faqItem.create({ data: dto });
-    await this.audit.log(adminId, 'faq.create', item.id, { question: item.question });
+    await this.audit.log(adminId, 'faq.create', item.id, {
+      question: item.question,
+    });
     return item;
   }
 
@@ -69,7 +84,9 @@ export class AdminFaqService {
     if (!existing) throw new NotFoundException('FAQ item not found');
 
     await this.prisma.faqItem.delete({ where: { id } });
-    await this.audit.log(adminId, 'faq.delete', id, { question: existing.question });
+    await this.audit.log(adminId, 'faq.delete', id, {
+      question: existing.question,
+    });
     return { id };
   }
 }

@@ -41,7 +41,11 @@ export class MockProviderAdapter implements ProviderAdapter {
     }
 
     const code = String(Math.floor(100000 + Math.random() * 900000));
-    return { status: 'received', code, fullText: `Your verification code is ${code}` };
+    return {
+      status: 'received',
+      code,
+      fullText: `Your verification code is ${code}`,
+    };
   }
 
   async cancel(providerActivationId: string): Promise<void> {

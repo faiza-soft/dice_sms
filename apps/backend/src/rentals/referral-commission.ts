@@ -24,10 +24,13 @@ export async function applyReferralCommission(
 ): Promise<void> {
   if (!chargedUser.referredById) return;
 
-  const referral = await tx.referral.findUnique({ where: { referredId: chargedUser.id } });
+  const referral = await tx.referral.findUnique({
+    where: { referredId: chargedUser.id },
+  });
   if (!referral) return;
 
-  const withinAttributionWindow = Date.now() - referral.createdAt.getTime() <= REFERRAL_ATTRIBUTION_WINDOW_MS;
+  const withinAttributionWindow =
+    Date.now() - referral.createdAt.getTime() <= REFERRAL_ATTRIBUTION_WINDOW_MS;
   if (!withinAttributionWindow) {
     logger.log(
       `Skipped referral commission for rental ${rentalId} — referral ${referral.id} is outside the 40-day attribution window`,

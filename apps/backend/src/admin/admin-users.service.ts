@@ -27,7 +27,9 @@ export class AdminUsersService {
     // Trimmed so a copy-pasted search with stray leading/trailing
     // whitespace still matches instead of silently returning nothing.
     const trimmedSearch = (search ?? '').trim();
-    return trimmedSearch ? { email: { contains: trimmedSearch, mode: 'insensitive' } } : {};
+    return trimmedSearch
+      ? { email: { contains: trimmedSearch, mode: 'insensitive' } }
+      : {};
   }
 
   /** Tab strip → the exact isBanned value each tab shows. */
@@ -37,11 +39,19 @@ export class AdminUsersService {
     return {};
   }
 
-  async findAll({ page = 1, limit = 20, search = '', status = '' }: ListQueryDto) {
+  async findAll({
+    page = 1,
+    limit = 20,
+    search = '',
+    status = '',
+  }: ListQueryDto) {
     // baseWhere excludes status so the tab counts below reflect the current
     // search across every status at once, not just whichever tab is active.
     const baseWhere = this.buildWhere(search);
-    const where: Prisma.UserWhereInput = { ...baseWhere, ...this.statusFilter(status) };
+    const where: Prisma.UserWhereInput = {
+      ...baseWhere,
+      ...this.statusFilter(status),
+    };
 
     const [items, total, grouped] = await Promise.all([
       this.prisma.user.findMany({
@@ -52,7 +62,11 @@ export class AdminUsersService {
         take: limit,
       }),
       this.prisma.user.count({ where }),
-      this.prisma.user.groupBy({ by: ['isBanned'], where: baseWhere, _count: { _all: true } }),
+      this.prisma.user.groupBy({
+        by: ['isBanned'],
+        where: baseWhere,
+        _count: { _all: true },
+      }),
     ]);
 
     const banned = grouped.find((g) => g.isBanned)?._count._all ?? 0;
@@ -63,7 +77,10 @@ export class AdminUsersService {
   }
 
   async exportCsv({ search = '', status = '' }: ListQueryDto): Promise<string> {
-    const where: Prisma.UserWhereInput = { ...this.buildWhere(search), ...this.statusFilter(status) };
+    const where: Prisma.UserWhereInput = {
+      ...this.buildWhere(search),
+      ...this.statusFilter(status),
+    };
     const EXPORT_ROW_CAP = 5_000;
 
     const users = await this.prisma.user.findMany({
@@ -74,8 +91,24 @@ export class AdminUsersService {
     });
 
     return toCsv(
-      ['id', 'email', 'balanceCents', 'rentalLimit', 'isBanned', 'deleted', 'createdAt'],
-      users.map((u) => [u.id, u.email, u.balanceCents, u.rentalLimit, u.isBanned, u.deletedAt !== null, u.createdAt.toISOString()]),
+      [
+        'id',
+        'email',
+        'balanceCents',
+        'rentalLimit',
+        'isBanned',
+        'deleted',
+        'createdAt',
+      ],
+      users.map((u) => [
+        u.id,
+        u.email,
+        u.balanceCents,
+        u.rentalLimit,
+        u.isBanned,
+        u.deletedAt !== null,
+        u.createdAt.toISOString(),
+      ]),
     );
   }
 
@@ -88,9 +121,15 @@ export class AdminUsersService {
         where: { id: userId },
         data: {
           ...(dto.isBanned !== undefined && { isBanned: dto.isBanned }),
-          ...(dto.rentalLimit !== undefined && { rentalLimit: dto.rentalLimit }),
-          ...(dto.transfersEnabled !== undefined && { transfersEnabled: dto.transfersEnabled }),
-          ...(dto.balanceAdjustmentCents && { balanceCents: { increment: dto.balanceAdjustmentCents } }),
+          ...(dto.rentalLimit !== undefined && {
+            rentalLimit: dto.rentalLimit,
+          }),
+          ...(dto.transfersEnabled !== undefined && {
+            transfersEnabled: dto.transfersEnabled,
+          }),
+          ...(dto.balanceAdjustmentCents && {
+            balanceCents: { increment: dto.balanceAdjustmentCents },
+          }),
         },
         // Never select passwordHash/apiKeyHash here — this result is
         // returned directly in the API response (see admin-users.controller.ts).

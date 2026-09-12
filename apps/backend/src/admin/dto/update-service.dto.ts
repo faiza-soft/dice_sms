@@ -1,4 +1,11 @@
-import { IsBoolean, IsInt, IsOptional, IsPositive, IsString, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Min,
+} from 'class-validator';
 
 export class UpdateServiceDto {
   @IsOptional()

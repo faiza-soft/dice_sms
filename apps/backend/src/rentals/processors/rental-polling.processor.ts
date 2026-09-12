@@ -56,14 +56,19 @@ export class RentalPollingProcessor extends WorkerHost {
     // either pushes expiresAt forward (renewed) or flips status away from
     // WAITING (lapsed), at which point the early-return above stops it.
     if (!rental.isLtr && rental.expiresAt.getTime() <= Date.now()) {
-      await this.prisma.rental.update({ where: { id: rental.id }, data: { status: 'EXPIRED' } });
+      await this.prisma.rental.update({
+        where: { id: rental.id },
+        data: { status: 'EXPIRED' },
+      });
       return;
     }
 
     // Must be the provider that actually fulfilled this rental (see
     // ProviderRouterService docstring) — resolving this never itself makes a
     // network call, so it isn't part of the retry/backoff below.
-    const adapter = this.providerRouter.getByProviderName(rental.providerAccount.providerName);
+    const adapter = this.providerRouter.getByProviderName(
+      rental.providerAccount.providerName,
+    );
 
     let result: Awaited<ReturnType<typeof adapter.getStatus>>;
     try {
@@ -77,11 +82,17 @@ export class RentalPollingProcessor extends WorkerHost {
       // failed status check the same as "still waiting" — just try again
       // next cycle — means expiresAt (already checked above, every cycle)
       // remains the only ceiling, without needing a separate retry counter.
-      this.logger.warn(`Provider status check failed for rental ${rental.id}, retrying next cycle: ${err}`);
+      this.logger.warn(
+        `Provider status check failed for rental ${rental.id}, retrying next cycle: ${err}`,
+      );
       await this.pollingQueue.add(
         'poll',
         { rentalId: rental.id },
-        { delay: adapter.pollIntervalMs ?? POLL_INTERVAL_MS, removeOnComplete: true, removeOnFail: true },
+        {
+          delay: adapter.pollIntervalMs ?? POLL_INTERVAL_MS,
+          removeOnComplete: true,
+          removeOnFail: true,
+        },
       );
       return;
     }
@@ -93,7 +104,11 @@ export class RentalPollingProcessor extends WorkerHost {
         // daily by LtrBillingCron, not per code); just record it and keep
         // polling at the slower LTR cadence.
         await this.prisma.smsCode.create({
-          data: { rentalId: rental.id, code: result.code, fullText: result.fullText },
+          data: {
+            rentalId: rental.id,
+            code: result.code,
+            fullText: result.fullText,
+          },
         });
         await this.events.publishSmsReceived({
           userId: rental.userId,
@@ -104,7 +119,11 @@ export class RentalPollingProcessor extends WorkerHost {
         await this.pollingQueue.add(
           'poll',
           { rentalId: rental.id },
-          { delay: LTR_POLL_INTERVAL_MS, removeOnComplete: true, removeOnFail: true },
+          {
+            delay: LTR_POLL_INTERVAL_MS,
+            removeOnComplete: true,
+            removeOnFail: true,
+          },
         );
         return;
       }
@@ -114,9 +133,16 @@ export class RentalPollingProcessor extends WorkerHost {
         // of what happens with billing below. "No code, no charge" is a
         // promise about charging, not about withholding a code that exists.
         await tx.smsCode.create({
-          data: { rentalId: rental.id, code: result.code!, fullText: result.fullText },
+          data: {
+            rentalId: rental.id,
+            code: result.code!,
+            fullText: result.fullText,
+          },
         });
-        await tx.rental.update({ where: { id: rental.id }, data: { status: 'RECEIVED' } });
+        await tx.rental.update({
+          where: { id: rental.id },
+          data: { status: 'RECEIVED' },
+        });
 
         // Conditional on the WHERE clause so a concurrent charge (another
         // rental resolving for this user at the same instant) can't push
@@ -136,7 +162,9 @@ export class RentalPollingProcessor extends WorkerHost {
           return;
         }
 
-        const user = await tx.user.findUniqueOrThrow({ where: { id: rental.userId } });
+        const user = await tx.user.findUniqueOrThrow({
+          where: { id: rental.userId },
+        });
         await tx.transaction.create({
           data: {
             userId: rental.userId,
@@ -147,7 +175,13 @@ export class RentalPollingProcessor extends WorkerHost {
           },
         });
 
-        await applyReferralCommission(tx, user, rental.id, rental.costCents, this.logger);
+        await applyReferralCommission(
+          tx,
+          user,
+          rental.id,
+          rental.costCents,
+          this.logger,
+        );
       });
 
       await this.events.publishSmsReceived({
@@ -160,7 +194,10 @@ export class RentalPollingProcessor extends WorkerHost {
     }
 
     if (result.status === 'cancelled') {
-      await this.prisma.rental.update({ where: { id: rental.id }, data: { status: 'CANCELLED' } });
+      await this.prisma.rental.update({
+        where: { id: rental.id },
+        data: { status: 'CANCELLED' },
+      });
       return;
     }
 
@@ -171,7 +208,13 @@ export class RentalPollingProcessor extends WorkerHost {
     await this.pollingQueue.add(
       'poll',
       { rentalId: rental.id },
-      { delay: rental.isLtr ? LTR_POLL_INTERVAL_MS : (adapter.pollIntervalMs ?? POLL_INTERVAL_MS), removeOnComplete: true, removeOnFail: true },
+      {
+        delay: rental.isLtr
+          ? LTR_POLL_INTERVAL_MS
+          : (adapter.pollIntervalMs ?? POLL_INTERVAL_MS),
+        removeOnComplete: true,
+        removeOnFail: true,
+      },
     );
   }
 }

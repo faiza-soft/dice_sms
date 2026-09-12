@@ -29,12 +29,16 @@ export class BlogService {
     });
     // content itself is dropped from the list response — the list view only
     // ever needed the derived minute count, not the full article text.
-    return posts.map(({ content, ...post }) => ({ ...post, readMinutes: estimateReadMinutes(content) }));
+    return posts.map(({ content, ...post }) => ({
+      ...post,
+      readMinutes: estimateReadMinutes(content),
+    }));
   }
 
   async findBySlug(slug: string) {
     const post = await this.prisma.blogPost.findUnique({ where: { slug } });
-    if (!post || !post.isPublished) throw new NotFoundException('Post not found');
+    if (!post || !post.isPublished)
+      throw new NotFoundException('Post not found');
     return { ...post, readMinutes: estimateReadMinutes(post.content) };
   }
 

@@ -13,7 +13,12 @@ export class AdminBlogService {
     private readonly audit: AdminAuditService,
   ) {}
 
-  async findAll({ page = 1, limit = 20, search = '', status = '' }: ListQueryDto) {
+  async findAll({
+    page = 1,
+    limit = 20,
+    search = '',
+    status = '',
+  }: ListQueryDto) {
     // Trimmed so a copy-pasted search with stray leading/trailing
     // whitespace still matches instead of silently returning nothing.
     const trimmedSearch = (search ?? '').trim();
@@ -27,7 +32,11 @@ export class AdminBlogService {
       : {};
     const where: Prisma.BlogPostWhereInput = {
       ...baseWhere,
-      ...(status === 'published' ? { isPublished: true } : status === 'draft' ? { isPublished: false } : {}),
+      ...(status === 'published'
+        ? { isPublished: true }
+        : status === 'draft'
+          ? { isPublished: false }
+          : {}),
     };
 
     const [items, total, grouped] = await Promise.all([
@@ -38,7 +47,11 @@ export class AdminBlogService {
         take: limit,
       }),
       this.prisma.blogPost.count({ where }),
-      this.prisma.blogPost.groupBy({ by: ['isPublished'], where: baseWhere, _count: { _all: true } }),
+      this.prisma.blogPost.groupBy({
+        by: ['isPublished'],
+        where: baseWhere,
+        _count: { _all: true },
+      }),
     ]);
 
     const published = grouped.find((g) => g.isPublished)?._count._all ?? 0;
@@ -65,7 +78,12 @@ export class AdminBlogService {
     let suffix = 2;
     // Collision loop bounded by real matching rows, not an arbitrary cap —
     // fine at this table's size (admin-authored blog posts, not user input).
-    while (await this.prisma.blogPost.findUnique({ where: { slug }, select: { id: true } })) {
+    while (
+      await this.prisma.blogPost.findUnique({
+        where: { slug },
+        select: { id: true },
+      })
+    ) {
       slug = `${base}-${suffix++}`;
     }
     return slug;
@@ -88,7 +106,8 @@ export class AdminBlogService {
 
     // Stamp publishedAt only the first time a post goes live — later edits
     // (including unpublish/republish) shouldn't bump its original publish date.
-    const nowPublishing = dto.isPublished && !existing.isPublished && !existing.publishedAt;
+    const nowPublishing =
+      dto.isPublished && !existing.isPublished && !existing.publishedAt;
 
     const post = await this.prisma.blogPost.update({
       where: { id },

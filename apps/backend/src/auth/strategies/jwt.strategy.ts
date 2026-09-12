@@ -34,7 +34,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       select: { tokenVersion: true, isBanned: true, deletedAt: true },
     });
 
-    if (!user || user.isBanned || user.deletedAt || user.tokenVersion !== payload.tokenVersion) {
+    if (
+      !user ||
+      user.isBanned ||
+      user.deletedAt ||
+      user.tokenVersion !== payload.tokenVersion
+    ) {
       throw new UnauthorizedException('Session is no longer valid');
     }
 

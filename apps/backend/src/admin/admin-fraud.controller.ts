@@ -19,7 +19,11 @@ export class AdminFraudController {
   }
 
   @Patch(':id')
-  review(@CurrentUser() admin: JwtPayload, @Param('id') id: string, @Body() dto: ReviewFraudFlagDto) {
+  review(
+    @CurrentUser() admin: JwtPayload,
+    @Param('id') id: string,
+    @Body() dto: ReviewFraudFlagDto,
+  ) {
     return this.adminFraudService.review(admin.sub, id, dto);
   }
 }

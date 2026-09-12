@@ -9,6 +9,11 @@ import { WebhooksService } from './webhooks.service';
 @Module({
   imports: [QueueModule],
   controllers: [WebhooksController],
-  providers: [WebhooksService, WebhookDeliveryService, WebhookEventsConsumer, WebhookDeliveryProcessor],
+  providers: [
+    WebhooksService,
+    WebhookDeliveryService,
+    WebhookEventsConsumer,
+    WebhookDeliveryProcessor,
+  ],
 })
 export class WebhooksModule {}

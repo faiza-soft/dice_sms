@@ -24,9 +24,15 @@ export class AdminCmsService {
     const banner = await this.prisma.announcementBanner.upsert({
       where: { id: SINGLETON_ID },
       update: { message: dto.message, isEnabled: dto.isEnabled },
-      create: { id: SINGLETON_ID, message: dto.message, isEnabled: dto.isEnabled },
+      create: {
+        id: SINGLETON_ID,
+        message: dto.message,
+        isEnabled: dto.isEnabled,
+      },
     });
-    await this.audit.log(adminId, 'cms.banner.update', SINGLETON_ID, { isEnabled: dto.isEnabled });
+    await this.audit.log(adminId, 'cms.banner.update', SINGLETON_ID, {
+      isEnabled: dto.isEnabled,
+    });
     return banner;
   }
 }

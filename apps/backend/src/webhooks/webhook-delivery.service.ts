@@ -22,7 +22,11 @@ export class WebhookDeliveryService {
     return createHmac('sha256', secret).update(rawBody).digest('hex');
   }
 
-  async deliver(url: string, secret: string, payload: Record<string, unknown>): Promise<WebhookDeliveryResult> {
+  async deliver(
+    url: string,
+    secret: string,
+    payload: Record<string, unknown>,
+  ): Promise<WebhookDeliveryResult> {
     // Re-checked here (not just at save time in WebhooksService.upsert) —
     // DNS can resolve differently between when a URL was saved and when
     // this actually runs, so trusting only the save-time check would leave
@@ -31,7 +35,10 @@ export class WebhookDeliveryService {
     try {
       await assertPublicWebhookUrl(url);
     } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
     }
 
     const body = JSON.stringify(payload);
@@ -56,9 +63,16 @@ export class WebhookDeliveryService {
       if (res.ok) {
         return { ok: true, status: res.status };
       }
-      return { ok: false, status: res.status, error: `Non-2xx response: ${res.status}` };
+      return {
+        ok: false,
+        status: res.status,
+        error: `Non-2xx response: ${res.status}`,
+      };
     } catch (err) {
-      const error = err instanceof Error && err.name === 'AbortError' ? 'Request timed out' : String(err);
+      const error =
+        err instanceof Error && err.name === 'AbortError'
+          ? 'Request timed out'
+          : String(err);
       return { ok: false, error };
     } finally {
       clearTimeout(timeout);

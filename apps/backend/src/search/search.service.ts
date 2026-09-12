@@ -23,7 +23,10 @@ export class SearchService {
       this.prisma.service.findMany({
         where: {
           isActive: true,
-          OR: [{ name: { contains: q, mode: 'insensitive' } }, { code: { contains: q, mode: 'insensitive' } }],
+          OR: [
+            { name: { contains: q, mode: 'insensitive' } },
+            { code: { contains: q, mode: 'insensitive' } },
+          ],
         },
         orderBy: { name: 'asc' },
         take: RESULTS_PER_GROUP,
@@ -44,7 +47,11 @@ export class SearchService {
     ]);
 
     return {
-      services: services.map((s) => ({ code: s.code, name: s.name, priceCents: s.basePriceCents })),
+      services: services.map((s) => ({
+        code: s.code,
+        name: s.name,
+        priceCents: s.basePriceCents,
+      })),
       rentals: rentals.map((r) => ({
         id: r.id,
         phoneNumber: r.phoneNumber,

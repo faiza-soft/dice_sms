@@ -21,7 +21,9 @@ export class NotificationsService {
   }
 
   async unreadCount(userId: string) {
-    const count = await this.prisma.notification.count({ where: { userId, readAt: null } });
+    const count = await this.prisma.notification.count({
+      where: { userId, readAt: null },
+    });
     return { count };
   }
 

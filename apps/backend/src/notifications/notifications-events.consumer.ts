@@ -50,6 +50,8 @@ export class NotificationsEventsConsumer implements OnModuleInit {
         meta: { rentalId: event.rentalId, code: event.code },
       },
     });
-    this.logger.log(`Created SMS_RECEIVED notification for user ${event.userId}, rental ${event.rentalId}`);
+    this.logger.log(
+      `Created SMS_RECEIVED notification for user ${event.userId}, rental ${event.rentalId}`,
+    );
   }
 }

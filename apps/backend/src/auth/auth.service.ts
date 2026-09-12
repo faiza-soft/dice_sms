@@ -1,4 +1,10 @@
-import { BadRequestException, ConflictException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes, randomInt } from 'crypto';
@@ -78,7 +84,9 @@ export class AuthService {
   // Verifies the ID token's signature/audience against Google's own keys —
   // undefined GOOGLE_CLIENT_ID is fine here, loginWithGoogle() checks for
   // that itself before ever calling verifyIdToken.
-  private readonly googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+  private readonly googleClient = new OAuth2Client(
+    process.env.GOOGLE_CLIENT_ID,
+  );
 
   constructor(
     private readonly prisma: PrismaService,
@@ -123,7 +131,11 @@ export class AuthService {
     // false positives, and clientIp is simply absent for anything that
     // didn't come through that proxy hop — either way this only ever
     // skips awarding commission, never blocks the signup itself.
-    const isLikelySelfReferral = !!(referredBy && clientIp && referredBy.signupIp === clientIp);
+    const isLikelySelfReferral = !!(
+      referredBy &&
+      clientIp &&
+      referredBy.signupIp === clientIp
+    );
     if (isLikelySelfReferral) {
       this.logger.warn(
         `Referral code ${code} matched referrer ${referredBy?.id}'s own signup IP — skipping Referral creation (likely self-referral)`,
@@ -144,7 +156,9 @@ export class AuthService {
   }
 
   async signup(dto: SignupDto, clientIp?: string) {
-    const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    const existing = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
     if (existing) {
       throw new ConflictException('An account with this email already exists');
     }
@@ -189,14 +203,18 @@ export class AuthService {
     // should be visible somewhere, even though it never blocks the signup
     // response itself.
     this.sendVerificationEmail(user.id, user.email).catch((err) => {
-      this.logger.warn(`Failed to send verification email to ${user.email}: ${err}`);
+      this.logger.warn(
+        `Failed to send verification email to ${user.email}: ${err}`,
+      );
     });
 
     return this.issueSession(user, this.roleOf(user));
   }
 
   async login(dto: LoginDto) {
-    const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
     }
@@ -248,7 +266,10 @@ export class AuthService {
    * login()'s per-attempt challenge and requestEnableTwoFactorCode's
    * confirm-before-enabling step, so the two can't drift.
    */
-  private async issueAndSendTwoFactorCode(userId: string, email: string): Promise<void> {
+  private async issueAndSendTwoFactorCode(
+    userId: string,
+    email: string,
+  ): Promise<void> {
     const rawCode = generateVerificationCode();
     await this.prisma.twoFactorCode.create({
       data: {
@@ -269,7 +290,10 @@ export class AuthService {
    * TwoFactorCode row for this user, and marks it used if it matches.
    * Shared by verifyTwoFactorLogin and enableTwoFactor.
    */
-  private async consumeTwoFactorCode(userId: string, code: string): Promise<boolean> {
+  private async consumeTwoFactorCode(
+    userId: string,
+    code: string,
+  ): Promise<boolean> {
     // Looked up by user + recency first, *then* compared — not filtered by
     // codeHash in the query itself. That's what makes only the latest code
     // count: a resend (or a second login attempt) issues a new row without
@@ -294,7 +318,9 @@ export class AuthService {
    * (ban status, still has 2FA on) — both need this exact sequence, so it
    * lives in one place rather than two copies that could drift.
    */
-  private async resolvePendingTwoFactorUser(pendingToken: string): Promise<User> {
+  private async resolvePendingTwoFactorUser(
+    pendingToken: string,
+  ): Promise<User> {
     let payload: { sub: string; purpose: string };
     try {
       payload = await this.jwt.verifyAsync(pendingToken);
@@ -328,7 +354,9 @@ export class AuthService {
    * still-valid pendingToken from the original login attempt is proof
    * enough that this device already passed that step once.
    */
-  async resendTwoFactorLoginCode(pendingToken: string): Promise<{ message: string }> {
+  async resendTwoFactorLoginCode(
+    pendingToken: string,
+  ): Promise<{ message: string }> {
     const user = await this.resolvePendingTwoFactorUser(pendingToken);
     await this.issueAndSendTwoFactorCode(user.id, user.email);
     return { message: 'Verification code sent.' };
@@ -377,10 +405,14 @@ export class AuthService {
       throw new UnauthorizedException('Invalid Google credential');
     }
     if (!payload?.email || !payload.email_verified) {
-      throw new UnauthorizedException('This Google account has no verified email');
+      throw new UnauthorizedException(
+        'This Google account has no verified email',
+      );
     }
 
-    let user = await this.prisma.user.findUnique({ where: { email: payload.email } });
+    let user = await this.prisma.user.findUnique({
+      where: { email: payload.email },
+    });
     if (user) {
       if (user.isBanned) {
         throw new UnauthorizedException('This account has been suspended');
@@ -427,7 +459,9 @@ export class AuthService {
    * privileges for as long as it keeps refreshing before the 7-day expiry.
    */
   async refresh(payload: JwtPayload) {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: payload.sub } });
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: payload.sub },
+    });
     if (user.isBanned) {
       throw new UnauthorizedException('This account has been suspended');
     }
@@ -436,13 +470,20 @@ export class AuthService {
 
   /** Bumps tokenVersion so every previously-issued token (this device and any other) stops validating immediately. */
   async logout(userId: string): Promise<{ success: true }> {
-    await this.prisma.user.update({ where: { id: userId }, data: { tokenVersion: { increment: 1 } } });
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { tokenVersion: { increment: 1 } },
+    });
     return { success: true };
   }
 
   async me(userId: string) {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    const referredCount = await this.prisma.user.count({ where: { referredById: userId } });
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+    const referredCount = await this.prisma.user.count({
+      where: { referredById: userId },
+    });
     const earnings = await this.prisma.referral.aggregate({
       where: { referrerId: userId },
       _sum: { totalEarnedCents: true },
@@ -494,7 +535,10 @@ export class AuthService {
    * avoid a delete-then-upload race leaving a user with no photo at all if
    * the upload half fails.
    */
-  async updateAvatar(userId: string, file: { buffer: Buffer; mimetype: string; size: number }) {
+  async updateAvatar(
+    userId: string,
+    file: { buffer: Buffer; mimetype: string; size: number },
+  ) {
     const MAX_BYTES = 5 * 1024 * 1024;
     if (!file.mimetype.startsWith('image/')) {
       throw new BadRequestException('AVATAR_MUST_BE_AN_IMAGE');
@@ -503,8 +547,14 @@ export class AuthService {
       throw new BadRequestException('AVATAR_TOO_LARGE');
     }
 
-    const avatarUrl = await this.cloudinary.uploadImage(file.buffer, 'dicesms/avatars');
-    await this.prisma.user.update({ where: { id: userId }, data: { avatarUrl } });
+    const avatarUrl = await this.cloudinary.uploadImage(
+      file.buffer,
+      'dicesms/avatars',
+    );
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { avatarUrl },
+    });
     return { avatarUrl };
   }
 
@@ -517,11 +567,24 @@ export class AuthService {
    * has at least one charged rental — an actual paying customer, not just
    * a signup.
    */
-  async myReferrals(userId: string, { page = 1, limit = 20, search = '' }: { page?: number; limit?: number; search?: string }) {
+  async myReferrals(
+    userId: string,
+    {
+      page = 1,
+      limit = 20,
+      search = '',
+    }: { page?: number; limit?: number; search?: string },
+  ) {
     const trimmedSearch = search.trim();
     const where = {
       referrerId: userId,
-      ...(trimmedSearch ? { referred: { email: { contains: trimmedSearch, mode: 'insensitive' as const } } } : {}),
+      ...(trimmedSearch
+        ? {
+            referred: {
+              email: { contains: trimmedSearch, mode: 'insensitive' as const },
+            },
+          }
+        : {}),
     };
 
     const [rows, total, successfulReferrals] = await Promise.all([
@@ -542,7 +605,12 @@ export class AuthService {
       }),
       this.prisma.referral.count({ where }),
       this.prisma.referral.count({
-        where: { referrerId: userId, referred: { rentals: { some: { status: { in: ['RECEIVED', 'FINISHED'] } } } } },
+        where: {
+          referrerId: userId,
+          referred: {
+            rentals: { some: { status: { in: ['RECEIVED', 'FINISHED'] } } },
+          },
+        },
       }),
     ]);
 
@@ -550,7 +618,10 @@ export class AuthService {
       email: r.referred.email,
       joinedAt: r.createdAt,
       rentalsDone: r.referred._count.rentals,
-      status: r.referred.emailVerifiedAt !== null ? ('verified' as const) : ('active' as const),
+      status:
+        r.referred.emailVerifiedAt !== null
+          ? ('verified' as const)
+          : ('active' as const),
       commissionEarnedCents: r.totalEarnedCents,
     }));
 
@@ -575,7 +646,9 @@ export class AuthService {
   }
 
   async findByApiKey(rawKey: string) {
-    return this.prisma.user.findUnique({ where: { apiKeyHash: hashApiKey(rawKey) } });
+    return this.prisma.user.findUnique({
+      where: { apiKeyHash: hashApiKey(rawKey) },
+    });
   }
 
   /**
@@ -584,7 +657,10 @@ export class AuthService {
    * now nothing anywhere ever set it true, so the Transfer tab was
    * unreachable for every real user (docs/11-maintenance/known-limitations.md).
    */
-  async setTransfersEnabled(userId: string, enabled: boolean): Promise<{ transfersEnabled: boolean }> {
+  async setTransfersEnabled(
+    userId: string,
+    enabled: boolean,
+  ): Promise<{ transfersEnabled: boolean }> {
     const user = await this.prisma.user.update({
       where: { id: userId },
       data: { transfersEnabled: enabled },
@@ -600,8 +676,11 @@ export class AuthService {
    * exists.
    */
   async forgotPassword(dto: ForgotPasswordDto): Promise<{ message: string }> {
-    const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
-    const message = 'If an account with that email exists, a reset link has been sent.';
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
+    const message =
+      'If an account with that email exists, a reset link has been sent.';
     if (!user) return { message };
 
     const rawToken = randomBytes(32).toString('hex');
@@ -630,7 +709,9 @@ export class AuthService {
         `Click the link below to set a new password. This link expires in 1 hour and can only be used once.\n\n${resetLink}\n\nIf you didn't request this, you can safely ignore this email.`,
       );
     } catch (err) {
-      this.logger.warn(`Failed to send password-reset email to ${user.email}: ${err}`);
+      this.logger.warn(
+        `Failed to send password-reset email to ${user.email}: ${err}`,
+      );
     }
 
     return { message };
@@ -638,10 +719,14 @@ export class AuthService {
 
   async resetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
     const tokenHash = hashApiKey(dto.token);
-    const record = await this.prisma.passwordResetToken.findUnique({ where: { tokenHash } });
+    const record = await this.prisma.passwordResetToken.findUnique({
+      where: { tokenHash },
+    });
 
     if (!record || record.usedAt || record.expiresAt.getTime() < Date.now()) {
-      throw new UnauthorizedException('This reset link is invalid or has expired');
+      throw new UnauthorizedException(
+        'This reset link is invalid or has expired',
+      );
     }
 
     const passwordHash = await argon2.hash(dto.newPassword);
@@ -650,10 +735,15 @@ export class AuthService {
         where: { id: record.userId },
         data: { passwordHash, tokenVersion: { increment: 1 } }, // resetting the password also invalidates any existing sessions
       }),
-      this.prisma.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
+      this.prisma.passwordResetToken.update({
+        where: { id: record.id },
+        data: { usedAt: new Date() },
+      }),
     ]);
 
-    return { message: 'Password updated — you can now log in with your new password.' };
+    return {
+      message: 'Password updated — you can now log in with your new password.',
+    };
   }
 
   /**
@@ -661,7 +751,10 @@ export class AuthService {
    * (which is the rate-limited, authenticated entry point — see its
    * @Throttle in auth.controller.ts).
    */
-  private async sendVerificationEmail(userId: string, email: string): Promise<void> {
+  private async sendVerificationEmail(
+    userId: string,
+    email: string,
+  ): Promise<void> {
     const rawToken = randomBytes(32).toString('hex');
     // Two ways into the same token row: the link carries the long random
     // token, the code is for typing in by hand. Verifying either one marks
@@ -676,7 +769,9 @@ export class AuthService {
       },
     });
 
-    const siteUrl = (process.env.CORS_ORIGIN ?? 'http://localhost:3001').split(',')[0].trim();
+    const siteUrl = (process.env.CORS_ORIGIN ?? 'http://localhost:3001')
+      .split(',')[0]
+      .trim();
     const verifyLink = `${siteUrl}/verify-email?token=${rawToken}`;
     await this.mail.sendMail(
       email,
@@ -695,7 +790,10 @@ export class AuthService {
    * globally possible: six digits is far too small a space to accept as a
    * standalone lookup key.
    */
-  async verifyEmailByCode(userId: string, code: string): Promise<{ message: string }> {
+  async verifyEmailByCode(
+    userId: string,
+    code: string,
+  ): Promise<{ message: string }> {
     const record = await this.prisma.emailVerificationToken.findFirst({
       where: {
         userId,
@@ -745,15 +843,25 @@ export class AuthService {
 
   async verifyEmail(dto: VerifyEmailDto): Promise<{ message: string }> {
     const tokenHash = hashApiKey(dto.token);
-    const record = await this.prisma.emailVerificationToken.findUnique({ where: { tokenHash } });
+    const record = await this.prisma.emailVerificationToken.findUnique({
+      where: { tokenHash },
+    });
 
     if (!record || record.usedAt || record.expiresAt.getTime() < Date.now()) {
-      throw new UnauthorizedException('This verification link is invalid or has expired');
+      throw new UnauthorizedException(
+        'This verification link is invalid or has expired',
+      );
     }
 
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: record.userId }, data: { emailVerifiedAt: new Date() } }),
-      this.prisma.emailVerificationToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
+      this.prisma.user.update({
+        where: { id: record.userId },
+        data: { emailVerifiedAt: new Date() },
+      }),
+      this.prisma.emailVerificationToken.update({
+        where: { id: record.id },
+        data: { usedAt: new Date() },
+      }),
     ]);
 
     return { message: 'Email verified.' };
@@ -764,8 +872,12 @@ export class AuthService {
    * on — proves the account's own inbox is reachable before enabling
    * something that will gate every future login through it.
    */
-  async requestEnableTwoFactorCode(userId: string): Promise<{ message: string }> {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  async requestEnableTwoFactorCode(
+    userId: string,
+  ): Promise<{ message: string }> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
     if (user.twoFactorEnabled) {
       throw new BadRequestException(
         'Two-factor authentication is already enabled.',
@@ -794,12 +906,17 @@ export class AuthService {
       where: { id: userId },
       data: { twoFactorEnabled: true, tokenVersion: { increment: 1 } },
     });
-    return { enabled: true as const, ...this.issueSession(updated, this.roleOf(updated)) };
+    return {
+      enabled: true as const,
+      ...this.issueSession(updated, this.roleOf(updated)),
+    };
   }
 
   /** Same session-invalidation reasoning as enableTwoFactor above, in reverse. */
   async disableTwoFactor(userId: string, dto: DisableTwoFactorDto) {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
     const passwordValid = await argon2.verify(user.passwordHash, dto.password);
     if (!passwordValid) {
       throw new UnauthorizedException('Incorrect password');
@@ -808,7 +925,10 @@ export class AuthService {
       where: { id: userId },
       data: { twoFactorEnabled: false, tokenVersion: { increment: 1 } },
     });
-    return { enabled: false as const, ...this.issueSession(updated, this.roleOf(updated)) };
+    return {
+      enabled: false as const,
+      ...this.issueSession(updated, this.roleOf(updated)),
+    };
   }
 
   /**
@@ -828,8 +948,13 @@ export class AuthService {
    * human-recognizable in the audit trail — only the exact-match lookups
    * that gate signup/login stop matching it.
    */
-  async deleteAccount(userId: string, dto: DeleteAccountDto): Promise<{ success: true }> {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  async deleteAccount(
+    userId: string,
+    dto: DeleteAccountDto,
+  ): Promise<{ success: true }> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
     const passwordValid = await argon2.verify(user.passwordHash, dto.password);
     if (!passwordValid) {
       throw new UnauthorizedException('Incorrect password');
@@ -865,7 +990,12 @@ export class AuthService {
   }
 
   private issueSession(
-    user: { id: string; email: string; tokenVersion: number; emailVerifiedAt: Date | null },
+    user: {
+      id: string;
+      email: string;
+      tokenVersion: number;
+      emailVerifiedAt: Date | null;
+    },
     role: UserRole,
   ) {
     const payload: JwtPayload = {

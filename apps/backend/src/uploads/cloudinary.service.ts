@@ -1,4 +1,8 @@
-import { Injectable, InternalServerErrorException, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { v2 as cloudinary } from 'cloudinary';
 
 /**
@@ -23,7 +27,11 @@ export class CloudinaryService {
         'Photo uploads are not configured on this server (missing CLOUDINARY_CLOUD_NAME/API_KEY/API_SECRET).',
       );
     }
-    cloudinary.config({ cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret });
+    cloudinary.config({
+      cloud_name: cloudName,
+      api_key: apiKey,
+      api_secret: apiSecret,
+    });
     this.configured = true;
   }
 
@@ -35,7 +43,11 @@ export class CloudinaryService {
         { folder, resource_type: 'image', overwrite: true },
         (error, result) => {
           if (error || !result) {
-            reject(new InternalServerErrorException(error?.message ?? 'Image upload failed.'));
+            reject(
+              new InternalServerErrorException(
+                error?.message ?? 'Image upload failed.',
+              ),
+            );
             return;
           }
           resolve(result.secure_url);

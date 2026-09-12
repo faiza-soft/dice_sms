@@ -16,7 +16,9 @@ class TestDto {
  */
 describe('NormalizeEmail', () => {
   it('lowercases and trims the email before validation runs', () => {
-    const dto = plainToInstance(TestDto, { email: '  Mixed.Case@Example.COM  ' });
+    const dto = plainToInstance(TestDto, {
+      email: '  Mixed.Case@Example.COM  ',
+    });
 
     expect(dto.email).toBe('mixed.case@example.com');
     expect(validateSync(dto)).toHaveLength(0);

@@ -27,7 +27,10 @@ export class AdminPaymentsController {
 
   @Post('rentals/:rentalId/refund')
   @Roles('admin')
-  refundRental(@CurrentUser() admin: JwtPayload, @Param('rentalId') rentalId: string) {
+  refundRental(
+    @CurrentUser() admin: JwtPayload,
+    @Param('rentalId') rentalId: string,
+  ) {
     return this.adminPaymentsService.refundRental(admin.sub, rentalId);
   }
 }

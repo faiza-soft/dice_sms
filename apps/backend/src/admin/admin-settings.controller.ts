@@ -1,4 +1,12 @@
-import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Put,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AdminOnly } from '../auth/decorators/admin-only.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -19,7 +27,10 @@ export class AdminSettingsController {
   }
 
   @Put('general')
-  updateSettings(@CurrentUser() admin: JwtPayload, @Body() dto: UpdateSiteSettingsDto) {
+  updateSettings(
+    @CurrentUser() admin: JwtPayload,
+    @Body() dto: UpdateSiteSettingsDto,
+  ) {
     return this.adminSettingsService.updateSettings(admin.sub, dto);
   }
 

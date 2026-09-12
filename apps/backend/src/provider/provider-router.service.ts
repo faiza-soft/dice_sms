@@ -64,7 +64,9 @@ export class ProviderRouterService {
       tellabot: tellabotAdapter,
     };
     this.fallbackAdapter = adaptersByMode[mode] ?? mockAdapter;
-    this.logger.log(`Provider router: PROVIDER_MODE="${mode}" (fallback adapter: ${this.fallbackAdapter.name})`);
+    this.logger.log(
+      `Provider router: PROVIDER_MODE="${mode}" (fallback adapter: ${this.fallbackAdapter.name})`,
+    );
   }
 
   /** Candidates to try, in order, for a brand-new rental — most-recently-added Active provider first. */
@@ -75,7 +77,10 @@ export class ProviderRouterService {
     });
 
     const resolved = accounts
-      .map((account) => ({ adapter: this.adaptersByName[account.providerName], account }))
+      .map((account) => ({
+        adapter: this.adaptersByName[account.providerName],
+        account,
+      }))
       .filter((c): c is ProviderCandidate => Boolean(c.adapter));
 
     if (resolved.length > 0) return resolved;
@@ -86,16 +91,23 @@ export class ProviderRouterService {
       where: { providerName: this.fallbackAdapter.name },
     });
     if (!fallbackAccount) {
-      throw new NotFoundException(`No ProviderAccount row exists for fallback provider "${this.fallbackAdapter.name}"`);
+      throw new NotFoundException(
+        `No ProviderAccount row exists for fallback provider "${this.fallbackAdapter.name}"`,
+      );
     }
-    this.logger.warn('No active ProviderAccount rows resolved to a known adapter — using PROVIDER_MODE fallback');
+    this.logger.warn(
+      'No active ProviderAccount rows resolved to a known adapter — using PROVIDER_MODE fallback',
+    );
     return [{ adapter: this.fallbackAdapter, account: fallbackAccount }];
   }
 
   /** Resolves the adapter that must be used for an already-created rental — see class docstring. */
   getByProviderName(providerName: string): ProviderAdapter {
     const adapter = this.adaptersByName[providerName];
-    if (!adapter) throw new NotFoundException(`No adapter registered for provider "${providerName}"`);
+    if (!adapter)
+      throw new NotFoundException(
+        `No adapter registered for provider "${providerName}"`,
+      );
     return adapter;
   }
 

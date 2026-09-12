@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, NotFoundException, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  NotFoundException,
+  Patch,
+  Post,
+  Put,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -49,7 +59,9 @@ export class WebhooksController {
   async test(@CurrentUser() user: JwtPayload) {
     const webhook = await this.webhooksService.findMineForDelivery(user.sub);
     if (!webhook) {
-      throw new NotFoundException('No active webhook configured — save a URL first');
+      throw new NotFoundException(
+        'No active webhook configured — save a URL first',
+      );
     }
     return this.delivery.deliver(webhook.url, webhook.secretHash, {
       event: 'test',

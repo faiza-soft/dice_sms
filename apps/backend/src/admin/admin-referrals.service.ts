@@ -14,8 +14,16 @@ export class AdminReferralsService {
     const where: Prisma.ReferralWhereInput = trimmedSearch
       ? {
           OR: [
-            { referrer: { email: { contains: trimmedSearch, mode: 'insensitive' } } },
-            { referred: { email: { contains: trimmedSearch, mode: 'insensitive' } } },
+            {
+              referrer: {
+                email: { contains: trimmedSearch, mode: 'insensitive' },
+              },
+            },
+            {
+              referred: {
+                email: { contains: trimmedSearch, mode: 'insensitive' },
+              },
+            },
           ],
         }
       : {};

@@ -26,7 +26,9 @@ export class PendingDepositExpiryCron {
       data: { status: 'EXPIRED' },
     });
     if (result.count > 0) {
-      this.logger.log(`Expired ${result.count} stale pending deposit(s) older than 24h`);
+      this.logger.log(
+        `Expired ${result.count} stale pending deposit(s) older than 24h`,
+      );
     }
   }
 }

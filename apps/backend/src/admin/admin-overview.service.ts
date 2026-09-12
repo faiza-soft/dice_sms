@@ -33,9 +33,13 @@ export class AdminOverviewService {
         _sum: { amountCents: true },
       }),
       this.prisma.user.count({ where: { createdAt: { gte: sevenDaysAgo } } }),
-      this.prisma.rental.count({ where: { createdAt: { gte: thirtyDaysAgo } } }),
+      this.prisma.rental.count({
+        where: { createdAt: { gte: thirtyDaysAgo } },
+      }),
       // "Received" = actually got an SMS code, same criterion the client dashboard's own success-rate stat uses (StatsClient/DashboardStats: rentals with smsCodes.length > 0) — not just status, so a rental awaiting a code isn't counted as failed.
-      this.prisma.rental.count({ where: { createdAt: { gte: thirtyDaysAgo }, smsCodes: { some: {} } } }),
+      this.prisma.rental.count({
+        where: { createdAt: { gte: thirtyDaysAgo }, smsCodes: { some: {} } },
+      }),
       this.prisma.transaction.findMany({
         orderBy: { createdAt: 'desc' },
         take: 8,
@@ -49,7 +53,10 @@ export class AdminOverviewService {
       // RENTAL_CHARGE is stored as a negative amount from the user's perspective; flip the sign for "revenue".
       todaysRevenueCents: -(todaysCharges._sum.amountCents ?? 0),
       newUsersThisWeek,
-      rentalSuccessRate: rentalsLast30d > 0 ? Math.round((receivedRentalsLast30d / rentalsLast30d) * 100) : null,
+      rentalSuccessRate:
+        rentalsLast30d > 0
+          ? Math.round((receivedRentalsLast30d / rentalsLast30d) * 100)
+          : null,
       recentActivity: recentTransactions.map((tx) => ({
         id: tx.id,
         type: tx.type,
@@ -72,7 +79,9 @@ export class AdminOverviewService {
   async getTrend(windowDays: number) {
     const days = VALID_WINDOWS.includes(windowDays) ? windowDays : 7;
     const now = new Date();
-    const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const today = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
     const startDate = new Date(today.getTime() - (days - 1) * DAY_MS);
 
     const [charges, rentals] = await Promise.all([
@@ -88,7 +97,11 @@ export class AdminOverviewService {
 
     const buckets = Array.from({ length: days }, (_, i) => {
       const d = new Date(startDate.getTime() + i * DAY_MS);
-      return { date: d.toISOString().slice(0, 10), revenueCents: 0, rentalCount: 0 };
+      return {
+        date: d.toISOString().slice(0, 10),
+        revenueCents: 0,
+        rentalCount: 0,
+      };
     });
     const byKey = new Map(buckets.map((b) => [b.date, b]));
 

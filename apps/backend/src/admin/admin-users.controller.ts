@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Header, Param, Patch, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  Param,
+  Patch,
+  Query,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { StaffOrAdmin } from '../auth/decorators/admin-only.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -28,7 +36,11 @@ export class AdminUsersController {
 
   @Patch(':id')
   @Roles('admin')
-  adjust(@CurrentUser() admin: JwtPayload, @Param('id') id: string, @Body() dto: AdjustUserDto) {
+  adjust(
+    @CurrentUser() admin: JwtPayload,
+    @Param('id') id: string,
+    @Body() dto: AdjustUserDto,
+  ) {
     return this.adminUsersService.adjust(admin.sub, id, dto);
   }
 }

@@ -6,7 +6,11 @@ import { Roles } from './roles.decorator';
 
 /** Shorthand for every /admin/* endpoint: valid session + role === 'admin'. */
 export function AdminOnly() {
-  return applyDecorators(UseGuards(JwtAuthGuard, RolesGuard), Roles('admin'), ApiBearerAuth());
+  return applyDecorators(
+    UseGuards(JwtAuthGuard, RolesGuard),
+    Roles('admin'),
+    ApiBearerAuth(),
+  );
 }
 
 /**
@@ -14,5 +18,9 @@ export function AdminOnly() {
  * Role.staff in schema.prisma. Never use this on a mutating endpoint.
  */
 export function StaffOrAdmin() {
-  return applyDecorators(UseGuards(JwtAuthGuard, RolesGuard), Roles('staff', 'admin'), ApiBearerAuth());
+  return applyDecorators(
+    UseGuards(JwtAuthGuard, RolesGuard),
+    Roles('staff', 'admin'),
+    ApiBearerAuth(),
+  );
 }

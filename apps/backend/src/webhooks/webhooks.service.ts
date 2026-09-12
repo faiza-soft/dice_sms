@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -29,12 +33,18 @@ export class WebhooksService {
    * body (not even the literal text "null") for a bare null return in some
    * configurations, which res.json() on the frontend then fails to parse.
    */
-  async findMine(userId: string): Promise<{ hasWebhook: boolean; url: string | null; isActive: boolean; createdAt: Date | null }> {
+  async findMine(userId: string): Promise<{
+    hasWebhook: boolean;
+    url: string | null;
+    isActive: boolean;
+    createdAt: Date | null;
+  }> {
     const webhook = await this.prisma.webhook.findUnique({
       where: { userId },
       select: { url: true, isActive: true, createdAt: true },
     });
-    if (!webhook) return { hasWebhook: false, url: null, isActive: false, createdAt: null };
+    if (!webhook)
+      return { hasWebhook: false, url: null, isActive: false, createdAt: null };
     return { hasWebhook: true, ...webhook };
   }
 
@@ -50,7 +60,9 @@ export class WebhooksService {
     try {
       await assertPublicWebhookUrl(url);
     } catch (err) {
-      throw new BadRequestException(err instanceof Error ? err.message : String(err));
+      throw new BadRequestException(
+        err instanceof Error ? err.message : String(err),
+      );
     }
 
     const secret = generateSecret();
@@ -65,18 +77,28 @@ export class WebhooksService {
   async regenerateSecret(userId: string) {
     const secret = generateSecret();
     try {
-      await this.prisma.webhook.update({ where: { userId }, data: { secretHash: secret } });
+      await this.prisma.webhook.update({
+        where: { userId },
+        data: { secretHash: secret },
+      });
     } catch (err) {
-      throw isRecordNotFound(err) ? new NotFoundException('No webhook configured yet') : err;
+      throw isRecordNotFound(err)
+        ? new NotFoundException('No webhook configured yet')
+        : err;
     }
     return { secret };
   }
 
   async setActive(userId: string, isActive: boolean) {
     try {
-      await this.prisma.webhook.update({ where: { userId }, data: { isActive } });
+      await this.prisma.webhook.update({
+        where: { userId },
+        data: { isActive },
+      });
     } catch (err) {
-      throw isRecordNotFound(err) ? new NotFoundException('No webhook configured yet') : err;
+      throw isRecordNotFound(err)
+        ? new NotFoundException('No webhook configured yet')
+        : err;
     }
     return { isActive };
   }
@@ -98,7 +120,9 @@ export class WebhooksService {
 
 /** Prisma's error code for "the record you tried to update/delete by a unique where clause doesn't exist". */
 function isRecordNotFound(err: unknown): boolean {
-  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025';
+  return (
+    err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025'
+  );
 }
 
 function generateSecret(): string {

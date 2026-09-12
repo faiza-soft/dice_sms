@@ -7,7 +7,12 @@ import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
 export class AdminAuditService {
   constructor(private readonly prisma: PrismaService) {}
 
-  log(adminId: string, action: string, target?: string, meta?: Record<string, unknown>) {
+  log(
+    adminId: string,
+    action: string,
+    target?: string,
+    meta?: Record<string, unknown>,
+  ) {
     return this.prisma.adminAuditLog.create({
       data: { adminId, action, target, meta: meta as Prisma.InputJsonValue },
     });

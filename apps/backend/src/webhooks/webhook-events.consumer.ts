@@ -52,6 +52,8 @@ export class WebhookEventsConsumer implements OnModuleInit {
         timestamp: new Date().toISOString(),
       },
     });
-    this.logger.log(`Queued webhook delivery for user ${event.userId}, rental ${event.rentalId}`);
+    this.logger.log(
+      `Queued webhook delivery for user ${event.userId}, rental ${event.rentalId}`,
+    );
   }
 }

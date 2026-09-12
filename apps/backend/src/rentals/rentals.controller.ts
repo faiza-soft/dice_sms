@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -41,7 +50,11 @@ export class RentalsController {
   }
 
   @Patch(':id/auto-renew')
-  setAutoRenew(@CurrentUser() user: JwtPayload, @Param('id') id: string, @Body() dto: SetAutoRenewDto) {
+  setAutoRenew(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Body() dto: SetAutoRenewDto,
+  ) {
     return this.rentalsService.setAutoRenew(user.sub, id, dto.enabled);
   }
 }

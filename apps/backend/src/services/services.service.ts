@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
-import { ProviderRouterService, ProviderCandidate } from '../provider/provider-router.service';
+import {
+  ProviderRouterService,
+  ProviderCandidate,
+} from '../provider/provider-router.service';
 
 // Real rentals that actually produced a code — the same "success" definition
 // DashboardStats already uses client-side (r.code !== null), just computed
@@ -51,7 +54,9 @@ export class ServicesService {
   private async getStockByService(
     serviceIds: string[],
   ): Promise<Record<string, { shortTerm: number; longTerm: number }>> {
-    const candidates = await this.providerRouter.getAvailable().catch(() => [] as ProviderCandidate[]);
+    const candidates = await this.providerRouter
+      .getAvailable()
+      .catch(() => [] as ProviderCandidate[]);
     const catalogCapable = candidates.filter(
       (c) => typeof c.adapter.getServiceCatalog === 'function',
     );
@@ -121,7 +126,9 @@ export class ServicesService {
     const trimmedSearch = (search ?? '').trim();
     const where: Prisma.ServiceWhereInput = {
       isActive: true,
-      ...(trimmedSearch ? { name: { contains: trimmedSearch, mode: 'insensitive' } } : {}),
+      ...(trimmedSearch
+        ? { name: { contains: trimmedSearch, mode: 'insensitive' } }
+        : {}),
       ...(isLtrFilter === true ? { ltrDailyPriceCents: { not: null } } : {}),
     };
 

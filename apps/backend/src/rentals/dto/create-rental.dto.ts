@@ -1,4 +1,10 @@
-import { IsBoolean, IsInt, IsOptional, IsPositive, IsString } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsPositive,
+  IsString,
+} from 'class-validator';
 
 export class CreateRentalDto {
   /** odoSMS's own service code (e.g. "wa" for WhatsApp) — see the services table, not the provider's native code. */

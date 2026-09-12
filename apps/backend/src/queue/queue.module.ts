@@ -11,7 +11,9 @@ export const WEBHOOK_DELIVERY_QUEUE = 'webhook-delivery';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        connection: { url: config.get<string>('REDIS_URL', 'redis://localhost:6379') },
+        connection: {
+          url: config.get<string>('REDIS_URL', 'redis://localhost:6379'),
+        },
       }),
     }),
     BullModule.registerQueue(
