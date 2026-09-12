@@ -242,6 +242,10 @@ model Rental {
   @@index([isLtr, status, expiresAt])
   /// Covers FraudDetectionCron's rental-velocity groupBy(userId) over a createdAt window.
   @@index([createdAt])
+  /// Covers AdminOverviewService's status-only count (all-active-rentals stat)
+  /// — [userId, status] above needs userId as the leftmost match, so a bare
+  /// status filter was a full-table scan.
+  @@index([status])
   @@map("rentals")
 }
 

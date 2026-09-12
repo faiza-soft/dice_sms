@@ -15,14 +15,12 @@ Classified by severity, based on direct code inspection — not a general "every
 | Item | Detail |
 |---|---|
 | **Test coverage is narrow** | Only `RentalsService`, `WalletService`, `TellabotAdapter`, and one decorator are tested. `AuthService` — password/JWT/2FA/role-bootstrap logic — has zero automated coverage despite being equally security-critical. |
-| **No dedicated rate limit on auth endpoints** | `/auth/login`, `/auth/signup`, `/wallet/transfer` share only the generic 120 req/min/IP limit — not tight enough to meaningfully slow a targeted attack on one account. |
-| **Documentation had drifted from the codebase** | Prior to this document set, several internal docs (`docs/srs/*`, `docs/MASTER_PLAN.md`) described referrals, 2FA, blog CMS, and the test suite as "not implemented" when they in fact were — see [`../12-reference/faq.md`](../12-reference/faq.md). This document set was written directly from the code specifically to correct that drift; keep it that way by updating docs in the same PR as the code change going forward. |
+| **Documentation had drifted from the codebase** | Prior to this document set, several internal docs (`docs/srs/*`, `docs/MASTER_PLAN.md`) described referrals, 2FA, blog CMS, and the test suite as "not implemented" when they in fact were — see [`../12-reference/faq.md`](../12-reference/faq.md). This document set was written directly from the code specifically to correct that drift; keep it that way by updating docs in the same PR as the code change going forward. This entry itself is an example: this list previously claimed no dedicated rate limit existed on auth endpoints, when `auth.controller.ts`/`wallet.controller.ts` already had `@Throttle()` on signup (5/min), login (10/min), and transfer (10/min) tighter than the app-wide default — verified by reading the code, not carried forward. |
 
 ## Medium
 
 | Item | Detail |
 |---|---|
-| **No dedicated admin-index on `Rental.status` alone** | The admin overview's "all active rentals" count is a full-table scan — `(userId, status)` doesn't serve a status-only query (Postgres needs `userId` as the leftmost prefix), and the indexes added since (`serviceId`, `createdAt`, `(isLtr, status, expiresAt)`) don't cover this either. Not yet a measured problem, worth revisiting at scale. |
 | **No frontend tests at all** | Zero test files — every regression there is caught only by manual QA. |
 | **`PushDevice` in `schema.prisma` is orphaned** | Was only ever meant to be populated by `apps/mobile-bff`, which was removed as unused (no mobile client existed). Nothing reads or writes the table now — pending a decision to drop it in a migration. |
 | **`FIVESIM_API_KEY`/`GRIZZLYSMS_API_KEY` in `.env.example` with no adapter code** | Placeholders for providers that were planned but never implemented — confusing for a new developer setting up `.env` for the first time. |
