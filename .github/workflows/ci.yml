@@ -1,10 +1,11 @@
 name: CI
 
-# See docs/08-devops/ci-cd.md — typecheck + lint + test/build for both apps,
-# plus a dependency-audit gate. No database/queue services are spun up here —
-# every backend spec mocks PrismaService directly (see e.g.
-# rentals.service.spec.ts), so the suite genuinely needs nothing beyond node
-# + a generated Prisma client.
+# See docs/08-devops/ci-cd.md — typecheck + lint + test/build for backend and
+# frontend, typecheck + lint + build for mobile-bff (no test script/files
+# exist for it yet), plus a dependency-audit gate. No database/queue services
+# are spun up here — every backend spec mocks PrismaService directly (see
+# e.g. rentals.service.spec.ts), so the suite genuinely needs nothing beyond
+# node + a generated Prisma client.
 #
 # Also runs on push to main: this project's actual practice today is a
 # direct fast-forward merge into main (docs/08-devops/ci-cd.md's own "Git
@@ -70,6 +71,23 @@ jobs:
       # on things tsc --noEmit alone doesn't surface.
       - run: npm run build
         working-directory: apps/backend
+
+  mobile-bff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+        working-directory: apps/mobile-bff
+      - run: npm run lint:ci
+        working-directory: apps/mobile-bff
+      # No test step — mobile-bff has no test files/script today.
+      - run: npm run build
+        working-directory: apps/mobile-bff
 
   frontend:
     runs-on: ubuntu-latest
