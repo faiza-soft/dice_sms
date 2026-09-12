@@ -34,9 +34,9 @@ Real gaps still open: no chargeback/dispute pattern, no device-fingerprint or be
 
 ## No Push Notifications Reach Anyone
 
-**Limitation:** The `apps/mobile-bff` scaffold that had a FCM push pipeline (listening for the same `sms.received` RabbitMQ event the webhook delivery worker below also consumes) was removed as unused — no mobile client app ever existed to register a device or receive the push. `PushDevice` in `schema.prisma` is now a fully orphaned, real migrated table with nothing populating or reading it.
+**Limitation:** The `apps/mobile-bff` scaffold that had a FCM push pipeline (listening for the same `sms.received` RabbitMQ event the webhook delivery worker below also consumes) was removed as unused — no mobile client app ever existed to register a device or receive the push. `PushDevice` in `schema.prisma` was fully orphaned afterward and has since been dropped (migration `20260912111529_drop_push_device`).
 **Impact:** A user cannot be notified in real time on mobile; the web dashboard's own client-side polling is unaffected by this.
-**Recommended fix:** Either drop the now-unused `PushDevice` table, or rebuild the mobile app + its BFF from scratch if/when that becomes a real commitment.
+**Recommended fix:** Rebuild the mobile app + its own backend-for-frontend from scratch if/when that becomes a real commitment — nothing from the old scaffold remains to build on.
 
 **Update:** Outbound webhooks (user-configured HTTP callbacks) are now implemented — see `apps/backend/src/webhooks/`. `POST /webhooks/me` (via the Profile page's "Instant SMS Webhook URL" field) registers a URL; `sms.received` events are delivered as an HMAC-SHA256-signed POST via a BullMQ-retried queue (`WEBHOOK_DELIVERY_QUEUE`, 6 attempts with exponential backoff, matching the "retry-with-backoff on non-2xx" contract this doc used to describe as unbuilt).
 

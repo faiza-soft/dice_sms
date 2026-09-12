@@ -22,7 +22,6 @@ Classified by severity, based on direct code inspection — not a general "every
 | Item | Detail |
 |---|---|
 | **No frontend tests at all** | Zero test files — every regression there is caught only by manual QA. |
-| **`PushDevice` in `schema.prisma` is orphaned** | Was only ever meant to be populated by `apps/mobile-bff`, which was removed as unused (no mobile client existed). Nothing reads or writes the table now — pending a decision to drop it in a migration. |
 | **`FIVESIM_API_KEY`/`GRIZZLYSMS_API_KEY` in `.env.example` with no adapter code** | Placeholders for providers that were planned but never implemented — confusing for a new developer setting up `.env` for the first time. |
 
 ## Low

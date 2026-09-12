@@ -32,11 +32,6 @@ enum TransactionType {
   ADMIN_ADJUSTMENT
 }
 
-enum PushPlatform {
-  IOS
-  ANDROID
-}
-
 enum Role {
   user
   /// Read-only admin access — can view Overview/Users/Payments/Referrals but
@@ -143,7 +138,6 @@ model User {
   webhooks                Webhook[]
   notifications           Notification[]
   fraudFlags              FraudFlag[]
-  pushDevices             PushDevice[]
   pendingDeposits         PendingDeposit[]
   referralsAsReferrer     Referral[]               @relation("ReferrerRelation")
   referralAsReferred      Referral?                @relation("ReferredRelation")
@@ -353,17 +347,6 @@ model FraudFlag {
   /// Covers FraudDetectionCron's per-candidate idempotency check (existing OPEN flag of this type for this user).
   @@index([userId, type, status])
   @@map("fraud_flags")
-}
-
-model PushDevice {
-  id          String       @id @default(uuid())
-  userId      String
-  user        User         @relation(fields: [userId], references: [id])
-  deviceToken String       @unique
-  platform    PushPlatform
-  createdAt   DateTime     @default(now())
-
-  @@map("push_devices")
 }
 
 /// Tracks a crypto payment from creation until the gateway's IPN webhook confirms it.
