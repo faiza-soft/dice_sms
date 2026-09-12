@@ -58,7 +58,11 @@ jobs:
         working-directory: apps/backend
       - run: npx tsc --noEmit
         working-directory: apps/backend
-      - run: npm run lint
+      # lint:ci, not lint — `lint` runs eslint --fix, which would silently
+      # auto-correct violations on this ephemeral checkout and exit 0
+      # without ever failing the build or telling anyone. lint:ci is the
+      # same rules with no --fix, so a real violation actually fails CI.
+      - run: npm run lint:ci
         working-directory: apps/backend
       - run: npm test
         working-directory: apps/backend
