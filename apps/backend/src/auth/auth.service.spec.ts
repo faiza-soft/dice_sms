@@ -60,12 +60,12 @@ describe('AuthService', () => {
       twoFactorCode: {
         create: jest.fn(),
         findFirst: jest.fn(),
-        update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       passwordResetToken: {
         create: jest.fn(),
         findUnique: jest.fn(),
-        update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       emailVerificationToken: {
         create: jest.fn(),
@@ -264,7 +264,7 @@ describe('AuthService', () => {
       await expect(
         service.verifyTwoFactorLogin('good-token', '111111'),
       ).rejects.toThrow('That code is incorrect or has expired');
-      expect(prisma.twoFactorCode.update).not.toHaveBeenCalled();
+      expect(prisma.twoFactorCode.updateMany).not.toHaveBeenCalled();
     });
 
     it('issues a session and marks the code used on a correct match', async () => {
@@ -288,10 +288,33 @@ describe('AuthService', () => {
 
       const result = await service.verifyTwoFactorLogin('good-token', '654321');
       expect(result.accessToken).toBe('signed.jwt.token');
-      expect(prisma.twoFactorCode.update).toHaveBeenCalledWith({
-        where: { id: 'code-1' },
+      expect(prisma.twoFactorCode.updateMany).toHaveBeenCalledWith({
+        where: { id: 'code-1', usedAt: null },
         data: { usedAt: expect.any(Date) },
       });
+    });
+
+    it('rejects the second of two concurrent verify attempts with the same code (lost the usedAt claim)', async () => {
+      jwt.verifyAsync.mockResolvedValue({
+        sub: 'user-1',
+        purpose: 'pending-2fa',
+      });
+      prisma.user.findUniqueOrThrow.mockResolvedValue({
+        id: 'user-1',
+        isBanned: false,
+        twoFactorEnabled: true,
+      });
+      prisma.twoFactorCode.findFirst.mockResolvedValue({
+        id: 'code-1',
+        codeHash: hashApiKey('654321'),
+      });
+      // Simulates losing the race: the conditional updateMany matches zero
+      // rows because the other concurrent attempt already claimed usedAt.
+      prisma.twoFactorCode.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.verifyTwoFactorLogin('good-token', '654321'),
+      ).rejects.toThrow('That code is incorrect or has expired');
     });
   });
 
@@ -349,10 +372,31 @@ describe('AuthService', () => {
           data: expect.objectContaining({ tokenVersion: { increment: 1 } }),
         }),
       );
-      expect(prisma.passwordResetToken.update).toHaveBeenCalledWith({
-        where: { id: 'reset-1' },
+      expect(prisma.passwordResetToken.updateMany).toHaveBeenCalledWith({
+        where: { id: 'reset-1', usedAt: null },
         data: { usedAt: expect.any(Date) },
       });
+    });
+
+    it('rejects the second of two concurrent resets with the same token (lost the usedAt claim)', async () => {
+      prisma.passwordResetToken.findUnique.mockResolvedValue({
+        id: 'reset-1',
+        userId: 'user-1',
+        usedAt: null,
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      // Simulates losing the race: the conditional updateMany matches zero
+      // rows because the other concurrent call's transaction already
+      // committed usedAt first.
+      prisma.passwordResetToken.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.resetPassword({
+          token: 'valid',
+          newPassword: 'anotherpassword1',
+        }),
+      ).rejects.toThrow('This reset link is invalid or has expired');
+      expect(prisma.user.update).not.toHaveBeenCalled();
     });
   });
 

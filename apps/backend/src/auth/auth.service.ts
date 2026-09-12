@@ -305,11 +305,16 @@ export class AuthService {
       orderBy: { createdAt: 'desc' },
     });
     if (!record || record.codeHash !== hashApiKey(code.trim())) return false;
-    await this.prisma.twoFactorCode.update({
-      where: { id: record.id },
+    // Conditional on the WHERE clause, not a separate read-then-write — the
+    // find above and this update aren't atomic together, so two concurrent
+    // verify attempts with the same valid code could otherwise both pass
+    // the check above before either update ran. Only the caller that
+    // actually wins the claim gets `true` back.
+    const claimed = await this.prisma.twoFactorCode.updateMany({
+      where: { id: record.id, usedAt: null },
       data: { usedAt: new Date() },
     });
-    return true;
+    return claimed.count === 1;
   }
 
   /**
@@ -730,16 +735,28 @@ export class AuthService {
     }
 
     const passwordHash = await argon2.hash(dto.newPassword);
-    await this.prisma.$transaction([
-      this.prisma.user.update({
+    await this.prisma.$transaction(async (tx) => {
+      // Conditional on the WHERE clause, not the separate read-then-write
+      // above — usedAt was only checked outside this transaction, so two
+      // concurrent resetPassword calls with the same token (each with
+      // their own newPassword) could otherwise both pass that check before
+      // either transaction committed. Claiming usedAt here first closes
+      // that race the same way wallet.service.ts's transfer/deposit-credit
+      // guards already do for balance changes.
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: { id: record.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      if (claimed.count === 0) {
+        throw new UnauthorizedException(
+          'This reset link is invalid or has expired',
+        );
+      }
+      await tx.user.update({
         where: { id: record.userId },
         data: { passwordHash, tokenVersion: { increment: 1 } }, // resetting the password also invalidates any existing sessions
-      }),
-      this.prisma.passwordResetToken.update({
-        where: { id: record.id },
-        data: { usedAt: new Date() },
-      }),
-    ]);
+      });
+    });
 
     return {
       message: 'Password updated — you can now log in with your new password.',
