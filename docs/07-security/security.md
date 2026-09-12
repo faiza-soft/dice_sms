@@ -35,7 +35,7 @@ Status legend: ✅ Implemented and verified in code · ⚠️ Partially implemen
 
 ## Secure Headers
 
-- ✅ `helmet()` applied globally on both the backend and the mobile-bff.
+- ✅ `helmet()` applied globally on the backend.
 
 ## Rate Limiting
 

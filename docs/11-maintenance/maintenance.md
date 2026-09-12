@@ -21,14 +21,14 @@ The BullMQ-backed rental poller and the deposit-expiry cron run **inside the bac
 
 ## Dependency Update Notes
 
-- Money/security-critical: `argon2`, `otplib`, `google-auth-library`, `class-validator`, `jsonwebtoken` (mobile-bff) — test the full auth flow after any upgrade.
+- Money/security-critical: `argon2`, `otplib`, `google-auth-library`, `class-validator`, `jsonwebtoken` — test the full auth flow after any upgrade.
 - `prisma`/`@prisma/client` — must be upgraded together (kept at the same version currently: `^5.22.0`); re-run `npx prisma generate` after upgrading.
 - `next`/`react`/`react-dom` — currently on very recent major versions (Next 16, React 19); check the framework's own migration notes before upgrading further.
 
 ## Log Access (Current State)
 
 ```bash
-docker compose logs -f backend    # or frontend / mobile-bff
+docker compose logs -f backend    # or frontend
 ```
 This is the only log access mechanism today — logs are ephemeral (lost when a container is recreated). See [`known-limitations.md`](known-limitations.md) for the recommendation to add durable log collection before production.
 

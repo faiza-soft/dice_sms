@@ -23,7 +23,8 @@ Classified by severity, based on direct code inspection — not a general "every
 | Item | Detail |
 |---|---|
 | **No dedicated admin-index on `Rental.status` alone** | The admin overview's "all active rentals" count is a full-table scan — `(userId, status)` doesn't serve a status-only query (Postgres needs `userId` as the leftmost prefix), and the indexes added since (`serviceId`, `createdAt`, `(isLtr, status, expiresAt)`) don't cover this either. Not yet a measured problem, worth revisiting at scale. |
-| **No frontend/mobile-bff tests at all** | Zero test files in either app — every regression there is caught only by manual QA. |
+| **No frontend tests at all** | Zero test files — every regression there is caught only by manual QA. |
+| **`PushDevice` in `schema.prisma` is orphaned** | Was only ever meant to be populated by `apps/mobile-bff`, which was removed as unused (no mobile client existed). Nothing reads or writes the table now — pending a decision to drop it in a migration. |
 | **`FIVESIM_API_KEY`/`GRIZZLYSMS_API_KEY` in `.env.example` with no adapter code** | Placeholders for providers that were planned but never implemented — confusing for a new developer setting up `.env` for the first time. |
 
 ## Low

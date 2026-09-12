@@ -36,7 +36,7 @@ docker compose exec backend npm run db:seed
 
 | Command | Effect |
 |---|---|
-| `docker compose up -d` | Start everything (Postgres, RabbitMQ, Redis, backend, frontend, mobile-bff) |
+| `docker compose up -d` | Start everything (Postgres, RabbitMQ, Redis, backend, frontend) |
 | `docker compose logs -f <service>` | Tail logs for one service |
 | `docker compose exec backend npm run start:dev` | (Already the container's default command — `Dockerfile.dev` runs `nest start --watch`) |
 | `docker compose exec backend npm run db:studio` | Prisma Studio — a GUI over the database |
@@ -63,7 +63,7 @@ docker compose exec backend npm test        # unit tests (4 spec files today)
 docker compose exec backend npm run test:cov  # with coverage
 docker compose exec backend npm run test:e2e  # configured, but no e2e spec files exist yet
 ```
-No test command exists for the frontend or mobile-bff — **Not found in repository** (no test files, no test script in either `package.json`).
+No test command exists for the frontend — **Not found in repository** (no test files, no test script in `package.json`).
 
 ## Common Gotchas
 

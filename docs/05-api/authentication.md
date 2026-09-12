@@ -18,7 +18,7 @@ Content-Type: application/json
 ```json
 { "sub": "<user id>", "email": "...", "role": "user|staff|admin", "tokenVersion": 0, "iat": ..., "exp": ... }
 ```
-7-day expiry. Signed with `JWT_SECRET` — **must be identical** across the backend, frontend (`proxy.ts`), and mobile-bff, since all three verify tokens issued by the backend.
+7-day expiry. Signed with `JWT_SECRET` — **must be identical** across the backend and frontend (`proxy.ts`), since both verify tokens issued by the backend.
 
 **Session invalidation:** `User.tokenVersion` is bumped on logout or password reset. Every JWT carries the `tokenVersion` it was signed with; the backend's `JwtStrategy` looks this up against the live database row on every request and rejects a mismatch — so a stolen or old token stops working immediately, without needing a server-side session store. The frontend's edge middleware (`proxy.ts`, via `jose`) does **not** perform this database check — it only verifies the signature — so a revoked-but-still-signature-valid token can pass the frontend gate but will be rejected by every real backend API call.
 

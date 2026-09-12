@@ -19,9 +19,9 @@
 
 ## Out of Scope (Intentionally Not Supported)
 
-- Native mobile application (only the Express backend-for-frontend scaffold exists, with a push-notification pipeline already wired to Firebase Cloud Messaging on the backend side — no client app consumes it)
+- Native mobile application (no client app, and no backend-for-frontend for one — an earlier `apps/mobile-bff` scaffold was removed as unused, since no mobile client ever existed to consume it)
 - Card / PayPal payments (crypto-only; the product UI shows these as "Coming Soon")
-- Push notification delivery to an actual device (`PushDevice` model and the mobile-bff's FCM pipeline exist; nothing currently registers a device, since no mobile client exists)
+- Push notification delivery to an actual device (`PushDevice` in `schema.prisma` is a real, migrated table, but nothing populates or reads it now that mobile-bff — its only intended consumer — is gone; dropping the table is an open follow-up, not yet done)
 - Simultaneous multi-provider active failover in production (the router/adapter architecture supports it; only one provider is configured active at a time today)
 
 ## Future Scope (Candidate, Not Committed)
@@ -29,7 +29,7 @@
 These are architecturally plausible given the existing code, but are **recommendations**, not planned commitments:
 
 - Activating a second provider adapter for real failover
-- Building the React Native client against the existing mobile-bff
+- Building a native mobile app, including the backend-for-frontend it would need
 - Card payment processor integration
 - Automated fraud detection rules on top of the existing `Rental`/`Transaction`/`User` data
 

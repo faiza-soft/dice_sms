@@ -47,9 +47,9 @@ Full journey diagrams are in [`02-business/user-journeys.md`](../02-business/use
 | Multi-provider automatic failover (live, simultaneous) | Could Have | Architecture exists; only one provider active in current config |
 | Fraud/risk automated detection | Could Have | Basic flagging built (shared signup IP, rental velocity) — flag only, never auto-bans |
 | Card / PayPal payment | Could Have | **Not implemented** |
-| Native mobile app | Future | **Not implemented** — only the backend-for-frontend scaffold exists |
+| Native mobile app | Future | **Not implemented** — an earlier backend-for-frontend scaffold was removed as unused |
 | Webhook delivery to end users | Future | Built |
-| Push notifications | Future | Partially built on the mobile-bff side (FCM pipeline coded); no client app consumes it yet |
+| Push notifications | Future | **Not implemented** — the FCM pipeline that would have served this lived in the now-removed mobile-bff |
 
 ## Acceptance Criteria (representative)
 

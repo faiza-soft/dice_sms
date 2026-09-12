@@ -35,6 +35,6 @@ A user registers a URL via `PUT /webhooks/me` (the Profile page's "Instant SMS W
 
 **`Webhook.secretHash` isn't actually hashed**, despite the column name — same as `ProviderAccount.apiKeyEncrypted` (also plaintext despite its name). A one-way hash can't be used to re-sign every later delivery, so the raw secret is stored directly; it's just never returned to a client except immediately after being (re)generated. Only `POST /webhooks/me/test` and `POST /webhooks/me/regenerate-secret` are worth calling out beyond the CRUD you'd expect — the former fires one real, immediately-awaited delivery (bypassing the queue) so the UI can show a pass/fail result in the same request; the latter rotates the secret without changing the URL.
 
-## Push Notifications (Related, Also Not Delivering)
+## Push Notifications (Removed)
 
-Not a webhook in the HTTP sense, but architecturally adjacent: `apps/mobile-bff` has a complete RabbitMQ → Firebase Cloud Messaging pipeline (`pushConsumer.ts`, `firebase.ts`) that listens for the backend's `sms.received` domain event and would push it to a registered device — but nothing ever writes a row to `push_devices`, since no mobile client exists to register one. The pipeline is real, tested code with no live traffic reaching it yet.
+An `apps/mobile-bff` scaffold previously had a RabbitMQ → Firebase Cloud Messaging pipeline listening for the backend's `sms.received` event, meant to push it to a registered mobile device. It was removed as unused — no mobile client ever existed to register a device or consume the BFF at all. `PushDevice` in `schema.prisma` is what's left: a real, migrated table nothing populates or reads now, pending a decision to drop it.

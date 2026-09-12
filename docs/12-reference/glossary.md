@@ -38,8 +38,6 @@
 | RBAC | Role-Based Access Control |
 | TOTP | Time-based One-Time Password (the 2FA algorithm) |
 | ERD | Entity-Relationship Diagram |
-| BFF | Backend-For-Frontend (`apps/mobile-bff`) |
-| FCM | Firebase Cloud Messaging |
 | IPN | Instant Payment Notification (NOWPayments' term for its webhook) |
 | CSV | Comma-Separated Values (the admin export format) |
 | RPO / RTO | Recovery Point / Time Objective (backup/DR terms — **not yet defined** for this project) |

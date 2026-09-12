@@ -69,7 +69,7 @@ Three implementations exist: `MockProviderAdapter` (dev/test, no real API calls)
 
 ## Events
 
-One RabbitMQ topic exchange (`odosms.events`), one published routing key today: `sms.received` (consumed by the mobile-bff's push pipeline). `EventsService` degrades gracefully — if RabbitMQ is unreachable at boot, events are logged and dropped rather than crashing the app.
+One RabbitMQ topic exchange (`odosms.events`), one published routing key today: `sms.received` (consumed by the outbound webhook delivery pipeline). `EventsService` degrades gracefully — if RabbitMQ is unreachable at boot, events are logged and dropped rather than crashing the app.
 
 ## Error Handling
 

@@ -9,7 +9,7 @@ Actual variable names, sourced from what the code reads (`process.env.*`) — cr
 | `DATABASE_URL` | Yes | PostgreSQL connection string | `postgresql://odosms:<REDACTED>@postgres:5432/odosms` |
 | `RABBITMQ_URL` | Yes | Domain event broker | `amqp://guest:guest@rabbitmq:5672` |
 | `REDIS_URL` | Yes | BullMQ job storage | `redis://redis:6379` |
-| `JWT_SECRET` | Yes | Session signing key — **must match the frontend and mobile-bff exactly** | `<REDACTED>` (generate with `openssl rand -hex 32`) |
+| `JWT_SECRET` | Yes | Session signing key — **must match the frontend exactly** | `<REDACTED>` (generate with `openssl rand -hex 32`) |
 | `ADMIN_EMAILS` | No | Comma-separated break-glass admin bootstrap | `admin@example.com` |
 | `GOOGLE_CLIENT_ID` | No | Google OAuth audience; hides the Sign-In button on the frontend if unset | `<REDACTED>.apps.googleusercontent.com` |
 | `CORS_ORIGIN` | Yes in production | Comma-separated allowed frontend origins — **app refuses to boot in production without this** | `https://app.example.com` |
@@ -33,17 +33,6 @@ Actual variable names, sourced from what the code reads (`process.env.*`) — cr
 | `JWT_SECRET` | Yes | Must be identical to the backend's, for `proxy.ts`'s edge verification |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | No | Same value as the backend's `GOOGLE_CLIENT_ID` |
 | `NEXT_PUBLIC_SITE_URL` | No, defaults to `https://dicesms.com` | Canonical site URL used in metadata, `robots.ts`, and `sitemap.ts` |
-
-## Mobile BFF (`apps/mobile-bff`)
-
-| Variable | Required | Purpose |
-|---|---|---|
-| `CORE_API_URL` | Yes, default `http://backend:3000` | Backend it proxies to |
-| `JWT_SECRET` | Yes | Same shared secret |
-| `RABBITMQ_URL` | Yes | Consumes `sms.received` for push |
-| `PORT` | No, default 4001 | |
-| `MIN_APP_VERSION` | No, default `1.0.0` | App-version gating middleware |
-| `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | For push delivery | FCM credentials |
 
 ## Known Discrepancy
 

@@ -41,18 +41,6 @@ Versions below are read directly from each app's `package.json` (`^`-pinned rang
 | Toasts | `sonner` | `^2.0.8` | |
 | Testing | **Not found in repository** | — | No frontend test files exist |
 
-## Mobile BFF (`apps/mobile-bff`)
-
-| Layer | Technology | Version | Purpose |
-|---|---|---|---|
-| Framework | Express | `^4.21.1` | |
-| Push | `firebase-admin` | `^12.7.0` | FCM delivery |
-| Messaging | `amqplib` | `^0.10.4` | Consumes `sms.received` from RabbitMQ |
-| Auth | `jsonwebtoken` | `^9.0.2` | Verifies the same JWT the backend/frontend issue |
-| Security | `helmet`, `cors`, `express-rate-limit` | `^8.0.0` / `^2.8.5` / `^7.4.1` | |
-| Logging | `pino`, `pino-http` | `^9.5.0` / `^10.3.0` | Structured logs |
-| Testing | **Not found in repository** | — | No test files exist |
-
 ## Infrastructure
 
 | Layer | Technology | Purpose |

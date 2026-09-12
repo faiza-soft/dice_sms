@@ -2,7 +2,7 @@
 
 ## Current State (Honest Baseline)
 
-**36 automated tests, across 4 spec files, all in the backend.** No frontend or mobile-bff test files exist. This is real, verified, passing coverage — not a claim of comprehensive testing.
+**36 automated tests, across 4 spec files, all in the backend.** No frontend test files exist. This is real, verified, passing coverage — not a claim of comprehensive testing.
 
 ```
 docs/09-testing $ docker compose exec backend npm test

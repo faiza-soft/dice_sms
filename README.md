@@ -8,7 +8,6 @@ SMS/OTP virtual number rental platform — reseller marketplace on top of wholes
 |---|---|---|
 | `apps/backend` | NestJS + PostgreSQL + Prisma | Core API — auth, rentals, wallet, provider abstraction |
 | `apps/frontend` | Next.js (single app) | **Public website + client dashboard + admin dashboard — one codebase, role-based route access.** See [`docs/ARCHITECTURE_DECISIONS.md`](docs/ARCHITECTURE_DECISIONS.md#adr-002-single-frontend-app-role-based-not-three-separate-apps). |
-| `apps/mobile-bff` | Express.js | Backend-for-frontend for the future mobile app |
 
 ## Quick start
 
