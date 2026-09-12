@@ -216,6 +216,45 @@ describe('RentalPollingProcessor', () => {
         }),
       );
     });
+
+    it('still delivers the code and the charge even when crediting the referral commission fails', async () => {
+      prisma.rental.findUnique.mockResolvedValue(baseRental);
+      adapter.getStatus.mockResolvedValue({
+        status: 'received',
+        code: '222222',
+      });
+      prisma.user.findUniqueOrThrow.mockResolvedValue({
+        id: 'user-1',
+        balanceCents: 950,
+        referredById: 'referrer-1',
+      });
+      prisma.referral.findUnique.mockResolvedValue({
+        id: 'ref-1',
+        referrerId: 'referrer-1',
+        createdAt: new Date(),
+        totalEarnedCents: 0,
+      });
+      // applyReferralCommission's own tx.user.update (crediting the
+      // referrer) throws — this must not escape and roll back the
+      // transaction that already recorded the code and the charge above.
+      prisma.user.update.mockRejectedValue(new Error('referrer update failed'));
+
+      await processor.process(job());
+
+      expect(prisma.smsCode.create).toHaveBeenCalled();
+      expect(prisma.rental.update).toHaveBeenCalledWith({
+        where: { id: 'rental-1' },
+        data: { status: 'RECEIVED' },
+      });
+      expect(prisma.transaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            userId: 'user-1',
+            type: 'RENTAL_CHARGE',
+          }),
+        }),
+      );
+    });
   });
 
   it('records the code but never charges or debits for an LTR rental, and re-polls at the slower LTR cadence', async () => {

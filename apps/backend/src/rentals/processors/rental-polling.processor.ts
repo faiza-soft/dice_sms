@@ -183,13 +183,23 @@ export class RentalPollingProcessor extends WorkerHost {
           },
         });
 
-        await applyReferralCommission(
-          tx,
-          user,
-          rental.id,
-          rental.costCents,
-          this.logger,
-        );
+        try {
+          await applyReferralCommission(
+            tx,
+            user,
+            rental.id,
+            rental.costCents,
+            this.logger,
+          );
+        } catch (err) {
+          // Must not escape and roll back the transaction — the code and
+          // the charge above already stand, same guarantee the
+          // debited.count === 0 branch above protects for the charge
+          // itself. A referrer-side failure here shouldn't undo either.
+          this.logger.error(
+            `Referral commission crediting failed for rental ${rental.id} — the SMS code and charge still stand: ${err}`,
+          );
+        }
       });
 
       await this.events.publishSmsReceived({
