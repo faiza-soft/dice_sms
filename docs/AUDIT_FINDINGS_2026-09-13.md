@@ -1,0 +1,88 @@
+# নতুন Audit Findings (2026-09-13)
+
+`docs/CODE_REVIEW.md`-এর সব পুরনো item ফিক্স হওয়ার পর ৪টা এজেন্ট দিয়ে আলাদাভাবে backend, frontend, database schema, আর frontend-backend API integration — পুরোটা আবার ঘেঁটে দেখা হয়েছে। নিচে যা যা নতুন সমস্যা পাওয়া গেছে, কোনোটাই এখনো ফিক্স করা হয়নি — শুধু লিস্ট।
+
+---
+
+## ১. গুরুত্বপূর্ণ — টাকা/ডেটা সঠিকতার সমস্যা
+
+### ১.১ Double-charge race (Rental polling)
+**ফাইল:** `apps/backend/src/rentals/processors/rental-polling.processor.ts:174`
+
+`rental.status`-কে `WAITING` থেকে `RECEIVED`-এ পরিবর্তন করা হয় unconditional update দিয়ে — ঠিক নিচেই থাকা balance-debit-এর মতো conditional (`updateMany` + `where` check) না। যদি কোনো কারণে একই রেন্টালের poll job দুইবার ওভারল্যাপ করে চলে (BullMQ-এর stall/retry হলে সম্ভব), তাহলে একই কোডের জন্য দুইবার SmsCode তৈরি, দুইবার চার্জ, এমনকি দুইবার referral commission পর্যন্ত হয়ে যেতে পারে।
+
+### ১.২ Referral commission-এর lifetime cap race করে
+**ফাইল:** `apps/backend/src/rentals/referral-commission.ts:41`
+
+$1000 lifetime cap-এর হিসাব read-then-write পদ্ধতিতে হয়, আর এই ফাংশন ৩টা আলাদা জায়গা থেকে (৩টা আলাদা transaction-এ) কল হয়। একই referred ইউজারের দুইটা রেন্টাল কাছাকাছি সময়ে resolve হলে referrer-এর commission cap ছাড়িয়ে যেতে পারে।
+
+### ১.৩ Admin balance adjustment-এ কোনো নিচের সীমা (floor) নেই
+**ফাইল:** `apps/backend/src/admin/admin-users.service.ts:119`
+
+কোডের বাকি সব জায়গায় ব্যালেন্স কমানোর সময় `balanceCents >= amount` শর্ত চেক করা হয়, কিন্তু admin-এর ম্যানুয়াল adjustment একদম plain increment/decrement — ইউজারের ব্যালেন্স negative-এ চলে যেতে পারে, DB-তেও এটা আটকানোর কোনো constraint নেই।
+
+### ১.৪ LtrBillingCron পুরনো (স্টেল) autoRenew তথ্য দিয়ে চার্জ করে
+**ফাইল:** `apps/backend/src/rentals/ltr-billing.cron.ts:36`
+
+Cron ব্যাচের শুরুতে একবার ডেটা fetch করে, তারপর পুরো ব্যাচ প্রসেস করার সময় সেই পুরনো ডেটা-ই ব্যবহার করে। ইউজার যদি ব্যাচ চলাকালীন auto-renew বন্ধ করে দেয়, তাও সেই hour-এ তাকে চার্জ করে ফেলবে।
+
+### ১.৫ Rental cancel/finish/auto-renew — ব্যর্থ হলেও UI সাফল্য দেখায়
+**ফাইল:** `apps/frontend/src/components/RentalDetailModal.tsx:44`, `apps/frontend/src/components/RentalsClient.tsx:165`
+
+Backend request response-এর `ok` চেক না করেই modal বন্ধ করে দেয় / list রিফ্রেশ করে। যেমন — কোড আসার ঠিক পরপরই কেউ cancel করতে চাইলে backend 400 error দেয়, কিন্তু ইউজার দেখে যেন কাজ হয়ে গেছে।
+
+### ১.৬ OutboxDispatcherCron-এ row-level claim নেই (নতুন কোড, আজকেই লেখা)
+**ফাইল:** `apps/backend/src/events/outbox-dispatcher.cron.ts:38`
+
+একাধিক backend instance বা rolling-deploy-এর সময় দুইটা প্রসেস একই unpublished event একসাথে তুলে নিয়ে দুইবার publish করে ফেলতে পারে — মানে গ্রাহক দুইবার webhook/notification পেতে পারে।
+
+---
+
+## ২. Frontend UX বাগ
+
+### ২.১ RentalsClient-এর background poll পুরনো filter দিয়ে ওভাররাইট করে
+**ফাইল:** `apps/frontend/src/components/RentalsClient.tsx:120`
+
+Background poll effect-এর dependency array খালি রাখা হয়েছে, তাই এটা সবসময় প্রথম render-এর tab/page/search মনে রাখে। ইউজার ট্যাব বদলালেও প্রতি ৩ সেকেন্ডে পুরনো ফিল্টারের ডেটা দিয়ে টেবিল overwrite হয়ে যায় (UI-তে ঠিক ট্যাব দেখালেও)।
+
+### ২.২ AddFundsModal-এ transfer-এর ডাবল-সাবমিট গার্ড নেই
+**ফাইল:** `apps/frontend/src/components/AddFundsModal.tsx:66`
+
+Deposit-এ loading state/disabled বাটন আছে, কিন্তু transfer-এ নেই — ডাবল-ক্লিকে একই amount দুইবার ট্রান্সফার হয়ে যেতে পারে।
+
+### ২.৩ Paginated list-এ out-of-order response protection নেই
+Rentals/Wallet/Services/Payments — এই সব লিস্টে দ্রুত পেজ পাল্টালে দেরিতে আসা পুরনো response নতুনটাকে ওভাররাইট করে ফেলতে পারে (কোনো AbortController/sequence-token নেই)।
+
+### ২.৪ NotificationsBell — optimistic আপডেট, রোলব্যাক নেই
+**ফাইল:** `apps/frontend/src/components/dashboard/NotificationsBell.tsx:64`
+
+PATCH রিকোয়েস্ট ফেইল করলেও UI ধরে নেয় সফল হয়েছে (unread count 0 দেখায়), পরের পোল না আসা পর্যন্ত ভুল অবস্থায় থাকে।
+
+---
+
+## ৩. Validation error shape সমস্যা
+
+### ৩.১ একাধিক ফিল্ডের ভ্যালিডেশন এরর (array) বেশিরভাগ ফর্মে ঠিকভাবে দেখানো হয় না
+Backend একসাথে একাধিক ফিল্ড ভুল হলে `message`-কে array হিসেবে পাঠায়। শুধু admin-এর `mutate.ts` এটা handle করে — Login/Signup/ResetPassword/AddFunds/TwoFactor/Webhook ফর্মগুলো `message`-কে সবসময় সাধারণ string ধরে নেয়, ফলে একাধিক এরর একসাথে হলে গোলমেলে টেক্সট দেখায়।
+
+---
+
+## ৪. Database — মিসিং ইনডেক্স (এখন সমস্যা না করলেও ডেটা বাড়ার সাথে সাথে ধীরে ধীরে খারাপ হবে)
+
+| # | মডেল | সমস্যা |
+|---|------|--------|
+| ৪.১ | `Notification` | `[userId, readAt]` ইনডেক্স নেই — প্রতি ইউজারের জন্য প্রতি ২০ সেকেন্ডে পোল হয়, প্রতিবার পুরো স্ক্যান |
+| ৪.২ | `Referral` | `createdAt` ইনডেক্স নেই — ঘণ্টায় ঘণ্টায় fraud cron পুরো টেবিল স্ক্যান করে |
+| ৪.৩ | `User` | fraud cron-এর shared-signup-IP চেক পুরো ইউজার টেবিল স্ক্যান করে, কোনো time-window-ও নেই |
+| ৪.৪ | `Transaction` | `rentalId` লুকানো আছে JSON `meta`-তে, ফলে refund lookup unindexed JSON স্ক্যান করে (এটা normalization সমস্যাও — আলাদা কলাম হওয়া উচিত) |
+| ৪.৫ | `Transaction` | Admin overview-এর revenue query-তে কোনো covering index নেই |
+| ৪.৬ | `User` | Admin Users list/export sort+search-এ কোনো index নেই |
+| ৪.৭ | `FraudFlag` | "একই ইউজারের জন্য duplicate flag হবে না" — এই গ্যারান্টি শুধু কোডে আছে, DB constraint না, তাই race condition-এ duplicate flag তৈরি হতে পারে |
+
+---
+
+## সারসংক্ষেপ
+
+- মোট **১৭টা** নতুন, real finding।
+- সবচেয়ে জরুরি: **১.১ থেকে ১.৬** (টাকা/ডেটা সঠিকতা সংক্রান্ত)।
+- এখনো কোনোটা ফিক্স করা হয়নি — এটা শুধু একটা তালিকা, পরবর্তী কাজের জন্য রেফারেন্স হিসেবে রাখা।
