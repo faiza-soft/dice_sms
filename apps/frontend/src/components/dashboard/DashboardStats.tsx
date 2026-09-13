@@ -26,7 +26,7 @@ export function DashboardStats({
   // after that, the stores (and their shared polling) are the source of
   // truth for every component reading them, on this page or any other.
   useEffect(() => {
-    useRentalsStore.getState().hydrate(initialRentals);
+    useRentalsStore.getState().hydrate({ rentals: initialRentals });
     if (initialWallet) useWalletStore.getState().hydrate(initialWallet);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

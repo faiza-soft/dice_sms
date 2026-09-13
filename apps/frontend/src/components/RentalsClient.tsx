@@ -38,7 +38,7 @@ export function RentalsClient({
 }) {
   useRentalsPolling();
   useEffect(() => {
-    useRentalsStore.getState().hydrate(initialRentals);
+    useRentalsStore.getState().hydrate({ rentals: initialRentals });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
