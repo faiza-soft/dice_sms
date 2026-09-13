@@ -1,11 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import axios, { AxiosInstance } from 'axios';
+import { AxiosInstance } from 'axios';
 import { PrismaService } from '../../prisma/prisma.service';
-import {
-  decryptSecret,
-  resolveCredentialsEncryptionKey,
-} from '../../common/crypto/secret-cipher';
 import {
   ProviderAdapter,
   ProviderCatalogEntry,
@@ -13,6 +9,7 @@ import {
   RentNumberParams,
   RentedNumber,
 } from '../interfaces/provider-adapter.interface';
+import { BaseHttpProviderAdapter } from './base-http-provider.adapter';
 
 /**
  * Tell A Bot adapter (tellabot.com) — secondary US-numbers provider.
@@ -36,68 +33,42 @@ import {
  * priority/`markup` bidding; multi-service single-MDN requests.
  */
 @Injectable()
-export class TellabotAdapter implements ProviderAdapter {
+export class TellabotAdapter
+  extends BaseHttpProviderAdapter
+  implements ProviderAdapter
+{
   readonly name = 'tellabot';
   readonly pollIntervalMs = 15_000;
-  private readonly logger = new Logger(TellabotAdapter.name);
   private readonly http: AxiosInstance;
 
-  constructor(
-    private readonly config: ConfigService,
-    private readonly prisma: PrismaService,
-  ) {
+  constructor(config: ConfigService, prisma: PrismaService) {
+    super(config, prisma);
     // No credentials baked in here — an admin can change them via the
     // Providers page at any time, so every call resolves the *current*
     // value itself (see resolveCredentials) rather than trusting whatever
     // was true when this singleton was constructed.
-    this.http = axios.create({
-      baseURL: 'https://www.tellabot.com/api_command.php',
-      timeout: 10_000,
-    });
+    this.http = this.createHttpClient(
+      'https://www.tellabot.com/api_command.php',
+    );
   }
 
   /**
-   * DB-first: a real credential set via the admin Providers page
-   * (ProviderAccount.apiKeyEncrypted/apiUsernameEncrypted, AES-256-GCM —
-   * see common/crypto/secret-cipher.ts) always wins over the env vars.
-   * Falls back to TELLABOT_USER/TELLABOT_API_KEY so an existing env-var
-   * deployment keeps working unchanged. Throws when neither is configured
-   * — every call site needs both values to do anything real.
+   * See BaseHttpProviderAdapter.resolveProviderCredentials — two-secret
+   * shape (both must resolve from the same source; every call site needs
+   * both values to do anything real).
    */
-  private async resolveCredentials(): Promise<{
-    user: string;
-    api_key: string;
-  }> {
-    const account = await this.prisma.providerAccount.findUnique({
-      where: { providerName: this.name },
-      select: { apiKeyEncrypted: true, apiUsernameEncrypted: true },
-    });
-    if (account?.apiKeyEncrypted && account.apiUsernameEncrypted) {
-      const encryptionKey = resolveCredentialsEncryptionKey(this.config);
-      return {
-        user: decryptSecret(account.apiUsernameEncrypted, encryptionKey),
-        api_key: decryptSecret(account.apiKeyEncrypted, encryptionKey),
-      };
-    }
-
-    const envUser = this.config.get<string>('TELLABOT_USER');
-    const envApiKey = this.config.get<string>('TELLABOT_API_KEY');
-    if (envUser && envApiKey) {
-      return { user: envUser, api_key: envApiKey };
-    }
-
-    throw new Error(
-      'Tell A Bot credentials are not configured — set them via the admin Providers page, or TELLABOT_USER/TELLABOT_API_KEY.',
+  private resolveCredentials(): Promise<{ user: string; api_key: string }> {
+    return this.resolveProviderCredentials(
+      {
+        user: { dbField: 'apiUsernameEncrypted', envVar: 'TELLABOT_USER' },
+        api_key: { dbField: 'apiKeyEncrypted', envVar: 'TELLABOT_API_KEY' },
+      },
+      'Tell A Bot',
     );
   }
 
   async isCatalogLive(): Promise<boolean> {
-    try {
-      await this.resolveCredentials();
-      return true;
-    } catch {
-      return false;
-    }
+    return this.isConfiguredCredentialsLive(() => this.resolveCredentials());
   }
 
   async getBalanceCents(): Promise<number> {

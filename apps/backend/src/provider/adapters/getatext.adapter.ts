@@ -1,11 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import axios, { AxiosInstance } from 'axios';
+import { AxiosInstance } from 'axios';
 import { PrismaService } from '../../prisma/prisma.service';
-import {
-  decryptSecret,
-  resolveCredentialsEncryptionKey,
-} from '../../common/crypto/secret-cipher';
 import {
   ProviderAdapter,
   ProviderCatalogEntry,
@@ -13,6 +9,7 @@ import {
   RentNumberParams,
   RentedNumber,
 } from '../interfaces/provider-adapter.interface';
+import { BaseHttpProviderAdapter } from './base-http-provider.adapter';
 
 /**
  * Getatext adapter (getatext.com) — real US non-VoIP, SIM-based numbers.
@@ -43,16 +40,16 @@ import {
  * multi-service-per-number endpoints — out of scope for this integration.
  */
 @Injectable()
-export class GetatextAdapter implements ProviderAdapter {
+export class GetatextAdapter
+  extends BaseHttpProviderAdapter
+  implements ProviderAdapter
+{
   readonly name = 'getatext';
-  private readonly logger = new Logger(GetatextAdapter.name);
   private readonly http: AxiosInstance;
   private readonly legacyHttp: AxiosInstance;
 
-  constructor(
-    private readonly config: ConfigService,
-    private readonly prisma: PrismaService,
-  ) {
+  constructor(config: ConfigService, prisma: PrismaService) {
+    super(config, prisma);
     // No key baked in here — an admin can change it via the Providers page
     // at any time, so every call resolves the *current* value itself (see
     // resolveApiKey) rather than trusting whatever was true when this
@@ -65,14 +62,10 @@ export class GetatextAdapter implements ProviderAdapter {
     // reason is lost and the caller only sees "Request failed with status
     // code 400". Letting every status through keeps the body-level error
     // handling in each method as the single place errors are interpreted.
-    this.http = axios.create({
-      baseURL: 'https://getatext.com/api/v1',
-      timeout: 10_000,
+    this.http = this.createHttpClient('https://getatext.com/api/v1', {
       validateStatus: () => true,
     });
-    this.legacyHttp = axios.create({
-      baseURL: 'https://getatext.com/stubs',
-      timeout: 10_000,
+    this.legacyHttp = this.createHttpClient('https://getatext.com/stubs', {
       validateStatus: () => true,
     });
   }
@@ -88,40 +81,16 @@ export class GetatextAdapter implements ProviderAdapter {
     return `HTTP ${httpStatus}`;
   }
 
-  /**
-   * DB-first: a real credential set via the admin Providers page
-   * (ProviderAccount.apiKeyEncrypted, AES-256-GCM — see
-   * common/crypto/secret-cipher.ts) always wins over GETATEXT_API_KEY.
-   * Falls back to the env var so an existing env-var deployment keeps
-   * working unchanged. Throws when neither is configured.
-   */
-  private async resolveApiKey(): Promise<string> {
-    const account = await this.prisma.providerAccount.findUnique({
-      where: { providerName: this.name },
-      select: { apiKeyEncrypted: true },
-    });
-    if (account?.apiKeyEncrypted) {
-      return decryptSecret(
-        account.apiKeyEncrypted,
-        resolveCredentialsEncryptionKey(this.config),
-      );
-    }
-
-    const envKey = this.config.get<string>('GETATEXT_API_KEY');
-    if (envKey) return envKey;
-
-    throw new Error(
-      'Getatext credentials are not configured — set them via the admin Providers page, or GETATEXT_API_KEY.',
-    );
+  /** See BaseHttpProviderAdapter.resolveProviderCredentials — single-secret shape. */
+  private resolveApiKey(): Promise<string> {
+    return this.resolveProviderCredentials(
+      { apiKey: { dbField: 'apiKeyEncrypted', envVar: 'GETATEXT_API_KEY' } },
+      'Getatext',
+    ).then((r) => r.apiKey);
   }
 
   async isCatalogLive(): Promise<boolean> {
-    try {
-      await this.resolveApiKey();
-      return true;
-    } catch {
-      return false;
-    }
+    return this.isConfiguredCredentialsLive(() => this.resolveApiKey());
   }
 
   async getBalanceCents(): Promise<number> {

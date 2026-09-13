@@ -1,17 +1,14 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import axios, { AxiosInstance } from 'axios';
+import { AxiosInstance } from 'axios';
 import { PrismaService } from '../../prisma/prisma.service';
-import {
-  decryptSecret,
-  resolveCredentialsEncryptionKey,
-} from '../../common/crypto/secret-cipher';
 import {
   ProviderAdapter,
   ProviderStatusResult,
   RentNumberParams,
   RentedNumber,
 } from '../interfaces/provider-adapter.interface';
+import { BaseHttpProviderAdapter } from './base-http-provider.adapter';
 
 /**
  * SMS-Man adapter — primary provider (see docs/ARCHITECTURE_DECISIONS.md ADR-001:
@@ -26,54 +23,32 @@ import {
  * codebase should depend on these specifics — only this adapter does.
  */
 @Injectable()
-export class SmsManAdapter implements ProviderAdapter {
+export class SmsManAdapter
+  extends BaseHttpProviderAdapter
+  implements ProviderAdapter
+{
   readonly name = 'sms-man';
-  private readonly logger = new Logger(SmsManAdapter.name);
   private readonly http: AxiosInstance;
   private readonly countryId: string;
 
-  constructor(
-    private readonly config: ConfigService,
-    private readonly prisma: PrismaService,
-  ) {
+  constructor(config: ConfigService, prisma: PrismaService) {
+    super(config, prisma);
     // No token baked in here — an admin can change it via the Providers
     // page at any time, so every call resolves the *current* value itself
-    // (see resolveCredentials) rather than trusting whatever was true when
-    // this singleton was constructed.
-    this.http = axios.create({
-      baseURL: 'https://api.sms-man.com/control',
-      timeout: 10_000,
-    });
+    // (see resolveToken) rather than trusting whatever was true when this
+    // singleton was constructed.
+    this.http = this.createHttpClient('https://api.sms-man.com/control');
     // TODO(verify): confirm SMS-Man's numeric country_id for the target
     // market (US) against the live /countries endpoint before launch.
     this.countryId = this.config.get<string>('SMS_MAN_COUNTRY_ID', '12');
   }
 
-  /**
-   * DB-first: a real credential set via the admin Providers page
-   * (ProviderAccount.apiKeyEncrypted, AES-256-GCM — see
-   * common/crypto/secret-cipher.ts) always wins over SMS_MAN_API_KEY.
-   * Falls back to the env var so an existing env-var deployment keeps
-   * working unchanged. Throws when neither is configured.
-   */
-  private async resolveToken(): Promise<string> {
-    const account = await this.prisma.providerAccount.findUnique({
-      where: { providerName: this.name },
-      select: { apiKeyEncrypted: true },
-    });
-    if (account?.apiKeyEncrypted) {
-      return decryptSecret(
-        account.apiKeyEncrypted,
-        resolveCredentialsEncryptionKey(this.config),
-      );
-    }
-
-    const envKey = this.config.get<string>('SMS_MAN_API_KEY');
-    if (envKey) return envKey;
-
-    throw new Error(
-      'SMS-Man credentials are not configured — set them via the admin Providers page, or SMS_MAN_API_KEY.',
-    );
+  /** See BaseHttpProviderAdapter.resolveProviderCredentials — single-secret shape. */
+  private resolveToken(): Promise<string> {
+    return this.resolveProviderCredentials(
+      { token: { dbField: 'apiKeyEncrypted', envVar: 'SMS_MAN_API_KEY' } },
+      'SMS-Man',
+    ).then((r) => r.token);
   }
 
   async getBalanceCents(): Promise<number> {
