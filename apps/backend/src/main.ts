@@ -33,7 +33,7 @@ function resolveCorsOrigins(): string[] | boolean {
 
 async function bootstrap() {
   // rawBody: true preserves the exact request bytes on `req.rawBody`, needed
-  // by WalletController's deposit webhook to verify the NOWPayments IPN
+  // by WalletController's deposit webhook to verify the MerchantGatewayGateway
   // signature (HMAC over the raw payload, not the re-serialized parsed body).
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     rawBody: true,

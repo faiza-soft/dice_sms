@@ -38,8 +38,8 @@ async function tryRefresh(token: string): Promise<string | null> {
  * defense before this). Verifying Origin/Referer against the app's own
  * origin is OWASP's standard alternative to a token-based CSRF scheme, and
  * doesn't require touching every fetch call across the app to attach a
- * token. No third-party webhook hits a /api/** route (the NOWPayments IPN
- * lands directly on the NestJS backend), so this can apply uniformly.
+ * token. No third-party webhook hits a /api/** route (the deposit gateway's
+ * IPN lands directly on the NestJS backend), so this can apply uniformly.
  */
 /**
  * Behind a reverse proxy (Coolify/Traefik, Nginx, ...) the app only ever

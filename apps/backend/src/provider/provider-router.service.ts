@@ -24,12 +24,14 @@ export interface ProviderCandidate {
  *    admin-set priority number: with a small, fixed set of possible
  *    providers (one per coded adapter), a manual ranking was more UI
  *    complexity than the system needs — see the "Add Provider" plan.
- *  - getByAccountId() — resolves the adapter for one specific, already-
- *    fulfilled rental's providerAccountId, for polling/cancelling it later.
- *    This must NEVER fall back to "whatever is primary right now": once
- *    isActive can make multiple providers legitimately live at once, a
- *    rental created via provider A has to keep being polled against
- *    provider A even if provider B becomes primary in the meantime.
+ *  - getByProviderName() — resolves the adapter for one specific,
+ *    already-fulfilled rental's provider (looked up by its
+ *    ProviderAccount.providerName, not the account id), for polling/
+ *    cancelling it later. This must NEVER fall back to "whatever is primary
+ *    right now": once isActive can make multiple providers legitimately
+ *    live at once, a rental created via provider A has to keep being
+ *    polled against provider A even if provider B becomes primary in the
+ *    meantime.
  *
  * PROVIDER_MODE remains a deploy-time override (and the fallback when the
  * database has no active provider accounts at all, e.g. a fresh/unseeded

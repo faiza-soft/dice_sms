@@ -66,10 +66,11 @@ export class RentalsService {
       throw new RentalError(RentalErrorCode.NOT_ENOUGH_BALANCE);
     }
 
-    // Automatic failover: try each active ProviderAccount in priority
-    // order, moving to the next only if the current one's own getNumber()
-    // call throws (network error, out of numbers, etc.) — a provider simply
-    // not carrying this service is not a failure worth logging, just skip it.
+    // Automatic failover: try each active ProviderAccount newest-first (see
+    // ProviderRouterService.getAvailable() — there's no admin-set priority),
+    // moving to the next only if the current one's own getNumber() call
+    // throws (network error, out of numbers, etc.) — a provider simply not
+    // carrying this service is not a failure worth logging, just skip it.
     const candidates = await this.providerRouter.getAvailable();
     let mappingFound = false;
     let rented: Awaited<ReturnType<ProviderAdapter['getNumber']>> | undefined;
