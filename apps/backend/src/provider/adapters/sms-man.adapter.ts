@@ -96,7 +96,14 @@ export class SmsManAdapter
         fullText: data.sms_text,
       };
     }
-    if (data.error_code === 'wait_sms' || !data.sms_code) {
+    // `wait_sms` is SMS-Man's documented "no code yet" signal — anything
+    // else (a different error_code, or no error_code and no sms_code at
+    // all) means the activation is done producing a code and this rental
+    // should be closed now rather than polled until its own expiresAt.
+    // Previously this branch also matched `!data.sms_code`, which is always
+    // true once the `received` check above has already failed — that made
+    // every non-code response map to `waiting` and left `cancelled` dead.
+    if (data.error_code === 'wait_sms') {
       return { status: 'waiting', code: null };
     }
     return { status: 'cancelled', code: null };
