@@ -29,7 +29,11 @@ describe('RentalPollingProcessor', () => {
 
   beforeEach(() => {
     prisma = {
-      rental: { findUnique: jest.fn(), update: jest.fn() },
+      rental: {
+        findUnique: jest.fn(),
+        update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       smsCode: { create: jest.fn() },
       outboxEvent: { create: jest.fn() },
       user: {
@@ -123,6 +127,22 @@ describe('RentalPollingProcessor', () => {
   });
 
   describe('code received (non-LTR)', () => {
+    it('skips the code/charge entirely when a concurrent poll execution already claimed this rental (lost the race)', async () => {
+      prisma.rental.findUnique.mockResolvedValue(baseRental);
+      adapter.getStatus.mockResolvedValue({
+        status: 'received',
+        code: '777777',
+      });
+      prisma.rental.updateMany.mockResolvedValue({ count: 0 }); // another execution already flipped WAITING -> RECEIVED
+
+      await processor.process(job());
+
+      expect(prisma.smsCode.create).not.toHaveBeenCalled();
+      expect(prisma.outboxEvent.create).not.toHaveBeenCalled();
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+      expect(prisma.transaction.create).not.toHaveBeenCalled();
+    });
+
     it('creates the SMS code, marks RECEIVED, debits the balance, and ledgers a RENTAL_CHARGE transaction', async () => {
       prisma.rental.findUnique.mockResolvedValue(baseRental);
       adapter.getStatus.mockResolvedValue({
@@ -140,8 +160,8 @@ describe('RentalPollingProcessor', () => {
           fullText: 'Your code is 123456',
         },
       });
-      expect(prisma.rental.update).toHaveBeenCalledWith({
-        where: { id: 'rental-1' },
+      expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rental-1', status: 'WAITING' },
         data: { status: 'RECEIVED' },
       });
       expect(prisma.user.updateMany).toHaveBeenCalledWith({
@@ -179,8 +199,8 @@ describe('RentalPollingProcessor', () => {
       await processor.process(job());
 
       expect(prisma.smsCode.create).toHaveBeenCalled(); // code is shown regardless
-      expect(prisma.rental.update).toHaveBeenCalledWith({
-        where: { id: 'rental-1' },
+      expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rental-1', status: 'WAITING' },
         data: { status: 'RECEIVED' },
       });
       expect(prisma.transaction.create).not.toHaveBeenCalled(); // but never charged
@@ -243,8 +263,8 @@ describe('RentalPollingProcessor', () => {
       await processor.process(job());
 
       expect(prisma.smsCode.create).toHaveBeenCalled();
-      expect(prisma.rental.update).toHaveBeenCalledWith({
-        where: { id: 'rental-1' },
+      expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rental-1', status: 'WAITING' },
         data: { status: 'RECEIVED' },
       });
       expect(prisma.transaction.create).toHaveBeenCalledWith(

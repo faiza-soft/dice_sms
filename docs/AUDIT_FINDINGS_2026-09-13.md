@@ -6,8 +6,10 @@
 
 ## ১. গুরুত্বপূর্ণ — টাকা/ডেটা সঠিকতার সমস্যা
 
-### ১.১ Double-charge race (Rental polling)
+### ~~১.১ Double-charge race (Rental polling)~~ (ফিক্স হয়েছে)
 **ফাইল:** `apps/backend/src/rentals/processors/rental-polling.processor.ts:174`
+
+**Update:** ফিক্স হয়েছে — SmsCode/charge তৈরির আগেই `tx.rental.updateMany({ where: { id, status: 'WAITING' }, data: { status: 'RECEIVED' } })` দিয়ে conditional claim করা হয় (balance-debit-এর ঠিক একই idiom)। `count === 0` মানে অন্য একটা concurrent execution আগেই claim করে ফেলেছে — তখন কোনো কোড/চার্জ তৈরি হয় না। নতুন ইউনিট টেস্ট (lost-the-race branch) যোগ হয়েছে; real dev stack-এ একটা রেন্টাল তৈরি করে normal path-ও যাচাই করা হয়েছে (ঠিক একটা করে SmsCode/Transaction/OutboxEvent তৈরি হয়েছে)।
 
 `rental.status`-কে `WAITING` থেকে `RECEIVED`-এ পরিবর্তন করা হয় unconditional update দিয়ে — ঠিক নিচেই থাকা balance-debit-এর মতো conditional (`updateMany` + `where` check) না। যদি কোনো কারণে একই রেন্টালের poll job দুইবার ওভারল্যাপ করে চলে (BullMQ-এর stall/retry হলে সম্ভব), তাহলে একই কোডের জন্য দুইবার SmsCode তৈরি, দুইবার চার্জ, এমনকি দুইবার referral commission পর্যন্ত হয়ে যেতে পারে।
 

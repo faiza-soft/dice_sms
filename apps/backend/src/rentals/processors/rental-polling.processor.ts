@@ -146,6 +146,24 @@ export class RentalPollingProcessor extends WorkerHost {
       }
 
       await this.prisma.$transaction(async (tx) => {
+        // Claimed first, before the code/charge below exist at all — without
+        // this, two overlapping executions of this same poll job (a BullMQ
+        // stall/retry while the original worker is still running past its
+        // lock-renew window) would both see status still WAITING and both
+        // create a SmsCode + charge + referral commission for the same
+        // arrived code. Same conditional-updateMany claim idiom as the
+        // balance debit below and LtrBillingCron's expiresAt claim.
+        const claimed = await tx.rental.updateMany({
+          where: { id: rental.id, status: 'WAITING' },
+          data: { status: 'RECEIVED' },
+        });
+        if (claimed.count === 0) {
+          this.logger.warn(
+            `Rental ${rental.id} was already claimed by a concurrent poll execution — skipping duplicate code/charge`,
+          );
+          return;
+        }
+
         // The code has genuinely arrived — it's shown to the user regardless
         // of what happens with billing below. "No code, no charge" is a
         // promise about charging, not about withholding a code that exists.
@@ -170,10 +188,6 @@ export class RentalPollingProcessor extends WorkerHost {
               code: result.code!,
             },
           },
-        });
-        await tx.rental.update({
-          where: { id: rental.id },
-          data: { status: 'RECEIVED' },
         });
 
         // Conditional on the WHERE clause so a concurrent charge (another
