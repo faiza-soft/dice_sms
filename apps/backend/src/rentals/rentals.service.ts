@@ -292,13 +292,7 @@ export class RentalsService {
     // Comma-separated status list — kept as a general filter capability even
     // though the Rentals page itself now splits by term (see `type` below),
     // not status.
-    const ALL_STATUSES = [
-      'WAITING',
-      'RECEIVED',
-      'CANCELLED',
-      'EXPIRED',
-      'FINISHED',
-    ] as const;
+    const ALL_STATUSES = Object.values(RentalStatus);
     const statuses = status
       .split(',')
       .map((s) => s.trim().toUpperCase())
@@ -433,23 +427,11 @@ export class RentalsService {
     return this.toDto(updated);
   }
 
-  private toDto(rental: {
-    id: string;
-    phoneNumber: string;
-    costCents: number;
-    status: string;
-    isLtr: boolean;
-    autoRenew: boolean;
-    expiresAt: Date;
-    createdAt: Date;
-    service: { name: string };
-    smsCodes: {
-      id: string;
-      code: string;
-      fullText: string | null;
-      receivedAt: Date;
-    }[];
-  }) {
+  private toDto(
+    rental: Prisma.RentalGetPayload<{
+      include: { service: true; smsCodes: true };
+    }>,
+  ) {
     return {
       id: rental.id,
       serviceName: rental.service.name,

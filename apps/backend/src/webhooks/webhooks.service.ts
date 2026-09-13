@@ -139,7 +139,7 @@ export class WebhooksService {
   async findMineForDelivery(
     userId: string,
   ): Promise<{ url: string; secret: string } | null> {
-    const webhook = await this.prisma.webhook.findFirst({
+    const webhook = await this.prisma.webhook.findUnique({
       where: { userId, isActive: true },
     });
     if (!webhook) return null;
