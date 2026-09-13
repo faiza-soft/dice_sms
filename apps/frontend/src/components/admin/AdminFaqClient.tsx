@@ -9,6 +9,7 @@ import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { PlusIcon, TrashIcon } from '@/components/icons';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
+import { mutate } from '@/lib/mutate';
 import { Paginated } from '@/lib/pagination';
 
 interface FaqItem {
@@ -61,16 +62,24 @@ export function AdminFaqClient({ initialData }: { initialData: Paginated<FaqItem
   }
 
   async function toggleActive(item: FaqItem) {
-    await fetch(`/api/admin/faq/${item.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isActive: !item.isActive }),
-    });
+    try {
+      await mutate(`/api/admin/faq/${item.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: !item.isActive }),
+      });
+    } catch {
+      return;
+    }
     fetchList();
   }
 
   async function handleDelete(item: FaqItem) {
-    await fetch(`/api/admin/faq/${item.id}`, { method: 'DELETE' });
+    try {
+      await mutate(`/api/admin/faq/${item.id}`, { method: 'DELETE' });
+    } catch {
+      return;
+    }
     fetchList();
   }
 

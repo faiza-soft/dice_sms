@@ -7,6 +7,7 @@ import { SearchInput } from '../SearchInput';
 import { LoadingOverlay } from '../LoadingOverlay';
 import { DashboardPageHeader } from '../DashboardPageHeader';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
+import { mutate } from '@/lib/mutate';
 import { Paginated } from '@/lib/pagination';
 
 interface FraudFlag {
@@ -54,11 +55,15 @@ export function AdminFraudClient({ initialData }: { initialData: Paginated<Fraud
   } = usePaginatedList<FraudFlag>('/api/admin/fraud', initialData);
 
   async function dismiss(id: string) {
-    await fetch(`/api/admin/fraud/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'DISMISSED' }),
-    });
+    try {
+      await mutate(`/api/admin/fraud/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'DISMISSED' }),
+      });
+    } catch {
+      return;
+    }
     fetchList();
   }
 

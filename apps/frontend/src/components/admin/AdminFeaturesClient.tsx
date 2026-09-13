@@ -9,6 +9,7 @@ import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
+import { mutate } from '@/lib/mutate';
 import { Paginated } from '@/lib/pagination';
 
 const ICON_OPTIONS = [
@@ -93,16 +94,24 @@ export function AdminFeaturesClient({ initialData }: { initialData: Paginated<Fe
   }
 
   async function toggleActive(item: Feature) {
-    await fetch(`/api/admin/features/${item.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isActive: !item.isActive }),
-    });
+    try {
+      await mutate(`/api/admin/features/${item.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: !item.isActive }),
+      });
+    } catch {
+      return;
+    }
     fetchList();
   }
 
   async function handleDelete(item: Feature) {
-    await fetch(`/api/admin/features/${item.id}`, { method: 'DELETE' });
+    try {
+      await mutate(`/api/admin/features/${item.id}`, { method: 'DELETE' });
+    } catch {
+      return;
+    }
     fetchList();
   }
 

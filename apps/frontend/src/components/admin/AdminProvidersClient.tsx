@@ -12,6 +12,7 @@ import { Tooltip, TooltipProvider } from '../Tooltip';
 import { CheckIcon, EditIcon, PlusIcon, TrashIcon, XIcon } from '../icons';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { formatPrice } from '@/lib/format';
+import { mutate } from '@/lib/mutate';
 import { Paginated } from '@/lib/pagination';
 
 interface AdminProvider {
@@ -118,11 +119,15 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
 
   async function toggleActive(provider: AdminProvider) {
     setConfirmToggle(null);
-    await fetch(`/api/admin/providers/${provider.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isActive: !provider.isActive }),
-    });
+    try {
+      await mutate(`/api/admin/providers/${provider.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: !provider.isActive }),
+      });
+    } catch {
+      return;
+    }
     fetchList();
   }
 

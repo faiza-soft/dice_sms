@@ -10,6 +10,7 @@ import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { formatPrice } from '@/lib/format';
+import { mutate } from '@/lib/mutate';
 import { Paginated } from '@/lib/pagination';
 
 interface AdminService {
@@ -191,11 +192,15 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
   }
 
   async function toggleActive(service: AdminService) {
-    await fetch(`/api/admin/services/${service.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isActive: !service.isActive }),
-    });
+    try {
+      await mutate(`/api/admin/services/${service.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: !service.isActive }),
+      });
+    } catch {
+      return;
+    }
     fetchList();
   }
 

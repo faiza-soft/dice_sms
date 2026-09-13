@@ -10,6 +10,7 @@ import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { RichTextEditor } from './RichTextEditor';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
+import { mutate } from '@/lib/mutate';
 import { Paginated } from '@/lib/pagination';
 
 interface BlogPost {
@@ -110,16 +111,24 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
   }
 
   async function handleDelete(post: BlogPost) {
-    await fetch(`/api/admin/blog/${post.id}`, { method: 'DELETE' });
+    try {
+      await mutate(`/api/admin/blog/${post.id}`, { method: 'DELETE' });
+    } catch {
+      return;
+    }
     fetchList();
   }
 
   async function togglePublished(post: BlogPost) {
-    await fetch(`/api/admin/blog/${post.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isPublished: !post.isPublished }),
-    });
+    try {
+      await mutate(`/api/admin/blog/${post.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isPublished: !post.isPublished }),
+      });
+    } catch {
+      return;
+    }
     fetchList();
   }
 

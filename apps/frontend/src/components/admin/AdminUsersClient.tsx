@@ -9,6 +9,7 @@ import { DashboardPageHeader } from '../DashboardPageHeader';
 import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { formatPrice } from '@/lib/format';
+import { mutate } from '@/lib/mutate';
 import { Paginated } from '@/lib/pagination';
 
 interface AdminUser {
@@ -42,22 +43,30 @@ export function AdminUsersClient({ initialData }: { initialData: Paginated<Admin
   const [adjustAmount, setAdjustAmount] = useState<Record<string, string>>({});
 
   async function toggleBan(user: AdminUser) {
-    await fetch(`/api/admin/users/${user.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isBanned: !user.isBanned }),
-    });
+    try {
+      await mutate(`/api/admin/users/${user.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isBanned: !user.isBanned }),
+      });
+    } catch {
+      return;
+    }
     fetchList();
   }
 
   async function adjustBalance(user: AdminUser) {
     const amount = Number(adjustAmount[user.id]);
     if (!amount) return;
-    await fetch(`/api/admin/users/${user.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ balanceAdjustmentCents: Math.round(amount * 100) }),
-    });
+    try {
+      await mutate(`/api/admin/users/${user.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ balanceAdjustmentCents: Math.round(amount * 100) }),
+      });
+    } catch {
+      return;
+    }
     setAdjustAmount((prev) => ({ ...prev, [user.id]: '' }));
     fetchList();
   }
