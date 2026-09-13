@@ -165,9 +165,11 @@ async function toggleBan(user: AdminUser) {
 
 **Recommendation:** a shared mutation helper — `useMutation(fn, { onError })` or a plain `async function mutate(url, init)` that throws on `!res.ok` and surfaces the message via the existing `sonner` toast. Wire it into every mutating handler. (See also A-2 below — this falls out naturally from the `usePaginatedList` hook.)
 
-### M-7 · Backend `tsconfig` is not `strict`; `noImplicitAny: false`
+### M-7 · Backend `tsconfig` is not `strict`; `noImplicitAny: false` (partially fixed)
 
 **Where:** `apps/backend/tsconfig.json`
+
+**Update:** phase 1 done — `noFallthroughCasesInSwitch: true` is on (flagged nothing; no switch in the codebase actually falls through). `noImplicitAny: true` and the rest of `strict` are still open — a materially bigger, separate tracked effort ("expect a few dozen annotations").
 
 **Observation:** only `strictNullChecks` is on. `noImplicitAny`, `strictFunctionTypes`, `strictBindCallApply`, `strictPropertyInitialization`, `noImplicitThis`, `alwaysStrict` are off (some explicitly). `noFallthroughCasesInSwitch: false` is explicitly disabled despite `legacy-api.controller.ts` being a large `switch`. This is the direct cause of the "~70+ `@typescript-eslint/no-unsafe-*` per spec file" baseline the test suite tolerates.
 
