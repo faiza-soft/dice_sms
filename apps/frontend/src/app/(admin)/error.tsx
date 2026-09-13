@@ -1,0 +1,36 @@
+'use client';
+
+import { useEffect } from 'react';
+import Link from 'next/link';
+
+/**
+ * Scoped to the (admin) route group so a crash in one admin page falls back
+ * within AdminLayout's own chrome (sidebar/top bar stay mounted) instead of
+ * bubbling up to the root app/error.tsx, which would blank the whole shell
+ * and swap in the dark public-site styling (docs/CODE_REVIEW.md L-7).
+ *
+ * The raw error is only logged to the browser console, never rendered — see
+ * app/error.tsx's own comment for why.
+ */
+export default function AdminError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => {
+    console.error('Unhandled admin render error:', error);
+  }, [error]);
+
+  return (
+    <section className="mx-auto max-w-lg py-16 text-center">
+      <h1 className="text-2xl font-bold text-slate-900">Something went wrong</h1>
+      <p className="mt-2 text-sm text-slate-500">
+        An unexpected error occurred while loading this page. You can try again, or head back to the overview.
+      </p>
+      <div className="mt-6 flex items-center justify-center gap-4 text-sm font-medium">
+        <button type="button" onClick={() => reset()} className="text-indigo-600 underline hover:text-indigo-500">
+          Try again
+        </button>
+        <Link href="/admin" className="text-indigo-600 underline hover:text-indigo-500">
+          Back to overview
+        </Link>
+      </div>
+    </section>
+  );
+}
