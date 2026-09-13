@@ -256,6 +256,24 @@ model SmsCode {
   @@map("sms_codes")
 }
 
+/// Transactional outbox (docs/CODE_REVIEW.md L-6): a row is written in the
+/// same DB transaction as the SmsCode it accompanies, so a rental resolving
+/// while RabbitMQ is down still has its event recorded durably instead of
+/// EventsService.publish() just dropping it. OutboxDispatcherCron polls the
+/// unpublished rows and stamps publishedAt once EventsService confirms the
+/// broker actually took the message.
+model OutboxEvent {
+  id          String    @id @default(uuid())
+  routingKey  String
+  payload     Json
+  createdAt   DateTime  @default(now())
+  publishedAt DateTime?
+
+  /// OutboxDispatcherCron's exact where clause (publishedAt: null, oldest first).
+  @@index([publishedAt, createdAt])
+  @@map("outbox_events")
+}
+
 model Transaction {
   id                String          @id @default(uuid())
   userId            String

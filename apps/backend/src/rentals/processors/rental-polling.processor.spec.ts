@@ -11,7 +11,6 @@ import { RentalPollingProcessor } from './rental-polling.processor';
 describe('RentalPollingProcessor', () => {
   let prisma: any;
   let providerRouter: any;
-  let events: any;
   let pollingQueue: any;
   let adapter: any;
   let processor: RentalPollingProcessor;
@@ -32,6 +31,7 @@ describe('RentalPollingProcessor', () => {
     prisma = {
       rental: { findUnique: jest.fn(), update: jest.fn() },
       smsCode: { create: jest.fn() },
+      outboxEvent: { create: jest.fn() },
       user: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         update: jest
@@ -55,13 +55,11 @@ describe('RentalPollingProcessor', () => {
     };
     adapter = { name: 'mock', getStatus: jest.fn(), pollIntervalMs: undefined };
     providerRouter = { getByProviderName: jest.fn().mockReturnValue(adapter) };
-    events = { publishSmsReceived: jest.fn().mockResolvedValue(undefined) };
     pollingQueue = { add: jest.fn().mockResolvedValue(undefined) };
 
     processor = new RentalPollingProcessor(
       prisma,
       providerRouter,
-      events,
       pollingQueue,
     );
   });
@@ -158,13 +156,16 @@ describe('RentalPollingProcessor', () => {
           }),
         }),
       );
-      expect(events.publishSmsReceived).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 'user-1',
-          rentalId: 'rental-1',
-          code: '123456',
-        }),
-      );
+      expect(prisma.outboxEvent.create).toHaveBeenCalledWith({
+        data: {
+          routingKey: 'sms.received',
+          payload: expect.objectContaining({
+            userId: 'user-1',
+            rentalId: 'rental-1',
+            code: '123456',
+          }),
+        },
+      });
     });
 
     it('still delivers the code even when the balance-debit loses a concurrency race (no charge, code still shown)', async () => {
@@ -266,7 +267,11 @@ describe('RentalPollingProcessor', () => {
     expect(prisma.smsCode.create).toHaveBeenCalled();
     expect(prisma.user.updateMany).not.toHaveBeenCalled();
     expect(prisma.transaction.create).not.toHaveBeenCalled();
-    expect(events.publishSmsReceived).toHaveBeenCalled();
+    expect(prisma.outboxEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ routingKey: 'sms.received' }),
+      }),
+    );
     expect(pollingQueue.add).toHaveBeenCalledWith(
       'poll',
       { rentalId: 'rental-1' },

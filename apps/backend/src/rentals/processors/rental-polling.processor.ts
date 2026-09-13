@@ -3,7 +3,6 @@ import { Logger } from '@nestjs/common';
 import { Job, Queue } from 'bullmq';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ProviderRouterService } from '../../provider/provider-router.service';
-import { EventsService } from '../../events/events.service';
 import { RENTAL_POLLING_QUEUE } from '../../queue/queue.module';
 import { applyReferralCommission } from '../referral-commission';
 
@@ -42,7 +41,6 @@ export class RentalPollingProcessor extends WorkerHost {
   constructor(
     private readonly prisma: PrismaService,
     private readonly providerRouter: ProviderRouterService,
-    private readonly events: EventsService,
     @InjectQueue(RENTAL_POLLING_QUEUE) private readonly pollingQueue: Queue,
   ) {
     super();
@@ -111,18 +109,29 @@ export class RentalPollingProcessor extends WorkerHost {
         // doesn't close the rental out or charge anything (LTR is billed
         // daily by LtrBillingCron, not per code); just record it and keep
         // polling at the slower LTR cadence.
-        await this.prisma.smsCode.create({
-          data: {
-            rentalId: rental.id,
-            code: result.code,
-            fullText: result.fullText,
-          },
-        });
-        await this.events.publishSmsReceived({
-          userId: rental.userId,
-          rentalId: rental.id,
-          service: rental.service.name,
-          code: result.code,
+        await this.prisma.$transaction(async (tx) => {
+          await tx.smsCode.create({
+            data: {
+              rentalId: rental.id,
+              code: result.code!,
+              fullText: result.fullText,
+            },
+          });
+          // Outbox (docs/CODE_REVIEW.md L-6): written in the same
+          // transaction as the code so a RabbitMQ outage never loses the
+          // event — OutboxDispatcherCron publishes it and stamps
+          // publishedAt once the broker actually takes it.
+          await tx.outboxEvent.create({
+            data: {
+              routingKey: 'sms.received',
+              payload: {
+                userId: rental.userId,
+                rentalId: rental.id,
+                service: rental.service.name,
+                code: result.code!,
+              },
+            },
+          });
         });
         await this.pollingQueue.add(
           'poll',
@@ -145,6 +154,21 @@ export class RentalPollingProcessor extends WorkerHost {
             rentalId: rental.id,
             code: result.code!,
             fullText: result.fullText,
+          },
+        });
+        // Outbox (docs/CODE_REVIEW.md L-6): written in the same transaction
+        // as the code and the charge below so a RabbitMQ outage never loses
+        // the event — OutboxDispatcherCron publishes it and stamps
+        // publishedAt once the broker actually takes it.
+        await tx.outboxEvent.create({
+          data: {
+            routingKey: 'sms.received',
+            payload: {
+              userId: rental.userId,
+              rentalId: rental.id,
+              service: rental.service.name,
+              code: result.code!,
+            },
           },
         });
         await tx.rental.update({
@@ -202,12 +226,6 @@ export class RentalPollingProcessor extends WorkerHost {
         }
       });
 
-      await this.events.publishSmsReceived({
-        userId: rental.userId,
-        rentalId: rental.id,
-        service: rental.service.name,
-        code: result.code,
-      });
       return;
     }
 

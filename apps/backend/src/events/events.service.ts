@@ -63,13 +63,18 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     await this.connection?.close();
   }
 
+  /**
+   * Returns whether the message actually reached the channel — callers that
+   * need delivery to survive a dead broker (OutboxDispatcherCron) use this
+   * to decide whether to retry rather than mark their row sent.
+   */
   async publish(
     routingKey: string,
     payload: Record<string, unknown>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (!this.channel) {
       this.logger.warn(`No RabbitMQ channel — dropping event ${routingKey}`);
-      return;
+      return false;
     }
     this.channel.publish(
       EXCHANGE,
@@ -80,15 +85,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
         contentType: 'application/json',
       },
     );
-  }
-
-  publishSmsReceived(payload: {
-    userId: string;
-    rentalId: string;
-    service: string;
-    code: string;
-  }) {
-    return this.publish('sms.received', payload);
+    return true;
   }
 
   /**
