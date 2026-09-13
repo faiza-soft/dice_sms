@@ -216,7 +216,9 @@ async function toggleBan(user: AdminUser) {
 
 Lines 425–441 spell out the shape inline. Use `Prisma.RentalGetPayload<{ include: { service: true; smsCodes: true } }>` so the DTO input stays in sync with the query automatically.
 
-### L-4 · `RentalsService.create()` is one ~217-line method
+### ~~L-4 · `RentalsService.create()` is one ~217-line method~~ (fixed)
+
+**Update:** fixed — split into `resolveServiceAndUser()` → `reserveNumber()` (the failover loop) → `persistRentalTx()` (the Serializable block) → `enqueuePolling()`, exactly as suggested (the outer try/catch stays in `create()` since it needs `rented`/`usedAdapter` from the reservation stage to release the number on a later stage's failure). All 12 existing `create()` tests pass unmodified; live-verified against the dev stack.
 
 The concurrency ordering is correct and the comments justify it, but it can still be read more easily as `#resolveService()` → `#reserveNumber()` (the failover loop) → `#persistRentalTx()` (the Serializable block) → `#enqueuePolling()`. Pure extraction, same order, same transaction boundaries.
 
