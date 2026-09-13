@@ -35,6 +35,10 @@ describe('LtrBillingCron', () => {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         update: jest.fn(),
+        // Matches the default ltrRental()'s autoRenew: true — a test that
+        // wants to simulate the value changing since the outer batch fetch
+        // overrides this per-test.
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ autoRenew: true }),
       },
       user: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -78,14 +82,39 @@ describe('LtrBillingCron', () => {
 
   it('expires a rental when autoRenew is off', async () => {
     prisma.rental.findMany.mockResolvedValue([ltrRental({ autoRenew: false })]);
+    prisma.rental.findUniqueOrThrow.mockResolvedValue({ autoRenew: false });
 
     await cron.renewDueRentals();
 
+    expect(prisma.transaction.create).not.toHaveBeenCalled();
     expect(prisma.rental.update).toHaveBeenCalledWith({
       where: { id: 'rental-1' },
       data: { status: 'EXPIRED' },
     });
     expect(adapter.cancel).toHaveBeenCalledWith('act-1');
+  });
+
+  it('re-reads autoRenew fresh inside the transaction instead of trusting the outer batch snapshot — a user turning it off after the hourly fetch is not billed', async () => {
+    // The outer snapshot (as fetched by renewDueRentals) still says
+    // autoRenew: true, but the user toggled it off before this rental's
+    // transaction actually ran this hour.
+    prisma.rental.findMany.mockResolvedValue([ltrRental({ autoRenew: true })]);
+    prisma.rental.findUniqueOrThrow.mockResolvedValue({ autoRenew: false });
+
+    await cron.renewDueRentals();
+
+    expect(prisma.user.updateMany).not.toHaveBeenCalled(); // never even attempts to charge
+    expect(prisma.transaction.create).not.toHaveBeenCalled();
+    // The expiresAt claim is reverted back to its original value...
+    expect(prisma.rental.update).toHaveBeenCalledWith({
+      where: { id: 'rental-1' },
+      data: { expiresAt: expect.any(Date) },
+    });
+    // ...and the rental lapses, same as if autoRenew had been off from the start.
+    expect(prisma.rental.update).toHaveBeenCalledWith({
+      where: { id: 'rental-1' },
+      data: { status: 'EXPIRED' },
+    });
   });
 
   it("one rental's failure doesn't stop the rest of the batch from being processed", async () => {

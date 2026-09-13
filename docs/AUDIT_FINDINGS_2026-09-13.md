@@ -27,8 +27,10 @@ $1000 lifetime cap-এর হিসাব read-then-write পদ্ধতিত�
 
 কোডের বাকি সব জায়গায় ব্যালেন্স কমানোর সময় `balanceCents >= amount` শর্ত চেক করা হয়, কিন্তু admin-এর ম্যানুয়াল adjustment একদম plain increment/decrement — ইউজারের ব্যালেন্স negative-এ চলে যেতে পারে, DB-তেও এটা আটকানোর কোনো constraint নেই।
 
-### ১.৪ LtrBillingCron পুরনো (স্টেল) autoRenew তথ্য দিয়ে চার্জ করে
+### ~~১.৪ LtrBillingCron পুরনো (স্টেল) autoRenew তথ্য দিয়ে চার্জ করে~~ (ফিক্স হয়েছে)
 **ফাইল:** `apps/backend/src/rentals/ltr-billing.cron.ts:36`
+
+**Update:** ফিক্স হয়েছে — `expiresAt` claim সফল হওয়ার পরপরই transaction-এর ভেতরে `tx.rental.findUniqueOrThrow` দিয়ে fresh `autoRenew` পড়া হয় (outer batch snapshot না)। এখন false পেলে claim revert করে lapse path-এ পড়ে, ঠিক insufficient-balance case-এর মতো। নতুন টেস্ট (stale-snapshot race) যোগ করা হয়েছে।
 
 Cron ব্যাচের শুরুতে একবার ডেটা fetch করে, তারপর পুরো ব্যাচ প্রসেস করার সময় সেই পুরনো ডেটা-ই ব্যবহার করে। ইউজার যদি ব্যাচ চলাকালীন auto-renew বন্ধ করে দেয়, তাও সেই hour-এ তাকে চার্জ করে ফেলবে।
 

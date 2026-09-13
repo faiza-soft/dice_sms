@@ -61,89 +61,113 @@ export class LtrBillingCron {
       include: { service: true; providerAccount: true };
     }>,
   ): Promise<void> {
-    if (rental.autoRenew) {
-      const outcome = await this.prisma.$transaction(async (tx) => {
-        // Claim this rental's billing cycle first, keyed on the exact
-        // expiresAt read in `due` above. With multiple backend replicas
-        // (or two overlapping cron ticks) both fetching the same due
-        // rental, this update only succeeds for whichever one runs
-        // first — the other sees zero rows matched and backs off instead
-        // of charging the same cycle twice. The balance check below is a
-        // separate guard, against overdraft rather than duplication.
-        const claimed = await tx.rental.updateMany({
-          where: { id: rental.id, expiresAt: rental.expiresAt },
-          data: { expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) },
-        });
-        if (claimed.count === 0) return 'already_claimed' as const;
-
-        const debited = await tx.user.updateMany({
-          where: {
-            id: rental.userId,
-            balanceCents: { gte: rental.costCents },
-          },
-          data: { balanceCents: { decrement: rental.costCents } },
-        });
-        if (debited.count === 0) {
-          // Insufficient balance — undo the claim so this rental lapses
-          // below instead of sitting renewed with no matching charge.
-          await tx.rental.update({
-            where: { id: rental.id },
-            data: { expiresAt: rental.expiresAt },
-          });
-          return 'insufficient_balance' as const;
-        }
-
-        const user = await tx.user.findUniqueOrThrow({
-          where: { id: rental.userId },
-        });
-        await tx.transaction.create({
-          data: {
-            userId: rental.userId,
-            type: 'RENTAL_CHARGE',
-            amountCents: -rental.costCents,
-            balanceAfterCents: user.balanceCents,
-            meta: {
-              rentalId: rental.id,
-              service: rental.service.name,
-              ltr: true,
-            },
-          },
-        });
-        await applyReferralCommission(
-          tx,
-          user,
-          rental.id,
-          rental.costCents,
-          this.logger,
-        );
-        await tx.notification.create({
-          data: {
-            userId: rental.userId,
-            type: 'LTR_RENEWED',
-            title: 'Long-term rental renewed',
-            body: `${rental.service.name} was renewed for another day ($${(rental.costCents / 100).toFixed(2)}).`,
-            meta: { rentalId: rental.id },
-          },
-        });
-        return 'renewed' as const;
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      // Claim this rental's billing cycle first, keyed on the exact
+      // expiresAt read in `due` above. With multiple backend replicas
+      // (or two overlapping cron ticks) both fetching the same due
+      // rental, this update only succeeds for whichever one runs
+      // first — the other sees zero rows matched and backs off instead
+      // of charging the same cycle twice. The balance check below is a
+      // separate guard, against overdraft rather than duplication.
+      const claimed = await tx.rental.updateMany({
+        where: { id: rental.id, expiresAt: rental.expiresAt },
+        data: { expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) },
       });
+      if (claimed.count === 0) return 'already_claimed' as const;
 
-      if (outcome === 'renewed') {
-        this.logger.log(
-          `Renewed LTR rental ${rental.id} for another 24h ($${(rental.costCents / 100).toFixed(2)})`,
-        );
-        return;
+      // Re-read fresh rather than trusting the `rental.autoRenew` snapshot
+      // renewDueRentals() fetched at the top of this hour's batch — a user
+      // can toggle auto-renew (RentalsService.setAutoRenew) at any moment
+      // between that fetch and this transaction actually running, and
+      // billing off a stale "on" would charge a day the user just opted
+      // out of.
+      const fresh = await tx.rental.findUniqueOrThrow({
+        where: { id: rental.id },
+      });
+      if (!fresh.autoRenew) {
+        // Undo the claim — this rental should lapse below, same as the
+        // insufficient-balance case.
+        await tx.rental.update({
+          where: { id: rental.id },
+          data: { expiresAt: rental.expiresAt },
+        });
+        return 'autorenew_disabled' as const;
       }
-      if (outcome === 'already_claimed') {
-        return; // another replica/tick already renewed or is handling this rental's current cycle
+
+      const debited = await tx.user.updateMany({
+        where: {
+          id: rental.userId,
+          balanceCents: { gte: rental.costCents },
+        },
+        data: { balanceCents: { decrement: rental.costCents } },
+      });
+      if (debited.count === 0) {
+        // Insufficient balance — undo the claim so this rental lapses
+        // below instead of sitting renewed with no matching charge.
+        await tx.rental.update({
+          where: { id: rental.id },
+          data: { expiresAt: rental.expiresAt },
+        });
+        return 'insufficient_balance' as const;
       }
+
+      const user = await tx.user.findUniqueOrThrow({
+        where: { id: rental.userId },
+      });
+      await tx.transaction.create({
+        data: {
+          userId: rental.userId,
+          type: 'RENTAL_CHARGE',
+          amountCents: -rental.costCents,
+          balanceAfterCents: user.balanceCents,
+          meta: {
+            rentalId: rental.id,
+            service: rental.service.name,
+            ltr: true,
+          },
+        },
+      });
+      await applyReferralCommission(
+        tx,
+        user,
+        rental.id,
+        rental.costCents,
+        this.logger,
+      );
+      await tx.notification.create({
+        data: {
+          userId: rental.userId,
+          type: 'LTR_RENEWED',
+          title: 'Long-term rental renewed',
+          body: `${rental.service.name} was renewed for another day ($${(rental.costCents / 100).toFixed(2)}).`,
+          meta: { rentalId: rental.id },
+        },
+      });
+      return 'renewed' as const;
+    });
+
+    if (outcome === 'renewed') {
+      this.logger.log(
+        `Renewed LTR rental ${rental.id} for another 24h ($${(rental.costCents / 100).toFixed(2)})`,
+      );
+      return;
+    }
+    if (outcome === 'already_claimed') {
+      return; // another replica/tick already renewed or is handling this rental's current cycle
+    }
+    if (outcome === 'autorenew_disabled') {
+      this.logger.log(
+        `LTR rental ${rental.id} not renewed — auto-renew is off, letting it lapse`,
+      );
+    } else {
       this.logger.warn(
         `LTR rental ${rental.id} not renewed — insufficient balance, letting it lapse`,
       );
     }
 
-    // autoRenew is off, or the renewal above failed for insufficient
-    // balance — either way this rental's paid-for time is up.
+    // autoRenew is off (from the start, or turned off mid-cycle), or the
+    // renewal above failed for insufficient balance — either way this
+    // rental's paid-for time is up.
     await this.prisma.rental.update({
       where: { id: rental.id },
       data: { status: 'EXPIRED' },
