@@ -260,7 +260,9 @@ Every admin list component re-implements: the `Paginated<T>` interface, the `ite
 
 Backend `PaginatedResult<T>` (in `list-query.dto.ts`) and the frontend's per-component `PaginatedUsers`/`PaginatedServices`/… are the same shape declared ~15 times. Put one `Paginated<T>` in a shared location (a `packages/shared` types package, or at least `frontend/src/lib/pagination.ts`) and import it. Same for the rental/transaction DTO shapes the frontend redeclares.
 
-### A-4 · Consider splitting `AdminModule`
+### ~~A-4 · Consider splitting `AdminModule`~~ (fixed)
+
+**Update:** fixed — split into `AdminAuditModule` (the cross-cutting piece nearly every other admin service injects, so it's its own module the others import), `AdminCmsModule`, `AdminUsersModule`, `AdminProvidersModule` (providers + services/pricing together, not split further — `AdminProvidersService` already injects `AdminServicesService` directly), and `AdminBillingModule`, composed by `AdminModule` (which also keeps `AdminOverviewController`/`Service` directly — not worth a sixth module for one dependency-free pair). Pure reorganization, no controller/service code touched. Live-verified: all 14 routes map correctly, and the cross-module `AdminAuditService` dependency actually works (a real FAQ create/delete wrote audit entries readable back via `AdminAuditModule`'s own endpoint).
 
 Not urgent — the 14 controllers/services are individually small and well-scoped — but `AdminModule` importing 28 providers in one flat list is where it starts to strain. `AdminCmsModule` (faq/features/pages/blog/settings), `AdminUsersModule`, `AdminProvidersModule`, `AdminBillingModule` (payments/referrals/fraud), `AdminModule` composing them, would give each area its own testable boundary. Do this only if the admin surface keeps growing.
 
