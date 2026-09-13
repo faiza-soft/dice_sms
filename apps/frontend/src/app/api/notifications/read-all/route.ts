@@ -1,5 +1,5 @@
-import { proxyToBackend } from '@/lib/serverApi';
+import { createProxyRoute } from '@/lib/proxyRoute';
 
-export async function PATCH() {
-  return proxyToBackend('/notifications/read-all', { method: 'PATCH' });
-}
+export const { PATCH } = createProxyRoute({
+  PATCH: { path: '/notifications/read-all', body: false },
+});

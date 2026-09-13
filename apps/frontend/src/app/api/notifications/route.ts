@@ -1,7 +1,5 @@
-import { NextRequest } from 'next/server';
-import { proxyToBackend } from '@/lib/serverApi';
+import { createProxyRoute } from '@/lib/proxyRoute';
 
-export async function GET(request: NextRequest) {
-  const qs = request.nextUrl.search;
-  return proxyToBackend(`/notifications${qs}`);
-}
+export const { GET } = createProxyRoute({
+  GET: (req) => `/notifications${req.nextUrl.search}`,
+});

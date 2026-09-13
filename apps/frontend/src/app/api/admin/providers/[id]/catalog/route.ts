@@ -1,7 +1,5 @@
-import { NextRequest } from 'next/server';
-import { proxyToBackend } from '@/lib/serverApi';
+import { createProxyRoute } from '@/lib/proxyRoute';
 
-export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const { id } = await context.params;
-  return proxyToBackend(`/admin/providers/${id}/catalog`);
-}
+export const { GET } = createProxyRoute({
+  GET: (_req, { id }) => `/admin/providers/${id}/catalog`,
+});

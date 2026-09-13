@@ -1,6 +1,5 @@
-import { proxyToBackend } from '@/lib/serverApi';
+import { createProxyRoute } from '@/lib/proxyRoute';
 
-export async function POST(_request: Request, context: { params: Promise<{ id: string }> }) {
-  const { id } = await context.params;
-  return proxyToBackend(`/rentals/${id}/finish`, { method: 'POST' });
-}
+export const { POST } = createProxyRoute({
+  POST: { path: (_req, { id }) => `/rentals/${id}/finish`, body: false },
+});

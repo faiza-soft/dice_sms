@@ -1,7 +1,5 @@
-import { NextRequest } from 'next/server';
-import { proxyToBackend } from '@/lib/serverApi';
+import { createProxyRoute } from '@/lib/proxyRoute';
 
-export async function POST(_request: NextRequest, context: { params: Promise<{ rentalId: string }> }) {
-  const { rentalId } = await context.params;
-  return proxyToBackend(`/admin/payments/rentals/${rentalId}/refund`, { method: 'POST' });
-}
+export const { POST } = createProxyRoute({
+  POST: { path: (_req, { rentalId }) => `/admin/payments/rentals/${rentalId}/refund`, body: false },
+});

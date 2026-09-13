@@ -1,5 +1,5 @@
-import { proxyToBackend } from '@/lib/serverApi';
+import { createProxyRoute } from '@/lib/proxyRoute';
 
-export async function GET() {
-  return proxyToBackend('/admin/overview');
-}
+export const { GET } = createProxyRoute({
+  GET: '/admin/overview',
+});

@@ -1,5 +1,5 @@
-import { proxyToBackend } from '@/lib/serverApi';
+import { createProxyRoute } from '@/lib/proxyRoute';
 
-export async function POST() {
-  return proxyToBackend('/auth/api-key/regenerate', { method: 'POST' });
-}
+export const { POST } = createProxyRoute({
+  POST: { path: '/auth/api-key/regenerate', body: false },
+});

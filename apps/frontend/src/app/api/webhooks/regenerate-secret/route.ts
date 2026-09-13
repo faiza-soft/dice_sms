@@ -1,5 +1,5 @@
-import { proxyToBackend } from '@/lib/serverApi';
+import { createProxyRoute } from '@/lib/proxyRoute';
 
-export async function POST() {
-  return proxyToBackend('/webhooks/me/regenerate-secret', { method: 'POST' });
-}
+export const { POST } = createProxyRoute({
+  POST: { path: '/webhooks/me/regenerate-secret', body: false },
+});

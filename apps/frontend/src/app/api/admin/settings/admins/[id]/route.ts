@@ -1,6 +1,5 @@
-import { proxyToBackend } from '@/lib/serverApi';
+import { createProxyRoute } from '@/lib/proxyRoute';
 
-export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
-  const { id } = await context.params;
-  return proxyToBackend(`/admin/settings/admins/${id}`, { method: 'DELETE' });
-}
+export const { DELETE } = createProxyRoute({
+  DELETE: (_req, { id }) => `/admin/settings/admins/${id}`,
+});

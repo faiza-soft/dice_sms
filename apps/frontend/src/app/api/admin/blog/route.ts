@@ -1,14 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { proxyToBackend, readJsonBody } from '@/lib/serverApi';
+import { createProxyRoute } from '@/lib/proxyRoute';
 
-export async function GET(request: NextRequest) {
-  return proxyToBackend(`/admin/blog${new URL(request.url).search}`);
-}
-
-export async function POST(request: NextRequest) {
-  const body = await readJsonBody(request);
-  if (body === null) {
-    return NextResponse.json({ message: 'Invalid request body' }, { status: 400 });
-  }
-  return proxyToBackend('/admin/blog', { method: 'POST', body: JSON.stringify(body) });
-}
+export const { GET, POST } = createProxyRoute({
+  GET: (req) => `/admin/blog${new URL(req.url).search}`,
+  POST: '/admin/blog',
+});

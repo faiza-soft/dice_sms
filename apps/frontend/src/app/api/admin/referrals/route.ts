@@ -1,6 +1,5 @@
-import { NextRequest } from 'next/server';
-import { proxyToBackend } from '@/lib/serverApi';
+import { createProxyRoute } from '@/lib/proxyRoute';
 
-export async function GET(request: NextRequest) {
-  return proxyToBackend(`/admin/referrals${new URL(request.url).search}`);
-}
+export const { GET } = createProxyRoute({
+  GET: (req) => `/admin/referrals${new URL(req.url).search}`,
+});

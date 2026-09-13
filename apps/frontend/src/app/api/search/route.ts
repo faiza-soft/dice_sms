@@ -1,7 +1,5 @@
-import { NextRequest } from 'next/server';
-import { proxyToBackend } from '@/lib/serverApi';
+import { createProxyRoute } from '@/lib/proxyRoute';
 
-export async function GET(request: NextRequest) {
-  const q = request.nextUrl.searchParams.get('q') ?? '';
-  return proxyToBackend(`/search?q=${encodeURIComponent(q)}`);
-}
+export const { GET } = createProxyRoute({
+  GET: (req) => `/search?q=${encodeURIComponent(req.nextUrl.searchParams.get('q') ?? '')}`,
+});
