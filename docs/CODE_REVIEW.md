@@ -124,9 +124,11 @@ if (message.includes('NOT_ENOUGH_BALANCE')) return 'NO_BALANCE';
 
 **Recommendation:** `axios.post(url, body, { headers, timeout: 10_000 })`; pass `connectionTimeout`/`socketTimeout` to `nodemailer.createTransport`. Optionally move mail off the request path entirely onto the existing BullMQ infrastructure (a `MAIL_QUEUE`) — auth flows only need "we accepted your request", not "the SMTP handshake completed".
 
-### M-5 · SSRF guard has a residual DNS-rebinding window
+### ~~M-5 · SSRF guard has a residual DNS-rebinding window~~ (fixed)
 
 **Where:** `apps/backend/src/webhooks/ssrf-guard.ts` + `webhook-delivery.service.ts:31-55`
+
+**Update:** fixed — `ssrf-guard.ts` now exports `resolvePinnedWebhookTarget()`, returning the specific validated IP alongside the existing checks; `webhook-delivery.service.ts` pins the outbound connection to that exact IP via an `undici` `Agent` with a `connect.lookup` hook, so `fetch()` never performs a second, independent DNS resolution. Live-verified against the dev stack (real delivery to a public URL succeeds through the pinned path; private/cloud-metadata URLs still rejected at save time). Added `undici` as an explicit dependency, pinned to v7 (v8 requires Node >=22.19; this stack runs Node 20).
 
 **Observation:** `assertPublicWebhookUrl(url)` does its own `dns.lookup(hostname)` and validates the result; then `fetch(url)` does a **second, independent** DNS resolution to actually connect. The comment claims the send-time re-check closes the rebinding gap — it narrows it, but an attacker controlling the authoritative DNS for their domain can still answer "public IP" to the guard's lookup and "127.0.0.1 / 169.254.169.254" to `fetch`'s lookup milliseconds later.
 
