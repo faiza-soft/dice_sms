@@ -204,11 +204,15 @@ async function toggleBan(user: AdminUser) {
 - `webhooks.service.ts` comment claims `ProviderAccount.apiKeyEncrypted` is "plaintext despite its name" — it's AES-256-GCM encrypted (see M-2).
 - `rentals.service.ts:61` comment says providers are tried "in priority order" — `ProviderRouterService` has no priority, it's `createdAt desc`.
 
-### L-2 · `RentalsService.findHistoryForUser` hardcodes the status enum
+### ~~L-2 · `RentalsService.findHistoryForUser` hardcodes the status enum~~ (fixed)
+
+**Update:** fixed — `ALL_STATUSES` is now `Object.values(RentalStatus)`.
 
 `const ALL_STATUSES = ['WAITING','RECEIVED','CANCELLED','EXPIRED','FINISHED']` duplicates Prisma's `RentalStatus`. Use `Object.values(RentalStatus)`.
 
-### L-3 · `RentalsService.toDto` takes a hand-written structural type
+### ~~L-3 · `RentalsService.toDto` takes a hand-written structural type~~ (fixed)
+
+**Update:** fixed — now `Prisma.RentalGetPayload<{ include: { service: true; smsCodes: true } }>`.
 
 Lines 425–441 spell out the shape inline. Use `Prisma.RentalGetPayload<{ include: { service: true; smsCodes: true } }>` so the DTO input stays in sync with the query automatically.
 
@@ -216,7 +220,9 @@ Lines 425–441 spell out the shape inline. Use `Prisma.RentalGetPayload<{ inclu
 
 The concurrency ordering is correct and the comments justify it, but it can still be read more easily as `#resolveService()` → `#reserveNumber()` (the failover loop) → `#persistRentalTx()` (the Serializable block) → `#enqueuePolling()`. Pure extraction, same order, same transaction boundaries.
 
-### L-5 · `findMineForDelivery` uses `findFirst` on a `@@unique` column
+### ~~L-5 · `findMineForDelivery` uses `findFirst` on a `@@unique` column~~ (fixed)
+
+**Update:** fixed — now `findUnique({ where: { userId, isActive: true } })`, matching every other webhook lookup in this codebase.
 
 `webhooks.service.ts` — everywhere else queries `webhook.findUnique({ where: { userId } })`; this one uses `findFirst({ where: { userId, isActive: true } })`. Harmless but inconsistent; `findUnique` + an `isActive` check (or a compound filter) is clearer about the 1:1 relationship.
 
@@ -224,7 +230,9 @@ The concurrency ordering is correct and the comments justify it, but it can stil
 
 Graceful (logged, doesn't crash), but a dropped `sms.received` means that customer's webhook + push never fire for that code. If webhook delivery is a paid/SLA feature, consider a transactional outbox (write the event row in the same DB transaction as the SMS code, a worker publishes and marks it sent). Deferrable until webhooks matter commercially.
 
-### L-7 · No per-route-group frontend error boundaries
+### ~~L-7 · No per-route-group frontend error boundaries~~ (fixed)
+
+**Update:** fixed — `(admin)/error.tsx` and `(client)/error.tsx` added, styled to match each area's own light theme rather than the root boundary's dark public-site styling.
 
 `app/error.tsx` and `app/not-found.tsx` exist; `(admin)/error.tsx` and `(client)/error.tsx` would let a crash in one area fall back without blanking the whole shell.
 
