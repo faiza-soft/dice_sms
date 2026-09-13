@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { toCsv } from '../common/csv';
@@ -117,8 +121,21 @@ export class AdminUsersService {
     if (!user) throw new NotFoundException('User not found');
 
     const updated = await this.prisma.$transaction(async (tx) => {
-      const result = await tx.user.update({
-        where: { id: userId },
+      // A debit (negative adjustment) is conditional on the WHERE clause —
+      // unlike every other balance-debiting path in this codebase (rental
+      // charges, LTR renewals), this admin adjustment previously had no
+      // floor at all, so a large negative value (typo, or a compromised
+      // admin session) could drive balanceCents permanently negative with
+      // no DB constraint stopping it.
+      const isDebit =
+        !!dto.balanceAdjustmentCents && dto.balanceAdjustmentCents < 0;
+      const claimed = await tx.user.updateMany({
+        where: {
+          id: userId,
+          ...(isDebit && {
+            balanceCents: { gte: -dto.balanceAdjustmentCents! },
+          }),
+        },
         data: {
           ...(dto.isBanned !== undefined && { isBanned: dto.isBanned }),
           ...(dto.rentalLimit !== undefined && {
@@ -131,8 +148,18 @@ export class AdminUsersService {
             balanceCents: { increment: dto.balanceAdjustmentCents },
           }),
         },
-        // Never select passwordHash/apiKeyHash here — this result is
-        // returned directly in the API response (see admin-users.controller.ts).
+      });
+      if (claimed.count === 0) {
+        throw new BadRequestException(
+          'This adjustment would leave the balance negative',
+        );
+      }
+
+      // updateMany doesn't return the row — re-fetch for the API response.
+      // Never select passwordHash/apiKeyHash here — this result is
+      // returned directly in the API response (see admin-users.controller.ts).
+      const result = await tx.user.findUniqueOrThrow({
+        where: { id: userId },
         select: {
           id: true,
           email: true,

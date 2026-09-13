@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { AdminUsersService } from './admin-users.service';
 
 /**
@@ -17,10 +17,12 @@ describe('AdminUsersService', () => {
     prisma = {
       user: {
         findUnique: jest.fn(),
+        findUniqueOrThrow: jest.fn(),
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
         groupBy: jest.fn().mockResolvedValue([]),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       transaction: { create: jest.fn() },
       $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) =>
@@ -44,7 +46,7 @@ describe('AdminUsersService', () => {
 
     it('credits the balance and ledgers an ADMIN_ADJUSTMENT transaction for a positive adjustment', async () => {
       prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
-      prisma.user.update.mockResolvedValue({
+      prisma.user.findUniqueOrThrow.mockResolvedValue({
         id: 'user-1',
         email: 'a@example.com',
         balanceCents: 1500,
@@ -58,7 +60,8 @@ describe('AdminUsersService', () => {
         balanceAdjustmentCents: 500,
       });
 
-      expect(prisma.user.update).toHaveBeenCalledWith(
+      // A credit isn't a debit, so no balance floor is added to the where.
+      expect(prisma.user.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'user-1' },
           data: expect.objectContaining({ balanceCents: { increment: 500 } }),
@@ -69,15 +72,15 @@ describe('AdminUsersService', () => {
           userId: 'user-1',
           type: 'ADMIN_ADJUSTMENT',
           amountCents: 500,
-          balanceAfterCents: 1500, // the post-update balance user.update returned, not a re-derived value
+          balanceAfterCents: 1500, // the re-fetched post-update balance, not a re-derived value
           meta: { adminId: 'admin-1' },
         },
       });
     });
 
-    it('debits the balance for a negative adjustment (a real decrement, not just a smaller credit)', async () => {
+    it('debits the balance for a negative adjustment (a real decrement, not just a smaller credit), claiming it against a balance floor', async () => {
       prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
-      prisma.user.update.mockResolvedValue({
+      prisma.user.findUniqueOrThrow.mockResolvedValue({
         id: 'user-1',
         email: 'a@example.com',
         balanceCents: 800,
@@ -91,8 +94,9 @@ describe('AdminUsersService', () => {
         balanceAdjustmentCents: -200,
       });
 
-      expect(prisma.user.update).toHaveBeenCalledWith(
+      expect(prisma.user.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
+          where: { id: 'user-1', balanceCents: { gte: 200 } },
           data: expect.objectContaining({ balanceCents: { increment: -200 } }),
         }),
       );
@@ -103,9 +107,21 @@ describe('AdminUsersService', () => {
       );
     });
 
+    it('throws BadRequestException instead of driving the balance negative, and never ledgers or audit-logs', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+      prisma.user.updateMany.mockResolvedValue({ count: 0 }); // balance was less than the requested debit
+
+      await expect(
+        service.adjust('admin-1', 'user-1', { balanceAdjustmentCents: -5000 }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(prisma.transaction.create).not.toHaveBeenCalled();
+      expect(audit.log).not.toHaveBeenCalled();
+    });
+
     it('does not ledger a transaction when balanceAdjustmentCents is omitted (isBanned/rentalLimit-only edit)', async () => {
       prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
-      prisma.user.update.mockResolvedValue({
+      prisma.user.findUniqueOrThrow.mockResolvedValue({
         id: 'user-1',
         email: 'a@example.com',
         balanceCents: 1000,
@@ -120,8 +136,9 @@ describe('AdminUsersService', () => {
         rentalLimit: 5,
       });
 
-      expect(prisma.user.update).toHaveBeenCalledWith(
+      expect(prisma.user.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
+          where: { id: 'user-1' },
           data: { isBanned: true, rentalLimit: 5 },
         }),
       );
@@ -130,7 +147,7 @@ describe('AdminUsersService', () => {
 
     it("does not ledger a transaction when balanceAdjustmentCents is exactly 0 (falsy, matches the source's truthiness check)", async () => {
       prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
-      prisma.user.update.mockResolvedValue({
+      prisma.user.findUniqueOrThrow.mockResolvedValue({
         id: 'user-1',
         email: 'a@example.com',
         balanceCents: 1000,
@@ -147,7 +164,7 @@ describe('AdminUsersService', () => {
 
     it('audit-logs every adjustment with the admin id and the DTO', async () => {
       prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
-      prisma.user.update.mockResolvedValue({
+      prisma.user.findUniqueOrThrow.mockResolvedValue({
         id: 'user-1',
         email: 'a@example.com',
         balanceCents: 1000,

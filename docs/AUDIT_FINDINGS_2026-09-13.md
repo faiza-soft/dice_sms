@@ -20,8 +20,10 @@
 
 $1000 lifetime cap-এর হিসাব read-then-write পদ্ধতিতে হয়, আর এই ফাংশন ৩টা আলাদা জায়গা থেকে (৩টা আলাদা transaction-এ) কল হয়। একই referred ইউজারের দুইটা রেন্টাল কাছাকাছি সময়ে resolve হলে referrer-এর commission cap ছাড়িয়ে যেতে পারে।
 
-### ১.৩ Admin balance adjustment-এ কোনো নিচের সীমা (floor) নেই
+### ~~১.৩ Admin balance adjustment-এ কোনো নিচের সীমা (floor) নেই~~ (ফিক্স হয়েছে)
 **ফাইল:** `apps/backend/src/admin/admin-users.service.ts:119`
+
+**Update:** ফিক্স হয়েছে — negative adjustment এখন conditional `updateMany` দিয়ে claim করা হয় (`balanceCents: { gte: -amount }`), ব্যর্থ হলে `BadRequestException('This adjustment would leave the balance negative')`। Live dev stack-এ সরাসরি admin API দিয়ে চেষ্টা করে দেখা হয়েছে — বড় overdraft চেষ্টা 400 দিয়ে আটকায়, ব্যালেন্স অপরিবর্তিত থাকে; ছোট বৈধ debit স্বাভাবিকভাবে কাজ করে।
 
 কোডের বাকি সব জায়গায় ব্যালেন্স কমানোর সময় `balanceCents >= amount` শর্ত চেক করা হয়, কিন্তু admin-এর ম্যানুয়াল adjustment একদম plain increment/decrement — ইউজারের ব্যালেন্স negative-এ চলে যেতে পারে, DB-তেও এটা আটকানোর কোনো constraint নেই।
 
