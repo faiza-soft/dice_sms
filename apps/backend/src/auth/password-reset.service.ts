@@ -61,7 +61,7 @@ export class PasswordResetService {
       );
     } catch (err) {
       this.logger.warn(
-        `Failed to send password-reset email to ${user.email}: ${err}`,
+        `Failed to send password-reset email to ${user.email}: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
 

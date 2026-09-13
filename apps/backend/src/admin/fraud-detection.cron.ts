@@ -61,7 +61,9 @@ export class FraudDetectionCron {
     try {
       await fn();
     } catch (err) {
-      this.logger.error(`Fraud detection pass "${name}" failed: ${err}`);
+      this.logger.error(
+        `Fraud detection pass "${name}" failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 

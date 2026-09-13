@@ -91,7 +91,7 @@ export class RentalPollingProcessor extends WorkerHost {
       // next cycle — means expiresAt (already checked above, every cycle)
       // remains the only ceiling, without needing a separate retry counter.
       this.logger.warn(
-        `Provider status check failed for rental ${rental.id}, retrying next cycle: ${err}`,
+        `Provider status check failed for rental ${rental.id}, retrying next cycle: ${err instanceof Error ? err.message : String(err)}`,
       );
       await this.pollingQueue.add(
         'poll',
@@ -197,7 +197,7 @@ export class RentalPollingProcessor extends WorkerHost {
           // debited.count === 0 branch above protects for the charge
           // itself. A referrer-side failure here shouldn't undo either.
           this.logger.error(
-            `Referral commission crediting failed for rental ${rental.id} — the SMS code and charge still stand: ${err}`,
+            `Referral commission crediting failed for rental ${rental.id} — the SMS code and charge still stand: ${err instanceof Error ? err.message : String(err)}`,
           );
         }
       });

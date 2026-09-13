@@ -48,7 +48,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       this.logger.log('Connected to RabbitMQ for domain event publishing');
     } catch (err) {
       this.logger.error(
-        `Could not connect to RabbitMQ — events will be dropped: ${err}`,
+        `Could not connect to RabbitMQ — events will be dropped: ${err instanceof Error ? err.message : String(err)}`,
       );
     } finally {
       // Resolve either way — a subscriber waiting on this should see the
@@ -129,7 +129,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
           this.channel!.ack(msg);
         } catch (err) {
           this.logger.error(
-            `Handler for "${routingKey}" on queue "${queueName}" failed: ${err}`,
+            `Handler for "${routingKey}" on queue "${queueName}" failed: ${err instanceof Error ? err.message : String(err)}`,
           );
           this.channel!.nack(msg, false, false);
         }

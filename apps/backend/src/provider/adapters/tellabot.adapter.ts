@@ -165,7 +165,7 @@ export class TellabotAdapter
       });
     } catch (err) {
       this.logger.warn(
-        `Failed to reject Tell A Bot MDN ${providerActivationId}: ${err}`,
+        `Failed to reject Tell A Bot MDN ${providerActivationId}: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   }

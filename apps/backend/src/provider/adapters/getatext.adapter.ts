@@ -181,7 +181,7 @@ export class GetatextAdapter
       );
     } catch (err) {
       this.logger.warn(
-        `Failed to cancel Getatext rental ${providerActivationId}: ${err}`,
+        `Failed to cancel Getatext rental ${providerActivationId}: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   }

@@ -192,7 +192,7 @@ export class RentalsService {
           `${candidate.adapter.name}: ${err instanceof Error ? err.message : String(err)}`,
         );
         this.logger.warn(
-          `Provider "${candidate.adapter.name}" failed to fulfil a number, trying the next one: ${err}`,
+          `Provider "${candidate.adapter.name}" failed to fulfil a number, trying the next one: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
     }

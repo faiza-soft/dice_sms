@@ -119,7 +119,7 @@ export class SmsManAdapter
       });
     } catch (err) {
       this.logger.warn(
-        `Failed to cancel SMS-Man activation ${providerActivationId}: ${err}`,
+        `Failed to cancel SMS-Man activation ${providerActivationId}: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   }

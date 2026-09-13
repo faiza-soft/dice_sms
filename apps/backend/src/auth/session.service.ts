@@ -226,7 +226,7 @@ export class SessionService {
       user = await this.prisma.$transaction(async (tx) => {
         const created = await tx.user.create({
           data: {
-            email: payload!.email!,
+            email: payload.email!,
             passwordHash,
             emailVerifiedAt: new Date(),
             referralCode: generateReferralCode(),

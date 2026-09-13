@@ -50,7 +50,7 @@ export class LtrBillingCron {
         // hour. expiresAt is still in the past, so it's picked up again on
         // the next tick regardless.
         this.logger.error(
-          `LTR billing failed for rental ${rental.id}, will retry next hour: ${err}`,
+          `LTR billing failed for rental ${rental.id}, will retry next hour: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
     }
@@ -164,7 +164,7 @@ export class LtrBillingCron {
       await adapter.cancel(rental.providerActivationId);
     } catch (err) {
       this.logger.warn(
-        `Failed to release provider number for lapsed LTR rental ${rental.id}: ${err}`,
+        `Failed to release provider number for lapsed LTR rental ${rental.id}: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   }
