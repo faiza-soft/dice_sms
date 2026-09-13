@@ -228,7 +228,9 @@ The concurrency ordering is correct and the comments justify it, but it can stil
 
 `webhooks.service.ts` — everywhere else queries `webhook.findUnique({ where: { userId } })`; this one uses `findFirst({ where: { userId, isActive: true } })`. Harmless but inconsistent; `findUnique` + an `isActive` check (or a compound filter) is clearer about the 1:1 relationship.
 
-### L-6 · `EventsService` drops events when RabbitMQ is unavailable
+### ~~L-6 · `EventsService` drops events when RabbitMQ is unavailable~~ (fixed)
+
+**Update:** fixed — implemented the transactional outbox exactly as suggested. A new `OutboxEvent` table is written in the same DB transaction as the `SmsCode` row (both the LTR and non-LTR paths in `RentalPollingProcessor`, which no longer talks to `EventsService` directly at all). A new `OutboxDispatcherCron` (`@Interval(5_000)`) picks up unpublished rows oldest-first and calls `EventsService.publish()`, which now returns a boolean so the dispatcher can tell a real publish apart from a dropped one — it only stamps `publishedAt` on success, and stops the batch (retrying from the same row next tick) the moment the broker is confirmed still down. Live-verified against the real dev stack: inserted a row simulating one written during an outage, restarted the backend so the dispatcher started running, and watched it get published and `NotificationsEventsConsumer` create the downstream notification within one tick. 223/223 backend tests pass.
 
 Graceful (logged, doesn't crash), but a dropped `sms.received` means that customer's webhook + push never fire for that code. If webhook delivery is a paid/SLA feature, consider a transactional outbox (write the event row in the same DB transaction as the SMS code, a worker publishes and marks it sent). Deferrable until webhooks matter commercially.
 
