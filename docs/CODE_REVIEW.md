@@ -148,7 +148,9 @@ if (message.includes('NOT_ENOUGH_BALANCE')) return 'NO_BALANCE';
 
 **Recommendation:** resolve once, validate the resolved IP, then connect to **that IP** with the original `Host` header preserved — either via an `undici` `Agent` with a `connect`/`lookup` hook that pins the validated address, or by building the request against `https://<ip>/...` + `headers: { Host: hostname }` (and `servername` for TLS SNI). This removes the second lookup entirely.
 
-### M-6 · Frontend mutations are fire-and-forget with no error handling
+### ~~M-6 · Frontend mutations are fire-and-forget with no error handling~~ (fixed)
+
+**Update:** fixed for the 10 fire-and-forget handlers that actually had this bug, across 7 files (`AdminFaqClient`, `AdminFeaturesClient`, `AdminBlogClient`, `AdminFraudClient`, `AdminUsersClient`, `AdminProvidersClient`, `AdminServicesClient`) — the other admin components' mutations already checked `res.ok` with their own error-state UI (create/edit forms, refund, verify-health, some deletes). New `apps/frontend/src/lib/mutate.ts` wraps `fetch`, throws on a non-ok response or network failure after surfacing the message via the existing `sonner` toast; every affected handler now wraps its call in `try/catch` and skips the refetch on failure instead of masking it as a no-op. Live-verified via Playwright (a forced server-side failure shows the toast and leaves the row unchanged; a normal toggle right after still works).
 
 **Where:** every admin `*Client.tsx` — e.g. `AdminUsersClient.tsx` `toggleBan`, `adjustBalance`:
 
