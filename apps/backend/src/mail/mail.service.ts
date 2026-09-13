@@ -2,6 +2,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import axios from 'axios';
 import * as nodemailer from 'nodemailer';
 
+// Matches every other outbound integration in this codebase (provider
+// adapters, MerchantGatewayGateway, WebhookDeliveryService, serverApi.ts) —
+// mail sits directly in the signup/2FA/password-reset request path, so a
+// hung Postmark/SMTP endpoint must not be able to hang that request (or
+// hold its DB transaction context) indefinitely.
+const MAIL_TIMEOUT_MS = 10_000;
+
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
@@ -16,6 +23,9 @@ export class MailService {
       this.transporter = nodemailer.createTransport({
         service: 'gmail',
         auth: { user, pass },
+        connectionTimeout: MAIL_TIMEOUT_MS,
+        greetingTimeout: MAIL_TIMEOUT_MS,
+        socketTimeout: MAIL_TIMEOUT_MS,
       });
     }
     return this.transporter;
@@ -89,6 +99,7 @@ export class MailService {
           Accept: 'application/json',
           'X-Postmark-Server-Token': token,
         },
+        timeout: MAIL_TIMEOUT_MS,
       },
     );
     return true;

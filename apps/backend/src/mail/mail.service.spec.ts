@@ -61,6 +61,7 @@ describe('MailService', () => {
         headers: expect.objectContaining({
           'X-Postmark-Server-Token': 'pm-token',
         }),
+        timeout: 10_000,
       }),
     );
     expect(sendMailMock).not.toHaveBeenCalled();
@@ -92,6 +93,21 @@ describe('MailService', () => {
       subject: 'Your code',
       text: '123456',
     });
+  });
+
+  it('sets connection/greeting/socket timeouts on the Gmail transport (M-4)', async () => {
+    process.env.GMAIL_USER = 'sender@gmail.com';
+    process.env.GMAIL_APP_PASSWORD = 'app-pass';
+
+    await service.sendMail('user@example.com', 'Your code', '123456');
+
+    expect(nodemailer.createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 10_000,
+      }),
+    );
   });
 
   it('logs instead of sending outside production when nothing is configured', async () => {
