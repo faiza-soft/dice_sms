@@ -1,13 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { UndoIcon } from '../icons';
 import { TablePagination } from '../TablePagination';
 import { SearchInput } from '../SearchInput';
 import { LoadingOverlay } from '../LoadingOverlay';
 import { DashboardPageHeader } from '../DashboardPageHeader';
 import { useCurrentRole } from '@/hooks/useCurrentRole';
+import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { formatPrice } from '@/lib/format';
+import { Paginated } from '@/lib/pagination';
 
 interface AdminTransaction {
   id: string;
@@ -19,61 +21,27 @@ interface AdminTransaction {
   meta: { rentalId?: string } | null;
 }
 
-interface PaginatedTransactions {
-  items: AdminTransaction[];
-  total: number;
-  page: number;
-  limit: number;
-  pageCount: number;
-}
-
-export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTransactions }) {
+export function AdminPaymentsClient({ initialData }: { initialData: Paginated<AdminTransaction> }) {
   const role = useCurrentRole();
   const canMutate = role !== 'staff';
-  const [transactions, setTransactions] = useState(initialData.items);
-  const [total, setTotal] = useState(initialData.total);
-  const [pageCount, setPageCount] = useState(initialData.pageCount);
-  const [page, setPage] = useState(initialData.page);
-  const [limit, setLimit] = useState(initialData.limit);
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(false);
+  const {
+    items: transactions,
+    total,
+    pageCount,
+    page,
+    setPage,
+    limit,
+    setLimit,
+    search,
+    searchInput,
+    setSearchInput,
+    submitSearch,
+    clearSearch,
+    loading,
+    refetch: fetchList,
+  } = usePaginatedList<AdminTransaction>('/api/admin/payments', initialData);
   const [refundError, setRefundError] = useState<string | null>(null);
   const [refundingId, setRefundingId] = useState<string | null>(null);
-
-  async function fetchList() {
-    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
-    if (search) params.set('search', search);
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/admin/payments?${params.toString()}`, { cache: 'no-store' });
-      if (res.ok) {
-        const data: PaginatedTransactions = await res.json();
-        setTransactions(data.items);
-        setTotal(data.total);
-        setPageCount(data.pageCount);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    fetchList();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, search]);
-
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSearch(searchInput);
-    setPage(1);
-  }
-
-  function handleClearSearch() {
-    setSearchInput('');
-    setSearch('');
-    setPage(1);
-  }
 
   async function refund(rentalId: string) {
     setRefundError(null);
@@ -96,7 +64,7 @@ export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTra
       <DashboardPageHeader title="Payments" subtitle="Every deposit and rental charge across all users." />
 
       <div className="mb-4 flex shrink-0 items-center gap-2">
-        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search by email..." />
+        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search by email..." />
         <a
           href={`/api/admin/payments/export?${new URLSearchParams(search ? { search } : {}).toString()}`}
           className="shrink-0 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
@@ -162,10 +130,7 @@ export function AdminPaymentsClient({ initialData }: { initialData: PaginatedTra
             totalItems={total}
             onPageChange={setPage}
             pageSize={limit}
-            onPageSizeChange={(size) => {
-              setLimit(size);
-              setPage(1);
-            }}
+            onPageSizeChange={setLimit}
           />
         </div>
       </div>

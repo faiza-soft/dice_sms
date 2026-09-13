@@ -1,13 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { BanIcon, CheckIcon } from '../icons';
 import { TablePagination } from '../TablePagination';
 import { SearchInput } from '../SearchInput';
 import { LoadingOverlay } from '../LoadingOverlay';
 import { DashboardPageHeader } from '../DashboardPageHeader';
 import { useCurrentRole } from '@/hooks/useCurrentRole';
+import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { formatPrice } from '@/lib/format';
+import { Paginated } from '@/lib/pagination';
 
 interface AdminUser {
   id: string;
@@ -18,60 +20,26 @@ interface AdminUser {
   createdAt: string;
 }
 
-interface PaginatedUsers {
-  items: AdminUser[];
-  total: number;
-  page: number;
-  limit: number;
-  pageCount: number;
-}
-
-export function AdminUsersClient({ initialData }: { initialData: PaginatedUsers }) {
+export function AdminUsersClient({ initialData }: { initialData: Paginated<AdminUser> }) {
   const role = useCurrentRole();
   const canMutate = role !== 'staff';
-  const [users, setUsers] = useState(initialData.items);
-  const [total, setTotal] = useState(initialData.total);
-  const [pageCount, setPageCount] = useState(initialData.pageCount);
-  const [page, setPage] = useState(initialData.page);
-  const [limit, setLimit] = useState(initialData.limit);
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(false);
+  const {
+    items: users,
+    total,
+    pageCount,
+    page,
+    setPage,
+    limit,
+    setLimit,
+    search,
+    searchInput,
+    setSearchInput,
+    submitSearch,
+    clearSearch,
+    loading,
+    refetch: fetchList,
+  } = usePaginatedList<AdminUser>('/api/admin/users', initialData);
   const [adjustAmount, setAdjustAmount] = useState<Record<string, string>>({});
-
-  async function fetchList() {
-    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
-    if (search) params.set('search', search);
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/admin/users?${params.toString()}`, { cache: 'no-store' });
-      if (res.ok) {
-        const data: PaginatedUsers = await res.json();
-        setUsers(data.items);
-        setTotal(data.total);
-        setPageCount(data.pageCount);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    fetchList();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, search]);
-
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSearch(searchInput);
-    setPage(1);
-  }
-
-  function handleClearSearch() {
-    setSearchInput('');
-    setSearch('');
-    setPage(1);
-  }
 
   async function toggleBan(user: AdminUser) {
     await fetch(`/api/admin/users/${user.id}`, {
@@ -99,7 +67,7 @@ export function AdminUsersClient({ initialData }: { initialData: PaginatedUsers 
       <DashboardPageHeader title="Users" subtitle="Every registered account — search, ban, and adjust balances." />
 
       <div className="mb-4 flex shrink-0 items-center gap-2">
-        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search by email..." />
+        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search by email..." />
         <a
           href={`/api/admin/users/export?${new URLSearchParams(search ? { search } : {}).toString()}`}
           className="shrink-0 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
@@ -187,10 +155,7 @@ export function AdminUsersClient({ initialData }: { initialData: PaginatedUsers 
             totalItems={total}
             onPageChange={setPage}
             pageSize={limit}
-            onPageSizeChange={(size) => {
-              setLimit(size);
-              setPage(1);
-            }}
+            onPageSizeChange={setLimit}
           />
         </div>
       </div>

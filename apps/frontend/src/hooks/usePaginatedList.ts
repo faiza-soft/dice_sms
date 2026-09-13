@@ -1,0 +1,99 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Paginated } from '@/lib/pagination';
+
+interface UsePaginatedListResult<T> {
+  items: T[];
+  total: number;
+  pageCount: number;
+  page: number;
+  setPage: (page: number) => void;
+  limit: number;
+  setLimit: (limit: number) => void;
+  search: string;
+  searchInput: string;
+  setSearchInput: (value: string) => void;
+  submitSearch: (e?: { preventDefault?: () => void }) => void;
+  clearSearch: () => void;
+  loading: boolean;
+  refetch: () => Promise<void>;
+}
+
+/**
+ * The items/total/pageCount/page/limit/search state cluster, fetchList,
+ * and search handlers that ~10 admin list components used to reimplement
+ * by hand (see docs/CODE_REVIEW.md A-2). A silent network failure keeps
+ * whatever was last on screen rather than throwing an unhandled rejection
+ * — matching the two admin pages that already documented that intent by
+ * hand, applied uniformly here. useCallback + a single-dependency effect
+ * satisfies react-hooks/exhaustive-deps without a suppression comment.
+ */
+export function usePaginatedList<T>(
+  endpoint: string,
+  initialData: Paginated<T>,
+): UsePaginatedListResult<T> {
+  const [items, setItems] = useState(initialData.items);
+  const [total, setTotal] = useState(initialData.total);
+  const [pageCount, setPageCount] = useState(initialData.pageCount);
+  const [page, setPage] = useState(initialData.page);
+  const [limit, setLimitState] = useState(initialData.limit);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const fetchList = useCallback(async () => {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (search) params.set('search', search);
+    setLoading(true);
+    try {
+      const res = await fetch(`${endpoint}?${params}`, { cache: 'no-store' });
+      if (res.ok) {
+        const data: Paginated<T> = await res.json();
+        setItems(data.items);
+        setTotal(data.total);
+        setPageCount(data.pageCount);
+      }
+    } catch {
+      // Network failure — keep whatever was last on screen.
+    } finally {
+      setLoading(false);
+    }
+  }, [endpoint, page, limit, search]);
+
+  useEffect(() => {
+    fetchList();
+  }, [fetchList]);
+
+  function setLimit(next: number) {
+    setLimitState(next);
+    setPage(1);
+  }
+
+  function submitSearch(e?: { preventDefault?: () => void }) {
+    e?.preventDefault?.();
+    setSearch(searchInput);
+    setPage(1);
+  }
+
+  function clearSearch() {
+    setSearchInput('');
+    setSearch('');
+    setPage(1);
+  }
+
+  return {
+    items,
+    total,
+    pageCount,
+    page,
+    setPage,
+    limit,
+    setLimit,
+    search,
+    searchInput,
+    setSearchInput,
+    submitSearch,
+    clearSearch,
+    loading,
+    refetch: fetchList,
+  };
+}

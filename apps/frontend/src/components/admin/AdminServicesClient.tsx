@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
 import { SearchInput } from '@/components/SearchInput';
@@ -8,7 +8,9 @@ import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
+import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { formatPrice } from '@/lib/format';
+import { Paginated } from '@/lib/pagination';
 
 interface AdminService {
   id: string;
@@ -17,14 +19,6 @@ interface AdminService {
   basePriceCents: number;
   ltrDailyPriceCents: number | null;
   isActive: boolean;
-}
-
-interface PaginatedServices {
-  items: AdminService[];
-  total: number;
-  page: number;
-  limit: number;
-  pageCount: number;
 }
 
 interface ActiveProvider {
@@ -42,15 +36,22 @@ interface CatalogEntry {
 
 const EMPTY_FORM = { name: '', code: '', basePriceCents: '', ltrDailyPriceCents: '', providerServiceCode: '', providerCostCents: '' };
 
-export function AdminServicesClient({ initialData }: { initialData: PaginatedServices }) {
-  const [services, setServices] = useState(initialData.items);
-  const [total, setTotal] = useState(initialData.total);
-  const [pageCount, setPageCount] = useState(initialData.pageCount);
-  const [page, setPage] = useState(initialData.page);
-  const [limit, setLimit] = useState(initialData.limit);
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(false);
+export function AdminServicesClient({ initialData }: { initialData: Paginated<AdminService> }) {
+  const {
+    items: services,
+    total,
+    pageCount,
+    page,
+    setPage,
+    limit,
+    setLimit,
+    searchInput,
+    setSearchInput,
+    submitSearch,
+    clearSearch,
+    loading,
+    refetch: fetchList,
+  } = usePaginatedList<AdminService>('/api/admin/services', initialData);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -74,40 +75,6 @@ export function AdminServicesClient({ initialData }: { initialData: PaginatedSer
   const [selectedProviderServiceCode, setSelectedProviderServiceCode] = useState('');
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogUnsupported, setCatalogUnsupported] = useState<string | null>(null);
-
-  async function fetchList() {
-    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
-    if (search) params.set('search', search);
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/admin/services?${params.toString()}`, { cache: 'no-store' });
-      if (res.ok) {
-        const data: PaginatedServices = await res.json();
-        setServices(data.items);
-        setTotal(data.total);
-        setPageCount(data.pageCount);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    fetchList();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, search]);
-
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSearch(searchInput);
-    setPage(1);
-  }
-
-  function handleClearSearch() {
-    setSearchInput('');
-    setSearch('');
-    setPage(1);
-  }
 
   async function openCreate() {
     setEditingId(null);
@@ -271,7 +238,7 @@ export function AdminServicesClient({ initialData }: { initialData: PaginatedSer
       />
 
       <div className="mb-4 shrink-0">
-        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search services..." />
+        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search services..." />
       </div>
 
       {deleteError && (
@@ -349,10 +316,7 @@ export function AdminServicesClient({ initialData }: { initialData: PaginatedSer
             totalItems={total}
             onPageChange={setPage}
             pageSize={limit}
-            onPageSizeChange={(size) => {
-              setLimit(size);
-              setPage(1);
-            }}
+            onPageSizeChange={setLimit}
           />
         </div>
       </div>

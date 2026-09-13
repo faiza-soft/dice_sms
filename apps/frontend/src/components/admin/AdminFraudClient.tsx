@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CheckIcon } from '../icons';
 import { TablePagination } from '../TablePagination';
 import { SearchInput } from '../SearchInput';
 import { LoadingOverlay } from '../LoadingOverlay';
 import { DashboardPageHeader } from '../DashboardPageHeader';
+import { usePaginatedList } from '@/hooks/usePaginatedList';
+import { Paginated } from '@/lib/pagination';
 
 interface FraudFlag {
   id: string;
@@ -15,14 +16,6 @@ interface FraudFlag {
   status: 'OPEN' | 'DISMISSED';
   createdAt: string;
   user: { email: string; isBanned: boolean } | null;
-}
-
-interface PaginatedFlags {
-  items: FraudFlag[];
-  total: number;
-  page: number;
-  limit: number;
-  pageCount: number;
 }
 
 const TYPE_LABELS: Record<FraudFlag['type'], string> = {
@@ -42,49 +35,23 @@ const STATUS_STYLES: Record<FraudFlag['status'], string> = {
  * in Users" links out to the existing ban/adjust flow rather than
  * duplicating it here.
  */
-export function AdminFraudClient({ initialData }: { initialData: PaginatedFlags }) {
-  const [flags, setFlags] = useState(initialData.items);
-  const [total, setTotal] = useState(initialData.total);
-  const [pageCount, setPageCount] = useState(initialData.pageCount);
-  const [page, setPage] = useState(initialData.page);
-  const [limit, setLimit] = useState(initialData.limit);
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  async function fetchList() {
-    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
-    if (search) params.set('search', search);
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/admin/fraud?${params.toString()}`, { cache: 'no-store' });
-      if (res.ok) {
-        const data: PaginatedFlags = await res.json();
-        setFlags(data.items);
-        setTotal(data.total);
-        setPageCount(data.pageCount);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    fetchList();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, search]);
-
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSearch(searchInput);
-    setPage(1);
-  }
-
-  function handleClearSearch() {
-    setSearchInput('');
-    setSearch('');
-    setPage(1);
-  }
+export function AdminFraudClient({ initialData }: { initialData: Paginated<FraudFlag> }) {
+  const {
+    items: flags,
+    total,
+    pageCount,
+    page,
+    setPage,
+    limit,
+    setLimit,
+    search,
+    searchInput,
+    setSearchInput,
+    submitSearch,
+    clearSearch,
+    loading,
+    refetch: fetchList,
+  } = usePaginatedList<FraudFlag>('/api/admin/fraud', initialData);
 
   async function dismiss(id: string) {
     await fetch(`/api/admin/fraud/${id}`, {
@@ -103,7 +70,7 @@ export function AdminFraudClient({ initialData }: { initialData: PaginatedFlags 
       />
 
       <div className="mb-4 shrink-0">
-        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search by email..." />
+        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search by email..." />
       </div>
 
       <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -177,10 +144,7 @@ export function AdminFraudClient({ initialData }: { initialData: PaginatedFlags 
             totalItems={total}
             onPageChange={setPage}
             pageSize={limit}
-            onPageSizeChange={(size) => {
-              setLimit(size);
-              setPage(1);
-            }}
+            onPageSizeChange={setLimit}
           />
         </div>
       </div>

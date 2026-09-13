@@ -10,7 +10,9 @@ import { Modal } from '../Modal';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { Tooltip, TooltipProvider } from '../Tooltip';
 import { CheckIcon, EditIcon, PlusIcon, TrashIcon, XIcon } from '../icons';
+import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { formatPrice } from '@/lib/format';
+import { Paginated } from '@/lib/pagination';
 
 interface AdminProvider {
   id: string;
@@ -19,14 +21,6 @@ interface AdminProvider {
   isActive: boolean;
   healthStatus: string;
   hasCredentials: boolean;
-}
-
-interface PaginatedProviders {
-  items: AdminProvider[];
-  total: number;
-  page: number;
-  limit: number;
-  pageCount: number;
 }
 
 /**
@@ -50,15 +44,22 @@ const CREDENTIAL_FIELDS: Record<string, { key: 'apiUsername' | 'apiKey'; label: 
 type CredentialDraft = { apiUsername: string; apiKey: string };
 const EMPTY_CREDENTIALS: CredentialDraft = { apiUsername: '', apiKey: '' };
 
-export function AdminProvidersClient({ initialData }: { initialData: PaginatedProviders }) {
-  const [providers, setProviders] = useState(initialData.items);
-  const [total, setTotal] = useState(initialData.total);
-  const [pageCount, setPageCount] = useState(initialData.pageCount);
-  const [page, setPage] = useState(initialData.page);
-  const [limit, setLimit] = useState(initialData.limit);
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(false);
+export function AdminProvidersClient({ initialData }: { initialData: Paginated<AdminProvider> }) {
+  const {
+    items: providers,
+    total,
+    pageCount,
+    page,
+    setPage,
+    limit,
+    setLimit,
+    searchInput,
+    setSearchInput,
+    submitSearch,
+    clearSearch,
+    loading,
+    refetch: fetchList,
+  } = usePaginatedList<AdminProvider>('/api/admin/providers', initialData);
 
   // ============= Add Provider (only the still-unconfigured adapters) =============
   const [modalOpen, setModalOpen] = useState(false);
@@ -106,40 +107,6 @@ export function AdminProvidersClient({ initialData }: { initialData: PaginatedPr
     } finally {
       setSaving(false);
     }
-  }
-
-  async function fetchList() {
-    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
-    if (search) params.set('search', search);
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/admin/providers?${params.toString()}`, { cache: 'no-store' });
-      if (res.ok) {
-        const data: PaginatedProviders = await res.json();
-        setProviders(data.items);
-        setTotal(data.total);
-        setPageCount(data.pageCount);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    fetchList();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, search]);
-
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSearch(searchInput);
-    setPage(1);
-  }
-
-  function handleClearSearch() {
-    setSearchInput('');
-    setSearch('');
-    setPage(1);
   }
 
   // Both the Active/Deactivate toggle and Delete now ask for a real Yes
@@ -276,7 +243,7 @@ export function AdminProvidersClient({ initialData }: { initialData: PaginatedPr
         />
 
         <div className="mb-4 shrink-0">
-          <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search providers..." />
+          <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search providers..." />
         </div>
 
         {deleteError && (
@@ -400,10 +367,7 @@ export function AdminProvidersClient({ initialData }: { initialData: PaginatedPr
               totalItems={total}
               onPageChange={setPage}
               pageSize={limit}
-              onPageSizeChange={(size) => {
-                setLimit(size);
-                setPage(1);
-              }}
+              onPageSizeChange={setLimit}
             />
           </div>
         </div>

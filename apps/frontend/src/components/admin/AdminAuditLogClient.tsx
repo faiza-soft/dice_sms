@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { TablePagination } from '../TablePagination';
 import { SearchInput } from '../SearchInput';
 import { LoadingOverlay } from '../LoadingOverlay';
 import { DashboardPageHeader } from '../DashboardPageHeader';
+import { usePaginatedList } from '@/hooks/usePaginatedList';
+import { Paginated } from '@/lib/pagination';
 
 interface AuditLogEntry {
   id: string;
@@ -15,60 +16,28 @@ interface AuditLogEntry {
   createdAt: string;
 }
 
-interface PaginatedAuditLog {
-  items: AuditLogEntry[];
-  total: number;
-  page: number;
-  limit: number;
-  pageCount: number;
-}
-
-export function AdminAuditLogClient({ initialData }: { initialData: PaginatedAuditLog }) {
-  const [entries, setEntries] = useState(initialData.items);
-  const [total, setTotal] = useState(initialData.total);
-  const [pageCount, setPageCount] = useState(initialData.pageCount);
-  const [page, setPage] = useState(initialData.page);
-  const [limit, setLimit] = useState(initialData.limit);
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
-    if (search) params.set('search', search);
-    setLoading(true);
-    fetch(`/api/admin/audit-log?${params.toString()}`, { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: PaginatedAuditLog | null) => {
-        if (!data) return;
-        setEntries(data.items);
-        setTotal(data.total);
-        setPageCount(data.pageCount);
-      })
-      .catch(() => {
-        // transient network error — keep whatever was last on screen
-      })
-      .finally(() => setLoading(false));
-  }, [page, limit, search]);
-
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSearch(searchInput);
-    setPage(1);
-  }
-
-  function handleClearSearch() {
-    setSearchInput('');
-    setSearch('');
-    setPage(1);
-  }
+export function AdminAuditLogClient({ initialData }: { initialData: Paginated<AuditLogEntry> }) {
+  const {
+    items: entries,
+    total,
+    pageCount,
+    page,
+    setPage,
+    limit,
+    setLimit,
+    searchInput,
+    setSearchInput,
+    submitSearch,
+    clearSearch,
+    loading,
+  } = usePaginatedList<AuditLogEntry>('/api/admin/audit-log', initialData);
 
   return (
     <div className="flex h-full flex-col">
       <DashboardPageHeader title="Audit Log" subtitle="Every admin action, in order." />
 
       <div className="mb-4 shrink-0">
-        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search by action or target..." />
+        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search by action or target..." />
       </div>
 
       <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -112,10 +81,7 @@ export function AdminAuditLogClient({ initialData }: { initialData: PaginatedAud
             totalItems={total}
             onPageChange={setPage}
             pageSize={limit}
-            onPageSizeChange={(size) => {
-              setLimit(size);
-              setPage(1);
-            }}
+            onPageSizeChange={setLimit}
           />
         </div>
       </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
 import { SearchInput } from '@/components/SearchInput';
@@ -8,6 +8,8 @@ import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { PlusIcon, TrashIcon } from '@/components/icons';
+import { usePaginatedList } from '@/hooks/usePaginatedList';
+import { Paginated } from '@/lib/pagination';
 
 interface FaqItem {
   id: string;
@@ -18,62 +20,27 @@ interface FaqItem {
   isActive: boolean;
 }
 
-interface PaginatedFaq {
-  items: FaqItem[];
-  total: number;
-  page: number;
-  limit: number;
-  pageCount: number;
-}
-
 const EMPTY_FORM = { category: '', question: '', answer: '' };
 
-export function AdminFaqClient({ initialData }: { initialData: PaginatedFaq }) {
-  const [items, setItems] = useState(initialData.items);
-  const [total, setTotal] = useState(initialData.total);
-  const [pageCount, setPageCount] = useState(initialData.pageCount);
-  const [page, setPage] = useState(initialData.page);
-  const [limit, setLimit] = useState(initialData.limit);
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(false);
+export function AdminFaqClient({ initialData }: { initialData: Paginated<FaqItem> }) {
+  const {
+    items,
+    total,
+    pageCount,
+    page,
+    setPage,
+    limit,
+    setLimit,
+    searchInput,
+    setSearchInput,
+    submitSearch,
+    clearSearch,
+    loading,
+    refetch: fetchList,
+  } = usePaginatedList<FaqItem>('/api/admin/faq', initialData);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
-
-  async function fetchList() {
-    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
-    if (search) params.set('search', search);
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/admin/faq?${params.toString()}`, { cache: 'no-store' });
-      if (res.ok) {
-        const data: PaginatedFaq = await res.json();
-        setItems(data.items);
-        setTotal(data.total);
-        setPageCount(data.pageCount);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    fetchList();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, search]);
-
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSearch(searchInput);
-    setPage(1);
-  }
-
-  function handleClearSearch() {
-    setSearchInput('');
-    setSearch('');
-    setPage(1);
-  }
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -127,7 +94,7 @@ export function AdminFaqClient({ initialData }: { initialData: PaginatedFaq }) {
       />
 
       <div className="mb-4 shrink-0">
-        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search FAQ..." />
+        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search FAQ..." />
       </div>
 
       <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -187,10 +154,7 @@ export function AdminFaqClient({ initialData }: { initialData: PaginatedFaq }) {
             totalItems={total}
             onPageChange={setPage}
             pageSize={limit}
-            onPageSizeChange={(size) => {
-              setLimit(size);
-              setPage(1);
-            }}
+            onPageSizeChange={setLimit}
           />
         </div>
       </div>

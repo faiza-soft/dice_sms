@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
 import { SearchInput } from '@/components/SearchInput';
@@ -9,6 +9,8 @@ import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { RichTextEditor } from './RichTextEditor';
+import { usePaginatedList } from '@/hooks/usePaginatedList';
+import { Paginated } from '@/lib/pagination';
 
 interface BlogPost {
   id: string;
@@ -25,14 +27,6 @@ interface BlogPost {
   createdAt: string;
 }
 
-interface PaginatedBlog {
-  items: BlogPost[];
-  total: number;
-  page: number;
-  limit: number;
-  pageCount: number;
-}
-
 const EMPTY_FORM = {
   title: '',
   excerpt: '',
@@ -43,54 +37,27 @@ const EMPTY_FORM = {
   authorRole: 'Team',
 };
 
-export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog }) {
-  const [posts, setPosts] = useState(initialData.items);
-  const [total, setTotal] = useState(initialData.total);
-  const [pageCount, setPageCount] = useState(initialData.pageCount);
-  const [page, setPage] = useState(initialData.page);
-  const [limit, setLimit] = useState(initialData.limit);
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(false);
+export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPost> }) {
+  const {
+    items: posts,
+    total,
+    pageCount,
+    page,
+    setPage,
+    limit,
+    setLimit,
+    searchInput,
+    setSearchInput,
+    submitSearch,
+    clearSearch,
+    loading,
+    refetch: fetchList,
+  } = usePaginatedList<BlogPost>('/api/admin/blog', initialData);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  async function fetchList() {
-    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
-    if (search) params.set('search', search);
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/admin/blog?${params.toString()}`, { cache: 'no-store' });
-      if (res.ok) {
-        const data: PaginatedBlog = await res.json();
-        setPosts(data.items);
-        setTotal(data.total);
-        setPageCount(data.pageCount);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    fetchList();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, search]);
-
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSearch(searchInput);
-    setPage(1);
-  }
-
-  function handleClearSearch() {
-    setSearchInput('');
-    setSearch('');
-    setPage(1);
-  }
 
   function openCreate() {
     setEditingId(null);
@@ -172,7 +139,7 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
       />
 
       <div className="mb-4 shrink-0">
-        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={handleSearchSubmit} onClear={handleClearSearch} placeholder="Search posts..." />
+        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search posts..." />
       </div>
 
       <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -240,10 +207,7 @@ export function AdminBlogClient({ initialData }: { initialData: PaginatedBlog })
             totalItems={total}
             onPageChange={setPage}
             pageSize={limit}
-            onPageSizeChange={(size) => {
-              setLimit(size);
-              setPage(1);
-            }}
+            onPageSizeChange={setLimit}
           />
         </div>
       </div>
