@@ -56,9 +56,11 @@ Error handling has drifted: `sms-man` and `tellabot` inspect `data.error_code` o
 - Introduce an abstract `BaseHttpProviderAdapter` that owns the shared `axios` instance (with `validateStatus`, the 10s timeout, and a single `unwrapError(status, data)` helper matching the one just added to `getatext`). Adapters override only the endpoint-specific methods.
 - Add a thin response schema per call (zod, or hand-written type guards) so a malformed provider response is a clear typed error, not `NaN` flowing into `costCents`.
 
-### H-3 · 73 API route handlers are the same forwarding boilerplate
+### ~~H-3 · 73 API route handlers are the same forwarding boilerplate~~ (fixed)
 
 **Where:** `apps/frontend/src/app/api/**/route.ts` (73 files).
+
+**Update:** fixed — 58 of the 73 files now call a shared `createProxyRoute({...})` factory (`apps/frontend/src/lib/proxyRoute.ts`) instead of hand-rolling the same body. The catch-all approach below was tried and rejected after reading all 73 files in full: several routes remap their frontend path to a different backend path (`/api/me` → `/auth/me`, `/api/webhooks` → `/webhooks/me`), `admin/settings` uses a different backend path per HTTP method on the same file, and query-string forwarding is inconsistent by design across routes — a catch-all would need the same per-route mapping data anyway, just harder to diff. Went with the factory alternative this section already named. File count is unchanged (that reduction was specific to the catch-all), but every pure-proxy file shrank to 3-8 lines and any cross-cutting change now touches one function instead of up to 59 files. The 15 files with real logic beyond forwarding are untouched.
 
 **Observation:** the overwhelming majority are `proxyToBackend(\`/x${new URL(request.url).search}\`)` for GET and `readJsonBody` → null-check → `proxyToBackend('/x', { method, body })` for writes, with `[id]` routes adding `const { id } = await context.params`. `serverApi.ts` already abstracts the hard part (auth, timeout, error shaping); the route files add nothing but the path string.
 
