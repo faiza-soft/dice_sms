@@ -4,6 +4,11 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import {
+  RentalError,
+  RentalErrorCode,
+  RentalNotFoundError,
+} from './rental-error';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { Prisma, RentalStatus } from '@prisma/client';
@@ -34,11 +39,14 @@ export class RentalsService {
       where: { code: dto.serviceCode },
     });
     if (!service || !service.isActive) {
-      throw new NotFoundException('Unknown or inactive service');
+      throw new RentalNotFoundError(
+        RentalErrorCode.UNKNOWN_SERVICE,
+        'Unknown or inactive service',
+      );
     }
 
     if (dto.isLtr && !service.ltrDailyPriceCents) {
-      throw new BadRequestException('LTR_NOT_AVAILABLE');
+      throw new RentalError(RentalErrorCode.LTR_NOT_AVAILABLE);
     }
     // LTR is billed a day at a time at ltrDailyPriceCents rather than the
     // usual pay-on-success basePriceCents — everywhere below that used to
@@ -48,14 +56,14 @@ export class RentalsService {
       : service.basePriceCents;
 
     if (dto.maxPriceCents !== undefined && unitCostCents > dto.maxPriceCents) {
-      throw new BadRequestException('MAX_PRICE_EXCEEDED');
+      throw new RentalError(RentalErrorCode.MAX_PRICE_EXCEEDED);
     }
 
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
     if (user.balanceCents < unitCostCents) {
-      throw new BadRequestException('NOT_ENOUGH_BALANCE');
+      throw new RentalError(RentalErrorCode.NOT_ENOUGH_BALANCE);
     }
 
     // Automatic failover: try each active ProviderAccount in priority
@@ -101,7 +109,8 @@ export class RentalsService {
     }
 
     if (!mappingFound) {
-      throw new NotFoundException(
+      throw new RentalNotFoundError(
+        RentalErrorCode.NO_PROVIDER_MAPPING,
         'Service not available from any active provider',
       );
     }
@@ -112,7 +121,8 @@ export class RentalsService {
       this.logger.error(
         `NO_NUMBERS_AVAILABLE for service "${dto.serviceCode}": ${failures.join('; ')}`,
       );
-      throw new BadRequestException(
+      throw new RentalError(
+        RentalErrorCode.NO_NUMBERS_AVAILABLE,
         'NO_NUMBERS_AVAILABLE: no provider could fulfil this request right now',
       );
     }
@@ -142,7 +152,7 @@ export class RentalsService {
             where: { userId, status: 'WAITING' },
           });
           if (activeCount >= user.rentalLimit) {
-            throw new BadRequestException('TOO_MANY_ACTIVE_RENTALS');
+            throw new RentalError(RentalErrorCode.TOO_MANY_ACTIVE_RENTALS);
           }
 
           const created = await tx.rental.create({
@@ -179,7 +189,7 @@ export class RentalsService {
               // user between the balance check above and here — throwing
               // aborts the whole transaction, and the catch below releases
               // the number back to the provider same as any other failure.
-              throw new BadRequestException('NOT_ENOUGH_BALANCE');
+              throw new RentalError(RentalErrorCode.NOT_ENOUGH_BALANCE);
             }
 
             const billedUser = await tx.user.findUniqueOrThrow({
@@ -242,7 +252,7 @@ export class RentalsService {
         err instanceof Prisma.PrismaClientKnownRequestError &&
         err.code === 'P2034'
       ) {
-        throw new BadRequestException('TOO_MANY_ACTIVE_RENTALS');
+        throw new RentalError(RentalErrorCode.TOO_MANY_ACTIVE_RENTALS);
       }
       throw err;
     }

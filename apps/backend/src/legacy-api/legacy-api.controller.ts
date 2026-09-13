@@ -11,6 +11,7 @@ import type { User } from '@prisma/client';
 import { CurrentApiUser } from '../auth/decorators/current-api-user.decorator';
 import { ApiKeyGuard } from '../auth/guards/api-key.guard';
 import { RentalsService } from '../rentals/rentals.service';
+import { isRentalErrorCode, RentalErrorCode } from '../rentals/rental-error';
 import { ServicesService } from '../services/services.service';
 import { LegacyApiQueryDto } from './dto/legacy-api-query.dto';
 
@@ -127,13 +128,22 @@ export class LegacyApiController {
     );
   }
 
+  // Switches on RentalsService's typed error code instead of substring-
+  // matching its exception message (see docs/CODE_REVIEW.md M-3) — renaming
+  // a message there can no longer silently break this mapping.
   private mapRentalError(err: unknown): string {
-    const message = err instanceof Error ? err.message : '';
-    if (message.includes('MAX_PRICE_EXCEEDED')) return 'MAX_PRICE_EXCEEDED';
-    if (message.includes('NOT_ENOUGH_BALANCE')) return 'NO_BALANCE';
-    if (message.includes('TOO_MANY_ACTIVE_RENTALS'))
-      return 'TOO_MANY_ACTIVE_RENTALS';
-    if (message.includes('Unknown or inactive service')) return 'BAD_SERVICE';
-    return 'NO_NUMBERS';
+    if (!isRentalErrorCode(err)) return 'NO_NUMBERS';
+    switch (err.code) {
+      case RentalErrorCode.MAX_PRICE_EXCEEDED:
+        return 'MAX_PRICE_EXCEEDED';
+      case RentalErrorCode.NOT_ENOUGH_BALANCE:
+        return 'NO_BALANCE';
+      case RentalErrorCode.TOO_MANY_ACTIVE_RENTALS:
+        return 'TOO_MANY_ACTIVE_RENTALS';
+      case RentalErrorCode.UNKNOWN_SERVICE:
+        return 'BAD_SERVICE';
+      default:
+        return 'NO_NUMBERS';
+    }
   }
 }
