@@ -242,7 +242,9 @@ Graceful (logged, doesn't crash), but a dropped `sms.received` means that custom
 
 ## Architecture-level recommendations
 
-### A-1 · Introduce a domain-error convention (backend-wide)
+### ~~A-1 · Introduce a domain-error convention (backend-wide)~~ (fixed)
+
+**Update:** fixed — new `common/errors/domain-exception.ts` exports `DomainException<TCode>` (per-module code enums, as the finding's parenthetical allowed), constructed with `{ statusCode, code, message }` instead of a bare string. `RentalError`/`RentalNotFoundError` (M-3) now build on it; new `wallet-error.ts` applies the same convention to `WalletService.transfer()`'s bare-string errors. `AllExceptionsFilter` needed no changes — it already renders any `HttpException` via `getResponse()` verbatim, so extending `HttpException` this way was enough on its own. Live-verified: real `NOT_ENOUGH_BALANCE`/`TRANSFERS_DISABLED` responses now carry `.code`; the legacy API's mapping is unaffected. Frontend consumption of `.code` intentionally not added — nothing currently branches on a specific code client-side, so there's nothing to wire up yet.
 
 M-3 is one instance; the pattern recurs (`WalletService` throws `BadRequestException('TRANSFERS_DISABLED')`, `'CANNOT_TRANSFER_TO_SELF'`, `'NOT_ENOUGH_BALANCE'` as bare strings). Define `enum DomainError` (or per-module code enums) and a light `DomainException` that carries `{ code, httpStatus }`. Controllers, the legacy surface, and the frontend all key off `code`. `AllExceptionsFilter` already exists — extend it to render `{ code, message }` consistently. This is the backbone that makes M-3 and the frontend's error handling (M-6) clean instead of ad hoc.
 
