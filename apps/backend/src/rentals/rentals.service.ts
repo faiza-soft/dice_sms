@@ -11,10 +11,13 @@ import {
 } from './rental-error';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
-import { Prisma, RentalStatus } from '@prisma/client';
+import { Prisma, RentalStatus, Service, User } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProviderRouterService } from '../provider/provider-router.service';
-import type { ProviderAdapter } from '../provider/interfaces/provider-adapter.interface';
+import type {
+  ProviderAdapter,
+  RentedNumber,
+} from '../provider/interfaces/provider-adapter.interface';
 import { RENTAL_POLLING_QUEUE } from '../queue/queue.module';
 import { CreateRentalDto } from './dto/create-rental.dto';
 import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
@@ -34,7 +37,79 @@ export class RentalsService {
     @InjectQueue(RENTAL_POLLING_QUEUE) private readonly pollingQueue: Queue,
   ) {}
 
+  /**
+   * Split into four stages (docs/CODE_REVIEW.md L-4) — pure extraction, same
+   * order and same transaction boundaries as before:
+   *  - resolveServiceAndUser(): every check that doesn't touch a real
+   *    provider yet (service/LTR/price/balance).
+   *  - reserveNumber(): the failover loop — the only stage that spends a
+   *    real, billable number from a real provider.
+   *  - persistRentalTx(): the Serializable transaction that atomically
+   *    re-checks the concurrent-rental limit and inserts the row (and, for
+   *    LTR, charges day 1 upfront).
+   *  - enqueuePolling(): schedules the first status check.
+   * The outer try/catch stays here rather than moving into
+   * persistRentalTx(), since releasing the reserved number back to the
+   * provider on failure needs `rented`/`usedAdapter` from the reservation
+   * stage regardless of which later stage actually failed.
+   */
   async create(userId: string, dto: CreateRentalDto) {
+    const { service, unitCostCents, user } = await this.resolveServiceAndUser(
+      userId,
+      dto,
+    );
+    const { rented, usedAdapter, usedProviderAccountId } =
+      await this.reserveNumber(service, dto);
+
+    try {
+      // The concurrent-rental-limit check has to run in the same
+      // transaction as the insert to actually close the race (two requests
+      // reading the same stale count and both passing) — and that means it
+      // must happen AFTER the provider call above, since getNumber() is a
+      // network round-trip that has no business running inside a
+      // Serializable transaction. So: reserve the number first (above),
+      // then validate+insert atomically here, and release the number back
+      // to the provider below if the reservation loses.
+      const rental = await this.persistRentalTx({
+        dto,
+        service,
+        unitCostCents,
+        userId,
+        user,
+        rented,
+        usedProviderAccountId,
+      });
+
+      await this.enqueuePolling(rental, dto, usedAdapter);
+
+      return this.toDto(rental);
+    } catch (err) {
+      // Either the limit check failed, or Postgres itself aborted the
+      // transaction for a serialization conflict (two concurrent creates
+      // racing the same count) — either way a real number is already
+      // allocated from the provider, so release it before erroring out.
+      await usedAdapter
+        .cancel(rented.providerActivationId)
+        .catch((cancelErr) => {
+          this.logger.warn(
+            `Failed to release provider number ${rented.providerActivationId} after a failed rental create: ${cancelErr}`,
+          );
+        });
+
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2034'
+      ) {
+        throw new RentalError(RentalErrorCode.TOO_MANY_ACTIVE_RENTALS);
+      }
+      throw err;
+    }
+  }
+
+  private async resolveServiceAndUser(
+    userId: string,
+    dto: CreateRentalDto,
+  ): Promise<{ service: Service; unitCostCents: number; user: User }> {
     const service = await this.prisma.service.findUnique({
       where: { code: dto.serviceCode },
     });
@@ -66,14 +141,27 @@ export class RentalsService {
       throw new RentalError(RentalErrorCode.NOT_ENOUGH_BALANCE);
     }
 
-    // Automatic failover: try each active ProviderAccount newest-first (see
-    // ProviderRouterService.getAvailable() — there's no admin-set priority),
-    // moving to the next only if the current one's own getNumber() call
-    // throws (network error, out of numbers, etc.) — a provider simply not
-    // carrying this service is not a failure worth logging, just skip it.
+    return { service, unitCostCents, user };
+  }
+
+  /**
+   * Automatic failover: try each active ProviderAccount newest-first (see
+   * ProviderRouterService.getAvailable() — there's no admin-set priority),
+   * moving to the next only if the current one's own getNumber() call
+   * throws (network error, out of numbers, etc.) — a provider simply not
+   * carrying this service is not a failure worth logging, just skip it.
+   */
+  private async reserveNumber(
+    service: Service,
+    dto: CreateRentalDto,
+  ): Promise<{
+    rented: RentedNumber;
+    usedAdapter: ProviderAdapter;
+    usedProviderAccountId: string;
+  }> {
     const candidates = await this.providerRouter.getAvailable();
     let mappingFound = false;
-    let rented: Awaited<ReturnType<ProviderAdapter['getNumber']>> | undefined;
+    let rented: RentedNumber | undefined;
     let usedAdapter: ProviderAdapter | undefined;
     let usedProviderAccountId: string | undefined;
     const failures: string[] = [];
@@ -128,6 +216,28 @@ export class RentalsService {
       );
     }
 
+    return { rented, usedAdapter, usedProviderAccountId };
+  }
+
+  private async persistRentalTx(params: {
+    dto: CreateRentalDto;
+    service: Service;
+    unitCostCents: number;
+    userId: string;
+    user: User;
+    rented: RentedNumber;
+    usedProviderAccountId: string;
+  }) {
+    const {
+      dto,
+      service,
+      unitCostCents,
+      userId,
+      user,
+      rented,
+      usedProviderAccountId,
+    } = params;
+
     // LTR runs on its own daily billing cycle (LtrBillingCron), independent
     // of whatever short activation window the provider's own getNumber()
     // call returned — that field describes a short-code activation, not a
@@ -138,125 +248,100 @@ export class RentalsService {
         ? new Date(Date.now() + rented.expiresInSeconds * 1_000)
         : new Date(Date.now() + service.rentMinutes * 60_000);
 
-    try {
-      // The concurrent-rental-limit check below has to run in the same
-      // transaction as the insert to actually close the race (two requests
-      // reading the same stale count and both passing) — and that means it
-      // must happen AFTER the provider call, since getNumber() is a network
-      // round-trip that has no business running inside a Serializable
-      // transaction. So: reserve the number first, then validate+insert
-      // atomically, and release the number back to the provider if the
-      // reservation loses.
-      const rental = await this.prisma.$transaction(
-        async (tx) => {
-          const activeCount = await tx.rental.count({
-            where: { userId, status: 'WAITING' },
-          });
-          if (activeCount >= user.rentalLimit) {
-            throw new RentalError(RentalErrorCode.TOO_MANY_ACTIVE_RENTALS);
-          }
+    return this.prisma.$transaction(
+      async (tx) => {
+        const activeCount = await tx.rental.count({
+          where: { userId, status: 'WAITING' },
+        });
+        if (activeCount >= user.rentalLimit) {
+          throw new RentalError(RentalErrorCode.TOO_MANY_ACTIVE_RENTALS);
+        }
 
-          const created = await tx.rental.create({
-            data: {
-              userId,
-              serviceId: service.id,
-              providerAccountId: usedProviderAccountId,
-              providerActivationId: rented.providerActivationId,
-              phoneNumber: rented.phoneNumber,
-              costCents: unitCostCents,
-              areaCode: dto.areaCode,
-              carrier: dto.carrier,
-              isLtr: !!dto.isLtr,
-              // Auto-renew starts on for a fresh LTR rental — that's the
-              // point of buying a long-term number — and the user can flip
-              // it off any time via PATCH /rentals/:id/auto-renew.
-              autoRenew: !!dto.isLtr,
-              expiresAt,
-            },
-            include: { service: true, smsCodes: true },
-          });
-
-          if (dto.isLtr) {
-            // LTR pays upfront for day 1 instead of on code receipt — "pay
-            // only on success" is a short-rental promise that doesn't make
-            // sense once the number is meant to stay assigned for days
-            // regardless of whether a code ever arrives on any given day.
-            const debited = await tx.user.updateMany({
-              where: { id: userId, balanceCents: { gte: unitCostCents } },
-              data: { balanceCents: { decrement: unitCostCents } },
-            });
-            if (debited.count === 0) {
-              // Lost a race against another concurrent charge for this same
-              // user between the balance check above and here — throwing
-              // aborts the whole transaction, and the catch below releases
-              // the number back to the provider same as any other failure.
-              throw new RentalError(RentalErrorCode.NOT_ENOUGH_BALANCE);
-            }
-
-            const billedUser = await tx.user.findUniqueOrThrow({
-              where: { id: userId },
-            });
-            await tx.transaction.create({
-              data: {
-                userId,
-                type: 'RENTAL_CHARGE',
-                amountCents: -unitCostCents,
-                balanceAfterCents: billedUser.balanceCents,
-                meta: {
-                  rentalId: created.id,
-                  service: service.name,
-                  ltr: true,
-                },
-              },
-            });
-            await applyReferralCommission(
-              tx,
-              billedUser,
-              created.id,
-              unitCostCents,
-              this.logger,
-            );
-          }
-
-          return created;
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-      );
-
-      await this.pollingQueue.add(
-        'poll',
-        { rentalId: rental.id },
-        {
-          delay: dto.isLtr
-            ? LTR_POLL_INTERVAL_MS
-            : (usedAdapter.pollIntervalMs ?? POLL_INTERVAL_MS),
-          removeOnComplete: true,
-          removeOnFail: true,
-        },
-      );
-
-      return this.toDto(rental);
-    } catch (err) {
-      // Either the limit check failed, or Postgres itself aborted the
-      // transaction for a serialization conflict (two concurrent creates
-      // racing the same count) — either way a real number is already
-      // allocated from the provider, so release it before erroring out.
-      await usedAdapter
-        .cancel(rented.providerActivationId)
-        .catch((cancelErr) => {
-          this.logger.warn(
-            `Failed to release provider number ${rented.providerActivationId} after a failed rental create: ${cancelErr}`,
-          );
+        const created = await tx.rental.create({
+          data: {
+            userId,
+            serviceId: service.id,
+            providerAccountId: usedProviderAccountId,
+            providerActivationId: rented.providerActivationId,
+            phoneNumber: rented.phoneNumber,
+            costCents: unitCostCents,
+            areaCode: dto.areaCode,
+            carrier: dto.carrier,
+            isLtr: !!dto.isLtr,
+            // Auto-renew starts on for a fresh LTR rental — that's the
+            // point of buying a long-term number — and the user can flip
+            // it off any time via PATCH /rentals/:id/auto-renew.
+            autoRenew: !!dto.isLtr,
+            expiresAt,
+          },
+          include: { service: true, smsCodes: true },
         });
 
-      if (
-        err instanceof Prisma.PrismaClientKnownRequestError &&
-        err.code === 'P2034'
-      ) {
-        throw new RentalError(RentalErrorCode.TOO_MANY_ACTIVE_RENTALS);
-      }
-      throw err;
-    }
+        if (dto.isLtr) {
+          // LTR pays upfront for day 1 instead of on code receipt — "pay
+          // only on success" is a short-rental promise that doesn't make
+          // sense once the number is meant to stay assigned for days
+          // regardless of whether a code ever arrives on any given day.
+          const debited = await tx.user.updateMany({
+            where: { id: userId, balanceCents: { gte: unitCostCents } },
+            data: { balanceCents: { decrement: unitCostCents } },
+          });
+          if (debited.count === 0) {
+            // Lost a race against another concurrent charge for this same
+            // user between the balance check above and here — throwing
+            // aborts the whole transaction, and the catch in create()
+            // releases the number back to the provider same as any other
+            // failure.
+            throw new RentalError(RentalErrorCode.NOT_ENOUGH_BALANCE);
+          }
+
+          const billedUser = await tx.user.findUniqueOrThrow({
+            where: { id: userId },
+          });
+          await tx.transaction.create({
+            data: {
+              userId,
+              type: 'RENTAL_CHARGE',
+              amountCents: -unitCostCents,
+              balanceAfterCents: billedUser.balanceCents,
+              meta: {
+                rentalId: created.id,
+                service: service.name,
+                ltr: true,
+              },
+            },
+          });
+          await applyReferralCommission(
+            tx,
+            billedUser,
+            created.id,
+            unitCostCents,
+            this.logger,
+          );
+        }
+
+        return created;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+
+  private async enqueuePolling(
+    rental: { id: string },
+    dto: CreateRentalDto,
+    usedAdapter: ProviderAdapter,
+  ): Promise<void> {
+    await this.pollingQueue.add(
+      'poll',
+      { rentalId: rental.id },
+      {
+        delay: dto.isLtr
+          ? LTR_POLL_INTERVAL_MS
+          : (usedAdapter.pollIntervalMs ?? POLL_INTERVAL_MS),
+        removeOnComplete: true,
+        removeOnFail: true,
+      },
+    );
   }
 
   /**
