@@ -106,9 +106,11 @@ Line 2's `|| !data.sms_code` is always true once line 1 has returned, so **every
 
 **Recommendation:** encrypt it with the existing `secret-cipher` helper (the value is already read back server-side only, so decrypt-on-use is fine — same pattern as the adapters). Rename the column to something honest (`signingSecretEncrypted`) in the same migration. Fix the stale comment.
 
-### M-3 · `LegacyApiController` maps errors by substring-matching exception messages
+### ~~M-3 · `LegacyApiController` maps errors by substring-matching exception messages~~ (fixed)
 
 **Where:** `apps/backend/src/legacy-api/legacy-api.controller.ts:130-138`
+
+**Update:** fixed — new `rentals/rental-error.ts` exports `RentalErrorCode` plus `RentalError`/`RentalNotFoundError` (thin `BadRequestException`/`NotFoundException` subclasses carrying a typed `.code`); every throw site in `rentals.service.ts` uses one now, keeping its exact original message text so the REST API's JSON error shape is unchanged. `mapRentalError()` switches on `.code`. Added `legacy-api.controller.spec.ts` (this controller had none before). Scoped to `RentalsService`/the legacy surface only — A-1's broader backend-wide convention (`WalletService`'s bare-string errors, etc.) is still open.
 
 ```ts
 if (message.includes('MAX_PRICE_EXCEEDED')) return 'MAX_PRICE_EXCEEDED';
