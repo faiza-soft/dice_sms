@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { DepositStatus, Prisma, TransactionType } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -12,6 +6,11 @@ import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
 import { PAYMENT_GATEWAY } from './interfaces/payment-gateway.interface';
 import type { PaymentGateway } from './interfaces/payment-gateway.interface';
 import { isKnownCallingCodePrefix } from '../rentals/calling-codes';
+import {
+  WalletError,
+  WalletErrorCode,
+  WalletNotFoundError,
+} from './wallet-error';
 
 const GATEWAY_TO_DEPOSIT_STATUS: Record<string, DepositStatus> = {
   waiting: DepositStatus.WAITING,
@@ -315,10 +314,10 @@ export class WalletService {
       where: { id: fromUserId },
     });
     if (!fromUser.transfersEnabled) {
-      throw new BadRequestException('TRANSFERS_DISABLED');
+      throw new WalletError(WalletErrorCode.TRANSFERS_DISABLED);
     }
     if (fromUser.email.toLowerCase() === toEmail.toLowerCase()) {
-      throw new BadRequestException('CANNOT_TRANSFER_TO_SELF');
+      throw new WalletError(WalletErrorCode.CANNOT_TRANSFER_TO_SELF);
     }
 
     const toUser = await this.prisma.user.findUnique({
@@ -327,7 +326,10 @@ export class WalletService {
     // Deleted/banned accounts can't log in to ever spend a received transfer
     // — treated the same as "not found" rather than leaking account status.
     if (!toUser || toUser.deletedAt || toUser.isBanned) {
-      throw new NotFoundException('Recipient not found');
+      throw new WalletNotFoundError(
+        WalletErrorCode.RECIPIENT_NOT_FOUND,
+        'Recipient not found',
+      );
     }
 
     await this.prisma.$transaction(async (tx) => {
@@ -339,7 +341,7 @@ export class WalletService {
         data: { balanceCents: { decrement: amountCents } },
       });
       if (debited.count === 0) {
-        throw new BadRequestException('NOT_ENOUGH_BALANCE');
+        throw new WalletError(WalletErrorCode.NOT_ENOUGH_BALANCE);
       }
 
       const sender = await tx.user.findUniqueOrThrow({

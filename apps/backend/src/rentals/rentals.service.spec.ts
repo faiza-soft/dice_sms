@@ -1,5 +1,10 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { RentalsService } from './rentals.service';
+import {
+  RentalError,
+  RentalErrorCode,
+  RentalNotFoundError,
+} from './rental-error';
 
 /**
  * Covers TESTING_STRATEGY.md §3 priority #2 (RentalsService) — the
@@ -67,7 +72,12 @@ describe('RentalsService', () => {
 
       await expect(
         service.create('user-1', { serviceCode: 'not-a-real-service' }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(
+        new RentalNotFoundError(
+          RentalErrorCode.UNKNOWN_SERVICE,
+          'Unknown or inactive service',
+        ),
+      );
     });
 
     it('rejects an inactive service the same as an unknown one', async () => {
@@ -78,7 +88,12 @@ describe('RentalsService', () => {
 
       await expect(
         service.create('user-1', { serviceCode: 'craigslist' }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(
+        new RentalNotFoundError(
+          RentalErrorCode.UNKNOWN_SERVICE,
+          'Unknown or inactive service',
+        ),
+      );
     });
 
     it('rejects when the service price exceeds the caller-supplied max_price', async () => {
@@ -89,7 +104,7 @@ describe('RentalsService', () => {
           serviceCode: 'craigslist',
           maxPriceCents: 5,
         }),
-      ).rejects.toThrow(new BadRequestException('MAX_PRICE_EXCEEDED'));
+      ).rejects.toThrow(new RentalError(RentalErrorCode.MAX_PRICE_EXCEEDED));
     });
 
     it('rejects when the user cannot afford the service', async () => {
@@ -101,7 +116,7 @@ describe('RentalsService', () => {
 
       await expect(
         service.create('user-1', { serviceCode: 'craigslist' }),
-      ).rejects.toThrow(new BadRequestException('NOT_ENOUGH_BALANCE'));
+      ).rejects.toThrow(new RentalError(RentalErrorCode.NOT_ENOUGH_BALANCE));
     });
 
     it('rejects once the user is at their concurrent-rental limit', async () => {
@@ -115,7 +130,9 @@ describe('RentalsService', () => {
 
       await expect(
         service.create('user-1', { serviceCode: 'craigslist' }),
-      ).rejects.toThrow(new BadRequestException('TOO_MANY_ACTIVE_RENTALS'));
+      ).rejects.toThrow(
+        new RentalError(RentalErrorCode.TOO_MANY_ACTIVE_RENTALS),
+      );
       // The limit check runs inside the Serializable transaction, alongside
       // the insert it's meant to close the race with — not as an upfront read.
       expect(prisma.$transaction).toHaveBeenCalled();
@@ -130,7 +147,12 @@ describe('RentalsService', () => {
 
       await expect(
         service.create('user-1', { serviceCode: 'craigslist' }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(
+        new RentalNotFoundError(
+          RentalErrorCode.NO_PROVIDER_MAPPING,
+          'Service not available from any active provider',
+        ),
+      );
     });
 
     it('fails over to the next active provider when the first one errors', async () => {
@@ -183,7 +205,12 @@ describe('RentalsService', () => {
 
       await expect(
         service.create('user-1', { serviceCode: 'craigslist' }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(
+        new RentalError(
+          RentalErrorCode.NO_NUMBERS_AVAILABLE,
+          'NO_NUMBERS_AVAILABLE: no provider could fulfil this request right now',
+        ),
+      );
       expect(prisma.rental.create).not.toHaveBeenCalled();
     });
 

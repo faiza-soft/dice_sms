@@ -1,5 +1,10 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { WalletService } from './wallet.service';
+import {
+  WalletError,
+  WalletErrorCode,
+  WalletNotFoundError,
+} from './wallet-error';
 import type { PaymentGateway } from './interfaces/payment-gateway.interface';
 
 /**
@@ -96,7 +101,7 @@ describe('WalletService', () => {
 
       await expect(
         service.transfer('user-1', 'recipient@example.com', 100),
-      ).rejects.toThrow(new BadRequestException('TRANSFERS_DISABLED'));
+      ).rejects.toThrow(new WalletError(WalletErrorCode.TRANSFERS_DISABLED));
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -105,7 +110,9 @@ describe('WalletService', () => {
 
       await expect(
         service.transfer('user-1', 'SENDER@example.com', 100),
-      ).rejects.toThrow(new BadRequestException('CANNOT_TRANSFER_TO_SELF'));
+      ).rejects.toThrow(
+        new WalletError(WalletErrorCode.CANNOT_TRANSFER_TO_SELF),
+      );
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -122,18 +129,23 @@ describe('WalletService', () => {
 
       await expect(
         service.transfer('user-1', 'recipient@example.com', 5000),
-      ).rejects.toThrow(new BadRequestException('NOT_ENOUGH_BALANCE'));
+      ).rejects.toThrow(new WalletError(WalletErrorCode.NOT_ENOUGH_BALANCE));
       expect(prisma.$transaction).toHaveBeenCalled();
       expect(prisma.user.update).not.toHaveBeenCalled();
     });
 
-    it('throws NotFoundException when the recipient does not exist', async () => {
+    it('throws WalletNotFoundError when the recipient does not exist', async () => {
       prisma.user.findUniqueOrThrow.mockResolvedValue(fromUser);
       prisma.user.findUnique.mockResolvedValue(null);
 
       await expect(
         service.transfer('user-1', 'ghost@example.com', 100),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(
+        new WalletNotFoundError(
+          WalletErrorCode.RECIPIENT_NOT_FOUND,
+          'Recipient not found',
+        ),
+      );
     });
 
     it('atomically debits the sender and credits the recipient on success', async () => {
