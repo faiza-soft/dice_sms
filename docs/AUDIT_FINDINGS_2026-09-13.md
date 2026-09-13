@@ -13,8 +13,10 @@
 
 `rental.status`-কে `WAITING` থেকে `RECEIVED`-এ পরিবর্তন করা হয় unconditional update দিয়ে — ঠিক নিচেই থাকা balance-debit-এর মতো conditional (`updateMany` + `where` check) না। যদি কোনো কারণে একই রেন্টালের poll job দুইবার ওভারল্যাপ করে চলে (BullMQ-এর stall/retry হলে সম্ভব), তাহলে একই কোডের জন্য দুইবার SmsCode তৈরি, দুইবার চার্জ, এমনকি দুইবার referral commission পর্যন্ত হয়ে যেতে পারে।
 
-### ১.২ Referral commission-এর lifetime cap race করে
+### ~~১.২ Referral commission-এর lifetime cap race করে~~ (ফিক্স হয়েছে)
 **ফাইল:** `apps/backend/src/rentals/referral-commission.ts:41`
+
+**Update:** ফিক্স হয়েছে — এখন `totalEarnedCents` increment-টা প্রথমে claim করা হয় (`tx.referral.updateMany` যার `where`-এ ঠিক আগে read করা `totalEarnedCents`-ই থাকে), referrer-এর balance credit তার *পরে*। মাঝে অন্য কোনো concurrent commission `totalEarnedCents` পাল্টে ফেললে claim ব্যর্থ হয় (`count === 0`) — তখন referrer-কে কিছুই credit করা হয় না। ৭টা নতুন ইউনিট টেস্ট (cap-limiting, race-lost branch সহ) যোগ করা হয়েছে।
 
 $1000 lifetime cap-এর হিসাব read-then-write পদ্ধতিতে হয়, আর এই ফাংশন ৩টা আলাদা জায়গা থেকে (৩টা আলাদা transaction-এ) কল হয়। একই referred ইউজারের দুইটা রেন্টাল কাছাকাছি সময়ে resolve হলে referrer-এর commission cap ছাড়িয়ে যেতে পারে।
 

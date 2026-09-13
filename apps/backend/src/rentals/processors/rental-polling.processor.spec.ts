@@ -52,6 +52,7 @@ describe('RentalPollingProcessor', () => {
       referral: {
         findUnique: jest.fn().mockResolvedValue(null), // no referrer by default
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) =>
         cb(prisma),

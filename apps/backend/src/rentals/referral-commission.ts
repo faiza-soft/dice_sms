@@ -44,6 +44,26 @@ export async function applyReferralCommission(
   );
   if (commissionCents <= 0) return;
 
+  // Claimed first, keyed on the exact totalEarnedCents just read above —
+  // this rental's LTR-billing renewal and a short-rental code can resolve
+  // for the same referred user close enough together that two calls into
+  // this function race on the same referral row. Without this, both would
+  // compute commissionCents against the same pre-increment total and could
+  // jointly push totalEarnedCents past the $1,000 cap. If another
+  // concurrent commission changed totalEarnedCents since the read above,
+  // this update matches zero rows — skip rather than recompute/retry, same
+  // "skip on a lost race" style as the balance-debit checks elsewhere.
+  const claimed = await tx.referral.updateMany({
+    where: { id: referral.id, totalEarnedCents: referral.totalEarnedCents },
+    data: { totalEarnedCents: { increment: commissionCents } },
+  });
+  if (claimed.count === 0) {
+    logger.log(
+      `Skipped referral commission for rental ${rentalId} — referral ${referral.id} lost a concurrent-commission race`,
+    );
+    return;
+  }
+
   const referrer = await tx.user.update({
     where: { id: referral.referrerId },
     data: { balanceCents: { increment: commissionCents } },
@@ -56,10 +76,6 @@ export async function applyReferralCommission(
       balanceAfterCents: referrer.balanceCents,
       meta: { rentalId, referredUserId: chargedUser.id },
     },
-  });
-  await tx.referral.update({
-    where: { id: referral.id },
-    data: { totalEarnedCents: { increment: commissionCents } },
   });
   await tx.notification.create({
     data: {
