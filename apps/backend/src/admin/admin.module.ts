@@ -1,69 +1,29 @@
 import { Module } from '@nestjs/common';
-import { ProviderModule } from '../provider/provider.module';
-import { AdminAuditLogController } from './admin-audit-log.controller';
-import { AdminAuditService } from './admin-audit.service';
-import { AdminBlogController } from './admin-blog.controller';
-import { AdminBlogService } from './admin-blog.service';
-import { AdminCmsController } from './admin-cms.controller';
-import { AdminCmsService } from './admin-cms.service';
-import { AdminFaqController } from './admin-faq.controller';
-import { AdminFaqService } from './admin-faq.service';
-import { AdminFeaturesController } from './admin-features.controller';
-import { AdminFeaturesService } from './admin-features.service';
-import { AdminFraudController } from './admin-fraud.controller';
-import { AdminFraudService } from './admin-fraud.service';
-import { FraudDetectionCron } from './fraud-detection.cron';
+import { AdminAuditModule } from './admin-audit.module';
+import { AdminBillingModule } from './admin-billing.module';
+import { AdminCmsModule } from './admin-cms.module';
 import { AdminOverviewController } from './admin-overview.controller';
 import { AdminOverviewService } from './admin-overview.service';
-import { AdminPagesController } from './admin-pages.controller';
-import { AdminPagesService } from './admin-pages.service';
-import { AdminPaymentsController } from './admin-payments.controller';
-import { AdminPaymentsService } from './admin-payments.service';
-import { AdminProvidersController } from './admin-providers.controller';
-import { AdminProvidersService } from './admin-providers.service';
-import { AdminReferralsController } from './admin-referrals.controller';
-import { AdminReferralsService } from './admin-referrals.service';
-import { AdminServicesController } from './admin-services.controller';
-import { AdminServicesService } from './admin-services.service';
-import { AdminSettingsController } from './admin-settings.controller';
-import { AdminSettingsService } from './admin-settings.service';
-import { AdminUsersController } from './admin-users.controller';
-import { AdminUsersService } from './admin-users.service';
+import { AdminProvidersModule } from './admin-providers.module';
+import { AdminUsersModule } from './admin-users.module';
 
+/**
+ * Composes the admin surface's five feature modules (docs/CODE_REVIEW.md
+ * A-4) — was previously one flat module importing 28 providers directly.
+ * AdminOverviewController/Service stay declared here rather than in a
+ * dedicated module of their own: a single controller/service pair with no
+ * dependencies beyond the always-available PrismaService isn't worth a
+ * fifth wrapper module.
+ */
 @Module({
-  imports: [ProviderModule],
-  controllers: [
-    AdminOverviewController,
-    AdminServicesController,
-    AdminUsersController,
-    AdminProvidersController,
-    AdminPaymentsController,
-    AdminCmsController,
-    AdminSettingsController,
-    AdminFaqController,
-    AdminFeaturesController,
-    AdminPagesController,
-    AdminBlogController,
-    AdminReferralsController,
-    AdminAuditLogController,
-    AdminFraudController,
+  imports: [
+    AdminAuditModule,
+    AdminCmsModule,
+    AdminUsersModule,
+    AdminProvidersModule,
+    AdminBillingModule,
   ],
-  providers: [
-    AdminAuditService,
-    AdminOverviewService,
-    AdminServicesService,
-    AdminUsersService,
-    AdminProvidersService,
-    AdminPaymentsService,
-    AdminCmsService,
-    AdminSettingsService,
-    AdminFaqService,
-    AdminFeaturesService,
-    AdminPagesService,
-    AdminBlogService,
-    AdminReferralsService,
-    AdminFraudService,
-    FraudDetectionCron,
-  ],
+  controllers: [AdminOverviewController],
+  providers: [AdminOverviewService],
 })
 export class AdminModule {}
