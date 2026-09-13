@@ -189,7 +189,9 @@ async function toggleBan(user: AdminUser) {
 
 ## Low
 
-### L-1 · Stale comments / doc drift
+### ~~L-1 · Stale comments / doc drift~~ (fixed)
+
+**Update:** fixed — all four items corrected (the `webhooks.service.ts` one was already fixed earlier as part of M-2).
 
 - `main.ts:37` and `proxy.ts:41` still say "NOWPayments IPN" — it's `MerchantGatewayGateway` now.
 - `provider-router.service.ts` class docstring documents `getByAccountId()`; the method is `getByProviderName()`.
