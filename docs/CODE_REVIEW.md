@@ -23,9 +23,11 @@ The findings below are therefore mostly **consolidation, consistency, and a few 
 
 ## High
 
-### H-1 · `auth.service.ts` is a 881-line god-service (~25 public methods)
+### ~~H-1 · `auth.service.ts` is a 881-line god-service (~25 public methods)~~ (fixed)
 
 **Where:** `apps/backend/src/auth/auth.service.ts`
+
+**Update:** fixed — `auth.service.ts` is deleted entirely; its methods now live in `session.service.ts`, `two-factor.service.ts`, `password-reset.service.ts`, `email-verification.service.ts`, `api-key.service.ts`, and `profile.service.ts` (six services, no single core `AuthService` retained — `SessionService` ended up as the closest thing, holding `signup`/`login`/`loginWithGoogle`/`refresh`/`logout`), plus a plain-function `auth.helpers.ts` (`issueSession`, `roleOf`, etc.) so `SessionService` and `TwoFactorService` can share logic without injecting each other. `AuthController` now injects all six. Live-verified end-to-end (signup → login → me → refresh → logout → 2FA enable/verify/disable → API key regenerate → legacy API auth) against the dev stack.
 
 **Observation:** one `@Injectable()` owns signup, login, the emailed-code 2FA flow (issue/resend/verify pending token), Google OAuth, JWT/session issuance, `refresh`, `logout`, `me`, profile updates, avatar upload, referral listing + validation, API-key generation and lookup, transfer-toggle, the full forgot/reset-password flow, email verification (by code and by link), 2FA enable/disable, and account deletion. That is at least six cohesive responsibilities in one file.
 
@@ -41,9 +43,11 @@ The findings below are therefore mostly **consolidation, consistency, and a few 
 
 The controller keeps the same routes; it just injects the narrower service. Move the corresponding `describe()` blocks into per-service specs. This is the single highest-leverage refactor in the repo.
 
-### H-2 · The four provider adapters duplicate credential resolution (and diverge on error handling)
+### ~~H-2 · The four provider adapters duplicate credential resolution (and diverge on error handling)~~ (partially fixed)
 
 **Where:** `sms-man.adapter.ts` `resolveToken()`, `tellabot.adapter.ts` `resolveCredentials()`, `getatext.adapter.ts` `resolveApiKey()`, plus `mock.adapter.ts`.
+
+**Update:** the credential-resolution and axios-setup duplication is fixed — new abstract `base-http-provider.adapter.ts` (the second bullet's approach, not a separate `ProviderCredentialResolver` service) provides `createHttpClient()`, `resolveProviderCredentials()`, and `isConfiguredCredentialsLive()`; `sms-man`/`tellabot`/`getatext` all extend it (`mock.adapter.ts` makes no network calls and doesn't need it). Existing `tellabot`/`getatext` specs pass unmodified, plus new coverage for the shared logic (`sms-man` had none before). Live-verified via the admin "Verify" health check. **Not done:** the third bullet (per-call response schema validation) — malformed provider responses still flow through as `NaN`/`undefined` unchecked.
 
 **Observation:** three adapters carry a near-identical block: `providerAccount.findUnique({ where: { providerName }, select: {...Encrypted} })` → `decryptSecret(..., resolveCredentialsEncryptionKey(config))` → env-var fallback → `throw new Error('… not configured …')`. The only real difference is single-key vs. user+key. `isCatalogLive()` is copy-pasted verbatim in the two adapters that implement it. Each adapter also re-creates its own `axios.create({ timeout: 10_000 })`.
 
