@@ -179,9 +179,11 @@ async function toggleBan(user: AdminUser) {
 
 **Recommendation:** turn on `noFallthroughCasesInSwitch` now (cheap, catches real bugs). Then `noImplicitAny: true` as a tracked effort — expect a few dozen annotations, mostly in adapters and admin services; each one is a place the compiler currently can't help. `"strict": true` is the destination.
 
-### M-8 · The two Zustand polling stores are duplicated
+### ~~M-8 · The two Zustand polling stores are duplicated~~ (fixed)
 
 **Where:** `apps/frontend/src/stores/rentalsStore.ts` and `walletStore.ts`
+
+**Update:** fixed — new `createPollingStore({ endpoint, intervalMs, initialState, select })` in `stores/createPollingStore.ts` holds the shared hydrate/refresh + ref-counted-polling logic; both stores now just supply their own config. `subscriberCount`/`intervalHandle` live in the factory call's own closure (one pair per store), not file-scope globals, per this finding's own recommendation. Public API unchanged except `useRentalsStore`'s `hydrate()`, now `{ rentals }`-shaped like `useWalletStore`'s always was (4 call sites updated). Added `createPollingStore.spec.ts` — first coverage either store's polling logic ever had.
 
 **Observation:** identical structure — `create<...>` with `hydrate`/`refresh` (fetch + `res.ok` check + `set` + swallow-and-keep-last), plus a module-level `let subscriberCount` / `let intervalHandle` ref-counting hook (`useRentalsPolling` / `useWalletPolling`). Only the URL, the poll interval, and the state shape differ.
 
