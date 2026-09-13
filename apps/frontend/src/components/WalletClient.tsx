@@ -13,14 +13,9 @@ import { ArrowDownCircleIcon, ArrowUpCircleIcon, CopyIcon, PlusIcon, WalletIcon 
 import { formatPrice } from '@/lib/format';
 import { TX_LABELS, type Transaction, type TransactionCounts, type WalletData } from '@/lib/dashboardFormat';
 import { useWalletPolling, useWalletStore } from '@/stores/walletStore';
+import type { Paginated } from '@/lib/pagination';
 
-interface PaginatedTransactions {
-  items: Transaction[];
-  total: number;
-  page: number;
-  limit: number;
-  pageCount: number;
-}
+type PaginatedTransactions = Paginated<Transaction>;
 
 const TABS = [
   { key: 'all', label: 'All Transactions' },

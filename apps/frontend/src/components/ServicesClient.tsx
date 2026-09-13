@@ -10,6 +10,7 @@ import { TablePagination } from './TablePagination';
 import { formatPrice } from '@/lib/format';
 import { useRentalsStore } from '@/stores/rentalsStore';
 import { DEFAULT_PAGE_SIZE, DEFAULT_TAB_KEY, TERM_TABS, findTab } from '@/lib/rentalTabs';
+import type { Paginated } from '@/lib/pagination';
 
 export interface BrowseService {
   code: string;
@@ -35,13 +36,7 @@ export interface BrowseService {
   availableStock: number | null;
 }
 
-interface PaginatedServices {
-  items: BrowseService[];
-  total: number;
-  page: number;
-  limit: number;
-  pageCount: number;
-}
+type PaginatedServices = Paginated<BrowseService>;
 
 export function ServicesClient({
   initialHistory,

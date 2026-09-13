@@ -11,14 +11,9 @@ import { CopyIcon, PlusIcon, WalletIcon } from './icons';
 import { formatPrice } from '@/lib/format';
 import type { Transaction } from '@/lib/dashboardFormat';
 import { useWalletPolling, useWalletStore } from '@/stores/walletStore';
+import type { Paginated } from '@/lib/pagination';
 
-interface PaginatedTransactions {
-  items: Transaction[];
-  total: number;
-  page: number;
-  limit: number;
-  pageCount: number;
-}
+type PaginatedTransactions = Paginated<Transaction>;
 
 const EMPTY_HISTORY: PaginatedTransactions = { items: [], total: 0, page: 1, limit: 20, pageCount: 1 };
 

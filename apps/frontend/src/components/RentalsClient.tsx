@@ -13,14 +13,9 @@ import { STATUS_DOT_STYLES, formatPrice, type Rental } from '@/lib/dashboardForm
 import { countryFromPhoneNumber } from '@/lib/phoneCountry';
 import { useRentalsPolling, useRentalsStore } from '@/stores/rentalsStore';
 import { DEFAULT_PAGE_SIZE, DEFAULT_TAB_KEY, TERM_TABS, buildHistoryQuery } from '@/lib/rentalTabs';
+import type { Paginated } from '@/lib/pagination';
 
-interface PaginatedRentals {
-  items: Rental[];
-  total: number;
-  page: number;
-  limit: number;
-  pageCount: number;
-}
+type PaginatedRentals = Paginated<Rental>;
 
 export function RentalsClient({
   initialRentals,
