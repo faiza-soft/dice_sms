@@ -42,20 +42,33 @@ export class OutboxDispatcherCron {
       });
 
       for (const row of pending) {
+        // Claimed before publishing, not after — with more than one backend
+        // replica (or an old+new pod overlapping mid-deploy), two ticks
+        // could otherwise both read this same unpublished row and both
+        // publish it, duplicating the webhook delivery / notification
+        // downstream. A claim of 0 rows means another replica's tick
+        // already has it.
+        const claimed = await this.prisma.outboxEvent.updateMany({
+          where: { id: row.id, publishedAt: null },
+          data: { publishedAt: new Date() },
+        });
+        if (claimed.count === 0) continue;
+
         const sent = await this.events.publish(
           row.routingKey,
           row.payload as Record<string, unknown>,
         );
         if (!sent) {
-          // Broker still down — stop this tick instead of burning through
-          // the rest of the batch; the next tick retries from this same
-          // oldest unpublished row.
+          // Broker still down — revert the claim so this row is retried
+          // (rather than falsely sitting marked "sent"), then stop this
+          // tick instead of burning through the rest of the batch; the
+          // next tick retries from this same oldest unpublished row.
+          await this.prisma.outboxEvent.update({
+            where: { id: row.id },
+            data: { publishedAt: null },
+          });
           break;
         }
-        await this.prisma.outboxEvent.update({
-          where: { id: row.id },
-          data: { publishedAt: new Date() },
-        });
       }
     } catch (err) {
       this.logger.error(

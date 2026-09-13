@@ -39,8 +39,10 @@ Cron ব্যাচের শুরুতে একবার ডেটা fetch
 
 Backend request response-এর `ok` চেক না করেই modal বন্ধ করে দেয় / list রিফ্রেশ করে। যেমন — কোড আসার ঠিক পরপরই কেউ cancel করতে চাইলে backend 400 error দেয়, কিন্তু ইউজার দেখে যেন কাজ হয়ে গেছে।
 
-### ১.৬ OutboxDispatcherCron-এ row-level claim নেই (নতুন কোড, আজকেই লেখা)
+### ~~১.৬ OutboxDispatcherCron-এ row-level claim নেই (নতুন কোড, আজকেই লেখা)~~ (ফিক্স হয়েছে)
 **ফাইল:** `apps/backend/src/events/outbox-dispatcher.cron.ts:38`
+
+**Update:** ফিক্স হয়েছে — publish করার আগেই প্রতিটা row `updateMany({ where: { id, publishedAt: null } })` দিয়ে claim করা হয়; ব্যর্থ হলে (অন্য replica আগেই নিয়েছে) skip করে। broker down থাকলে claim revert হয় (`publishedAt: null`), পরের tick-এ retry হওয়ার জন্য। Live dev stack-এ test row insert করে claim+publish flow confirm করা হয়েছে।
 
 একাধিক backend instance বা rolling-deploy-এর সময় দুইটা প্রসেস একই unpublished event একসাথে তুলে নিয়ে দুইবার publish করে ফেলতে পারে — মানে গ্রাহক দুইবার webhook/notification পেতে পারে।
 
