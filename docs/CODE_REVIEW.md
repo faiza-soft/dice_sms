@@ -76,9 +76,11 @@ Error handling has drifted: `sms-man` and `tellabot` inspect `data.error_code` o
 
 ## Medium
 
-### M-1 · `SmsManAdapter.getStatus()` can never report `cancelled` (latent bug)
+### ~~M-1 · `SmsManAdapter.getStatus()` can never report `cancelled` (latent bug)~~ (fixed)
 
 **Where:** `apps/backend/src/provider/adapters/sms-man.adapter.ts:117-127`
+
+**Update:** fixed — the waiting branch now checks only `error_code === 'wait_sms'` (the documented "still waiting" signal); the `|| !data.sms_code` clause that made it always true is removed, so anything else falls through to `cancelled` as originally intended. Added `sms-man.adapter.spec.ts` (didn't exist before), covering all three `getStatus` branches.
 
 ```ts
 if (data.sms_code) { return { status: 'received', ... } }
