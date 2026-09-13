@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { createHmac } from 'crypto';
-import { assertPublicWebhookUrl } from './ssrf-guard';
+import { Agent, fetch as undiciFetch } from 'undici';
+import {
+  resolvePinnedWebhookTarget,
+  ResolvedWebhookTarget,
+} from './ssrf-guard';
 
 export interface WebhookDeliveryResult {
   ok: boolean;
@@ -32,8 +36,9 @@ export class WebhookDeliveryService {
     // this actually runs, so trusting only the save-time check would leave
     // a DNS-rebinding-shaped gap. This runs before any network call is
     // made, so a blocked URL never actually gets contacted.
+    let target: ResolvedWebhookTarget;
     try {
-      await assertPublicWebhookUrl(url);
+      target = await resolvePinnedWebhookTarget(url);
     } catch (err) {
       return {
         ok: false,
@@ -44,10 +49,36 @@ export class WebhookDeliveryService {
     const body = JSON.stringify(payload);
     const signature = this.sign(secret, body);
 
+    // Pins the outbound connection to the exact IP just validated above —
+    // this `lookup` hook is consulted instead of a fresh DNS query, closing
+    // the rebinding window a second, independent resolution at connect time
+    // would otherwise leave open (see ssrf-guard.ts). The request URL/Host
+    // header and TLS SNI are untouched, so this only changes which address
+    // the socket actually connects to.
+    //
+    // Node's Happy Eyeballs connect path (net.connect's default
+    // autoSelectFamily since Node 18+) calls this with `options.all: true`
+    // and expects an address array back, not the single-address
+    // `(err, address, family)` form dns.lookup's callback normally uses —
+    // confirmed live: the single-address form throws
+    // ERR_INVALID_IP_ADDRESS ("Invalid IP address: undefined") deep inside
+    // net's lookupAndConnectMultiple. Both forms are handled here.
+    const dispatcher = new Agent({
+      connect: {
+        lookup: (_hostname, options, callback) => {
+          if (options?.all) {
+            callback(null, [{ address: target.ip, family: target.family }]);
+          } else {
+            callback(null, target.ip, target.family);
+          }
+        },
+      },
+    });
+
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), DELIVERY_TIMEOUT_MS);
     try {
-      const res = await fetch(url, {
+      const res = await undiciFetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -59,6 +90,7 @@ export class WebhookDeliveryService {
         },
         body,
         signal: controller.signal,
+        dispatcher,
       });
       if (res.ok) {
         return { ok: true, status: res.status };
@@ -76,6 +108,7 @@ export class WebhookDeliveryService {
       return { ok: false, error };
     } finally {
       clearTimeout(timeout);
+      await dispatcher.close();
     }
   }
 }

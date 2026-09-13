@@ -1,26 +1,44 @@
 import { createHmac } from 'crypto';
 import { WebhookDeliveryService } from './webhook-delivery.service';
-import { assertPublicWebhookUrl } from './ssrf-guard';
+import { resolvePinnedWebhookTarget } from './ssrf-guard';
 
 jest.mock('./ssrf-guard');
+
+const closeMock = jest.fn().mockResolvedValue(undefined);
+jest.mock('undici', () => ({
+  Agent: jest.fn().mockImplementation(() => ({ close: closeMock })),
+  fetch: jest.fn(),
+}));
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const undici = require('undici');
 
 /**
  * deliver() already wraps every failure mode (SSRF-blocked, network error,
  * timeout, non-2xx) in its own try/catch and returns a clean {ok, error}
  * shape rather than throwing — this suite mainly confirms that's actually
  * true for each case, plus the HMAC signature shape webhook consumers rely
- * on to verify a delivery is genuine.
+ * on to verify a delivery is genuine. `resolvePinnedWebhookTarget`'s
+ * resolved IP is what deliver() now pins the outbound connection to (see
+ * ssrf-guard.ts's M-5 fix) — undici's Agent/fetch are mocked since the real
+ * ones would attempt a real DNS lookup + connection.
  */
 describe('WebhookDeliveryService', () => {
   let service: WebhookDeliveryService;
   let fetchMock: jest.Mock;
-  const mockAssertPublicWebhookUrl = assertPublicWebhookUrl as jest.Mock;
+  const mockResolvePinnedWebhookTarget =
+    resolvePinnedWebhookTarget as jest.Mock;
 
   beforeEach(() => {
     service = new WebhookDeliveryService();
-    mockAssertPublicWebhookUrl.mockReset().mockResolvedValue(undefined);
-    fetchMock = jest.fn();
-    (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
+    mockResolvePinnedWebhookTarget.mockReset().mockResolvedValue({
+      hostname: 'example.com',
+      ip: '93.184.216.34',
+      family: 4,
+    });
+    fetchMock = undici.fetch as jest.Mock;
+    fetchMock.mockReset();
+    closeMock.mockClear();
+    (undici.Agent as jest.Mock).mockClear();
   });
 
   describe('sign', () => {
@@ -40,7 +58,7 @@ describe('WebhookDeliveryService', () => {
 
   describe('deliver', () => {
     it('never contacts the URL when it fails the SSRF check', async () => {
-      mockAssertPublicWebhookUrl.mockRejectedValue(
+      mockResolvePinnedWebhookTarget.mockRejectedValue(
         new Error('URL resolves to a private IP'),
       );
 
@@ -116,6 +134,50 @@ describe('WebhookDeliveryService', () => {
         ok: false,
         error: 'Request timed out',
       });
+    });
+
+    it('pins the connection to the resolved IP via the Agent lookup hook, and closes it afterwards (M-5)', async () => {
+      mockResolvePinnedWebhookTarget.mockResolvedValue({
+        hostname: 'example.com',
+        ip: '203.0.113.7',
+        family: 4,
+      });
+      fetchMock.mockResolvedValue({ ok: true, status: 200 });
+
+      await service.deliver('https://example.com/hook', 'secret', {});
+
+      // The Agent is constructed with a lookup hook — never a real DNS
+      // query — that always resolves to the exact IP resolvePinnedWebhookTarget
+      // validated, closing the gap a second, independent lookup by fetch
+      // itself would otherwise leave open for DNS rebinding. Both callback
+      // shapes net.connect actually uses are covered: the plain
+      // `(err, address, family)` form, and the `{ all: true }` array form
+      // Node's Happy Eyeballs connect path uses (confirmed live — the
+      // single-address form alone throws ERR_INVALID_IP_ADDRESS there).
+      const agentOptions = (undici.Agent as jest.Mock).mock.calls[0][0];
+      const plainCallback = jest.fn();
+      agentOptions.connect.lookup('example.com', {}, plainCallback);
+      expect(plainCallback).toHaveBeenCalledWith(null, '203.0.113.7', 4);
+
+      const allCallback = jest.fn();
+      agentOptions.connect.lookup('example.com', { all: true }, allCallback);
+      expect(allCallback).toHaveBeenCalledWith(null, [
+        { address: '203.0.113.7', family: 4 },
+      ]);
+
+      const [, init] = fetchMock.mock.calls[0];
+      expect(init.dispatcher).toBe(
+        (undici.Agent as jest.Mock).mock.results[0].value,
+      );
+      expect(closeMock).toHaveBeenCalled();
+    });
+
+    it('closes the pinned Agent even when the request fails', async () => {
+      fetchMock.mockRejectedValue(new Error('ECONNREFUSED'));
+
+      await service.deliver('https://example.com/hook', 'secret', {});
+
+      expect(closeMock).toHaveBeenCalled();
     });
   });
 });
