@@ -32,6 +32,9 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
     });
   }, [services, search, category]);
 
+  // A single 4x4 preview grid, no scrollbar — the full catalog lives on /pricing.
+  const preview = filtered.slice(0, 16);
+
   return (
     <div className="mx-auto max-w-4xl">
       <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
@@ -76,8 +79,8 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
         </div>
       )}
 
-      <div className="mt-8 grid max-h-[28rem] gap-3 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-4">
-        {filtered.map((s) => (
+      <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {preview.map((s) => (
           <div
             key={s.code}
             className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm transition-shadow hover:shadow-md"
@@ -90,7 +93,7 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
             <span className="shrink-0 font-semibold tabular-nums text-indigo-600">{formatPrice(s.priceCents)}</span>
           </div>
         ))}
-        {filtered.length === 0 && (
+        {preview.length === 0 && (
           <p className="col-span-full py-10 text-center text-sm text-slate-400">No services match &quot;{search}&quot;.</p>
         )}
       </div>
