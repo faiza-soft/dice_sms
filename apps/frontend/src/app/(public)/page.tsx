@@ -187,8 +187,11 @@ export default async function LandingPage() {
       {allServices.length > 0 && (
         <section className="border-t border-slate-100 bg-slate-50 px-6 py-16">
           <div className="mx-auto max-w-4xl text-center">
-            <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">Flexible pricing for your needs.</h2>
-            <p className="mt-3 text-slate-500">Real per-service prices — no subscriptions, no hidden fees.</p>
+            <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">Flexible Pricing for Your Needs</h2>
+            <p className="mt-3 text-slate-500">
+              Real physical SIM numbers provisioned directly on Tier-1 mobile carriers. Guaranteed delivery without
+              VoIP detection blocks.
+            </p>
           </div>
           <div className="mt-10">
             <HomePricingGrid services={allServices} />
