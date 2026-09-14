@@ -14,6 +14,7 @@ import { countryFromPhoneNumber } from '@/lib/phoneCountry';
 import { useRentalsPolling, useRentalsStore } from '@/stores/rentalsStore';
 import { DEFAULT_PAGE_SIZE, DEFAULT_TAB_KEY, TERM_TABS, buildHistoryQuery } from '@/lib/rentalTabs';
 import type { Paginated } from '@/lib/pagination';
+import { mutate } from '@/lib/mutate';
 
 type PaginatedRentals = Paginated<Rental>;
 
@@ -163,17 +164,29 @@ export function RentalsClient({
   }
 
   async function handleCancelRow(id: string) {
-    await fetch(`/api/rentals/${id}/cancel`, { method: 'POST' });
+    // mutate() throws (after toasting the failure) on a non-ok response or a
+    // network error — previously a bare fetch() with no res.ok check meant
+    // the row list refreshed as if the cancel succeeded even when the
+    // backend rejected it (e.g. a code arrived moments before the click).
+    try {
+      await mutate(`/api/rentals/${id}/cancel`, { method: 'POST' });
+    } catch {
+      return;
+    }
     useRentalsStore.getState().refresh();
     refetch();
   }
 
   async function handleToggleAutoRenew(id: string, enabled: boolean) {
-    await fetch(`/api/rentals/${id}/auto-renew`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled }),
-    });
+    try {
+      await mutate(`/api/rentals/${id}/auto-renew`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled }),
+      });
+    } catch {
+      return;
+    }
     useRentalsStore.getState().refresh();
     refetch();
   }

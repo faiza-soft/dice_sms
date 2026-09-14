@@ -34,8 +34,10 @@ $1000 lifetime cap-এর হিসাব read-then-write পদ্ধতিত�
 
 Cron ব্যাচের শুরুতে একবার ডেটা fetch করে, তারপর পুরো ব্যাচ প্রসেস করার সময় সেই পুরনো ডেটা-ই ব্যবহার করে। ইউজার যদি ব্যাচ চলাকালীন auto-renew বন্ধ করে দেয়, তাও সেই hour-এ তাকে চার্জ করে ফেলবে।
 
-### ১.৫ Rental cancel/finish/auto-renew — ব্যর্থ হলেও UI সাফল্য দেখায়
+### ~~১.৫ Rental cancel/finish/auto-renew — ব্যর্থ হলেও UI সাফল্য দেখায়~~ (ফিক্স হয়েছে)
 **ফাইল:** `apps/frontend/src/components/RentalDetailModal.tsx:44`, `apps/frontend/src/components/RentalsClient.tsx:165`
+
+**Update:** ফিক্স হয়েছে — চারটা handler-ই এখন M-6-এ প্রতিষ্ঠিত `mutate()` wrapper ব্যবহার করে (fail হলে toast দেখায়, throw করে)। Live dev stack-এ Playwright দিয়ে verify করা হয়েছে: cancel request জোর করে 500 করানো হলে toast দেখা যায় আর rental row অপরিবর্তিত থাকে; আসল cancel স্বাভাবিকভাবে কাজ করে।
 
 Backend request response-এর `ok` চেক না করেই modal বন্ধ করে দেয় / list রিফ্রেশ করে। যেমন — কোড আসার ঠিক পরপরই কেউ cancel করতে চাইলে backend 400 error দেয়, কিন্তু ইউজার দেখে যেন কাজ হয়ে গেছে।
 

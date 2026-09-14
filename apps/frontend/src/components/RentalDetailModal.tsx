@@ -6,6 +6,7 @@ import { ToggleSwitch } from './ToggleSwitch';
 import { CopyIcon, MessageSquareIcon } from './icons';
 import { countryFromPhoneNumber } from '@/lib/phoneCountry';
 import { STATUS_STYLES, formatPrice, type Rental } from '@/lib/dashboardFormat';
+import { mutate } from '@/lib/mutate';
 
 /**
  * Rental-detail view — the "which page(s) exist here" mockup's Telegram
@@ -44,9 +45,15 @@ export function RentalDetailModal({
   async function handleFinish() {
     setBusy(true);
     try {
-      await fetch(`/api/rentals/${rental.id}/finish`, { method: 'POST' });
+      // mutate() throws (after toasting the failure) on a non-ok response or
+      // a network error — previously a bare fetch() with no res.ok check
+      // meant the modal closed as if it succeeded even when e.g. a code had
+      // just arrived server-side and the backend rejected the finish.
+      await mutate(`/api/rentals/${rental.id}/finish`, { method: 'POST' });
       onChanged();
       onClose();
+    } catch {
+      // mutate() already surfaced the error via toast — leave the modal open.
     } finally {
       setBusy(false);
     }
@@ -55,9 +62,11 @@ export function RentalDetailModal({
   async function handleCancel() {
     setBusy(true);
     try {
-      await fetch(`/api/rentals/${rental.id}/cancel`, { method: 'POST' });
+      await mutate(`/api/rentals/${rental.id}/cancel`, { method: 'POST' });
       onChanged();
       onClose();
+    } catch {
+      // mutate() already surfaced the error via toast — leave the modal open.
     } finally {
       setBusy(false);
     }
