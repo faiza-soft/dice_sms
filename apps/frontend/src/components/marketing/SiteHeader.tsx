@@ -18,7 +18,7 @@ const NAV_LINKS = [
 // Pages redesigned with the light theme — everything else keeps the
 // original dark chrome unchanged. Extend this as more pages get the
 // light-theme treatment.
-const LIGHT_PAGES = ['/', '/pricing', '/api'];
+const LIGHT_PAGES = ['/', '/pricing', '/api', '/blog'];
 
 // Matches the reference image's exact nav set/order — used only on '/'.
 const HOME_NAV_LINKS = [
