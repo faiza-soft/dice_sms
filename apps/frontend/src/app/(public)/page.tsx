@@ -87,10 +87,10 @@ export default async function LandingPage() {
         <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1.1fr_1fr]">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-              ⭐ DICESMS · PAY ONLY WHEN THE CODE ARRIVES
+              ☆ DICESMS · 100% REAL PHYSICAL SIMS
             </span>
             <h1 className="mt-5 text-4xl font-bold leading-[1.08] tracking-tight text-slate-900 sm:text-5xl">
-              Real Phone Numbers for{' '}
+              Real Non-VoIP Numbers for{' '}
               <span className="text-indigo-600 underline decoration-indigo-300 decoration-4 underline-offset-4">
                 SMS Verification
               </span>
@@ -140,6 +140,13 @@ export default async function LandingPage() {
                   <CheckIcon width={15} height={15} className="shrink-0 text-emerald-500" /> {label}
                 </span>
               ))}
+            </div>
+
+            <div className="mt-5 flex items-center gap-2 text-sm text-slate-600">
+              <span className="tracking-tight text-amber-400">★★★★★</span>
+              <span>
+                <span className="font-semibold text-slate-800">4.9/5</span> · 3,800+ verifications today
+              </span>
             </div>
           </div>
 
