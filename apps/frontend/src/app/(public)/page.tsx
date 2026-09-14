@@ -42,6 +42,7 @@ const HOW_IT_WORKS = [
 // Same set/order as the reference image's FAQ, minus its one unverifiable
 // item ("Non-VoIP vs standard VoIP numbers" — not a claim we can back).
 const FAQ_PREVIEW = [
+  { q: 'What is the difference between Non-VoIP and standard VoIP numbers?', a: 'VoIP numbers (from providers like Google Voice, TextNow, Skype) are virtual routing lines that many platforms detect and reject during signup. DiceSMS numbers are real, carrier-issued SIMs, so they don\'t get flagged as VoIP.' },
   { q: 'Do I get charged if I don’t receive a code?', a: 'No — credits are only used if you receive the SMS code. If the rental expires with nothing delivered, your balance is untouched.' },
   { q: 'How fast will the SMS code arrive?', a: 'Usually seconds. It depends on the destination service and, for live provider accounts, the upstream SMS route — your rental window accounts for this, and you\'re only charged once a code actually lands.' },
   { q: 'Are numbers reused or shared with other people?', a: 'A number is yours for the length of your rental. Once it\'s released, it can be reassigned — same as any pooled virtual-number service.' },
@@ -91,7 +92,8 @@ export default async function LandingPage() {
             <p className="mt-5 max-w-lg text-base text-slate-500">
               Rent your own number, private and disposable. Receive OTP codes from {serviceCountLabel} services —
               WhatsApp, Telegram, Google, and more
-              {cheapest !== null && ` — from ${formatPrice(cheapest)} per verification`}.
+              {cheapest !== null && ` — from ${formatPrice(cheapest)} per verification`}
+              {cheapest !== null && ' (prices may be higher depending on service and country)'}.
             </p>
 
             <form action="/pricing" method="GET" className="mt-6 flex max-w-md items-center gap-2">
@@ -259,7 +261,7 @@ export default async function LandingPage() {
             <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" /> GOT QUESTIONS?
           </span>
           <h2 className="mt-4 text-2xl font-bold text-slate-900 sm:text-3xl">Frequently Asked Questions</h2>
-          <p className="mt-3 text-slate-500">Everything you need to know about numbers, billing, and refunds.</p>
+          <p className="mt-3 text-slate-500">Everything you need to know about Non-VoIP numbers, carrier guarantees, and instant refunds.</p>
         </div>
         <div className="mx-auto mt-10 max-w-2xl">
           <FaqAccordion items={FAQ_PREVIEW} />
