@@ -56,10 +56,10 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
       </div>
 
       {categories.length > 1 && (
-        <div className="mt-5 flex flex-wrap justify-center gap-2">
+        <div className="mt-5 flex flex-nowrap justify-start gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
           <button
             onClick={() => setCategory('')}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
               category === '' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
             }`}
           >
@@ -69,7 +69,7 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
             <button
               key={c}
               onClick={() => setCategory(c)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
                 category === c ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
               }`}
             >
