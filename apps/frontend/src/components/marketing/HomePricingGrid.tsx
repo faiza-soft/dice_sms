@@ -124,22 +124,12 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
 
       {categories.length > 1 && (
         <div className="relative mt-5">
-          {canScrollLeft && (
-            <button
-              type="button"
-              onClick={() => scrollByAmount(-1)}
-              aria-label="Scroll categories left"
-              className="absolute left-0 top-0 z-10 flex h-full w-10 items-center justify-start bg-gradient-to-r from-white to-transparent"
-            >
-              <span className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm">
-                <ChevronLeftIcon width={14} height={14} className="text-slate-500" />
-              </span>
-            </button>
-          )}
           <div
             ref={scrollerRef}
             onScroll={updateScrollEdges}
-            className="flex flex-nowrap justify-start gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className={`flex flex-nowrap justify-start gap-2 overflow-x-auto transition-[padding] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+              canScrollLeft ? 'pl-8' : ''
+            } ${canScrollRight ? 'pr-8' : ''}`}
           >
             <button
               onClick={() => setCategory('')}
@@ -161,16 +151,24 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
               </button>
             ))}
           </div>
+          {canScrollLeft && (
+            <button
+              type="button"
+              onClick={() => scrollByAmount(-1)}
+              aria-label="Scroll categories left"
+              className="absolute left-0 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm hover:bg-slate-50"
+            >
+              <ChevronLeftIcon width={13} height={13} />
+            </button>
+          )}
           {canScrollRight && (
             <button
               type="button"
               onClick={() => scrollByAmount(1)}
               aria-label="Scroll categories right"
-              className="absolute right-0 top-0 z-10 flex h-full w-10 items-center justify-end bg-gradient-to-l from-white to-transparent"
+              className="absolute right-0 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm hover:bg-slate-50"
             >
-              <span className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm">
-                <ChevronRightIcon width={14} height={14} className="text-slate-500" />
-              </span>
+              <ChevronRightIcon width={13} height={13} />
             </button>
           )}
         </div>
