@@ -52,8 +52,10 @@ Backend request response-এর `ok` চেক না করেই modal বন�
 
 ## ২. Frontend UX বাগ
 
-### ২.১ RentalsClient-এর background poll পুরনো filter দিয়ে ওভাররাইট করে
+### ~~২.১ RentalsClient-এর background poll পুরনো filter দিয়ে ওভাররাইট করে~~ (ফিক্স হয়েছে)
 **ফাইল:** `apps/frontend/src/components/RentalsClient.tsx:120`
+
+**Update:** ফিক্স হয়েছে — "latest ref" প্যাটার্ন (`refetchRef`, প্রতি render-এ আপডেট হয়) ব্যবহার করে interval effect সবসময় সর্বশেষ filter দিয়ে fetch করে, কিন্তু interval নিজে restart হয় না। Live dev stack-এ Playwright দিয়ে verify করা হয়েছে — Long-term ট্যাবে সুইচ করার পর background poll-এর প্রতিটা রিকোয়েস্ট `type=long`-ই পাঠায়, পুরনো `short` না।
 
 Background poll effect-এর dependency array খালি রাখা হয়েছে, তাই এটা সবসময় প্রথম render-এর tab/page/search মনে রাখে। ইউজার ট্যাব বদলালেও প্রতি ৩ সেকেন্ডে পুরনো ফিল্টারের ডেটা দিয়ে টেবিল overwrite হয়ে যায় (UI-তে ঠিক ট্যাব দেখালেও)।
 

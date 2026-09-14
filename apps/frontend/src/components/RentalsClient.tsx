@@ -118,12 +118,23 @@ export function RentalsClient({
   // 3s cadence as useRentalsPolling()'s own — `silent: true` so this
   // background sync never flashes the loading overlay the way a
   // user-initiated filter change should.
+  //
+  // refetch is a plain function redefined every render, so a mount-only
+  // effect that captured it directly would forever call the render-1
+  // closure — every poll tick would keep re-fetching the *original*
+  // tab/page/search/country no matter how many times the user changed
+  // them since. refetchRef always holds the latest closure (updated every
+  // render, no deps array of its own) while the interval itself still
+  // only starts once, so filter changes don't restart the 3s cadence.
+  const refetchRef = useRef(refetch);
+  useEffect(() => {
+    refetchRef.current = refetch;
+  });
   useEffect(() => {
     const interval = setInterval(() => {
-      refetch({}, { silent: true });
+      refetchRef.current({}, { silent: true });
     }, 3000);
     return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function handleTabClick(tabKey: string) {
