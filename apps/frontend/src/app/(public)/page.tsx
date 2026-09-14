@@ -156,7 +156,7 @@ export default async function LandingPage() {
               {services.map((s) => (
                 <div
                   key={s.code}
-                  className="flex w-20 flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white px-2 py-4 shadow-sm transition-colors hover:border-indigo-200"
+                  className="flex w-20 flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-2 py-4 shadow-sm transition-colors hover:border-indigo-200"
                 >
                   <ServiceAvatar name={s.name} code={s.code} size={28} />
                   <span className="text-center text-xs font-medium text-slate-600">{s.name}</span>
