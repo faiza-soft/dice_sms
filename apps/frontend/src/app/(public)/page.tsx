@@ -201,7 +201,7 @@ export default async function LandingPage() {
             {HOW_IT_WORKS.map((s, i) => (
               <div
                 key={s.title}
-                className="relative flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 pt-9 shadow-sm"
+                className="relative flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-6 pt-9 shadow-sm"
               >
                 <span className="absolute -top-5 left-1/2 flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full bg-indigo-600 text-sm font-semibold text-white shadow-md shadow-indigo-600/30">
                   {i + 1}
