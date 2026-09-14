@@ -224,9 +224,10 @@ export default async function LandingPage() {
       {/* ================= WHY TRUST US =================
           The reference image has "What Our Customers Say" here, with named
           reviewer cards and a star rating. We have no real customer
-          testimonials, so — same discussion as the earlier homepage pass —
-          this section keeps the reference's 3-card row shape but fills it
-          with real, verifiable facts instead of invented reviews. */}
+          testimonials, so this section borrows that card's visual shape —
+          round avatar-style badge, bold name-line, small rating-style tag,
+          quote-style body — but fills it with real, verifiable facts
+          instead of invented reviews or names. */}
       <section className="border-t border-slate-100 bg-slate-50 px-6 py-20">
         <div className="mx-auto max-w-4xl text-center">
           <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">Why trust DiceSMS</h2>
@@ -238,12 +239,19 @@ export default async function LandingPage() {
               { icon: LayersIcon, title: 'Multi-provider failover', body: 'One upstream provider having issues never takes the whole platform down.' },
               { icon: LockIcon, title: 'Your number stays private', body: 'Your real phone number never touches a signup form again.' },
             ].map((c) => (
-              <div key={c.title} className="rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-sm">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                  <c.icon width={18} height={18} />
-                </span>
-                <h3 className="mt-4 font-semibold text-slate-900">{c.title}</h3>
-                <p className="mt-1.5 text-sm text-slate-500">{c.body}</p>
+              <div key={c.title} className="rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
+                    <c.icon width={18} height={18} />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-slate-900">{c.title}</h3>
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
+                      <CheckIcon width={12} height={12} /> Verified, not a promise
+                    </span>
+                  </div>
+                </div>
+                <p className="mt-3 text-sm text-slate-500">{c.body}</p>
               </div>
             ))}
           </div>
