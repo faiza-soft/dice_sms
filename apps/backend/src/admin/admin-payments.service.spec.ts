@@ -101,6 +101,7 @@ describe('AdminPaymentsService', () => {
           type: 'RENTAL_REFUND',
           amountCents: 75,
           balanceAfterCents: 175,
+          rentalId: 'rental-1',
           meta: { rentalId: 'rental-1', originalTransactionId: 'tx-1' },
         },
       });

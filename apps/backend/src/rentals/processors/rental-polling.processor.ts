@@ -217,6 +217,7 @@ export class RentalPollingProcessor extends WorkerHost {
             type: 'RENTAL_CHARGE',
             amountCents: -rental.costCents,
             balanceAfterCents: user.balanceCents,
+            rentalId: rental.id,
             meta: { rentalId: rental.id, service: rental.service.name },
           },
         });

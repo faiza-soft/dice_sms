@@ -1,6 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+
+// Bounds detectSharedSignupIps() the same way the other two passes are
+// already bounded — previously unbounded, it re-scanned and re-sorted
+// every non-deleted user in the platform on every hourly tick, cost
+// growing forever with total signups rather than recent activity. A
+// shared-IP pattern from outside this window isn't fraud-relevant "now"
+// the way the other two passes' definitions already assume.
+const SHARED_SIGNUP_IP_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 // Any account past this point in a 1h window is well beyond normal manual
 // use — RentalsService's own per-account concurrent-rental cap (default 20)
@@ -68,14 +77,51 @@ export class FraudDetectionCron {
   }
 
   /**
-   * Groups active (non-deleted) users by signupIp — any IP with more than
-   * one account behind it is worth a look. Flags every account in the
-   * group except the earliest-created one, on the assumption that's the
-   * original account and the rest are the ones actually worth reviewing.
+   * The findFirst-then-create check at each call site below is only a
+   * fast-path — the real "no duplicate OPEN flag" guarantee is the partial
+   * unique index on (userId, type) WHERE status = 'OPEN' (see
+   * schema.prisma's FraudFlag comment), which a concurrent tick/replica
+   * can still race past the findFirst check but never past this create.
+   * Swallows exactly that one outcome (Prisma error code P2002) as
+   * "another tick already flagged this," rather than letting it abort the
+   * rest of this pass's candidates.
+   */
+  private async createFraudFlagIfNew(
+    data: Prisma.FraudFlagUncheckedCreateInput,
+  ): Promise<boolean> {
+    try {
+      await this.prisma.fraudFlag.create({ data });
+      return true;
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002'
+      ) {
+        return false;
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Groups active (non-deleted) users signed up in the last 24h by
+   * signupIp — any IP with more than one recent account behind it is worth
+   * a look. Flags every account in the group except the earliest-created
+   * one, on the assumption that's the original account and the rest are
+   * the ones actually worth reviewing. Windowed like the other two passes
+   * (was previously unbounded — a full-table scan/sort on every hourly
+   * tick, cost growing forever with total signups instead of recent
+   * activity); an IP match against a signup from long ago is far less
+   * actionable than one from an account that just signed up.
    */
   private async detectSharedSignupIps(): Promise<void> {
+    const since = new Date(Date.now() - SHARED_SIGNUP_IP_WINDOW_MS);
     const users = await this.prisma.user.findMany({
-      where: { signupIp: { not: null }, deletedAt: null },
+      where: {
+        signupIp: { not: null },
+        deletedAt: null,
+        createdAt: { gte: since },
+      },
       select: { id: true, email: true, signupIp: true, createdAt: true },
       orderBy: { createdAt: 'asc' },
     });
@@ -105,14 +151,13 @@ export class FraudDetectionCron {
         const otherEmails = group
           .filter((u) => u.id !== suspect.id)
           .map((u) => u.email);
-        await this.prisma.fraudFlag.create({
-          data: {
-            userId: suspect.id,
-            type: 'SHARED_SIGNUP_IP',
-            detail: `Signed up from the same IP as ${otherEmails.length} other account${otherEmails.length === 1 ? '' : 's'}: ${otherEmails.join(', ')}`,
-            meta: { ip, sharedWithEmails: otherEmails },
-          },
+        const created = await this.createFraudFlagIfNew({
+          userId: suspect.id,
+          type: 'SHARED_SIGNUP_IP',
+          detail: `Signed up from the same IP as ${otherEmails.length} other account${otherEmails.length === 1 ? '' : 's'}: ${otherEmails.join(', ')}`,
+          meta: { ip, sharedWithEmails: otherEmails },
         });
+        if (!created) continue;
         this.logger.log(
           `Flagged ${suspect.email} — shared signup IP with ${otherEmails.length} other account(s)`,
         );
@@ -141,17 +186,16 @@ export class FraudDetectionCron {
         where: { id: g.userId },
         select: { email: true },
       });
-      await this.prisma.fraudFlag.create({
-        data: {
-          userId: g.userId,
-          type: 'RENTAL_VELOCITY',
-          detail: `Created ${g._count._all} rentals in the last hour`,
-          meta: {
-            rentalCount: g._count._all,
-            windowMs: RENTAL_VELOCITY_WINDOW_MS,
-          },
+      const created = await this.createFraudFlagIfNew({
+        userId: g.userId,
+        type: 'RENTAL_VELOCITY',
+        detail: `Created ${g._count._all} rentals in the last hour`,
+        meta: {
+          rentalCount: g._count._all,
+          windowMs: RENTAL_VELOCITY_WINDOW_MS,
         },
       });
+      if (!created) continue;
       this.logger.log(
         `Flagged ${user?.email ?? g.userId} — ${g._count._all} rentals in the last hour`,
       );
@@ -190,17 +234,16 @@ export class FraudDetectionCron {
         where: { id: g.referrerId },
         select: { email: true },
       });
-      await this.prisma.fraudFlag.create({
-        data: {
-          userId: g.referrerId,
-          type: 'REFERRAL_VELOCITY',
-          detail: `${g._count._all} new referred signups in the last 24 hours`,
-          meta: {
-            referralCount: g._count._all,
-            windowMs: REFERRAL_VELOCITY_WINDOW_MS,
-          },
+      const created = await this.createFraudFlagIfNew({
+        userId: g.referrerId,
+        type: 'REFERRAL_VELOCITY',
+        detail: `${g._count._all} new referred signups in the last 24 hours`,
+        meta: {
+          referralCount: g._count._all,
+          windowMs: REFERRAL_VELOCITY_WINDOW_MS,
         },
       });
+      if (!created) continue;
       this.logger.log(
         `Flagged ${user?.email ?? g.referrerId} — ${g._count._all} referred signups in the last 24h`,
       );

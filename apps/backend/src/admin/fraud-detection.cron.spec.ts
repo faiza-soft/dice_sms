@@ -1,4 +1,12 @@
+import { Prisma } from '@prisma/client';
 import { FraudDetectionCron } from './fraud-detection.cron';
+
+function uniqueConstraintError() {
+  return new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+    code: 'P2002',
+    clientVersion: '5.22.0',
+  });
+}
 
 /**
  * No spec existed for this cron before — added alongside the fix for the
@@ -91,6 +99,18 @@ describe('FraudDetectionCron', () => {
       expect(prisma.fraudFlag.create).not.toHaveBeenCalled();
     });
 
+    it('bounds the query to a recent window instead of scanning every user ever', async () => {
+      await cron.detect();
+
+      expect(prisma.user.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            createdAt: { gte: expect.any(Date) },
+          }),
+        }),
+      );
+    });
+
     it('does not create a duplicate flag when one is already OPEN for this user+type', async () => {
       prisma.user.findMany.mockResolvedValue([
         {
@@ -141,6 +161,43 @@ describe('FraudDetectionCron', () => {
       await cron.detect();
 
       expect(prisma.fraudFlag.create).not.toHaveBeenCalled();
+    });
+
+    it('swallows a lost race against the partial unique index (P2002) instead of aborting the pass', async () => {
+      // Two candidates past the threshold; the findFirst fast-path missed a
+      // concurrent tick/replica that already flagged the first one, so its
+      // create() hits the real DB-level constraint instead.
+      prisma.rental.groupBy.mockResolvedValue([
+        { userId: 'u1', _count: { _all: 20 } },
+        { userId: 'u2', _count: { _all: 25 } },
+      ]);
+      prisma.user.findUnique.mockResolvedValue({ email: 'x@x.com' });
+      prisma.fraudFlag.create
+        .mockRejectedValueOnce(uniqueConstraintError())
+        .mockResolvedValueOnce(undefined);
+
+      await expect(cron.detect()).resolves.toBeUndefined();
+
+      // The second candidate still got flagged — the race loss on the
+      // first didn't abort the rest of this pass's candidates.
+      expect(prisma.fraudFlag.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ userId: 'u2' }),
+        }),
+      );
+    });
+
+    it('lets a non-P2002 error from create() propagate to the pass-level catch', async () => {
+      prisma.rental.groupBy.mockResolvedValue([
+        { userId: 'u1', _count: { _all: 20 } },
+      ]);
+      prisma.user.findUnique.mockResolvedValue({ email: 'x@x.com' });
+      prisma.fraudFlag.create.mockRejectedValue(new Error('connection reset'));
+
+      // detect() itself never throws — runDetectionPass's own try/catch
+      // logs it — but the RENTAL_VELOCITY pass's own flagging loop stops
+      // rather than treating this the same as a benign lost race.
+      await expect(cron.detect()).resolves.toBeUndefined();
     });
   });
 

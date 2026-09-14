@@ -74,6 +74,7 @@ export async function applyReferralCommission(
       type: 'REFERRAL_COMMISSION',
       amountCents: commissionCents,
       balanceAfterCents: referrer.balanceCents,
+      rentalId,
       meta: { rentalId, referredUserId: chargedUser.id },
     },
   });

@@ -92,20 +92,21 @@ Backend একসাথে একাধিক ফিল্ড ভুল হল�
 
 ## ৪. Database — মিসিং ইনডেক্স (এখন সমস্যা না করলেও ডেটা বাড়ার সাথে সাথে ধীরে ধীরে খারাপ হবে)
 
+**Update (৪.১-৪.৫, ৪.৭ ফিক্স হয়েছে; ৪.৬ deliberately deferred):** একটা মাইগ্রেশনে ৬টা নতুন ইনডেক্স যোগ হয়েছে, `Transaction`-এ একটা real `rentalId` কলাম (পুরনো row-গুলোর জন্য `meta` থেকে backfill করা, `admin-payments.service.ts`-এর refund lookup এখন এই কলাম ব্যবহার করে JSON-path filter-এর বদলে), আর `FraudFlag`-এ একটা raw-SQL partial unique index (`(userId, type) WHERE status='OPEN'`, যেহেতু Prisma-র schema DSL-এ filtered unique index লেখা যায় না)। `fraud-detection.cron.ts`-এ shared-signup-IP check এখন ২৪ ঘণ্টার window-এ বাঁধা, আর প্রতিটা flag-creation P2002 (unique violation) safely handle করে যাতে একটা race-lost flag বাকি candidate-দের block না করে। Live dev stack-এ verify করা হয়েছে: partial unique index সত্যিই দ্বিতীয় OPEN flag আটকায় (DISMISSED ঠিকই কাজ করে), নতুন index-গুলো `EXPLAIN`-এ ব্যবহারযোগ্য প্রমাণিত, আর একটা real rental তৈরি করে charge+refund করে rentalId-based lookup ঠিকভাবে কাজ করা নিশ্চিত করা হয়েছে।
+
 | # | মডেল | সমস্যা |
 |---|------|--------|
-| ৪.১ | `Notification` | `[userId, readAt]` ইনডেক্স নেই — প্রতি ইউজারের জন্য প্রতি ২০ সেকেন্ডে পোল হয়, প্রতিবার পুরো স্ক্যান |
-| ৪.২ | `Referral` | `createdAt` ইনডেক্স নেই — ঘণ্টায় ঘণ্টায় fraud cron পুরো টেবিল স্ক্যান করে |
-| ৪.৩ | `User` | fraud cron-এর shared-signup-IP চেক পুরো ইউজার টেবিল স্ক্যান করে, কোনো time-window-ও নেই |
-| ৪.৪ | `Transaction` | `rentalId` লুকানো আছে JSON `meta`-তে, ফলে refund lookup unindexed JSON স্ক্যান করে (এটা normalization সমস্যাও — আলাদা কলাম হওয়া উচিত) |
-| ৪.৫ | `Transaction` | Admin overview-এর revenue query-তে কোনো covering index নেই |
-| ৪.৬ | `User` | Admin Users list/export sort+search-এ কোনো index নেই |
-| ৪.৭ | `FraudFlag` | "একই ইউজারের জন্য duplicate flag হবে না" — এই গ্যারান্টি শুধু কোডে আছে, DB constraint না, তাই race condition-এ duplicate flag তৈরি হতে পারে |
+| ~~৪.১~~ | `Notification` | (ফিক্স) `[userId, readAt]` ইনডেক্স নেই — প্রতি ইউজারের জন্য প্রতি ২০ সেকেন্ডে পোল হয়, প্রতিবার পুরো স্ক্যান |
+| ~~৪.২~~ | `Referral` | (ফিক্স) `createdAt` ইনডেক্স নেই — ঘণ্টায় ঘণ্টায় fraud cron পুরো টেবিল স্ক্যান করে |
+| ~~৪.৩~~ | `User` | (ফিক্স) fraud cron-এর shared-signup-IP চেক পুরো ইউজার টেবিল স্ক্যান করে, কোনো time-window-ও নেই |
+| ~~৪.৪~~ | `Transaction` | (ফিক্স) `rentalId` লুকানো আছে JSON `meta`-তে, ফলে refund lookup unindexed JSON স্ক্যান করে (এটা normalization সমস্যাও — আলাদা কলাম হওয়া উচিত) |
+| ~~৪.৫~~ | `Transaction` | (ফিক্স) Admin overview-এর revenue query-তে কোনো covering index নেই |
+| ৪.৬ | `User` | **(deliberately deferred)** Admin Users list/export sort+search-এ কোনো index নেই — default sort এখন ৪.৩-এর `createdAt` index দিয়ে কভার হয়, কিন্তু email search real fix করতে `pg_trgm` extension লাগবে (নতুন infra decision, admin-only lower-severity traffic বলে এখন করা হয়নি) |
+| ~~৪.৭~~ | `FraudFlag` | (ফিক্স) "একই ইউজারের জন্য duplicate flag হবে না" — এই গ্যারান্টি শুধু কোডে আছে, DB constraint না, তাই race condition-এ duplicate flag তৈরি হতে পারে |
 
 ---
 
 ## সারসংক্ষেপ
 
-- মোট **১৭টা** নতুন, real finding।
-- সবচেয়ে জরুরি: **১.১ থেকে ১.৬** (টাকা/ডেটা সঠিকতা সংক্রান্ত)।
-- এখনো কোনোটা ফিক্স করা হয়নি — এটা শুধু একটা তালিকা, পরবর্তী কাজের জন্য রেফারেন্স হিসেবে রাখা।
+- মোট **১৭টা** নতুন finding — **১৬টা ফিক্স হয়েছে**, ১টা (৪.৬) deliberately deferred (নতুন Postgres extension লাগবে বলে)।
+- সবচেয়ে জরুরি ছিল: **১.১ থেকে ১.৬** (টাকা/ডেটা সঠিকতা সংক্রান্ত) — সবগুলো ফিক্স হয়েছে।

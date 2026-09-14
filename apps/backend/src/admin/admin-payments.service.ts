@@ -139,10 +139,7 @@ export class AdminPaymentsService {
     }
 
     const charge = await this.prisma.transaction.findFirst({
-      where: {
-        type: 'RENTAL_CHARGE',
-        meta: { path: ['rentalId'], equals: rentalId },
-      },
+      where: { type: 'RENTAL_CHARGE', rentalId },
     });
     if (!charge) {
       throw new BadRequestException(
@@ -177,6 +174,7 @@ export class AdminPaymentsService {
           type: 'RENTAL_REFUND',
           amountCents: refundCents,
           balanceAfterCents: user.balanceCents,
+          rentalId: rental.id,
           meta: { rentalId: rental.id, originalTransactionId: charge.id },
         },
       });

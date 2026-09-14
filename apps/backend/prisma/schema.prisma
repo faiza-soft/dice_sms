@@ -146,6 +146,11 @@ model User {
   twoFactorCodes          TwoFactorCode[]
   adminAuditLogs          AdminAuditLog[]
 
+  /// Covers the admin Users list's default (no-filter) orderBy: { createdAt:
+  /// 'desc' }, and FraudDetectionCron.detectSharedSignupIps()'s now-windowed
+  /// query — previously a full-table sort/scan on every hourly tick and
+  /// every unfiltered admin page load.
+  @@index([createdAt])
   @@map("users")
 }
 
@@ -281,6 +286,13 @@ model Transaction {
   type              TransactionType
   amountCents       Int
   balanceAfterCents Int
+  /// Denormalized out of `meta` (where it also still lives, for existing
+  /// readers) for RENTAL_CHARGE/RENTAL_REFUND/REFERRAL_COMMISSION rows tied
+  /// to a rental — admin-payments.service.ts's refund lookup used to filter
+  /// on meta's JSON path with no userId bound, an unindexable full scan of
+  /// every RENTAL_CHARGE ever recorded on every refund click. Null for
+  /// ADMIN_ADJUSTMENT and any other rental-less transaction.
+  rentalId          String?
   meta              Json?
   createdAt         DateTime        @default(now())
 
@@ -290,6 +302,13 @@ model Transaction {
   // userId — the plain [userId, createdAt] index above doesn't cover the
   // type predicate.
   @@index([userId, type, createdAt])
+  /// Covers admin-payments.service.ts's refund lookup ({ type:
+  /// 'RENTAL_CHARGE', rentalId }) now that it's a real column.
+  @@index([rentalId, type])
+  /// Covers AdminOverviewService's two revenue queries ({ type:
+  /// 'RENTAL_CHARGE', createdAt: { gte } }), neither of which filters by
+  /// userId — the userId-first indexes above don't apply to either.
+  @@index([type, createdAt])
   @@map("transactions")
 }
 
@@ -306,6 +325,10 @@ model Referral {
   /// (a referrer has many Referral rows), read on every referral dashboard
   /// and admin-referrals listing.
   @@index([referrerId])
+  /// Covers FraudDetectionCron.detectReferralVelocity()'s hourly
+  /// groupBy(referrerId) over a createdAt window — same pattern Rental's
+  /// own [createdAt] index exists for, just missing here until now.
+  @@index([createdAt])
   @@map("referrals")
 }
 
@@ -342,6 +365,10 @@ model Notification {
   createdAt DateTime         @default(now())
 
   @@index([userId, createdAt])
+  /// Covers NotificationsBell's 20s unread-count poll (userId + readAt:
+  /// null) — without this it's a full per-user scan filtered on readAt,
+  /// run by every logged-in user every 20 seconds.
+  @@index([userId, readAt])
   @@map("notifications")
 }
 
@@ -364,6 +391,13 @@ model FraudFlag {
   @@index([status, createdAt])
   /// Covers FraudDetectionCron's per-candidate idempotency check (existing OPEN flag of this type for this user).
   @@index([userId, type, status])
+  /// A partial unique index on (userId, type) WHERE status = 'OPEN' also
+  /// exists in the database (added via raw SQL in a migration — Prisma's
+  /// schema DSL has no way to express a partial/filtered unique index) to
+  /// make the "no duplicate OPEN flag" guarantee this cron's docstring
+  /// claims an actual DB constraint, not just the findFirst-then-create
+  /// check below it. Not representable here; do not let `prisma db pull`
+  /// silently drop it from the migration history.
   @@map("fraud_flags")
 }
 
