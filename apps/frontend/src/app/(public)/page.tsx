@@ -64,7 +64,7 @@ export default async function LandingPage() {
   ]);
   const allServices: ServiceOption[] = servicesRes?.ok ? await servicesRes.json() : [];
   const allFeatures: FeatureOption[] = featuresRes?.ok ? await featuresRes.json() : [];
-  const services = allServices.slice(0, 10);
+  const services = allServices.slice(0, 9);
   const serviceCountLabel = allServices.length > 0 ? `${allServices.length}+` : 'Growing';
   const cheapest = allServices.length > 0 ? Math.min(...allServices.map((s) => s.priceCents)) : null;
 
@@ -150,25 +150,25 @@ export default async function LandingPage() {
       {/* ================= A SAFER WAY (icon strip) ================= */}
       {services.length > 0 && (
         <section className="border-t border-slate-100 px-6 py-16">
-          <div className="mx-auto max-w-4xl text-center">
-            <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">A safer way to keep your number private.</h2>
+          <div className="mx-auto max-w-5xl text-center">
+            <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">A safer way to keep your number private</h2>
             <div className="mt-8 flex flex-wrap items-stretch justify-center gap-3">
               {services.map((s) => (
                 <div
                   key={s.code}
-                  className="flex w-24 flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-4 shadow-sm transition-colors hover:border-indigo-200"
+                  className="flex w-20 flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white px-2 py-4 shadow-sm transition-colors hover:border-indigo-200"
                 >
-                  <ServiceAvatar name={s.name} code={s.code} size={32} />
+                  <ServiceAvatar name={s.name} code={s.code} size={28} />
                   <span className="text-center text-xs font-medium text-slate-600">{s.name}</span>
                 </div>
               ))}
               {allServices.length > services.length && (
                 <Link
                   href="/pricing"
-                  className="flex w-24 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-4 text-slate-400 hover:border-indigo-300 hover:text-indigo-600"
+                  className="flex w-20 flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-2 py-4 text-slate-400 hover:border-indigo-300 hover:text-indigo-600"
                 >
-                  <span className="text-base font-bold">···</span>
-                  <span className="text-xs font-medium">{allServices.length}+</span>
+                  <span className="text-base font-bold text-slate-700">{allServices.length}+</span>
+                  <span className="text-xs font-medium">Services</span>
                 </Link>
               )}
             </div>
