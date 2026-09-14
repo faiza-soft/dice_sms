@@ -225,7 +225,7 @@ export default async function LandingPage() {
           with real, verifiable facts instead of invented reviews/names. */}
       <section className="border-t border-slate-100 bg-slate-50 px-6 py-20">
         <div className="mx-auto max-w-4xl text-center">
-          <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">Why trust DiceSMS</h2>
+          <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">What Our Customers Say</h2>
           <p className="mt-3 text-slate-500">Nothing here is a promise you have to take on faith.</p>
 
           <WhyTrustRow />
