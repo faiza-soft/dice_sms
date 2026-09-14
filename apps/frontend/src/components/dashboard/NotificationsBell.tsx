@@ -62,17 +62,39 @@ export function NotificationsBell() {
   }
 
   async function handleMarkAllRead() {
+    const previousItems = items;
+    const previousUnreadCount = unreadCount;
     const now = new Date().toISOString();
     setItems((prev) => prev.map((n) => ({ ...n, readAt: n.readAt ?? now }))); // optimistic
     setUnreadCount(0);
-    await fetch('/api/notifications/read-all', { method: 'PATCH' });
+    try {
+      const res = await fetch('/api/notifications/read-all', { method: 'PATCH' });
+      if (!res.ok) {
+        setItems(previousItems);
+        setUnreadCount(previousUnreadCount);
+      }
+    } catch {
+      setItems(previousItems);
+      setUnreadCount(previousUnreadCount);
+    }
   }
 
   async function handleItemClick(item: NotificationItem) {
     if (item.readAt) return;
+    const previousItems = items;
+    const previousUnreadCount = unreadCount;
     setItems((prev) => prev.map((n) => (n.id === item.id ? { ...n, readAt: new Date().toISOString() } : n)));
     setUnreadCount((c) => Math.max(0, c - 1));
-    await fetch(`/api/notifications/${item.id}/read`, { method: 'PATCH' });
+    try {
+      const res = await fetch(`/api/notifications/${item.id}/read`, { method: 'PATCH' });
+      if (!res.ok) {
+        setItems(previousItems);
+        setUnreadCount(previousUnreadCount);
+      }
+    } catch {
+      setItems(previousItems);
+      setUnreadCount(previousUnreadCount);
+    }
   }
 
   return (

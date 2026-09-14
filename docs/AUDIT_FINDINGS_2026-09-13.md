@@ -71,8 +71,10 @@ Deposit-এ loading state/disabled বাটন আছে, কিন্তু tr
 
 Rentals/Wallet/Services/Payments — এই সব লিস্টে দ্রুত পেজ পাল্টালে দেরিতে আসা পুরনো response নতুনটাকে ওভাররাইট করে ফেলতে পারে (কোনো AbortController/sequence-token নেই)।
 
-### ২.৪ NotificationsBell — optimistic আপডেট, রোলব্যাক নেই
+### ~~২.৪ NotificationsBell — optimistic আপডেট, রোলব্যাক নেই~~ (ফিক্স হয়েছে)
 **ফাইল:** `apps/frontend/src/components/dashboard/NotificationsBell.tsx:64`
+
+**Update:** ফিক্স হয়েছে — আগের items/unreadCount capture করে রাখা হয়, PATCH ব্যর্থ হলে (বা network error হলে) সেই পুরনো state-এ ফিরিয়ে দেওয়া হয়। Live dev stack-এ Playwright দিয়ে verify করা হয়েছে — mark-all-read জোর করে 500 করানো হলে unread badge আবার "1" দেখায়, স্থায়ীভাবে ক্লিয়ার থাকে না।
 
 PATCH রিকোয়েস্ট ফেইল করলেও UI ধরে নেয় সফল হয়েছে (unread count 0 দেখায়), পরের পোল না আসা পর্যন্ত ভুল অবস্থায় থাকে।
 
