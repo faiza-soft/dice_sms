@@ -6,7 +6,6 @@ import { ChevronLeftIcon, ChevronRightIcon, StarIcon } from '../icons';
 export interface Testimonial {
   id: string;
   name: string;
-  avatarText: string;
   rating: number;
   quote: string;
 }
@@ -72,7 +71,7 @@ export function CustomerTestimonials({ testimonials }: { testimonials: Testimoni
               <span
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${AVATAR_COLORS[i % AVATAR_COLORS.length]}`}
               >
-                {t.avatarText}
+                {t.name.trim().charAt(0).toUpperCase()}
               </span>
               <div className="min-w-0">
                 <h3 className="font-semibold text-slate-900">{t.name}</h3>

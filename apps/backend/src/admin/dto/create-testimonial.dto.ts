@@ -13,10 +13,6 @@ export class CreateTestimonialDto {
   @MaxLength(100)
   name!: string;
 
-  @IsString()
-  @MaxLength(2)
-  avatarText!: string;
-
   @IsInt()
   @Min(1)
   @Max(5)

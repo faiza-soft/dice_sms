@@ -15,11 +15,6 @@ export class UpdateTestimonialDto {
   name?: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(2)
-  avatarText?: string;
-
-  @IsOptional()
   @IsInt()
   @Min(1)
   @Max(5)

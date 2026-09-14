@@ -448,15 +448,14 @@ model Feature {
 /// customer leaves one. Never auto-seeded with placeholder/demo entries;
 /// the public homepage section hides itself entirely while this is empty.
 model Testimonial {
-  id         String   @id @default(uuid())
-  name       String
-  avatarText String // 1-2 letters shown in the avatar badge
-  rating     Int // 1-5
-  quote      String
-  sortOrder  Int      @default(0)
-  isActive   Boolean  @default(true)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id        String   @id @default(uuid())
+  name      String
+  rating    Int // 1-5
+  quote     String
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@map("testimonials")
 }
