@@ -4,9 +4,24 @@ import { useEffect, useRef, useState } from 'react';
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, LayersIcon, LockIcon, ShieldIcon } from '../icons';
 
 const FACTS = [
-  { icon: ShieldIcon, title: 'No code, no charge', body: 'Your balance is only debited the moment a code actually arrives.' },
-  { icon: LayersIcon, title: 'Multi-provider failover', body: 'One upstream provider having issues never takes the whole platform down.' },
-  { icon: LockIcon, title: 'Your number stays private', body: 'Your real phone number never touches a signup form again.' },
+  {
+    icon: ShieldIcon,
+    title: 'No code, no charge',
+    body: 'Your balance is only debited the moment a code actually arrives.',
+    badge: 'bg-orange-50 text-orange-500',
+  },
+  {
+    icon: LayersIcon,
+    title: 'Multi-provider failover',
+    body: 'One upstream provider having issues never takes the whole platform down.',
+    badge: 'bg-emerald-50 text-emerald-600',
+  },
+  {
+    icon: LockIcon,
+    title: 'Your number stays private',
+    body: 'Your real phone number never touches a signup form again.',
+    badge: 'bg-pink-50 text-pink-500',
+  },
 ];
 
 /**
@@ -58,7 +73,7 @@ export function WhyTrustRow() {
         {FACTS.map((c) => (
           <div key={c.title} className="w-72 shrink-0 rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${c.badge}`}>
                 <c.icon width={18} height={18} />
               </span>
               <div className="min-w-0">
