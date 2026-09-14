@@ -109,23 +109,33 @@ export default async function AboutPage() {
 
       {/* ================= SMALL TEAM ================= */}
       <section className="px-6 py-28">
-        <Reveal className="mx-auto max-w-2xl text-center">
-          <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400">Behind it</span>
-          <h2 className="mt-3 text-3xl font-semibold leading-tight text-white sm:text-4xl">
-            A small team, not a ticket queue.
-          </h2>
-          <p className="mt-5 text-slate-400">
-            DiceSMS is built and run by a small team — no chatbot standing between you and an answer, no message
-            that disappears into a queue. If something&apos;s broken, unclear, or just missing, write to us and a
-            real person reads it.
-          </p>
-          <Link
-            href="/contact"
-            className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-cyan-400 hover:text-cyan-300"
-          >
-            Get in touch →
-          </Link>
-        </Reveal>
+        <div className="mx-auto grid max-w-5xl items-center gap-12 md:grid-cols-2">
+          <Reveal variant="scale">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/team/small-team.jpg"
+              alt=""
+              className="aspect-[4/3] w-full rounded-2xl border border-white/10 object-cover shadow-xl shadow-black/30"
+            />
+          </Reveal>
+          <Reveal className="text-center md:text-left">
+            <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400">Behind it</span>
+            <h2 className="mt-3 text-3xl font-semibold leading-tight text-white sm:text-4xl">
+              A small team, not a ticket queue.
+            </h2>
+            <p className="mt-5 text-slate-400">
+              DiceSMS is built and run by a small team — no chatbot standing between you and an answer, no message
+              that disappears into a queue. If something&apos;s broken, unclear, or just missing, write to us and a
+              real person reads it.
+            </p>
+            <Link
+              href="/contact"
+              className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-cyan-400 hover:text-cyan-300"
+            >
+              Get in touch →
+            </Link>
+          </Reveal>
+        </div>
       </section>
 
       {/* ================= FINAL CTA ================= */}

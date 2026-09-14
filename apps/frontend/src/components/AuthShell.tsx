@@ -37,6 +37,12 @@ export function AuthShell({
       <div className="relative hidden w-[420px] shrink-0 flex-col overflow-hidden bg-slate-950 p-10 lg:flex xl:w-[460px]">
         <div
           aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-cover bg-center opacity-40"
+          style={{ backgroundImage: 'url(/backgrounds/auth-panel.jpg)' }}
+        />
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-slate-950/60" />
+        <div
+          aria-hidden="true"
           className="animate-aurora pointer-events-none absolute -left-40 -top-40 -z-0 h-[26rem] w-[26rem] rounded-full bg-gradient-to-br from-cyan-500/25 via-violet-500/20 to-cyan-400/10 blur-3xl"
         />
         <div
