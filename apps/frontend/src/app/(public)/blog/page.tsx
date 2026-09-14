@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { PageHeader } from '@/components/marketing/PageHeader';
 import { Reveal } from '@/components/Reveal';
 import { ClockIcon } from '@/components/icons';
+import { SITE_IMAGES } from '@/lib/siteImages';
 
 interface BlogPostSummary {
   id: string;
@@ -33,7 +34,7 @@ export default async function BlogPage() {
       <PageHeader
         eyebrow="Blog"
         title="News, guides, and notes from the DiceSMS team."
-        image="/backgrounds/starfield.jpg"
+        image={SITE_IMAGES.starfield}
       />
 
       {posts.length === 0 && (

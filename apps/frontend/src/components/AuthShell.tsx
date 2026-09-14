@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Logo } from './marketing/Logo';
 import { ShieldIcon, LayersIcon, WalletIcon } from './icons';
+import { SITE_IMAGES } from '@/lib/siteImages';
 
 const TRUST_CARDS = [
   { icon: ShieldIcon, title: 'No Code, No Charge', body: 'Balance is only ever debited the instant a real verification code lands.' },
@@ -38,7 +39,7 @@ export function AuthShell({
         <div
           aria-hidden="true"
           className="absolute inset-0 -z-10 bg-cover bg-center opacity-40"
-          style={{ backgroundImage: 'url(/backgrounds/auth-panel.jpg)' }}
+          style={{ backgroundImage: `url(${SITE_IMAGES.authPanel})` }}
         />
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-slate-950/60" />
         <div

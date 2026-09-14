@@ -2,6 +2,7 @@ import { PageHeader } from '@/components/marketing/PageHeader';
 import { MagneticButton } from '@/components/marketing/MagneticButton';
 import { Reveal } from '@/components/Reveal';
 import { TrendingUpIcon, UsersIcon, HistoryIcon } from '@/components/icons';
+import { SITE_IMAGES } from '@/lib/siteImages';
 
 const SECONDARY_TERMS = [
   { icon: UsersIcon, label: 'Cap per referral', value: '$1,000', body: 'Maximum lifetime commission from a single referred user.' },
@@ -15,7 +16,7 @@ export default function ReferralMarketingPage() {
         eyebrow="Referrals"
         title="Get paid for the accounts you bring in."
         subtitle="Every DiceSMS account has its own referral link. Share it, and you earn a cut of what the people you refer spend."
-        image="/backgrounds/network.jpg"
+        image={SITE_IMAGES.network}
       />
       <section className="px-6 pb-28">
         <div className="mx-auto max-w-4xl">

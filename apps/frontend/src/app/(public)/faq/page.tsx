@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { PageHeader } from '@/components/marketing/PageHeader';
 import { FaqAccordion } from '@/components/marketing/FaqAccordion';
 import { Reveal } from '@/components/Reveal';
+import { SITE_IMAGES } from '@/lib/siteImages';
 
 interface FaqItem {
   id: string;
@@ -27,7 +28,7 @@ export default async function FaqPage() {
         eyebrow="FAQ"
         title="Frequently asked questions"
         subtitle="Billing, account security, the API, and support — the questions that come up most."
-        image="/backgrounds/aurora.jpg"
+        image={SITE_IMAGES.aurora}
       />
       <section className="px-6 pb-24">
         <div className="mx-auto max-w-2xl space-y-10">

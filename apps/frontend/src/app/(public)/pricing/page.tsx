@@ -1,4 +1,5 @@
 import { PricingPageGrid } from '@/components/marketing/PricingPageGrid';
+import { SITE_IMAGES } from '@/lib/siteImages';
 
 interface ServiceOption {
   code: string;
@@ -22,7 +23,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
         <div
           aria-hidden="true"
           className="absolute inset-0 -z-10 bg-cover bg-center opacity-[0.07] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,black,transparent)]"
-          style={{ backgroundImage: 'url(/backgrounds/aurora.jpg)' }}
+          style={{ backgroundImage: `url(${SITE_IMAGES.aurora})` }}
         />
         <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Flexible Pricing for Your Needs</h1>
         <p className="mx-auto mt-3 max-w-xl text-slate-500">

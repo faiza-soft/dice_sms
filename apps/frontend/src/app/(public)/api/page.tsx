@@ -4,6 +4,7 @@ import { ApiSidebarNav } from '@/components/marketing/ApiSidebarNav';
 import { ApiTryItOut } from '@/components/marketing/ApiTryItOut';
 import { ApiKeySidebarCard } from '@/components/marketing/ApiKeySidebarCard';
 import { GridIcon } from '@/components/icons';
+import { SITE_IMAGES } from '@/lib/siteImages';
 
 const NAV = [
   { id: 'general-info', label: 'General Info', tag: 'Overview' },
@@ -26,7 +27,7 @@ export default function ApiDocsPage() {
         <div
           aria-hidden="true"
           className="absolute inset-0 -z-10 bg-cover bg-center opacity-[0.07] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,black,transparent)]"
-          style={{ backgroundImage: 'url(/backgrounds/network.jpg)' }}
+          style={{ backgroundImage: `url(${SITE_IMAGES.network})` }}
         />
         <span className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
           📄 HTTP API DOCUMENTATION

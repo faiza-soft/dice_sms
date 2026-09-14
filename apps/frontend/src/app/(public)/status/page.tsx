@@ -1,5 +1,6 @@
 import { PageHeader } from '@/components/marketing/PageHeader';
 import { Reveal } from '@/components/Reveal';
+import { SITE_IMAGES } from '@/lib/siteImages';
 
 const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
@@ -28,7 +29,7 @@ export default async function StatusPage() {
         eyebrow="Status"
         title="System status"
         subtitle="A live check against the core API — not a historical uptime record, which we'll publish once there's enough data to be meaningful."
-        image="/backgrounds/servers.jpg"
+        image={SITE_IMAGES.servers}
       />
       <section className="px-6 pb-24">
         <div className="mx-auto max-w-xl">

@@ -8,8 +8,8 @@ interface PageHeaderProps {
   children?: ReactNode;
   align?: 'left' | 'center';
   /**
-   * Optional decorative hero backdrop — a path under /public/backgrounds/
-   * (Pexels, free-to-use). Sits behind a dark gradient so text stays legible.
+   * Optional decorative hero backdrop — a Cloudinary URL, see
+   * @/lib/siteImages. Sits behind a dark gradient so text stays legible.
    */
   image?: string;
 }

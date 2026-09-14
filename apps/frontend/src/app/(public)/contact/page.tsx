@@ -2,6 +2,7 @@ import { PageHeader } from '@/components/marketing/PageHeader';
 import { ContactForm } from '@/components/marketing/ContactForm';
 import { Reveal } from '@/components/Reveal';
 import { MessageSquareIcon, UsersIcon } from '@/components/icons';
+import { SITE_IMAGES } from '@/lib/siteImages';
 
 export default function ContactPage() {
   return (
@@ -10,7 +11,7 @@ export default function ContactPage() {
         eyebrow="Contact"
         title="Talk to us"
         subtitle="We're a small team — every message gets read, and most get a reply within a day."
-        image="/backgrounds/starfield.jpg"
+        image={SITE_IMAGES.starfield}
       />
       <section className="px-6 pb-24">
         <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-[1fr_1.2fr]">

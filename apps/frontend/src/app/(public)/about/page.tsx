@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/marketing/PageHeader';
 import { MagneticButton } from '@/components/marketing/MagneticButton';
 import { Reveal } from '@/components/Reveal';
 import { ShieldIcon, LockIcon, LayersIcon, type IconProps } from '@/components/icons';
+import { SITE_IMAGES } from '@/lib/siteImages';
 
 const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
@@ -53,7 +54,7 @@ export default async function AboutPage() {
         eyebrow="About"
         title="A number you can rent, not a number you have to give up."
         subtitle="DiceSMS is a virtual phone number rental platform built around one rule: pay only when the code actually arrives."
-        image="/backgrounds/aurora.jpg"
+        image={SITE_IMAGES.aurora}
       />
 
       {/* ================= LEDE ================= */}
@@ -113,7 +114,7 @@ export default async function AboutPage() {
           <Reveal variant="scale">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/team/small-team.jpg"
+              src={SITE_IMAGES.smallTeam}
               alt=""
               className="aspect-[4/3] w-full rounded-2xl border border-white/10 object-cover shadow-xl shadow-black/30"
             />

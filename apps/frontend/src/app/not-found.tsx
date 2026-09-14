@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Logo } from '@/components/marketing/Logo';
 import { MagneticButton } from '@/components/marketing/MagneticButton';
 import { Reveal } from '@/components/Reveal';
+import { SITE_IMAGES } from '@/lib/siteImages';
 
 /**
  * Root 404 — outside every route group, so no SiteHeader/footer wraps it
@@ -30,7 +31,7 @@ export default function NotFound() {
 
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/illustrations/404-astronaut.jpg"
+          src={SITE_IMAGES.notFoundIllustration}
           alt=""
           aria-hidden="true"
           className="mx-auto mt-8 w-full max-w-md rounded-2xl border border-white/10 object-cover shadow-2xl shadow-black/40"

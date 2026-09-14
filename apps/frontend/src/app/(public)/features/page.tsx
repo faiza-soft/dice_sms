@@ -13,6 +13,7 @@ import {
   WalletIcon,
   type IconProps,
 } from '@/components/icons';
+import { SITE_IMAGES } from '@/lib/siteImages';
 
 const ICON_MAP: Record<string, (props: IconProps) => React.ReactElement> = {
   ShieldIcon,
@@ -45,7 +46,7 @@ export default async function FeaturesPage() {
         eyebrow="Features"
         title="Everything the platform does, in detail."
         subtitle="Each capability below exists to make one thing true: renting a number should be fast, cheap, and risk-free."
-        image="/backgrounds/network.jpg"
+        image={SITE_IMAGES.network}
       />
       <section className="px-6 pb-16">
         <div className="mx-auto max-w-4xl divide-y divide-white/10">
