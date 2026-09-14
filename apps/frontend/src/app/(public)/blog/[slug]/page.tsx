@@ -58,7 +58,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             href="/signup"
             className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-6 py-3 font-medium text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-500"
           >
-            Start Free <ArrowRightIcon width={14} height={14} />
+            Get a Number Now <ArrowRightIcon width={14} height={14} />
           </Link>
         </Reveal>
       </section>

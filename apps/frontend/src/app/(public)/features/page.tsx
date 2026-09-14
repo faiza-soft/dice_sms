@@ -86,7 +86,7 @@ export default async function FeaturesPage() {
             href="/signup"
             className="inline-block rounded-lg bg-gradient-to-r from-cyan-500 to-violet-600 px-7 py-3.5 font-medium text-white shadow-lg shadow-cyan-500/20 hover:shadow-cyan-500/30"
           >
-            Start Free
+            Get a Number Now
           </MagneticButton>
         </Reveal>
       </section>
