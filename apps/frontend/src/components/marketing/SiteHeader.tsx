@@ -73,7 +73,7 @@ export function SiteHeader() {
         isLightPage ? 'border-slate-200 bg-white' : 'border-white/10 bg-slate-950'
       } ${scrolled ? 'py-3 shadow-lg shadow-black/20' : 'py-4'}`}
     >
-      <div className="mx-auto flex max-w-6xl items-center justify-between">
+      <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4">
         <Link
           href="/"
           className={`flex items-center gap-2.5 font-semibold tracking-tight ${isLightPage ? 'text-slate-900' : 'text-white'}`}
@@ -81,16 +81,18 @@ export function SiteHeader() {
           <Logo size={44} />
           <span className="text-lg">DiceSMS</span>
         </Link>
-        <nav className={`flex items-center gap-5 text-sm ${isLightPage ? 'text-slate-500' : 'text-slate-400'}`}>
+        <nav className={`hidden items-center gap-5 text-sm md:flex ${isLightPage ? 'text-slate-500' : 'text-slate-400'}`}>
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className={`hidden md:inline ${isLightPage ? 'hover:text-slate-900' : 'hover:text-white'}`}
+              className={isLightPage ? 'hover:text-slate-900' : 'hover:text-white'}
             >
               {link.label}
             </Link>
           ))}
+        </nav>
+        <div className={`flex items-center justify-end gap-5 text-sm ${isLightPage ? 'text-slate-500' : 'text-slate-400'}`}>
           <div className="hidden items-center gap-3 md:flex">
             {user ? (
               <Link
@@ -138,7 +140,7 @@ export function SiteHeader() {
           >
             {menuOpen ? <XIcon width={22} height={22} /> : <MenuIcon width={22} height={22} />}
           </button>
-        </nav>
+        </div>
       </div>
 
       {/* Mobile nav drawer — plain-flow dropdown under the header, md:hidden. */}

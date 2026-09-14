@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { HeroMedia } from '@/components/marketing/HeroMedia';
+import { LiveInboxDemo } from '@/components/marketing/LiveInboxDemoLoader';
 import { FaqAccordion } from '@/components/marketing/FaqAccordion';
 import { ScrollParallax } from '@/components/marketing/ScrollParallax';
 import { ServiceAvatar } from '@/components/marketing/ServiceAvatar';
@@ -14,6 +14,7 @@ import {
   ShieldIcon,
 } from '@/components/icons';
 import { formatPrice } from '@/lib/format';
+import { SITE_IMAGES } from '@/lib/siteImages';
 
 interface ServiceOption {
   code: string;
@@ -74,7 +75,7 @@ export default async function LandingPage() {
         <div
           aria-hidden="true"
           className="absolute inset-0 -z-10 bg-cover bg-center opacity-[0.06] [mask-image:linear-gradient(to_right,transparent,black_55%)]"
-          style={{ backgroundImage: 'url(/backgrounds/aurora-hero.jpg)' }}
+          style={{ backgroundImage: `url(${SITE_IMAGES.auroraHero})` }}
         />
         <ScrollParallax strength={50} className="pointer-events-none absolute inset-0 -z-10">
           <div
@@ -142,7 +143,7 @@ export default async function LandingPage() {
             </div>
           </div>
 
-          <HeroMedia />
+          <LiveInboxDemo />
         </div>
       </section>
 
