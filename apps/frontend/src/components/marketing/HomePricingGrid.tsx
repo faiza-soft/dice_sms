@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { SearchIcon } from '../icons';
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon } from '../icons';
 import { ServiceAvatar } from './ServiceAvatar';
 import { formatPrice } from '@/lib/format';
 
@@ -13,10 +13,45 @@ interface ServiceOption {
   priceCents: number;
 }
 
+// Only US numbers actually exist in the catalog today — this is a real,
+// working dropdown, it just has one entry until more countries are sold.
+const COUNTRIES = [{ code: 'US', flag: '🇺🇸', label: 'United States (+1)' }];
+
 /** Homepage preview of the pricing grid — search + category filter, real services, links to the full /pricing page. */
 export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
+  const [country, setCountry] = useState(COUNTRIES[0]);
+  const [countryOpen, setCountryOpen] = useState(false);
+  const countryRef = useRef<HTMLDivElement>(null);
+
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  useEffect(() => {
+    if (!countryOpen) return;
+    const onClickOutside = (e: MouseEvent) => {
+      if (countryRef.current && !countryRef.current.contains(e.target as Node)) setCountryOpen(false);
+    };
+    document.addEventListener('mousedown', onClickOutside);
+    return () => document.removeEventListener('mousedown', onClickOutside);
+  }, [countryOpen]);
+
+  const updateScrollEdges = () => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+
+  useEffect(() => {
+    updateScrollEdges();
+  });
+
+  const scrollByAmount = (dir: 1 | -1) => {
+    scrollerRef.current?.scrollBy({ left: dir * 220, behavior: 'smooth' });
+  };
 
   const categories = useMemo(() => {
     const set = new Set(services.map((s) => s.category));
@@ -44,38 +79,100 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter by service name..."
+            placeholder={`Filter ${services.length}+ services by name...`}
             className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
           />
         </div>
-        {/* Static, not a live selector — every number here is US-issued; there's
-            no real per-country catalog to switch between yet. */}
-        <span className="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-600 shadow-sm">
-          🇺🇸 United States
-        </span>
+
+        <div ref={countryRef} className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => setCountryOpen((v) => !v)}
+            aria-expanded={countryOpen}
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-600 shadow-sm hover:bg-slate-50"
+          >
+            <span>{country.flag}</span>
+            <span>{country.label}</span>
+            <ChevronDownIcon
+              width={14}
+              height={14}
+              className={`text-slate-400 transition-transform ${countryOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
+          {countryOpen && (
+            <div className="absolute right-0 z-10 mt-1.5 w-48 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+              {COUNTRIES.map((c) => (
+                <button
+                  key={c.code}
+                  type="button"
+                  onClick={() => {
+                    setCountry(c);
+                    setCountryOpen(false);
+                  }}
+                  className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50 ${
+                    c.code === country.code ? 'font-medium text-indigo-600' : 'text-slate-600'
+                  }`}
+                >
+                  <span>{c.flag}</span>
+                  <span>{c.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {categories.length > 1 && (
-        <div className="mt-5 flex flex-nowrap justify-start gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
-          <button
-            onClick={() => setCategory('')}
-            className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
-              category === '' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            All Services ({services.length})
-          </button>
-          {categories.map((c) => (
+        <div className="relative mt-5">
+          {canScrollLeft && (
             <button
-              key={c}
-              onClick={() => setCategory(c)}
+              type="button"
+              onClick={() => scrollByAmount(-1)}
+              aria-label="Scroll categories left"
+              className="absolute left-0 top-0 z-10 flex h-full w-10 items-center justify-start bg-gradient-to-r from-white to-transparent"
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm">
+                <ChevronLeftIcon width={14} height={14} className="text-slate-500" />
+              </span>
+            </button>
+          )}
+          <div
+            ref={scrollerRef}
+            onScroll={updateScrollEdges}
+            className="flex flex-nowrap justify-start gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            <button
+              onClick={() => setCategory('')}
               className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                category === c ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                category === '' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
               }`}
             >
-              {c}
+              All Services ({services.length})
             </button>
-          ))}
+            {categories.map((c) => (
+              <button
+                key={c}
+                onClick={() => setCategory(c)}
+                className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                  category === c ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+          {canScrollRight && (
+            <button
+              type="button"
+              onClick={() => scrollByAmount(1)}
+              aria-label="Scroll categories right"
+              className="absolute right-0 top-0 z-10 flex h-full w-10 items-center justify-end bg-gradient-to-l from-white to-transparent"
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm">
+                <ChevronRightIcon width={14} height={14} className="text-slate-500" />
+              </span>
+            </button>
+          )}
         </div>
       )}
 
