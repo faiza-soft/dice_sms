@@ -199,7 +199,10 @@ export default async function LandingPage() {
 
           <div className="mt-14 grid gap-8 sm:grid-cols-3">
             {HOW_IT_WORKS.map((s, i) => (
-              <div key={s.title} className="relative rounded-2xl border border-slate-200 bg-white p-6 pt-9 shadow-sm">
+              <div
+                key={s.title}
+                className="relative flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 pt-9 shadow-sm"
+              >
                 <span className="absolute -top-5 left-1/2 flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full bg-indigo-600 text-sm font-semibold text-white shadow-md shadow-indigo-600/30">
                   {i + 1}
                 </span>
@@ -211,7 +214,7 @@ export default async function LandingPage() {
 
           <Link
             href="/signup"
-            className="mt-12 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-7 py-3.5 font-medium text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-500"
+            className="mt-12 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-7 py-3.5 font-medium text-white shadow-[0_6px_0_0_rgba(67,56,202,1)] transition-transform hover:translate-y-0.5 hover:shadow-[0_4px_0_0_rgba(67,56,202,1)] active:translate-y-1.5 active:shadow-none"
           >
             Start verifying →
           </Link>
