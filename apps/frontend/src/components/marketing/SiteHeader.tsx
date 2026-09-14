@@ -87,7 +87,14 @@ export function SiteHeader() {
             <Link
               key={link.href}
               href={link.href}
-              className={isLightPage ? 'hover:text-slate-900' : 'hover:text-white'}
+              aria-current={pathname === link.href ? 'page' : undefined}
+              className={
+                pathname === link.href
+                  ? 'font-medium text-indigo-600'
+                  : isLightPage
+                    ? 'hover:text-slate-900'
+                    : 'hover:text-white'
+              }
             >
               {link.label}
             </Link>
@@ -153,7 +160,14 @@ export function SiteHeader() {
             <Link
               key={link.href}
               href={link.href}
-              className={`rounded-lg px-2 py-2.5 text-sm ${isLightPage ? 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
+              aria-current={pathname === link.href ? 'page' : undefined}
+              className={`rounded-lg px-2 py-2.5 text-sm ${
+                pathname === link.href
+                  ? 'font-medium text-indigo-600'
+                  : isLightPage
+                    ? 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    : 'text-slate-300 hover:bg-white/5 hover:text-white'
+              }`}
             >
               {link.label}
             </Link>
