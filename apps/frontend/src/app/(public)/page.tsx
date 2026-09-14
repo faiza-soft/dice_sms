@@ -4,15 +4,7 @@ import { FaqAccordion } from '@/components/marketing/FaqAccordion';
 import { ScrollParallax } from '@/components/marketing/ScrollParallax';
 import { ServiceAvatar } from '@/components/marketing/ServiceAvatar';
 import { HomePricingGrid } from '@/components/marketing/HomePricingGrid';
-import {
-  CheckIcon,
-  LayersIcon,
-  LockIcon,
-  MessageSquareIcon,
-  PhoneIcon,
-  SearchIcon,
-  ShieldIcon,
-} from '@/components/icons';
+import { CheckIcon, LayersIcon, LockIcon, SearchIcon, ShieldIcon } from '@/components/icons';
 import { formatPrice } from '@/lib/format';
 import { SITE_IMAGES } from '@/lib/siteImages';
 
@@ -41,9 +33,9 @@ const CHECKLIST = [
 // getting its own numbered step, so the count stays honest to a real
 // 3-beat flow rather than padding it out.
 const HOW_IT_WORKS = [
-  { title: 'Choose a service', body: 'Pick from the catalog — WhatsApp, Telegram, Google, and more.', icon: PhoneIcon },
-  { title: 'Rent your number', body: 'A real number is assigned instantly. Fund it from your crypto wallet.', icon: LayersIcon },
-  { title: 'Receive the code', body: 'It lands in your dashboard in seconds. No code, no charge — automatic.', icon: MessageSquareIcon },
+  { title: 'Choose a service', body: 'Pick from the catalog — WhatsApp, Telegram, Google, and more.' },
+  { title: 'Get your virtual number', body: 'A real number is assigned instantly. Fund it from your crypto wallet.' },
+  { title: 'Receive the OTP', body: 'It lands in your dashboard in seconds. No code, no charge — automatic.' },
 ];
 
 // Same set/order as the reference image's FAQ, minus its one unverifiable
@@ -203,7 +195,7 @@ export default async function LandingPage() {
       <section className="border-t border-slate-100 px-6 py-20">
         <div className="mx-auto max-w-4xl text-center">
           <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">How it works</h2>
-          <p className="mt-3 text-slate-500">Three steps from signup to code — no risk at any of them.</p>
+          <p className="mt-3 text-slate-500">Three steps from signup to OTP — choose a service, pay, and read your code in the dashboard.</p>
 
           <div className="mt-14 grid gap-8 sm:grid-cols-3">
             {HOW_IT_WORKS.map((s, i) => (
@@ -211,8 +203,7 @@ export default async function LandingPage() {
                 <span className="absolute -top-5 left-1/2 flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full bg-indigo-600 text-sm font-semibold text-white shadow-md shadow-indigo-600/30">
                   {i + 1}
                 </span>
-                <s.icon className="mx-auto text-indigo-500" width={22} height={22} />
-                <h3 className="mt-3 font-semibold text-slate-900">{s.title}</h3>
+                <h3 className="mt-2 font-semibold text-slate-900">{s.title}</h3>
                 <p className="mt-1.5 text-sm text-slate-500">{s.body}</p>
               </div>
             ))}
@@ -222,7 +213,7 @@ export default async function LandingPage() {
             href="/signup"
             className="mt-12 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-7 py-3.5 font-medium text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-500"
           >
-            Start Verifying →
+            Start verifying →
           </Link>
         </div>
       </section>
