@@ -4,6 +4,7 @@ import { FaqAccordion } from '@/components/marketing/FaqAccordion';
 import { ScrollParallax } from '@/components/marketing/ScrollParallax';
 import { ServiceAvatar } from '@/components/marketing/ServiceAvatar';
 import { HomePricingGrid } from '@/components/marketing/HomePricingGrid';
+import { WhyTrustRow } from '@/components/marketing/WhyTrustRow';
 import { CheckIcon, SearchIcon } from '@/components/icons';
 import { formatPrice } from '@/lib/format';
 import { SITE_IMAGES } from '@/lib/siteImages';
@@ -212,6 +213,22 @@ export default async function LandingPage() {
           >
             Start verifying →
           </Link>
+        </div>
+      </section>
+
+      {/* ================= WHY TRUST US =================
+          The reference image has "What Our Customers Say" here, with named
+          reviewer cards, a star rating, and edge scroll arrows. We have no
+          real customer testimonials, so WhyTrustRow borrows that card
+          row's exact shape (avatar-style badge, bold name-line, small
+          rating-style tag, quote-style body, scroll arrows) but fills it
+          with real, verifiable facts instead of invented reviews/names. */}
+      <section className="border-t border-slate-100 bg-slate-50 px-6 py-20">
+        <div className="mx-auto max-w-4xl text-center">
+          <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">Why trust DiceSMS</h2>
+          <p className="mt-3 text-slate-500">Nothing here is a promise you have to take on faith.</p>
+
+          <WhyTrustRow />
         </div>
       </section>
 
