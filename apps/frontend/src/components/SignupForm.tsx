@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { toErrorMessage } from '@/lib/errorMessage';
 import { PasswordToggleIcon } from './PasswordToggleIcon';
 import { ArrowRightIcon, CheckIcon, LockIcon, MailIcon, UsersIcon } from './icons';
 
@@ -82,7 +83,7 @@ export function SignupForm() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.message ?? 'Could not create your account');
+        setError(toErrorMessage(data.message, 'Could not create your account'));
         return;
       }
       // Not straight to the dashboard: proxy.ts won't let an unverified

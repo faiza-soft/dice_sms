@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Modal } from './Modal';
 import { BoltIcon, CreditCardIcon } from './icons';
 import { formatPrice } from '@/lib/format';
+import { toErrorMessage } from '@/lib/errorMessage';
 
 const DEPOSIT_MIN_USD = 5;
 const PRESET_AMOUNTS = [10, 25, 50, 100, 250];
@@ -50,7 +51,7 @@ export function AddFundsModal({
       });
       const data = await res.json();
       if (!res.ok || !data.checkoutUrl) {
-        setMessage(data.message ?? 'Could not start a deposit right now.');
+        setMessage(toErrorMessage(data.message, 'Could not start a deposit right now.'));
         setDepositing(false);
         return;
       }
@@ -77,7 +78,7 @@ export function AddFundsModal({
       });
       const data = await res.json();
       if (!res.ok) {
-        setMessage(data.message ?? 'Transfer failed.');
+        setMessage(toErrorMessage(data.message, 'Transfer failed.'));
         return;
       }
       setMessage('Transfer sent.');

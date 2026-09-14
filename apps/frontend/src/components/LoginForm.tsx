@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { toErrorMessage } from '@/lib/errorMessage';
 import { PasswordToggleIcon } from './PasswordToggleIcon';
 import { ArrowRightIcon, LockIcon, MailIcon } from './icons';
 
@@ -45,7 +46,7 @@ export function LoginForm() {
           router.push(redirect ? `/login/verify?redirect=${encodeURIComponent(redirect)}` : '/login/verify');
           return;
         }
-        setError(data.message ?? 'Invalid email or password');
+        setError(toErrorMessage(data.message, 'Invalid email or password'));
         return;
       }
       // An explicit ?redirect= (set by proxy.ts when it bounced someone to

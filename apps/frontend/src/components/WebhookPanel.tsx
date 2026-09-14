@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ToggleSwitch } from './ToggleSwitch';
 import { CopyIcon, UndoIcon } from './icons';
+import { toErrorMessage } from '@/lib/errorMessage';
 
 interface WebhookState {
   hasWebhook: boolean;
@@ -40,7 +41,7 @@ export function WebhookPanel({ initial }: { initial: WebhookState }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.message ?? 'Could not save that URL.');
+        setError(toErrorMessage(data.message, 'Could not save that URL.'));
         return;
       }
       setSecret(data.secret);
@@ -58,7 +59,7 @@ export function WebhookPanel({ initial }: { initial: WebhookState }) {
       const res = await fetch('/api/webhooks/regenerate-secret', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.message ?? 'Could not regenerate the secret.');
+        setError(toErrorMessage(data.message, 'Could not regenerate the secret.'));
         return;
       }
       setSecret(data.secret);
@@ -108,7 +109,7 @@ export function WebhookPanel({ initial }: { initial: WebhookState }) {
     try {
       const res = await fetch('/api/webhooks/test', { method: 'POST' });
       const data = await res.json();
-      setTestResult(res.ok ? data : { ok: false, error: data.message ?? 'Test failed.' });
+      setTestResult(res.ok ? data : { ok: false, error: toErrorMessage(data.message, 'Test failed.') });
     } finally {
       setBusy(false);
     }

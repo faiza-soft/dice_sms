@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { PasswordToggleIcon } from './PasswordToggleIcon';
+import { toErrorMessage } from '@/lib/errorMessage';
 
 export function ResetPasswordForm() {
   const router = useRouter();
@@ -33,7 +34,7 @@ export function ResetPasswordForm() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.message ?? 'Could not reset your password.');
+        setError(toErrorMessage(data.message, 'Could not reset your password.'));
         return;
       }
       router.push('/login');

@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { toErrorMessage } from './errorMessage';
 
 /**
  * Fetch wrapper for admin mutation handlers (toggle/delete/dismiss actions)
@@ -21,9 +22,9 @@ export async function mutate(url: string, init?: RequestInit): Promise<Response>
   }
   if (!res.ok) {
     const data = await res.json().catch(() => null);
-    const message = data?.message ?? 'Something went wrong.';
-    toast.error(Array.isArray(message) ? message.join(', ') : message);
-    throw new Error(Array.isArray(message) ? message.join(', ') : message);
+    const message = toErrorMessage(data?.message, 'Something went wrong.');
+    toast.error(message);
+    throw new Error(message);
   }
   return res;
 }

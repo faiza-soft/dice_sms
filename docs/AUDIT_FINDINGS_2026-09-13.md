@@ -82,7 +82,10 @@ PATCH রিকোয়েস্ট ফেইল করলেও UI ধরে �
 
 ## ৩. Validation error shape সমস্যা
 
-### ৩.১ একাধিক ফিল্ডের ভ্যালিডেশন এরর (array) বেশিরভাগ ফর্মে ঠিকভাবে দেখানো হয় না
+### ~~৩.১ একাধিক ফিল্ডের ভ্যালিডেশন এরর (array) বেশিরভাগ ফর্মে ঠিকভাবে দেখানো হয় না~~ (ফিক্স হয়েছে)
+
+**Update:** ফিক্স হয়েছে — নতুন shared helper `apps/frontend/src/lib/errorMessage.ts` (`toErrorMessage`) তৈরি করে ৬টা ফর্মের ১১টা জায়গায় (Login/Signup/ResetPassword/AddFunds×2/TwoFactor×3/Webhook×3) বসানো হয়েছে; `mutate.ts`-ও এখন এই একই helper reuse করে। LoginForm-এর `TWO_FACTOR_REQUIRED` sentinel চেক অপরিবর্তিত রাখা হয়েছে। ৭টা নতুন ইউনিট টেস্ট + live verify — backend সত্যিই `message: [...]` array পাঠায় (নিশ্চিত করা হয়েছে সরাসরি API কল করে) আর সাধারণ single-string error path (ভুল login) ঠিকমতোই কাজ করছে।
+
 Backend একসাথে একাধিক ফিল্ড ভুল হলে `message`-কে array হিসেবে পাঠায়। শুধু admin-এর `mutate.ts` এটা handle করে — Login/Signup/ResetPassword/AddFunds/TwoFactor/Webhook ফর্মগুলো `message`-কে সবসময় সাধারণ string ধরে নেয়, ফলে একাধিক এরর একসাথে হলে গোলমেলে টেক্সট দেখায়।
 
 ---

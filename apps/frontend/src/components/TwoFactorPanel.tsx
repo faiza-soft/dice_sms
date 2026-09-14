@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ToggleSwitch } from './ToggleSwitch';
+import { toErrorMessage } from '@/lib/errorMessage';
 
 export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
   const [enabled, setEnabled] = useState(initialEnabled);
@@ -18,7 +19,7 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
       const res = await fetch('/api/auth/2fa/setup', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.message ?? 'Could not send a verification code.');
+        setError(toErrorMessage(data.message, 'Could not send a verification code.'));
         return;
       }
       setStep('setup');
@@ -39,7 +40,7 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.message ?? 'That code is incorrect or has expired.');
+        setError(toErrorMessage(data.message, 'That code is incorrect or has expired.'));
         return;
       }
       setEnabled(true);
@@ -62,7 +63,7 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.message ?? 'Incorrect password.');
+        setError(toErrorMessage(data.message, 'Incorrect password.'));
         return;
       }
       setEnabled(false);
