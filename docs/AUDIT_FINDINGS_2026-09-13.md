@@ -59,8 +59,10 @@ Backend request response-এর `ok` চেক না করেই modal বন�
 
 Background poll effect-এর dependency array খালি রাখা হয়েছে, তাই এটা সবসময় প্রথম render-এর tab/page/search মনে রাখে। ইউজার ট্যাব বদলালেও প্রতি ৩ সেকেন্ডে পুরনো ফিল্টারের ডেটা দিয়ে টেবিল overwrite হয়ে যায় (UI-তে ঠিক ট্যাব দেখালেও)।
 
-### ২.২ AddFundsModal-এ transfer-এর ডাবল-সাবমিট গার্ড নেই
+### ~~২.২ AddFundsModal-এ transfer-এর ডাবল-সাবমিট গার্ড নেই~~ (ফিক্স হয়েছে)
 **ফাইল:** `apps/frontend/src/components/AddFundsModal.tsx:66`
+
+**Update:** ফিক্স হয়েছে — deposit-এর মতোই `transferring` state, disabled বাটন, আর label-swap ("Transferring…") যোগ করা হয়েছে, সাথে try/catch/finally। Live dev stack-এ Playwright দিয়ে verify করা হয়েছে — response delay করিয়ে rapid double-click simulate করে দেখা গেছে সার্ভারে ঠিক একটাই transfer request যায়।
 
 Deposit-এ loading state/disabled বাটন আছে, কিন্তু transfer-এ নেই — ডাবল-ক্লিকে একই amount দুইবার ট্রান্সফার হয়ে যেতে পারে।
 

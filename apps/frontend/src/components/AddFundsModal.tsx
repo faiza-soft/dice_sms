@@ -31,6 +31,7 @@ export function AddFundsModal({
   const [depositing, setDepositing] = useState(false);
   const [toEmail, setToEmail] = useState('');
   const [transferAmount, setTransferAmount] = useState('');
+  const [transferring, setTransferring] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const depositAmountNumber = Number(depositAmount) || 0;
@@ -65,21 +66,29 @@ export function AddFundsModal({
 
   async function handleTransfer(e: React.FormEvent) {
     e.preventDefault();
+    if (transferring) return;
     setMessage(null);
-    const res = await fetch('/api/wallet/transfer', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ toEmail, amountCents: Math.round(Number(transferAmount) * 100) }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setMessage(data.message ?? 'Transfer failed.');
-      return;
+    setTransferring(true);
+    try {
+      const res = await fetch('/api/wallet/transfer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ toEmail, amountCents: Math.round(Number(transferAmount) * 100) }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMessage(data.message ?? 'Transfer failed.');
+        return;
+      }
+      setMessage('Transfer sent.');
+      setToEmail('');
+      setTransferAmount('');
+      onTransferred?.();
+    } catch {
+      setMessage('Transfer failed.');
+    } finally {
+      setTransferring(false);
     }
-    setMessage('Transfer sent.');
-    setToEmail('');
-    setTransferAmount('');
-    onTransferred?.();
   }
 
   return (
@@ -229,8 +238,12 @@ export function AddFundsModal({
             onChange={(e) => setTransferAmount(e.target.value)}
             className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
           />
-          <button type="submit" className="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500">
-            Transfer money
+          <button
+            type="submit"
+            disabled={transferring}
+            className="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+          >
+            {transferring ? 'Transferring…' : 'Transfer money'}
           </button>
           {message && <p className="text-sm text-slate-600">{message}</p>}
         </form>
