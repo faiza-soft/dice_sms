@@ -12,8 +12,10 @@ import { AdminPagesController } from './admin-pages.controller';
 import { AdminPagesService } from './admin-pages.service';
 import { AdminSettingsController } from './admin-settings.controller';
 import { AdminSettingsService } from './admin-settings.service';
+import { AdminTestimonialsController } from './admin-testimonials.controller';
+import { AdminTestimonialsService } from './admin-testimonials.service';
 
-/** Public-site content management (docs/CODE_REVIEW.md A-4): banner, FAQ, features, pages, blog, and site-wide settings. */
+/** Public-site content management (docs/CODE_REVIEW.md A-4): banner, FAQ, features, pages, blog, testimonials, and site-wide settings. */
 @Module({
   imports: [AdminAuditModule],
   controllers: [
@@ -23,6 +25,7 @@ import { AdminSettingsService } from './admin-settings.service';
     AdminPagesController,
     AdminBlogController,
     AdminSettingsController,
+    AdminTestimonialsController,
   ],
   providers: [
     AdminCmsService,
@@ -31,6 +34,7 @@ import { AdminSettingsService } from './admin-settings.service';
     AdminPagesService,
     AdminBlogService,
     AdminSettingsService,
+    AdminTestimonialsService,
   ],
 })
 export class AdminCmsModule {}

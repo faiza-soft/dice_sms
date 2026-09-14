@@ -262,6 +262,14 @@ export function CheckIcon(props: IconProps) {
   );
 }
 
+export function StarIcon(props: IconProps) {
+  return (
+    <svg {...base(props)} strokeWidth={1.2} fill="currentColor">
+      <path d="M12 2.5 14.9 9l7.1.7-5.3 4.7 1.6 6.9-6.3-3.7-6.3 3.7 1.6-6.9L2 9.7 9.1 9z" />
+    </svg>
+  );
+}
+
 export function PowerIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

@@ -19,6 +19,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { RentalsModule } from './rentals/rentals.module';
 import { SearchModule } from './search/search.module';
 import { ServicesModule } from './services/services.module';
+import { TestimonialsModule } from './testimonials/testimonials.module';
 import { WalletModule } from './wallet/wallet.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
 
@@ -52,6 +53,7 @@ import { WebhooksModule } from './webhooks/webhooks.module';
     BlogModule,
     FaqModule,
     FeaturesModule,
+    TestimonialsModule,
     PagesModule,
     AdminModule,
     LegacyApiModule,
