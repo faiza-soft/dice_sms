@@ -38,7 +38,9 @@ export function SiteHeader() {
   const pathname = usePathname();
   // LIGHT_PAGES get a light-mode header to match their own light-themed
   // sections — every other route keeps the site's normal dark chrome unchanged.
-  const isLightPage = LIGHT_PAGES.includes(pathname);
+  // Blog post detail pages (/blog/[slug]) are also light-themed, so match
+  // that whole subtree, not just the exact listing path.
+  const isLightPage = LIGHT_PAGES.includes(pathname) || pathname.startsWith('/blog/');
   const navLinks = isLightPage ? HOME_NAV_LINKS : NAV_LINKS;
   const [scrolled, setScrolled] = useState(false);
   const [user, setUser] = useState<CurrentUser | null>(null);
