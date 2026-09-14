@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AddFundsModal } from './AddFundsModal';
 import { StatCard } from './StatCard';
 import { TablePagination } from './TablePagination';
@@ -108,8 +108,14 @@ export function WalletClient({
   const [search, setSearch] = useState('');
   const [country, setCountry] = useState('');
   const [historyLoading, setHistoryLoading] = useState(false);
+  // Bumped on every fetchHistory call; a response only gets applied if it's
+  // still the most recent one requested — without this, rapid pagination/
+  // filter changes could let an earlier, slower response land after a
+  // later, faster one and silently overwrite the newer table data.
+  const requestIdRef = useRef(0);
 
   async function fetchHistory() {
+    const requestId = ++requestIdRef.current;
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (search) params.set('search', search);
     if (tab !== 'all') params.set('tab', tab);
@@ -117,9 +123,14 @@ export function WalletClient({
     setHistoryLoading(true);
     try {
       const res = await fetch(`/api/wallet/transactions?${params.toString()}`, { cache: 'no-store' });
-      if (res.ok) setHistory(await res.json());
+      if (requestIdRef.current !== requestId) return;
+      if (res.ok) {
+        const data = await res.json();
+        if (requestIdRef.current !== requestId) return;
+        setHistory(data);
+      }
     } finally {
-      setHistoryLoading(false);
+      if (requestIdRef.current === requestId) setHistoryLoading(false);
     }
   }
 

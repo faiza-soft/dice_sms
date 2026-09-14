@@ -66,7 +66,9 @@ Background poll effect-এর dependency array খালি রাখা হয�
 
 Deposit-এ loading state/disabled বাটন আছে, কিন্তু transfer-এ নেই — ডাবল-ক্লিকে একই amount দুইবার ট্রান্সফার হয়ে যেতে পারে।
 
-### ২.৩ Paginated list-এ out-of-order response protection নেই
+### ~~২.৩ Paginated list-এ out-of-order response protection নেই~~ (ফিক্স হয়েছে)
+**Update:** ফিক্স হয়েছে — `usePaginatedList.ts` আর ৪টা dashboard component (Rentals/Wallet/Services/Payments) সবগুলোতে request-sequence ref (`requestIdRef`) যোগ করা হয়েছে; পুরনো response এলে সেটা ignore হয়। Live dev stack-এ Playwright দিয়ে verify করা হয়েছে — একটা delayed fake response (distinguishable marker সহ) inject করে দেখা হয়েছে সেটা শেষে স্ক্রিনে দেখা যায়নি, যদিও এটা নতুন response-এর পরে এসেছিল।
+
 Rentals/Wallet/Services/Payments — এই সব লিস্টে দ্রুত পেজ পাল্টালে দেরিতে আসা পুরনো response নতুনটাকে ওভাররাইট করে ফেলতে পারে (কোনো AbortController/sequence-token নেই)।
 
 ### ২.৪ NotificationsBell — optimistic আপডেট, রোলব্যাক নেই

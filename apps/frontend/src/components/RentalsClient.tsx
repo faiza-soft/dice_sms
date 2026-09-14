@@ -74,10 +74,17 @@ export function RentalsClient({
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
 
+  // Bumped on every refetch call; a response only gets applied if it's
+  // still the most recent one requested — without this, rapid pagination/
+  // filter clicks could let an earlier, slower response land after a
+  // later, faster one and silently overwrite the newer table data.
+  const requestIdRef = useRef(0);
+
   function refetch(
     overrides: { tab?: string; page?: number; limit?: number; search?: string; country?: string } = {},
     opts: { silent?: boolean } = {},
   ) {
+    const requestId = ++requestIdRef.current;
     const query = buildHistoryQuery({
       tabKey: overrides.tab ?? statusTab,
       page: overrides.page ?? page,
@@ -89,10 +96,10 @@ export function RentalsClient({
     return fetch(`/api/rentals/history?${query.toString()}`, { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: PaginatedRentals | null) => {
-        if (data) setHistory(data);
+        if (data && requestIdRef.current === requestId) setHistory(data);
       })
       .finally(() => {
-        if (!opts.silent) setLoading(false);
+        if (!opts.silent && requestIdRef.current === requestId) setLoading(false);
       });
   }
 

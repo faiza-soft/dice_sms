@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Paginated } from '@/lib/pagination';
 
 interface UsePaginatedListResult<T> {
@@ -39,15 +39,24 @@ export function usePaginatedList<T>(
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
+  // Bumped on every fetchList call; a response only gets applied if it's
+  // still the most recent one requested. Without this, rapid page/limit/
+  // search changes could let an earlier, slower response land after a
+  // later, faster one and silently overwrite the newer data with stale
+  // results.
+  const requestIdRef = useRef(0);
 
   const fetchList = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (search) params.set('search', search);
     setLoading(true);
     try {
       const res = await fetch(`${endpoint}?${params}`, { cache: 'no-store' });
+      if (requestIdRef.current !== requestId) return; // a newer request has since superseded this one
       if (res.ok) {
         const data: Paginated<T> = await res.json();
+        if (requestIdRef.current !== requestId) return;
         setItems(data.items);
         setTotal(data.total);
         setPageCount(data.pageCount);
@@ -55,7 +64,7 @@ export function usePaginatedList<T>(
     } catch {
       // Network failure — keep whatever was last on screen.
     } finally {
-      setLoading(false);
+      if (requestIdRef.current === requestId) setLoading(false);
     }
   }, [endpoint, page, limit, search]);
 

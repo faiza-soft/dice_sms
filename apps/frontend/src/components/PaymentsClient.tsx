@@ -68,7 +68,14 @@ export function PaymentsClient({
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
 
+  // Bumped on every refetch call; a response only gets applied if it's
+  // still the most recent one requested — without this, rapid pagination/
+  // filter changes could let an earlier, slower response land after a
+  // later, faster one and silently overwrite the newer table data.
+  const requestIdRef = useRef(0);
+
   function refetch(overrides: { page?: number; limit?: number; search?: string } = {}) {
+    const requestId = ++requestIdRef.current;
     const params = new URLSearchParams({
       page: String(overrides.page ?? page),
       limit: String(overrides.limit ?? limit),
@@ -80,12 +87,14 @@ export function PaymentsClient({
     return fetch(`/api/wallet/transactions?${params.toString()}`, { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: PaginatedTransactions | null) => {
-        if (data) setHistory(data);
+        if (data && requestIdRef.current === requestId) setHistory(data);
       })
       .catch(() => {
         // transient network error — keep whatever was last on screen
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (requestIdRef.current === requestId) setLoading(false);
+      });
   }
 
   const isFirstRun = useRef(true);
