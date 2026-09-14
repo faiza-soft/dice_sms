@@ -4,7 +4,6 @@ import { FaqAccordion } from '@/components/marketing/FaqAccordion';
 import { ScrollParallax } from '@/components/marketing/ScrollParallax';
 import { ServiceAvatar } from '@/components/marketing/ServiceAvatar';
 import { HomePricingGrid } from '@/components/marketing/HomePricingGrid';
-import { WhyTrustRow } from '@/components/marketing/WhyTrustRow';
 import { CheckIcon, SearchIcon } from '@/components/icons';
 import { formatPrice } from '@/lib/format';
 import { SITE_IMAGES } from '@/lib/siteImages';
@@ -14,10 +13,6 @@ interface ServiceOption {
   name: string;
   category: string;
   priceCents: number;
-}
-
-interface FeatureOption {
-  id: string;
 }
 
 const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
@@ -52,12 +47,8 @@ const FAQ_PREVIEW = [
 ];
 
 export default async function LandingPage() {
-  const [servicesRes, featuresRes] = await Promise.all([
-    fetch(`${CORE_API_URL}/services`, { cache: 'no-store' }).catch(() => null),
-    fetch(`${CORE_API_URL}/features`, { cache: 'no-store' }).catch(() => null),
-  ]);
+  const servicesRes = await fetch(`${CORE_API_URL}/services`, { cache: 'no-store' }).catch(() => null);
   const allServices: ServiceOption[] = servicesRes?.ok ? await servicesRes.json() : [];
-  const allFeatures: FeatureOption[] = featuresRes?.ok ? await featuresRes.json() : [];
   const services = allServices.slice(0, 9);
   const serviceCountLabel = allServices.length > 0 ? `${allServices.length}+` : 'Growing';
   const cheapest = allServices.length > 0 ? Math.min(...allServices.map((s) => s.priceCents)) : null;
@@ -221,36 +212,6 @@ export default async function LandingPage() {
           >
             Start verifying →
           </Link>
-        </div>
-      </section>
-
-      {/* ================= WHY TRUST US =================
-          The reference image has "What Our Customers Say" here, with named
-          reviewer cards, a star rating, and edge scroll arrows. We have no
-          real customer testimonials, so WhyTrustRow borrows that card
-          row's exact shape (avatar-style badge, bold name-line, small
-          rating-style tag, quote-style body, scroll arrows) but fills it
-          with real, verifiable facts instead of invented reviews/names. */}
-      <section className="border-t border-slate-100 bg-slate-50 px-6 py-20">
-        <div className="mx-auto max-w-4xl text-center">
-          <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">Why trust DiceSMS</h2>
-          <p className="mt-3 text-slate-500">Nothing here is a promise you have to take on faith.</p>
-
-          <WhyTrustRow />
-
-          <div className="mt-8 flex flex-wrap justify-center gap-4">
-            {[
-              { value: allServices.length > 0 ? `${allServices.length}+` : '—', label: 'Services supported' },
-              { value: allFeatures.length > 0 ? String(allFeatures.length) : '—', label: 'Platform features' },
-              { value: '5%', label: 'Referral commission' },
-              { value: '0', label: 'Charge on a failed rental' },
-            ].map((stat) => (
-              <div key={stat.label} className="min-w-[9.5rem] flex-1 rounded-xl border border-slate-200 bg-white px-4 py-5 sm:flex-none">
-                <p className="text-2xl font-bold text-indigo-600">{stat.value}</p>
-                <p className="mt-0.5 text-xs font-medium uppercase tracking-wide text-slate-400">{stat.label}</p>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 
