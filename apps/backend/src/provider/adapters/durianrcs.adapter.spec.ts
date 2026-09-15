@@ -1,0 +1,205 @@
+import axios from 'axios';
+import { DurianRcsAdapter } from './durianrcs.adapter';
+
+jest.mock('axios');
+
+/**
+ * Covers the highest-risk logic in this adapter: the composite
+ * "pid:phoneNumber" providerActivationId split in getStatus/cancel,
+ * getMsg's 404-vs-200 waiting/received mapping (getStatus calls getMsg
+ * directly rather than Durian's own getStatus endpoint — see the class
+ * docstring), and credential resolution.
+ *
+ * Credentials: prisma.providerAccount.findUnique resolves null (no
+ * DB-configured credential) so tests exercise the DURIANRCS_NAME /
+ * DURIANRCS_API_KEY env-var fallback path.
+ */
+describe('DurianRcsAdapter', () => {
+  let httpGet: jest.Mock;
+  let adapter: DurianRcsAdapter;
+
+  beforeEach(() => {
+    httpGet = jest.fn();
+    (axios.create as jest.Mock).mockReturnValueOnce({ get: httpGet });
+    const config = {
+      get: jest.fn().mockImplementation((key: string, fallback?: string) => {
+        if (key === 'DURIANRCS_NAME') return 'testuser';
+        if (key === 'DURIANRCS_API_KEY') return 'testkey';
+        if (key === 'DURIANRCS_COUNTRY_CODE') return '1';
+        return fallback ?? '';
+      }),
+    } as any;
+    const prisma = {
+      providerAccount: { findUnique: jest.fn().mockResolvedValue(null) },
+    } as any;
+    adapter = new DurianRcsAdapter(config, prisma);
+  });
+
+  describe('getBalanceCents', () => {
+    it('converts the decimal-dollar score to integer cents', async () => {
+      httpGet.mockResolvedValue({
+        data: {
+          code: 200,
+          msg: 'Success',
+          data: {
+            username: 'testuser',
+            score: '10.55',
+            create_date: '2020-09-09',
+          },
+        },
+      });
+      await expect(adapter.getBalanceCents()).resolves.toBe(1055);
+      expect(httpGet).toHaveBeenCalledWith('/getUserInfo', {
+        params: { name: 'testuser', ApiKey: 'testkey' },
+      });
+    });
+
+    it('throws when the provider reports an error', async () => {
+      httpGet.mockResolvedValue({
+        data: { code: 401, msg: 'Incorrect username or ApiKey', data: '' },
+      });
+      await expect(adapter.getBalanceCents()).rejects.toThrow(
+        'Incorrect username or ApiKey',
+      );
+    });
+  });
+
+  describe('getNumber', () => {
+    it('returns a composite providerActivationId of pid:phoneNumber', async () => {
+      httpGet.mockResolvedValue({
+        data: { code: 200, msg: 'Success', data: '8801700000000' },
+      });
+      const result = await adapter.getNumber({ providerServiceCode: '1' });
+      expect(result).toEqual({
+        providerActivationId: '1:8801700000000',
+        phoneNumber: '8801700000000',
+        costCents: 0,
+      });
+      expect(httpGet).toHaveBeenCalledWith('/getMobile', {
+        params: {
+          name: 'testuser',
+          ApiKey: 'testkey',
+          cuy: '1',
+          pid: '1',
+          isblack: 0,
+          serial: '2',
+          secret_key: 'null',
+        },
+      });
+    });
+
+    it('takes the first entry when data is an array', async () => {
+      httpGet.mockResolvedValue({
+        data: {
+          code: 200,
+          msg: 'Success',
+          data: ['8801700000000', '8801700000001'],
+        },
+      });
+      const result = await adapter.getNumber({ providerServiceCode: '1' });
+      expect(result.phoneNumber).toBe('8801700000000');
+    });
+
+    it('throws on a non-200 code', async () => {
+      httpGet.mockResolvedValue({
+        data: {
+          code: 407,
+          msg: 'Insufficient credits balance, please recharge to continue',
+          data: '',
+        },
+      });
+      await expect(
+        adapter.getNumber({ providerServiceCode: '1' }),
+      ).rejects.toThrow('Insufficient credits balance');
+    });
+  });
+
+  describe('getStatus', () => {
+    it('maps getMsg code:404 to waiting', async () => {
+      httpGet.mockResolvedValue({
+        data: { code: 404, msg: 'SMS not ready, try again later', data: '' },
+      });
+      await expect(adapter.getStatus('1:+5517384170')).resolves.toEqual({
+        status: 'waiting',
+        code: null,
+      });
+      expect(httpGet).toHaveBeenCalledWith('/getMsg', {
+        params: {
+          name: 'testuser',
+          ApiKey: 'testkey',
+          pid: '1',
+          pn: '+5517384170',
+          serial: '2',
+        },
+      });
+    });
+
+    it('maps getMsg code:200 to received with the code', async () => {
+      httpGet.mockResolvedValue({
+        data: { code: 200, msg: 'Success', data: '123456' },
+      });
+      await expect(adapter.getStatus('1:+5517384170')).resolves.toEqual({
+        status: 'received',
+        code: '123456',
+      });
+    });
+
+    it('maps any other error code to cancelled', async () => {
+      httpGet.mockResolvedValue({
+        data: { code: 400, msg: 'Account is blocked', data: '' },
+      });
+      await expect(adapter.getStatus('1:+5517384170')).resolves.toEqual({
+        status: 'cancelled',
+        code: null,
+      });
+    });
+
+    it('splits the composite id into pid and pn correctly', async () => {
+      httpGet.mockResolvedValue({ data: { code: 404, msg: '', data: '' } });
+      await adapter.getStatus('42:+15550001234');
+      expect(httpGet).toHaveBeenCalledWith('/getMsg', {
+        params: expect.objectContaining({ pid: '42', pn: '+15550001234' }),
+      });
+    });
+  });
+
+  describe('cancel', () => {
+    it('calls passMobile with the split pid/pn', async () => {
+      httpGet.mockResolvedValue({
+        data: { code: 200, msg: 'Success', data: '' },
+      });
+      await adapter.cancel('1:+5517384170');
+      expect(httpGet).toHaveBeenCalledWith('/passMobile', {
+        params: {
+          name: 'testuser',
+          ApiKey: 'testkey',
+          pid: '1',
+          pn: '+5517384170',
+          serial: '2',
+        },
+      });
+    });
+
+    it('swallows a thrown error instead of propagating it', async () => {
+      httpGet.mockRejectedValue(new Error('network error'));
+      await expect(adapter.cancel('1:+5517384170')).resolves.toBeUndefined();
+    });
+  });
+
+  describe('resolveCredentials (via isCatalogLive)', () => {
+    it('resolves true when env vars are configured', async () => {
+      await expect(adapter.isCatalogLive()).resolves.toBe(true);
+    });
+
+    it('resolves false when neither DB nor env vars are configured', async () => {
+      httpGet.mockReset();
+      (axios.create as jest.Mock).mockReturnValueOnce({ get: jest.fn() });
+      const emptyConfig = { get: jest.fn().mockReturnValue('') } as any;
+      const emptyPrisma = {
+        providerAccount: { findUnique: jest.fn().mockResolvedValue(null) },
+      } as any;
+      const unconfigured = new DurianRcsAdapter(emptyConfig, emptyPrisma);
+      await expect(unconfigured.isCatalogLive()).resolves.toBe(false);
+    });
+  });
+});

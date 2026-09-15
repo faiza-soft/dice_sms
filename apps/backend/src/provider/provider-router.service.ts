@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { ProviderAccount } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProviderAdapter } from './interfaces/provider-adapter.interface';
+import { DurianRcsAdapter } from './adapters/durianrcs.adapter';
 import { GetatextAdapter } from './adapters/getatext.adapter';
 import { MockProviderAdapter } from './adapters/mock.adapter';
 import { SmsManAdapter } from './adapters/sms-man.adapter';
@@ -52,12 +53,14 @@ export class ProviderRouterService {
     smsManAdapter: SmsManAdapter,
     tellabotAdapter: TellabotAdapter,
     getatextAdapter: GetatextAdapter,
+    durianRcsAdapter: DurianRcsAdapter,
   ) {
     this.adaptersByName = {
       [mockAdapter.name]: mockAdapter,
       [smsManAdapter.name]: smsManAdapter,
       [tellabotAdapter.name]: tellabotAdapter,
       [getatextAdapter.name]: getatextAdapter,
+      [durianRcsAdapter.name]: durianRcsAdapter,
     };
     const mode = this.config.get<string>('PROVIDER_MODE', 'mock');
     const adaptersByMode: Record<string, ProviderAdapter> = {
