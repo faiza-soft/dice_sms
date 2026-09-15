@@ -93,18 +93,21 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
       const { coverImageUrl, ...rest } = form;
       const body = { ...rest, ...(coverImageUrl && { coverImageUrl }) };
 
-      const res = await fetch(editingId ? `/api/admin/blog/${editingId}` : '/api/admin/blog', {
-        method: editingId ? 'PATCH' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.message ?? 'Could not save the post.');
-        return;
-      }
+      await mutate(
+        editingId ? `/api/admin/blog/${editingId}` : '/api/admin/blog',
+        {
+          method: editingId ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+        editingId
+          ? { loading: 'Saving post…', success: 'Post saved.' }
+          : { loading: 'Adding post…', success: 'Post added.' },
+      );
       setModalOpen(false);
       fetchList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the post.');
     } finally {
       setSaving(false);
     }

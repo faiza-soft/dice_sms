@@ -174,18 +174,21 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
             ...(selectedProviderId && { providerAccountId: selectedProviderId }),
           };
 
-      const res = await fetch(editingId ? `/api/admin/services/${editingId}` : '/api/admin/services', {
-        method: editingId ? 'PATCH' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.message ?? `Could not ${editingId ? 'save' : 'create'} the service.`);
-        return;
-      }
+      await mutate(
+        editingId ? `/api/admin/services/${editingId}` : '/api/admin/services',
+        {
+          method: editingId ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+        editingId
+          ? { loading: 'Saving service…', success: 'Service saved.' }
+          : { loading: 'Adding service…', success: 'Service added.' },
+      );
       setModalOpen(false);
       fetchList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `Could not ${editingId ? 'save' : 'create'} the service.`);
     } finally {
       setSaving(false);
     }

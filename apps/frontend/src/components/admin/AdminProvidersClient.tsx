@@ -40,6 +40,10 @@ const CREDENTIAL_FIELDS: Record<string, { key: 'apiUsername' | 'apiKey'; label: 
     { key: 'apiKey', label: 'API Key' },
   ],
   getatext: [{ key: 'apiKey', label: 'API Key' }],
+  'durian-rcs': [
+    { key: 'apiUsername', label: 'Name' },
+    { key: 'apiKey', label: 'API Key' },
+  ],
 };
 
 type CredentialDraft = { apiUsername: string; apiKey: string };
@@ -88,23 +92,24 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch('/api/admin/providers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          providerName,
-          ...(credentials.apiKey && { apiKey: credentials.apiKey }),
-          ...(credentials.apiUsername && { apiUsername: credentials.apiUsername }),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.message ?? 'Could not add this provider.');
-        return;
-      }
+      await mutate(
+        '/api/admin/providers',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            providerName,
+            ...(credentials.apiKey && { apiKey: credentials.apiKey }),
+            ...(credentials.apiUsername && { apiUsername: credentials.apiUsername }),
+          }),
+        },
+        { loading: 'Adding provider…', success: 'Provider added.' },
+      );
       setModalOpen(false);
       setAvailableNames((names) => (names ?? []).filter((n) => n !== providerName));
       fetchList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add this provider.');
     } finally {
       setSaving(false);
     }
@@ -153,21 +158,22 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
     setEditSaving(true);
     setEditError(null);
     try {
-      const res = await fetch(`/api/admin/providers/${editingProvider.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...(editCredentials.apiKey && { apiKey: editCredentials.apiKey }),
-          ...(editCredentials.apiUsername && { apiUsername: editCredentials.apiUsername }),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setEditError(data.message ?? 'Could not update this provider.');
-        return;
-      }
+      await mutate(
+        `/api/admin/providers/${editingProvider.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...(editCredentials.apiKey && { apiKey: editCredentials.apiKey }),
+            ...(editCredentials.apiUsername && { apiUsername: editCredentials.apiUsername }),
+          }),
+        },
+        { loading: 'Saving credentials…', success: 'Credentials saved.' },
+      );
       setEditingProvider(null);
       fetchList();
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Could not update this provider.');
     } finally {
       setEditSaving(false);
     }

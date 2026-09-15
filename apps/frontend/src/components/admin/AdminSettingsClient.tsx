@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { TabBar } from '@/components/TabBar';
 import { AdminEmptyState } from './AdminEmptyState';
 import { BellIcon, ShieldIcon } from '@/components/icons';
+import { mutate } from '@/lib/mutate';
 
 interface Admin {
   id: string;
@@ -74,18 +75,20 @@ export function AdminSettingsClient({
     setAdminError(null);
     setGranting(true);
     try {
-      const res = await fetch('/api/admin/settings/admins', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: grantEmail }),
-      });
+      const res = await mutate(
+        '/api/admin/settings/admins',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: grantEmail }),
+        },
+        { loading: 'Granting admin access…', success: 'Admin access granted.' },
+      );
       const data = await res.json();
-      if (!res.ok) {
-        setAdminError(data.message ?? 'Could not grant admin access.');
-        return;
-      }
       setAdmins((prev) => [...prev, data]);
       setGrantEmail('');
+    } catch (err) {
+      setAdminError(err instanceof Error ? err.message : 'Could not grant admin access.');
     } finally {
       setGranting(false);
     }

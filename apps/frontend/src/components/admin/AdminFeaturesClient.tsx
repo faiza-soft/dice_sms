@@ -76,18 +76,21 @@ export function AdminFeaturesClient({ initialData }: { initialData: Paginated<Fe
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(editingId ? `/api/admin/features/${editingId}` : '/api/admin/features', {
-        method: editingId ? 'PATCH' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.message ?? 'Could not save the feature.');
-        return;
-      }
+      await mutate(
+        editingId ? `/api/admin/features/${editingId}` : '/api/admin/features',
+        {
+          method: editingId ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(form),
+        },
+        editingId
+          ? { loading: 'Saving feature…', success: 'Feature saved.' }
+          : { loading: 'Adding feature…', success: 'Feature added.' },
+      );
       setModalOpen(false);
       fetchList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the feature.');
     } finally {
       setSaving(false);
     }

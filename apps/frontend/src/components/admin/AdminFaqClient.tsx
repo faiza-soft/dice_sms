@@ -46,19 +46,22 @@ export function AdminFaqClient({ initialData }: { initialData: Paginated<FaqItem
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const res = await fetch('/api/admin/faq', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.message ?? 'Could not add the FAQ item.');
-      return;
+    try {
+      await mutate(
+        '/api/admin/faq',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(form),
+        },
+        { loading: 'Adding FAQ item…', success: 'FAQ item added.' },
+      );
+      setForm(EMPTY_FORM);
+      setModalOpen(false);
+      fetchList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add the FAQ item.');
     }
-    setForm(EMPTY_FORM);
-    setModalOpen(false);
-    fetchList();
   }
 
   async function toggleActive(item: FaqItem) {
