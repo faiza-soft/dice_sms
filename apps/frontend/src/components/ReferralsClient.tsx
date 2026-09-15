@@ -156,11 +156,11 @@ export function ReferralsClient({
             directly to your wallet balance.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             readOnly
             value={link || '—'}
-            className="w-64 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 sm:w-80"
+            className="w-64 min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 sm:w-80"
           />
           <button
             onClick={() => handleCopy('link')}

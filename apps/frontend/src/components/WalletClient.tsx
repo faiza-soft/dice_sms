@@ -215,20 +215,22 @@ export function WalletClient({
             onChange={(key) => handleTabChange(key as TabKey)}
           />
 
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <SearchInput
               value={searchInput}
               onChange={setSearchInput}
               onSubmit={handleSearchSubmit}
               onClear={handleClearSearch}
               placeholder="Search by service..."
-              className="w-56"
+              className="w-56 min-w-0 flex-1"
             />
-            <CountrySelect
-              value={country}
-              onChange={handleCountryChange}
-              title="Only Rental Charge transactions carry a country — other transaction types won't match a country filter."
-            />
+            <div className="shrink-0">
+              <CountrySelect
+                value={country}
+                onChange={handleCountryChange}
+                title="Only Rental Charge transactions carry a country — other transaction types won't match a country filter."
+              />
+            </div>
           </div>
         </div>
 

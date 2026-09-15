@@ -254,16 +254,18 @@ export function RentalsClient({
           <p className="mt-1 pl-1 text-xs text-slate-400">Time is in UTC time zone</p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <SearchInput
             value={searchInput}
             onChange={setSearchInput}
             onSubmit={handleSearchSubmit}
             onClear={handleClearSearch}
             placeholder="Search phone or service"
-            className="w-52"
+            className="w-52 min-w-0 flex-1"
           />
-          <CountrySelect value={country} onChange={handleCountryChange} />
+          <div className="shrink-0">
+            <CountrySelect value={country} onChange={handleCountryChange} />
+          </div>
         </div>
       </div>
 
