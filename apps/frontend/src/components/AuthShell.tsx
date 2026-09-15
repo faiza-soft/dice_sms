@@ -103,6 +103,13 @@ export function AuthShell({
       {/* ================= RIGHT: form panel ================= */}
       <div className="flex flex-1 items-center justify-center border-l border-white/10 bg-slate-900 px-6 py-14">
         <div className="w-full max-w-sm">
+          {/* Below lg the brand panel above is hidden entirely, so this is
+              the only way back to the marketing site on mobile/tablet. */}
+          <Link href="/" className="mb-6 flex items-center gap-2.5 font-semibold text-white lg:hidden">
+            <Logo size={28} />
+            <span className="text-sm">DiceSMS</span>
+          </Link>
+
           <h2 className="text-2xl font-bold text-white">{title}</h2>
           <p className="mt-1.5 text-sm text-slate-400">{subtitle}</p>
 

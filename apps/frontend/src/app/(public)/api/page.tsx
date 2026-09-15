@@ -56,7 +56,7 @@ export default function ApiDocsPage() {
           </div>
 
           {/* ================= CONTENT ================= */}
-          <div className="space-y-10">
+          <div className="min-w-0 space-y-10">
             {/* ---- General Info ---- */}
             <div id="general-info" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
               <h2 className="text-xl font-semibold text-slate-900">General Info</h2>
@@ -71,7 +71,7 @@ export default function ApiDocsPage() {
                 <span className="mt-0.5 text-indigo-600">ℹ️</span>
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Base URL</p>
-                  <p className="mt-1 font-mono text-sm text-slate-700">{stubUrl}</p>
+                  <p className="mt-1 break-all font-mono text-sm text-slate-700">{stubUrl}</p>
                 </div>
               </div>
 
@@ -100,7 +100,10 @@ export default function ApiDocsPage() {
                   { code: 'TOO_MANY_ACTIVE_RENTALS', desc: 'You’ve hit the concurrent-rental limit on your account.' },
                   { code: 'NO_NUMBERS', desc: 'No number is available for that service right now — try again shortly.' },
                 ].map((e) => (
-                  <div key={e.code} className="grid grid-cols-[11rem_1fr] gap-3 px-3.5 py-2 font-mono text-xs">
+                  <div
+                    key={e.code}
+                    className="grid grid-cols-1 gap-1 px-3.5 py-2 font-mono text-xs sm:grid-cols-[11rem_1fr] sm:items-baseline sm:gap-3"
+                  >
                     <span className="text-slate-900">{e.code}</span>
                     <span className="font-sans text-slate-500">{e.desc}</span>
                   </div>
@@ -144,14 +147,19 @@ export default function ApiDocsPage() {
                   { name: 'areas', req: false, type: 'string', desc: 'Optional area-code filter, forwarded to the provider as-is.' },
                   { name: 'carriers', req: false, type: 'string', desc: 'Optional carrier filter, forwarded to the provider as-is.' },
                 ].map((p) => (
-                  <div key={p.name} className="grid grid-cols-[7rem_3.5rem_4rem_1fr] items-center gap-3 px-3.5 py-2.5 text-sm">
-                    <span className="font-mono font-semibold text-slate-900">{p.name}</span>
-                    {p.req ? (
-                      <span className="w-fit rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">REQ</span>
-                    ) : (
-                      <span />
-                    )}
-                    <span className="font-mono text-xs text-indigo-500">{p.type}</span>
+                  <div
+                    key={p.name}
+                    className="flex flex-col gap-1.5 px-3.5 py-2.5 text-sm sm:grid sm:grid-cols-[7rem_3.5rem_4rem_1fr] sm:items-center sm:gap-3"
+                  >
+                    <div className="flex flex-wrap items-center gap-2 sm:contents">
+                      <span className="font-mono font-semibold text-slate-900">{p.name}</span>
+                      {p.req ? (
+                        <span className="w-fit rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">REQ</span>
+                      ) : (
+                        <span className="hidden sm:inline-block" />
+                      )}
+                      <span className="font-mono text-xs text-indigo-500">{p.type}</span>
+                    </div>
                     <span className="text-xs text-slate-500">{p.desc}</span>
                   </div>
                 ))}
