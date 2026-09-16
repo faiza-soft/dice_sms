@@ -72,6 +72,25 @@ describe('MerchantGatewayGateway.parseWebhook', () => {
     });
   });
 
+  it('accepts invoiceNo sent as a JSON number and normalises it to a string', () => {
+    // The gateway's outbound webhook sends its raw Prisma int column value
+    // (a JSON number) rather than the string invoiceNo its GraphQL API
+    // returns — this was silently rejected as "missing invoiceNo" until
+    // this normalisation was added.
+    const body = JSON.stringify({
+      invoiceNo: 318,
+      status: 'paid',
+      amountUsd: '25',
+      currency: 'USD',
+    });
+    expect(gateway.parseWebhook(body, sign(body))).toEqual({
+      gatewayPaymentId: '318',
+      status: 'finished',
+      priceAmountCents: 2500,
+      payCurrency: 'usd',
+    });
+  });
+
   it('maps an unknown gateway status to waiting rather than throwing', () => {
     const body = JSON.stringify({
       invoiceNo: 'INV-2',

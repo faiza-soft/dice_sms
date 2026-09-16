@@ -194,7 +194,19 @@ export class MerchantGatewayGateway implements PaymentGateway {
     } catch {
       throw new BadRequestException('Webhook body is not valid JSON');
     }
-    if (!parsed || typeof parsed.invoiceNo !== 'string') {
+    // createPayment()'s GraphQL response coerces invoiceNo to a string (see
+    // CreateInvoiceResponse above), so PendingDeposit.gatewayPaymentId is
+    // always stored as a string — but the gateway's outbound webhook sends
+    // its raw Prisma int column value, i.e. a JSON *number*. Accept either
+    // wire shape and normalise to a string here rather than depending on the
+    // sender to always stringify it.
+    const invoiceNo =
+      typeof parsed?.invoiceNo === 'string'
+        ? parsed.invoiceNo
+        : typeof parsed?.invoiceNo === 'number'
+          ? String(parsed.invoiceNo)
+          : undefined;
+    if (!invoiceNo) {
       throw new BadRequestException('Webhook body is missing invoiceNo');
     }
     const status = typeof parsed.status === 'string' ? parsed.status : '';
@@ -205,12 +217,12 @@ export class MerchantGatewayGateway implements PaymentGateway {
       // waiting" (safe default) but say so, or a future "partially_paid" /
       // "overpaid" leaves deposits stuck with no trace of why.
       this.logger.warn(
-        `Webhook for invoice ${parsed.invoiceNo}: unrecognised gateway status "${status}" — treating as waiting`,
+        `Webhook for invoice ${invoiceNo}: unrecognised gateway status "${status}" — treating as waiting`,
       );
     }
 
     return {
-      gatewayPaymentId: parsed.invoiceNo,
+      gatewayPaymentId: invoiceNo,
       status: mapped ?? 'waiting',
       priceAmountCents: Math.round(Number(parsed.amountUsd) * 100),
       payCurrency:
