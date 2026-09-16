@@ -398,8 +398,16 @@ export class RentalsService {
 
     const where: Prisma.RentalWhereInput = {
       userId,
+      // Matches the "Search phone or service" placeholder on both pages
+      // that use this endpoint — search used to only match the service
+      // name, silently ignoring the phone-number half of that promise.
       ...(search
-        ? { service: { name: { contains: search, mode: 'insensitive' } } }
+        ? {
+            OR: [
+              { service: { name: { contains: search, mode: 'insensitive' } } },
+              { phoneNumber: { contains: search, mode: 'insensitive' } },
+            ],
+          }
         : {}),
       ...(countryFilter ? { phoneNumber: { startsWith: countryFilter } } : {}),
       ...(statuses.length > 0 ? { status: { in: statuses } } : {}),
@@ -520,6 +528,10 @@ export class RentalsService {
     return {
       id: rental.id,
       serviceName: rental.service.name,
+      // Lets the frontend re-issue the same rental (a "Renew" action) via a
+      // plain POST /rentals with this code — without it, renewing would need
+      // a name→code lookup the frontend has no reliable way to do itself.
+      serviceCode: rental.service.code,
       phoneNumber: rental.phoneNumber,
       code: rental.smsCodes.at(-1)?.code ?? null,
       // Every code received on this rental, oldest first — a short rental

@@ -19,6 +19,8 @@ export interface SmsCode {
 export interface Rental {
   id: string;
   serviceName: string;
+  /** Lets a row's "Renew" action re-POST /rentals for the exact same service without a name→code lookup. */
+  serviceCode: string;
   phoneNumber: string;
   code: string | null;
   /** Every code received on this rental, oldest first — usually 0 or 1 entry today. */

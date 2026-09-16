@@ -1,68 +1,183 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RentalDetailModal } from '@/components/RentalDetailModal';
-import { CheckIcon, EyeIcon } from '@/components/icons';
+import { SearchInput } from '@/components/SearchInput';
+import { TablePagination } from '@/components/TablePagination';
+import { LoadingOverlay } from '@/components/LoadingOverlay';
+import { CheckIcon, CopyIcon, EyeIcon, RefreshIcon } from '@/components/icons';
 import { countryFromPhoneNumber } from '@/lib/phoneCountry';
-import { STATUS_DOT_STYLES, type Rental } from '@/lib/dashboardFormat';
+import { formatPrice, type Rental } from '@/lib/dashboardFormat';
 import { formatTimeLeft } from '@/lib/dashboardFormat';
 import { useRentalsPolling, useRentalsStore } from '@/stores/rentalsStore';
+import type { Paginated } from '@/lib/pagination';
+import { mutate } from '@/lib/mutate';
 
-export function ActiveRentalsTable({ initialRentals }: { initialRentals: Rental[] }) {
-  const rentals = useRentalsStore((s) => s.rentals);
+const PAGE_SIZE = 6;
+
+export function ActiveRentalsTable({
+  initialRentals,
+  initialHistory,
+}: {
+  initialRentals: Rental[];
+  initialHistory: Paginated<Rental>;
+}) {
+  // Keeps the shared store (sidebar badge, dashboard stat tiles) hydrated —
+  // this table's own rows come from `history` below, fetched/paginated
+  // independently so its "24 active rentals, 6 per page" view doesn't
+  // depend on the store's unpaginated 50-row cap.
   useRentalsPolling();
-
   useEffect(() => {
     useRentalsStore.getState().hydrate({ rentals: initialRentals });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const [history, setHistory] = useState<Paginated<Rental>>(initialHistory);
+  const [page, setPage] = useState(initialHistory.page);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [selected, setSelected] = useState<Rental | null>(null);
+  const [renewingId, setRenewingId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(interval);
   }, []);
 
-  // "Active" (server status RECEIVED, per STATUS_DOT_STYLES) and "Waiting"
-  // both belong here — the title already promised both, but the filter
-  // used to only ever include WAITING.
-  const activeRentals = rentals.filter((r) => r.status === 'WAITING' || r.status === 'RECEIVED');
+  const requestIdRef = useRef(0);
+  function refetch(overrides: { page?: number; search?: string } = {}, opts: { silent?: boolean } = {}) {
+    const requestId = ++requestIdRef.current;
+    const params = new URLSearchParams({
+      status: 'WAITING,RECEIVED',
+      page: String(overrides.page ?? page),
+      limit: String(PAGE_SIZE),
+    });
+    const s = overrides.search ?? search;
+    if (s) params.set('search', s);
+    if (!opts.silent) setLoading(true);
+    return fetch(`/api/rentals/history?${params.toString()}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: Paginated<Rental> | null) => {
+        if (data && requestIdRef.current === requestId) setHistory(data);
+      })
+      .finally(() => {
+        if (!opts.silent && requestIdRef.current === requestId) setLoading(false);
+      });
+  }
+
+  // First paint already has server-matching data from page.tsx — skip the redundant duplicate fetch.
+  const isFirstRun = useRef(true);
+  useEffect(() => {
+    if (isFirstRun.current) {
+      isFirstRun.current = false;
+      return;
+    }
+    refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, search]);
+
+  // Silent background refresh so a code arriving (or a fresh rental from the
+  // "Rent Number" modal) shows up here without the user having to search or
+  // page to trigger a refetch — same 3s cadence as the /rentals page's own.
+  const refetchRef = useRef(refetch);
+  useEffect(() => {
+    refetchRef.current = refetch;
+  });
+  useEffect(() => {
+    const interval = setInterval(() => refetchRef.current({}, { silent: true }), 3000);
+    return () => clearInterval(interval);
+  }, []);
+
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSearch(searchInput);
+    setPage(1);
+  }
+
+  function handleClearSearch() {
+    setSearchInput('');
+    setSearch('');
+    setPage(1);
+  }
+
+  function handleCopy(key: string, value: string) {
+    navigator.clipboard
+      ?.writeText(value)
+      .then(() => {
+        setCopiedKey(key);
+        setTimeout(() => setCopiedKey((current) => (current === key ? null : current)), 1500);
+      })
+      .catch(() => {});
+  }
+
+  async function handleRenew(r: Rental) {
+    setRenewingId(r.id);
+    try {
+      await mutate(
+        '/api/rentals',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ serviceCode: r.serviceCode, ...(r.isLtr && { isLtr: true }) }),
+        },
+        { loading: `Renewing ${r.serviceName}…`, success: 'New number rented.' },
+      );
+    } catch {
+      return;
+    } finally {
+      setRenewingId(null);
+    }
+    useRentalsStore.getState().refresh();
+    refetch();
+  }
+
+  function handleChanged() {
+    useRentalsStore.getState().refresh();
+    refetch();
+  }
 
   return (
     <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-slate-900">Active &amp; Waiting Rentals</h2>
           <p className="text-xs text-slate-500">Real-time numbers currently listening for incoming SMS codes</p>
         </div>
-        <a href="/rentals" className="text-xs font-medium text-indigo-600 hover:underline">
-          View All ({rentals.length})
-        </a>
+        <SearchInput
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={handleSearchSubmit}
+          onClear={handleClearSearch}
+          placeholder="Search phone or service"
+          className="w-64 min-w-0 flex-1 sm:flex-none"
+        />
       </div>
 
-      {activeRentals.length === 0 ? (
+      {history.items.length === 0 && !loading ? (
         <p className="mt-6 text-center text-sm text-slate-400">No active rentals — rent a number to get started.</p>
       ) : (
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[900px] text-sm">
+        <div className="relative mt-3 overflow-x-auto">
+          {loading && <LoadingOverlay />}
+          <table className="w-full min-w-[980px] text-sm">
             <thead className="text-left text-xs text-slate-500">
               <tr className="border-b border-slate-100">
                 <th className="pb-2 font-medium">Service</th>
                 <th className="pb-2 font-medium">Country</th>
                 <th className="pb-2 font-medium">Phone Number</th>
-                <th className="pb-2 font-medium">Status</th>
                 <th className="pb-2 font-medium">SMS Received</th>
                 <th className="pb-2 font-medium">Time Left</th>
+                <th className="pb-2 font-medium">Price</th>
+                <th className="pb-2 font-medium">Message</th>
                 <th className="pb-2 text-right font-medium">Action</th>
               </tr>
             </thead>
             <tbody>
-              {activeRentals.map((r) => {
+              {history.items.map((r) => {
                 const country = countryFromPhoneNumber(r.phoneNumber);
-                const dot = STATUS_DOT_STYLES[r.status];
-                const smsCount = r.smsCodes.length;
+                const lastCode = r.smsCodes.at(-1) ?? null;
                 return (
                   <tr key={r.id} className="border-t border-slate-100">
                     <td className="py-3 font-medium text-slate-900">
@@ -82,18 +197,29 @@ export function ActiveRentalsTable({ initialRentals }: { initialRentals: Rental[
                         '—'
                       )}
                     </td>
-                    <td className="py-3 text-slate-600">+{r.phoneNumber}</td>
-                    <td className="py-3">
-                      <span className={`inline-flex items-center gap-1.5 font-medium ${dot.text}`}>
-                        <span className={`h-1.5 w-1.5 rounded-full ${dot.dot}`} />
-                        {dot.label}
+                    <td className="py-3 text-slate-600">
+                      <span className="inline-flex items-center gap-1.5">
+                        +{r.phoneNumber}
+                        <button
+                          onClick={() => handleCopy(`ph-${r.id}`, r.phoneNumber)}
+                          title={copiedKey === `ph-${r.id}` ? 'Copied' : 'Copy'}
+                          className={copiedKey === `ph-${r.id}` ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700'}
+                        >
+                          {copiedKey === `ph-${r.id}` ? <CheckIcon width={13} height={13} /> : <CopyIcon width={13} height={13} />}
+                        </button>
                       </span>
                     </td>
                     <td className="py-3 text-slate-600">
-                      {smsCount > 0 ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-600">
-                          <CheckIcon width={13} height={13} />
-                          {smsCount} {smsCount === 1 ? 'Code' : 'Codes'}
+                      {lastCode ? (
+                        <span className="inline-flex items-center gap-1.5 text-emerald-600">
+                          <CheckIcon width={13} height={13} /> {lastCode.code}
+                          <button
+                            onClick={() => handleCopy(`code-${r.id}`, lastCode.code)}
+                            title={copiedKey === `code-${r.id}` ? 'Copied' : 'Copy'}
+                            className={copiedKey === `code-${r.id}` ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700'}
+                          >
+                            {copiedKey === `code-${r.id}` ? <CheckIcon width={13} height={13} /> : <CopyIcon width={13} height={13} />}
+                          </button>
                         </span>
                       ) : (
                         <span className="text-slate-400">Waiting…</span>
@@ -108,13 +234,28 @@ export function ActiveRentalsTable({ initialRentals }: { initialRentals: Rental[
                         formatTimeLeft(r.expiresAt, now)
                       )}
                     </td>
+                    <td className="py-3 font-medium text-emerald-600">{formatPrice(r.costCents)}</td>
+                    <td className="max-w-[220px] truncate py-3 text-slate-500" title={lastCode?.fullText ?? undefined}>
+                      {lastCode?.fullText ?? '—'}
+                    </td>
                     <td className="py-3 text-right">
-                      <button
-                        onClick={() => setSelected(r)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-600 hover:bg-indigo-100"
-                      >
-                        <EyeIcon width={13} height={13} /> View SMS
-                      </button>
+                      <div className="flex justify-end gap-1.5">
+                        <button
+                          onClick={() => setSelected(r)}
+                          title="View SMS"
+                          aria-label="View SMS"
+                          className="rounded-lg bg-indigo-50 p-1.5 text-indigo-600 hover:bg-indigo-100"
+                        >
+                          <EyeIcon width={14} height={14} />
+                        </button>
+                        <button
+                          onClick={() => handleRenew(r)}
+                          disabled={renewingId === r.id}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                        >
+                          <RefreshIcon width={13} height={13} /> {renewingId === r.id ? 'Renewing…' : 'Renew'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -124,13 +265,19 @@ export function ActiveRentalsTable({ initialRentals }: { initialRentals: Rental[
         </div>
       )}
 
-      {selected && (
-        <RentalDetailModal
-          rental={selected}
-          onClose={() => setSelected(null)}
-          onChanged={() => useRentalsStore.getState().refresh()}
-        />
+      {history.total > 0 && (
+        <div className="mt-3">
+          <TablePagination
+            page={history.page}
+            pageCount={history.pageCount}
+            totalItems={history.total}
+            onPageChange={setPage}
+            pageSize={PAGE_SIZE}
+          />
+        </div>
       )}
+
+      {selected && <RentalDetailModal rental={selected} onClose={() => setSelected(null)} onChanged={handleChanged} />}
     </div>
   );
 }

@@ -4,8 +4,10 @@ import { DashboardStats } from '@/components/dashboard/DashboardStats';
 import { ActiveRentalsTable } from '@/components/dashboard/ActiveRentalsTable';
 import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import type { Rental, ServiceOption, WalletData } from '@/lib/dashboardFormat';
+import type { Paginated } from '@/lib/pagination';
 
 const CORE_API_URL_PUBLIC = process.env.CORE_API_URL ?? 'http://backend:3000';
+const ACTIVE_TABLE_PAGE_SIZE = 6;
 
 /**
  * Server Component: fetches everything the dashboard needs once, up front,
@@ -14,14 +16,18 @@ const CORE_API_URL_PUBLIC = process.env.CORE_API_URL ?? 'http://backend:3000';
  * doing all the fetching, state, and rendering itself.
  */
 export default async function DashboardPage() {
-  const [rentalsRes, walletRes, servicesRes, meRes] = await Promise.all([
+  const [rentalsRes, activeHistoryRes, walletRes, servicesRes, meRes] = await Promise.all([
     backendFetch('/rentals'),
+    backendFetch(`/rentals/history?status=WAITING,RECEIVED&limit=${ACTIVE_TABLE_PAGE_SIZE}`),
     backendFetch('/wallet'),
     fetch(`${CORE_API_URL_PUBLIC}/services`, { cache: 'no-store' }),
     backendFetch('/auth/me'),
   ]);
 
   const rentals: Rental[] = rentalsRes.ok ? await rentalsRes.json() : [];
+  const activeHistory: Paginated<Rental> = activeHistoryRes.ok
+    ? await activeHistoryRes.json()
+    : { items: [], total: 0, page: 1, limit: ACTIVE_TABLE_PAGE_SIZE, pageCount: 1 };
   const wallet: WalletData | null = walletRes.ok ? await walletRes.json() : null;
   const services: ServiceOption[] = servicesRes.ok ? await servicesRes.json() : [];
   const me: { referredCount?: number } | null = meRes.ok ? await meRes.json() : null;
@@ -36,7 +42,7 @@ export default async function DashboardPage() {
       />
 
       <DashboardStats initialRentals={rentals} initialWallet={wallet} referredCount={referredCount} />
-      <ActiveRentalsTable initialRentals={rentals} />
+      <ActiveRentalsTable initialRentals={rentals} initialHistory={activeHistory} />
     </div>
   );
 }
