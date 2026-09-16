@@ -183,6 +183,7 @@ export class RentalsService {
           providerServiceCode: mapping.providerServiceCode,
           areaCode: dto.areaCode,
           carrier: dto.carrier,
+          countryCode: dto.countryCode,
         });
         usedAdapter = candidate.adapter;
         usedProviderAccountId = candidate.account.id;

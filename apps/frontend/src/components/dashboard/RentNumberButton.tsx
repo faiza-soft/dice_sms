@@ -1,10 +1,10 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { ServiceAvatar } from '@/components/marketing/ServiceAvatar';
 import { PlusIcon, SearchIcon } from '@/components/icons';
-import { formatPrice, type ServiceOption } from '@/lib/dashboardFormat';
+import { formatPrice, type CountryOption, type ServiceOption } from '@/lib/dashboardFormat';
 import { useRentalsStore } from '@/stores/rentalsStore';
 import { useWalletStore } from '@/stores/walletStore';
 
@@ -13,9 +13,36 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
   const [term, setTerm] = useState<'short' | 'long'>('short');
   const [query, setQuery] = useState('');
   const [selectedCode, setSelectedCode] = useState(services[0]?.code ?? '');
+  const [countries, setCountries] = useState<CountryOption[]>([]);
+  const [selectedCountry, setSelectedCountry] = useState('');
   const [renting, setRenting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const balanceCents = useWalletStore((s) => s.balanceCents);
+
+  // Real country options for the currently-selected service, when the
+  // provider that would fulfil it actually supports choosing one (see
+  // GET /services/:code/countries — resolves to [] rather than a guess for
+  // every provider that doesn't, so the dropdown below simply doesn't
+  // render in that case instead of showing a fake choice).
+  useEffect(() => {
+    setSelectedCountry('');
+    if (!selectedCode) {
+      setCountries([]);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/services/${selectedCode}/countries`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data: CountryOption[]) => {
+        if (!cancelled) setCountries(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (!cancelled) setCountries([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCode]);
 
   // Long Term only ever lists services that actually have LTR pricing —
   // switching the term filters the list instead of showing every service
@@ -59,6 +86,7 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
         body: JSON.stringify({
           serviceCode: selectedCode,
           ...(activeLtr && { isLtr: true }),
+          ...(selectedCountry && { countryCode: selectedCountry }),
         }),
       });
       const data = await res.json();
@@ -160,6 +188,25 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
                 </p>
               )}
             </div>
+
+            {countries.length > 0 && (
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-slate-700">Select Country</label>
+                <select
+                  value={selectedCountry}
+                  onChange={(e) => setSelectedCountry(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                >
+                  <option value="">Provider default</option>
+                  {countries.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name}
+                      {c.availableCount !== undefined ? ` (${c.availableCount} available)` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {error && <p className="text-sm text-rose-600">{error}</p>}
 

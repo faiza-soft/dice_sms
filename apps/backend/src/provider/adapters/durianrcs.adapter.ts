@@ -2,13 +2,17 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AxiosInstance } from 'axios';
 import { PrismaService } from '../../prisma/prisma.service';
+import { CALLING_CODES } from '../../rentals/calling-codes';
 import {
   ProviderAdapter,
+  ProviderCountryEntry,
   ProviderStatusResult,
   RentNumberParams,
   RentedNumber,
 } from '../interfaces/provider-adapter.interface';
 import { BaseHttpProviderAdapter } from './base-http-provider.adapter';
+
+const CALLING_CODE_NAMES = new Map(CALLING_CODES);
 
 /**
  * Durian RCS adapter (api.durianrcs.com) — wholesale SMS-verification
@@ -37,9 +41,11 @@ import { BaseHttpProviderAdapter } from './base-http-provider.adapter';
  * matching slot in ProviderAdapter; getServiceCatalog/isCatalogLive are
  * skipped because Durian's only stock endpoint (getCountryNumber) reports
  * per-project country/stock breakdown, not a cross-service catalog like
- * Tell A Bot's list_services — wiring it in would misrepresent what it
- * returns, so the admin catalog picker falls back to demo data for this
- * provider instead, same as any adapter without live catalog support.
+ * Tell A Bot's list_services — wiring it in as a catalog would misrepresent
+ * what it returns, so the admin catalog picker falls back to demo data for
+ * this provider instead, same as any adapter without live catalog support.
+ * getCountryNumber IS wired in below as getCountryList(), which is exactly
+ * the per-project country/stock shape it actually returns.
  *
  * getBalanceCents() assumes getUserInfo's `score` field is a decimal-dollar
  * balance (converted the same way every other adapter's balance figure is)
@@ -105,7 +111,7 @@ export class DurianRcsAdapter
       params: {
         name: auth.name,
         ApiKey: auth.apiKey,
-        cuy: this.countryCode(),
+        cuy: params.countryCode ?? this.countryCode(),
         pid: params.providerServiceCode,
         isblack: 0,
         serial: '2',
@@ -157,6 +163,29 @@ export class DurianRcsAdapter
 
     const code = Array.isArray(data.data) ? data.data[0] : data.data;
     return { status: 'received', code: code ? String(code) : null };
+  }
+
+  /**
+   * getCountryNumber — real per-project stock broken down by country (the
+   * `cuy` values here are the same calling-code-style values getMobile's
+   * `cuy` param expects). Names come from this codebase's own CALLING_CODES
+   * table (rentals/calling-codes.ts) rather than a second hand-maintained
+   * list; a cuy not in that table falls back to a plain "Country <cuy>"
+   * label rather than guessing.
+   */
+  async getCountryList(
+    providerServiceCode: string,
+  ): Promise<ProviderCountryEntry[]> {
+    const auth = await this.resolveCredentials();
+    const { data } = await this.http.get('/getCountryNumber', {
+      params: { name: auth.name, ApiKey: auth.apiKey, pid: providerServiceCode },
+    });
+    if (data.code !== 200 || !Array.isArray(data.data)) return [];
+    return data.data.map((entry: { count: number; cuy: string }) => ({
+      code: entry.cuy,
+      name: CALLING_CODE_NAMES.get(entry.cuy) ?? `Country ${entry.cuy}`,
+      availableCount: entry.count,
+    }));
   }
 
   async cancel(providerActivationId: string): Promise<void> {

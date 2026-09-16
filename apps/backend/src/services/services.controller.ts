@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { ServicesService } from './services.service';
@@ -18,5 +18,11 @@ export class ServicesController {
   @Get('browse')
   browse(@Query() query: ListQueryDto) {
     return this.servicesService.findBrowse(query);
+  }
+
+  /** Real country options for the Rent Number modal's "Select Country" — see getCountryOptions' own comment for the "never invent" contract. */
+  @Get(':code/countries')
+  countries(@Param('code') code: string) {
+    return this.servicesService.getCountryOptions(code);
   }
 }

@@ -6,6 +6,11 @@ export interface RentNumberParams {
   maxPriceCents?: number;
   areaCode?: string;
   carrier?: string;
+  /** Provider-native country code (e.g. SMS-Man's numeric country_id, Durian
+   *  RCS's `cuy`) — only meaningful for adapters whose getNumber() reads it;
+   *  others simply ignore it. Falls back to the adapter's own configured
+   *  default when omitted. */
+  countryCode?: string;
 }
 
 export interface RentedNumber {
@@ -25,6 +30,13 @@ export interface ProviderStatusResult {
   status: ProviderRentalStatus;
   code: string | null;
   fullText?: string;
+}
+
+export interface ProviderCountryEntry {
+  code: string;
+  name: string;
+  /** Provider-reported, approximate stock for this country — never treat as an exact live count. */
+  availableCount?: number;
 }
 
 export interface ProviderCatalogEntry {
@@ -66,6 +78,14 @@ export interface ProviderAdapter {
    * promise, as "no stock data available" — never fall back to a guess.
    */
   getServiceCatalog?(): Promise<ProviderCatalogEntry[]>;
+  /**
+   * Real live country list for a given service, when the provider's own API
+   * supports discovering it (today: SMS-Man, Durian RCS). Optional — most
+   * adapters (mock, Tell A Bot, Getatext) have no equivalent. Callers must
+   * treat its absence, or a rejected promise, as "no country choice
+   * available", never fall back to a guess.
+   */
+  getCountryList?(providerServiceCode: string): Promise<ProviderCountryEntry[]>;
   /**
    * True when getServiceCatalog() (and every other real API call this
    * adapter makes) has real credentials configured and would hit the real

@@ -58,6 +58,49 @@ describe('SmsManAdapter', () => {
         adapter.getNumber({ providerServiceCode: 'wa' }),
       ).rejects.toThrow('No numbers available');
     });
+
+    it('uses the caller-supplied countryCode over the configured default', async () => {
+      httpGet.mockResolvedValue({
+        data: { request_id: '1', number: '15551234567' },
+      });
+      await adapter.getNumber({ providerServiceCode: 'wa', countryCode: '5' });
+      expect(httpGet).toHaveBeenCalledWith('/get-number', {
+        params: { token: 'test-token', application_id: 'wa', country_id: '5' },
+      });
+    });
+
+    it('falls back to the configured SMS_MAN_COUNTRY_ID when no countryCode is given', async () => {
+      httpGet.mockResolvedValue({
+        data: { request_id: '1', number: '15551234567' },
+      });
+      await adapter.getNumber({ providerServiceCode: 'wa' });
+      expect(httpGet).toHaveBeenCalledWith('/get-number', {
+        params: { token: 'test-token', application_id: 'wa', country_id: '12' },
+      });
+    });
+  });
+
+  describe('getCountryList', () => {
+    it('maps the real /countries response shape to ProviderCountryEntry', async () => {
+      httpGet.mockResolvedValue({
+        data: [
+          { id: 0, title: 'Russia' },
+          { id: 5, title: 'USA' },
+        ],
+      });
+      await expect(adapter.getCountryList('wa')).resolves.toEqual([
+        { code: '0', name: 'Russia' },
+        { code: '5', name: 'USA' },
+      ]);
+      expect(httpGet).toHaveBeenCalledWith('/countries', {
+        params: { token: 'test-token' },
+      });
+    });
+
+    it('returns an empty list rather than throwing on an unexpected response shape', async () => {
+      httpGet.mockResolvedValue({ data: { error_code: 'wrong_token' } });
+      await expect(adapter.getCountryList('wa')).resolves.toEqual([]);
+    });
   });
 
   describe('getStatus', () => {

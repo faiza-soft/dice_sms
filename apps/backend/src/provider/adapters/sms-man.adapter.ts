@@ -4,6 +4,7 @@ import { AxiosInstance } from 'axios';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   ProviderAdapter,
+  ProviderCountryEntry,
   ProviderStatusResult,
   RentNumberParams,
   RentedNumber,
@@ -38,8 +39,9 @@ export class SmsManAdapter
     // (see resolveToken) rather than trusting whatever was true when this
     // singleton was constructed.
     this.http = this.createHttpClient('https://api.sms-man.com/control');
-    // TODO(verify): confirm SMS-Man's numeric country_id for the target
-    // market (US) against the live /countries endpoint before launch.
+    // Default when the caller doesn't pick a country via getCountryList() —
+    // still an unverified guess (never confirmed against a real account),
+    // but getCountryList() below now makes it possible to actually check.
     this.countryId = this.config.get<string>('SMS_MAN_COUNTRY_ID', '12');
   }
 
@@ -63,7 +65,7 @@ export class SmsManAdapter
       params: {
         token,
         application_id: params.providerServiceCode,
-        country_id: this.countryId,
+        country_id: params.countryCode ?? this.countryId,
       },
     });
 
@@ -107,6 +109,22 @@ export class SmsManAdapter
       return { status: 'waiting', code: null };
     }
     return { status: 'cancelled', code: null };
+  }
+
+  /**
+   * SMS-Man's own `/countries` endpoint — confirmed live via a direct curl
+   * during research (a bare request returns `wrong_token`, not 404). Not
+   * per-service — SMS-Man's country list is global, so the
+   * providerServiceCode param is unused here.
+   */
+  async getCountryList(): Promise<ProviderCountryEntry[]> {
+    const token = await this.resolveToken();
+    const { data } = await this.http.get('/countries', { params: { token } });
+    if (!Array.isArray(data)) return [];
+    return data.map((c: { id: number | string; title: string }) => ({
+      code: String(c.id),
+      name: c.title,
+    }));
   }
 
   async cancel(providerActivationId: string): Promise<void> {

@@ -112,6 +112,54 @@ describe('DurianRcsAdapter', () => {
         adapter.getNumber({ providerServiceCode: '1' }),
       ).rejects.toThrow('Insufficient credits balance');
     });
+
+    it('uses the caller-supplied countryCode over the configured DURIANRCS_COUNTRY_CODE', async () => {
+      httpGet.mockResolvedValue({
+        data: { code: 200, msg: 'Success', data: '8801700000000' },
+      });
+      await adapter.getNumber({ providerServiceCode: '1', countryCode: '84' });
+      expect(httpGet).toHaveBeenCalledWith('/getMobile', {
+        params: expect.objectContaining({ cuy: '84' }),
+      });
+    });
+  });
+
+  describe('getCountryList', () => {
+    it('maps getCountryNumber\'s {count, cuy} entries to ProviderCountryEntry, naming known cuy values from CALLING_CODES', async () => {
+      httpGet.mockResolvedValue({
+        data: {
+          code: 200,
+          msg: 'Success',
+          data: [
+            { count: 1500, cuy: '1' },
+            { count: 320, cuy: '84' },
+          ],
+        },
+      });
+      await expect(adapter.getCountryList('1')).resolves.toEqual([
+        { code: '1', name: 'US/CA', availableCount: 1500 },
+        { code: '84', name: 'Vietnam', availableCount: 320 },
+      ]);
+      expect(httpGet).toHaveBeenCalledWith('/getCountryNumber', {
+        params: { name: 'testuser', ApiKey: 'testkey', pid: '1' },
+      });
+    });
+
+    it('falls back to a plain "Country <cuy>" label for a cuy not in CALLING_CODES', async () => {
+      httpGet.mockResolvedValue({
+        data: { code: 200, msg: 'Success', data: [{ count: 5, cuy: '999' }] },
+      });
+      await expect(adapter.getCountryList('1')).resolves.toEqual([
+        { code: '999', name: 'Country 999', availableCount: 5 },
+      ]);
+    });
+
+    it('returns an empty list on a non-200 response rather than throwing', async () => {
+      httpGet.mockResolvedValue({
+        data: { code: 400, msg: 'Account is blocked', data: '' },
+      });
+      await expect(adapter.getCountryList('1')).resolves.toEqual([]);
+    });
   });
 
   describe('getStatus', () => {

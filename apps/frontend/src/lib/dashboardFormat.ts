@@ -10,6 +10,13 @@ export interface ServiceOption {
   rentMinutes: number;
 }
 
+export interface CountryOption {
+  code: string;
+  name: string;
+  /** Provider-reported, approximate — omitted entirely rather than shown as a guess when the provider doesn't report one. */
+  availableCount?: number;
+}
+
 export interface SmsCode {
   code: string;
   fullText: string | null;

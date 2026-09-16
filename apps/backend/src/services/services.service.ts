@@ -103,6 +103,53 @@ export class ServicesService {
   }
 
   /**
+   * Real country options for one service, from whichever active,
+   * mapped-to-this-service provider (in the same priority order
+   * RentalsService.reserveNumber() would try them) has a live getCountryList()
+   * — the exact same "try the next candidate, never invent" shape as
+   * reserveNumber()'s own failover loop, just read-only. Resolves to []
+   * (no country choice shown) rather than a guess when nothing qualifies —
+   * true today for every service, since neither country-capable provider
+   * (SMS-Man, Durian RCS) has real credentials configured in this
+   * environment yet.
+   */
+  async getCountryOptions(serviceCode: string) {
+    const service = await this.prisma.service.findUnique({
+      where: { code: serviceCode },
+    });
+    if (!service) return [];
+
+    const candidates = await this.providerRouter
+      .getAvailable()
+      .catch(() => [] as ProviderCandidate[]);
+
+    for (const candidate of candidates) {
+      if (typeof candidate.adapter.getCountryList !== 'function') continue;
+      const mapping = await this.prisma.providerServiceMap.findUnique({
+        where: {
+          serviceId_providerAccountId: {
+            serviceId: service.id,
+            providerAccountId: candidate.account.id,
+          },
+        },
+      });
+      if (!mapping) continue;
+
+      try {
+        return await candidate.adapter.getCountryList(
+          mapping.providerServiceCode,
+        );
+      } catch {
+        // This provider's country list failed — same as a stock-lookup
+        // failure above, try the next candidate rather than failing the
+        // whole request.
+        continue;
+      }
+    }
+    return [];
+  }
+
+  /**
    * The Services page's real, paginated, stats-enriched view — kept
    * separate from findAllActive() above (which several other pages fetch
    * expecting the full flat array with no pagination) rather than changing

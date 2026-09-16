@@ -19,6 +19,11 @@ export class CreateRentalDto {
   @IsString()
   carrier?: string;
 
+  /** Provider-native country code from GET /services/:code/countries — only honored by adapters that support it (see ProviderAdapter.getCountryList). */
+  @IsOptional()
+  @IsString()
+  countryCode?: string;
+
   /** Maximum price the caller accepts, in cents — mirrors DaisySMS's `max_price` API param. */
   @IsOptional()
   @IsInt()
