@@ -146,19 +146,6 @@ export function ActiveRentalsTable({
     refetch();
   }
 
-  async function handleFinish(id: string) {
-    setBusyId(id);
-    try {
-      await mutate(`/api/rentals/${id}/finish`, { method: 'POST' });
-    } catch {
-      return;
-    } finally {
-      setBusyId(null);
-    }
-    useRentalsStore.getState().refresh();
-    refetch();
-  }
-
   return (
     <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -269,15 +256,6 @@ export function ActiveRentalsTable({
                             className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
                           >
                             <XIcon width={14} height={14} />
-                          </button>
-                        )}
-                        {r.status === 'RECEIVED' && (
-                          <button
-                            onClick={() => handleFinish(r.id)}
-                            disabled={busyId === r.id}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-600 hover:bg-emerald-100 disabled:opacity-50"
-                          >
-                            <CheckIcon width={13} height={13} /> {busyId === r.id ? 'Finishing…' : 'Finish'}
                           </button>
                         )}
                         <button

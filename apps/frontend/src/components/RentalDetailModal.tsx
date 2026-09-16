@@ -11,9 +11,12 @@ import { mutate } from '@/lib/mutate';
 /**
  * Rental-detail view — the "which page(s) exist here" mockup's Telegram
  * Verification modal, built against real fields only: the smsCodes array
- * (rentals.service.ts's toDto now exposes it in full) and the new
- * POST /rentals/:id/finish endpoint. No fabricated "auto-refresh" countdown
- * or extra message metadata beyond what the provider actually returns.
+ * (rentals.service.ts's toDto now exposes it in full). No fabricated
+ * "auto-refresh" countdown or extra message metadata beyond what the
+ * provider actually returns. No "Finish Rental" action here any more —
+ * RentalPollingProcessor closes a RECEIVED rental out on its own once its
+ * rental window elapses; Cancel (WAITING only) is the one manual action
+ * left.
  */
 export function RentalDetailModal({
   rental,
@@ -40,23 +43,6 @@ export function RentalDetailModal({
       setCopied(key);
       setTimeout(() => setCopied((v) => (v === key ? null : v)), 1500);
     });
-  }
-
-  async function handleFinish() {
-    setBusy(true);
-    try {
-      // mutate() throws (after toasting the failure) on a non-ok response or
-      // a network error — previously a bare fetch() with no res.ok check
-      // meant the modal closed as if it succeeded even when e.g. a code had
-      // just arrived server-side and the backend rejected the finish.
-      await mutate(`/api/rentals/${rental.id}/finish`, { method: 'POST' });
-      onChanged();
-      onClose();
-    } catch {
-      // mutate() already surfaced the error via toast — leave the modal open.
-    } finally {
-      setBusy(false);
-    }
   }
 
   async function handleCancel() {
@@ -184,15 +170,6 @@ export function RentalDetailModal({
           )}
         </div>
 
-        {rental.status === 'RECEIVED' && (
-          <button
-            onClick={handleFinish}
-            disabled={busy}
-            className="w-full rounded-lg bg-indigo-600 py-2.5 font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
-          >
-            {busy ? 'Finishing…' : 'Finish Rental'}
-          </button>
-        )}
         {rental.status === 'WAITING' && (
           <button
             onClick={handleCancel}

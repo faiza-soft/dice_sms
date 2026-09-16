@@ -89,6 +89,43 @@ describe('RentalPollingProcessor', () => {
     expect(adapter.getStatus).not.toHaveBeenCalled();
   });
 
+  describe('auto-finishing a RECEIVED rental (its own delayed follow-up job)', () => {
+    it('finishes a non-LTR RECEIVED rental once its window has elapsed — no manual "Finish" click needed', async () => {
+      prisma.rental.findUnique.mockResolvedValue({
+        ...baseRental,
+        status: 'RECEIVED',
+        expiresAt: new Date(Date.now() - 1000),
+      });
+      await processor.process(job());
+      expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rental-1', status: 'RECEIVED' },
+        data: { status: 'FINISHED' },
+      });
+      expect(adapter.getStatus).not.toHaveBeenCalled();
+    });
+
+    it('leaves a RECEIVED rental alone until its window actually elapses', async () => {
+      prisma.rental.findUnique.mockResolvedValue({
+        ...baseRental,
+        status: 'RECEIVED',
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      await processor.process(job());
+      expect(prisma.rental.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('never auto-finishes an LTR rental — it stays RECEIVED/renewing under LtrBillingCron', async () => {
+      prisma.rental.findUnique.mockResolvedValue({
+        ...baseRental,
+        status: 'RECEIVED',
+        isLtr: true,
+        expiresAt: new Date(Date.now() - 1000),
+      });
+      await processor.process(job());
+      expect(prisma.rental.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
   it('expires a non-LTR rental past its expiresAt without ever calling the provider', async () => {
     prisma.rental.findUnique.mockResolvedValue({
       ...baseRental,
@@ -187,6 +224,26 @@ describe('RentalPollingProcessor', () => {
           }),
         },
       });
+      // Schedules its own follow-up job, timed to expiresAt, so the rental
+      // auto-finishes later without anyone clicking a "Finish" button.
+      expect(pollingQueue.add).toHaveBeenCalledWith(
+        'poll',
+        { rentalId: 'rental-1' },
+        expect.objectContaining({ delay: expect.any(Number) }),
+      );
+    });
+
+    it('does not schedule a follow-up job when a concurrent execution already claimed this rental', async () => {
+      prisma.rental.findUnique.mockResolvedValue(baseRental);
+      adapter.getStatus.mockResolvedValue({
+        status: 'received',
+        code: '888888',
+      });
+      prisma.rental.updateMany.mockResolvedValue({ count: 0 });
+
+      await processor.process(job());
+
+      expect(pollingQueue.add).not.toHaveBeenCalled();
     });
 
     it('still delivers the code even when the balance-debit loses a concurrency race (no charge, code still shown)', async () => {

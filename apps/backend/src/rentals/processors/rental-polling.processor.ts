@@ -52,7 +52,25 @@ export class RentalPollingProcessor extends WorkerHost {
       include: { service: true, providerAccount: true },
     });
 
-    if (!rental || rental.status !== 'WAITING') {
+    if (!rental) return;
+
+    if (rental.status !== 'WAITING') {
+      // A short rental's own delayed follow-up job (scheduled right after
+      // its code arrived, below) lands here once the rental's original
+      // window elapses — closing it out automatically is the only
+      // remaining lifecycle step, so nobody has to click a "Finish" button
+      // just to get a RECEIVED rental off the active list (competitor
+      // providers don't expose one either — see the finish() docstring).
+      if (
+        rental.status === 'RECEIVED' &&
+        !rental.isLtr &&
+        rental.expiresAt.getTime() <= Date.now()
+      ) {
+        await this.prisma.rental.updateMany({
+          where: { id: rental.id, status: 'RECEIVED' },
+          data: { status: 'FINISHED' },
+        });
+      }
       return; // cancelled, already resolved, or deleted — stop polling
     }
 
@@ -145,7 +163,7 @@ export class RentalPollingProcessor extends WorkerHost {
         return;
       }
 
-      await this.prisma.$transaction(async (tx) => {
+      const claimedCount = await this.prisma.$transaction(async (tx) => {
         // Claimed first, before the code/charge below exist at all — without
         // this, two overlapping executions of this same poll job (a BullMQ
         // stall/retry while the original worker is still running past its
@@ -161,7 +179,7 @@ export class RentalPollingProcessor extends WorkerHost {
           this.logger.warn(
             `Rental ${rental.id} was already claimed by a concurrent poll execution — skipping duplicate code/charge`,
           );
-          return;
+          return 0;
         }
 
         // The code has genuinely arrived — it's shown to the user regardless
@@ -205,7 +223,7 @@ export class RentalPollingProcessor extends WorkerHost {
             `Skipped RENTAL_CHARGE for rental ${rental.id} (user ${rental.userId}) — ` +
               'balance was insufficient at charge time, likely a concurrent-rental race. Code was still delivered.',
           );
-          return;
+          return claimed.count;
         }
 
         const user = await tx.user.findUniqueOrThrow({
@@ -239,7 +257,26 @@ export class RentalPollingProcessor extends WorkerHost {
             `Referral commission crediting failed for rental ${rental.id} — the SMS code and charge still stand: ${err instanceof Error ? err.message : String(err)}`,
           );
         }
+
+        return claimed.count;
       });
+
+      if (claimedCount > 0) {
+        // Nothing else polls this rental now that it's RECEIVED — schedule
+        // exactly one more job, timed to its own expiresAt, whose only job
+        // is the auto-finish check in the early-return above. Lost-race
+        // executions (claimedCount === 0) skip this: the execution that
+        // actually won the claim already scheduled it.
+        await this.pollingQueue.add(
+          'poll',
+          { rentalId: rental.id },
+          {
+            delay: Math.max(0, rental.expiresAt.getTime() - Date.now()),
+            removeOnComplete: true,
+            removeOnFail: true,
+          },
+        );
+      }
 
       return;
     }

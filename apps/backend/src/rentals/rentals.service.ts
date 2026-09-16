@@ -467,12 +467,15 @@ export class RentalsService {
   }
 
   /**
-   * Manually closes out a rental that already has a code — the RentalStatus
-   * enum has carried `FINISHED` since the very first migration (and
-   * CHARGED_STATUSES on the frontend already accounted for it), but no code
-   * path ever set it until now. Doesn't touch balance/billing — that already
-   * happened when the rental reached RECEIVED; this only marks it as
-   * acknowledged/closed by the user.
+   * Manually closes out a RECEIVED rental early. Not the primary path any
+   * more — RentalPollingProcessor now auto-finishes a non-LTR rental on its
+   * own once its normal rental window elapses (matching how competitor
+   * providers never exposed a manual "finish" action either), so nothing in
+   * this app's own frontend calls this today. Left in place as a REST
+   * escape hatch for anyone integrating directly against the API who wants
+   * a rental off their active list before its window naturally ends.
+   * Doesn't touch balance/billing — that already happened when the rental
+   * reached RECEIVED.
    */
   async finish(userId: string, rentalId: string) {
     const rental = await this.prisma.rental.findFirst({
