@@ -1,11 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { RentalDetailModal } from '@/components/RentalDetailModal';
 import { SearchInput } from '@/components/SearchInput';
 import { TablePagination } from '@/components/TablePagination';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
-import { CheckIcon, CopyIcon, EyeIcon, RefreshIcon } from '@/components/icons';
+import { CheckIcon, CopyIcon, RefreshIcon, XIcon } from '@/components/icons';
 import { countryFromPhoneNumber } from '@/lib/phoneCountry';
 import { formatPrice, type Rental } from '@/lib/dashboardFormat';
 import { formatTimeLeft } from '@/lib/dashboardFormat';
@@ -38,8 +37,8 @@ export function ActiveRentalsTable({
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const [selected, setSelected] = useState<Rental | null>(null);
   const [renewingId, setRenewingId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -134,7 +133,28 @@ export function ActiveRentalsTable({
     refetch();
   }
 
-  function handleChanged() {
+  async function handleCancel(id: string) {
+    setBusyId(id);
+    try {
+      await mutate(`/api/rentals/${id}/cancel`, { method: 'POST' });
+    } catch {
+      return;
+    } finally {
+      setBusyId(null);
+    }
+    useRentalsStore.getState().refresh();
+    refetch();
+  }
+
+  async function handleFinish(id: string) {
+    setBusyId(id);
+    try {
+      await mutate(`/api/rentals/${id}/finish`, { method: 'POST' });
+    } catch {
+      return;
+    } finally {
+      setBusyId(null);
+    }
     useRentalsStore.getState().refresh();
     refetch();
   }
@@ -240,14 +260,26 @@ export function ActiveRentalsTable({
                     </td>
                     <td className="py-3 text-right">
                       <div className="flex justify-end gap-1.5">
-                        <button
-                          onClick={() => setSelected(r)}
-                          title="View SMS"
-                          aria-label="View SMS"
-                          className="rounded-lg bg-indigo-50 p-1.5 text-indigo-600 hover:bg-indigo-100"
-                        >
-                          <EyeIcon width={14} height={14} />
-                        </button>
+                        {r.status === 'WAITING' && (
+                          <button
+                            onClick={() => handleCancel(r.id)}
+                            disabled={busyId === r.id}
+                            title="Cancel"
+                            aria-label="Cancel rental"
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                          >
+                            <XIcon width={14} height={14} />
+                          </button>
+                        )}
+                        {r.status === 'RECEIVED' && (
+                          <button
+                            onClick={() => handleFinish(r.id)}
+                            disabled={busyId === r.id}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-600 hover:bg-emerald-100 disabled:opacity-50"
+                          >
+                            <CheckIcon width={13} height={13} /> {busyId === r.id ? 'Finishing…' : 'Finish'}
+                          </button>
+                        )}
                         <button
                           onClick={() => handleRenew(r)}
                           disabled={renewingId === r.id}
@@ -276,8 +308,6 @@ export function ActiveRentalsTable({
           />
         </div>
       )}
-
-      {selected && <RentalDetailModal rental={selected} onClose={() => setSelected(null)} onChanged={handleChanged} />}
     </div>
   );
 }
