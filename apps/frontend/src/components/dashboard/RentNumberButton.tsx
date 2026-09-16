@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Modal } from '@/components/Modal';
+import { ServiceAvatar } from '@/components/marketing/ServiceAvatar';
 import { PlusIcon, SearchIcon } from '@/components/icons';
 import { formatPrice, type ServiceOption } from '@/lib/dashboardFormat';
 import { useRentalsStore } from '@/stores/rentalsStore';
@@ -136,14 +137,17 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
                     key={s.code}
                     type="button"
                     onClick={() => setSelectedCode(s.code)}
-                    className={`flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors ${
                       selected ? 'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                     }`}
                   >
-                    <span className="text-sm font-medium text-slate-900">{s.name}</span>
-                    <span className={`text-xs ${selected ? 'text-indigo-600' : 'text-slate-500'}`}>
-                      {formatPrice(term === 'long' ? s.ltrDailyPriceCents! : s.priceCents)}
-                      {term === 'long' ? '/day' : ''}
+                    <ServiceAvatar name={s.name} code={s.code} size={30} />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-sm font-medium text-slate-900">{s.name}</span>
+                      <span className={`text-xs ${selected ? 'text-indigo-600' : 'text-slate-500'}`}>
+                        {formatPrice(term === 'long' ? s.ltrDailyPriceCents! : s.priceCents)}
+                        {term === 'long' ? '/day' : ''}
+                      </span>
                     </span>
                   </button>
                 );
