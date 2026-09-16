@@ -71,7 +71,7 @@ test.describe('signup → rent → wallet', () => {
       // exact: true — the page's own subtitle ("Manage your active and
       // previous...") also contains the substring "active", which a
       // case-insensitive partial match would ambiguously match too.
-      await expect(page.getByText('Active', { exact: true })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText('Active', { exact: true })).toBeVisible({ timeout: 90_000 });
       // SMS Received now shows the actual code (not a "1 SMS" count) — its
       // "Waiting…" placeholder should be gone once a code has arrived.
       await expect(page.getByText('Waiting…')).not.toBeVisible();

@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { CheckIcon, ClockIcon, CopyIcon, EyeIcon, RefreshIcon, XIcon } from './icons';
+import { CheckIcon, ClockIcon, CopyIcon, RefreshIcon, XIcon } from './icons';
 import { TablePagination } from './TablePagination';
-import { RentalDetailModal } from './RentalDetailModal';
 import { SearchInput } from './SearchInput';
 import { LoadingOverlay } from './LoadingOverlay';
 import { CountrySelect } from './CountrySelect';
@@ -49,7 +48,6 @@ export function RentalsClient({
   const [searchInput, setSearchInput] = useState(initialSearch);
   const [search, setSearch] = useState(initialSearch);
   const [loading, setLoading] = useState(false);
-  const [selected, setSelected] = useState<Rental | null>(null);
   const [renewingId, setRenewingId] = useState<string | null>(null);
 
   // The URL is the source of truth for tab/page/limit/search/country — every
@@ -206,11 +204,6 @@ export function RentalsClient({
     } catch {
       return;
     }
-    useRentalsStore.getState().refresh();
-    refetch();
-  }
-
-  function handleRowChanged() {
     useRentalsStore.getState().refresh();
     refetch();
   }
@@ -384,12 +377,6 @@ export function RentalsClient({
                   </td>
                   <td className="py-3 text-right">
                     <div className="flex justify-end gap-1.5">
-                      <button
-                        onClick={() => setSelected(r)}
-                        className="flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-600 hover:bg-indigo-100"
-                      >
-                        <EyeIcon width={13} height={13} /> View
-                      </button>
                       {r.isLtr && r.status === 'WAITING' && (
                         <ToggleSwitch
                           checked={r.autoRenew}
@@ -436,8 +423,6 @@ export function RentalsClient({
           onPageSizeChange={handlePageSizeChange}
         />
       </div>
-
-      {selected && <RentalDetailModal rental={selected} onClose={() => setSelected(null)} onChanged={handleRowChanged} />}
     </div>
   );
 }
