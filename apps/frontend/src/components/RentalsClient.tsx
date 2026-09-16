@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { CheckIcon, ClockIcon, CopyIcon, EyeIcon, XIcon } from './icons';
+import { CheckIcon, ClockIcon, CopyIcon, EyeIcon, RefreshIcon, XIcon } from './icons';
 import { TablePagination } from './TablePagination';
 import { RentalDetailModal } from './RentalDetailModal';
 import { SearchInput } from './SearchInput';
@@ -50,6 +50,7 @@ export function RentalsClient({
   const [search, setSearch] = useState(initialSearch);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<Rental | null>(null);
+  const [renewingId, setRenewingId] = useState<string | null>(null);
 
   // The URL is the source of truth for tab/page/limit/search/country — every
   // state change below writes to it via history.replaceState (no new
@@ -214,6 +215,27 @@ export function RentalsClient({
     refetch();
   }
 
+  async function handleRenew(r: Rental) {
+    setRenewingId(r.id);
+    try {
+      await mutate(
+        '/api/rentals',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ serviceCode: r.serviceCode, ...(r.isLtr && { isLtr: true }) }),
+        },
+        { loading: `Renewing ${r.serviceName}…`, success: 'New number rented.' },
+      );
+    } catch {
+      return;
+    } finally {
+      setRenewingId(null);
+    }
+    useRentalsStore.getState().refresh();
+    refetch();
+  }
+
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   function handleCopy(id: string, value: string) {
@@ -271,16 +293,17 @@ export function RentalsClient({
 
       <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-auto">
         {loading && <LoadingOverlay />}
-        <table className="w-full min-w-[1080px] text-sm">
+        <table className="w-full min-w-[1200px] text-sm">
           <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
             <tr>
               <th className="pb-2 font-medium">Service</th>
               <th className="pb-2 font-medium">Country</th>
               <th className="pb-2 font-medium">Phone Number</th>
               <th className="pb-2 font-medium">Status</th>
-              <th className="pb-2 font-medium">SMS</th>
+              <th className="pb-2 font-medium">SMS Received</th>
               <th className="pb-2 font-medium">Price</th>
               <th className="pb-2 font-medium">Time</th>
+              <th className="pb-2 font-medium">Message</th>
               <th className="pb-2 font-medium text-right">Action</th>
             </tr>
           </thead>
@@ -288,7 +311,7 @@ export function RentalsClient({
             {history.items.map((r) => {
               const c = countryFromPhoneNumber(r.phoneNumber);
               const dot = STATUS_DOT_STYLES[r.status];
-              const smsCount = r.smsCodes.length;
+              const lastCode = r.smsCodes.at(-1) ?? null;
               return (
                 <tr key={r.id} className="border-t border-slate-100">
                   <td className="py-3 font-medium text-slate-900">
@@ -326,13 +349,20 @@ export function RentalsClient({
                       {dot.label}
                     </span>
                   </td>
-                  <td className="py-3">
-                    {smsCount > 0 ? (
-                      <span className="inline-flex items-center gap-1 text-emerald-600">
-                        <CheckIcon width={13} height={13} /> {smsCount} SMS
+                  <td className="py-3 text-slate-600">
+                    {lastCode ? (
+                      <span className="inline-flex items-center gap-1.5 text-emerald-600">
+                        <CheckIcon width={13} height={13} /> {lastCode.code}
+                        <button
+                          onClick={() => handleCopy(`code-${r.id}`, lastCode.code)}
+                          title={copiedId === `code-${r.id}` ? 'Copied' : 'Copy'}
+                          className={copiedId === `code-${r.id}` ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700'}
+                        >
+                          {copiedId === `code-${r.id}` ? <CheckIcon width={13} height={13} /> : <CopyIcon width={13} height={13} />}
+                        </button>
                       </span>
                     ) : (
-                      <span className="text-slate-400">0 SMS</span>
+                      <span className="text-slate-400">{r.status === 'WAITING' ? 'Waiting…' : '—'}</span>
                     )}
                   </td>
                   <td className="py-3 font-medium text-slate-900">{formatPrice(r.costCents)}</td>
@@ -348,6 +378,9 @@ export function RentalsClient({
                         timeZone: 'UTC',
                       })}
                     </span>
+                  </td>
+                  <td className="max-w-[200px] truncate py-3 text-slate-500" title={lastCode?.fullText ?? undefined}>
+                    {lastCode?.fullText ?? '—'}
                   </td>
                   <td className="py-3 text-right">
                     <div className="flex justify-end gap-1.5">
@@ -374,6 +407,13 @@ export function RentalsClient({
                           <XIcon width={14} height={14} />
                         </button>
                       )}
+                      <button
+                        onClick={() => handleRenew(r)}
+                        disabled={renewingId === r.id}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                      >
+                        <RefreshIcon width={13} height={13} /> {renewingId === r.id ? 'Renewing…' : 'Renew'}
+                      </button>
                     </div>
                   </td>
                 </tr>

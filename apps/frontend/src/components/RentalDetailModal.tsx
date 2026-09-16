@@ -6,17 +6,16 @@ import { ToggleSwitch } from './ToggleSwitch';
 import { CopyIcon, MessageSquareIcon } from './icons';
 import { countryFromPhoneNumber } from '@/lib/phoneCountry';
 import { STATUS_STYLES, formatPrice, type Rental } from '@/lib/dashboardFormat';
-import { mutate } from '@/lib/mutate';
 
 /**
  * Rental-detail view — the "which page(s) exist here" mockup's Telegram
  * Verification modal, built against real fields only: the smsCodes array
  * (rentals.service.ts's toDto now exposes it in full). No fabricated
  * "auto-refresh" countdown or extra message metadata beyond what the
- * provider actually returns. No "Finish Rental" action here any more —
- * RentalPollingProcessor closes a RECEIVED rental out on its own once its
- * rental window elapses; Cancel (WAITING only) is the one manual action
- * left.
+ * provider actually returns. Read-only now (no Finish, no Cancel) — both
+ * live as row actions on the table that opens this modal instead, so it's
+ * purely for reviewing a rental's full message history without a second
+ * "are we sure" surface duplicating the row's own buttons.
  */
 export function RentalDetailModal({
   rental,
@@ -28,7 +27,6 @@ export function RentalDetailModal({
   onChanged: () => void;
 }) {
   const [copied, setCopied] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   // Local + optimistic rather than reading rental.autoRenew directly: the
   // parent's `rental` prop is a snapshot from whenever the row was clicked
   // and doesn't get refreshed just because onChanged() re-fetched the list
@@ -43,19 +41,6 @@ export function RentalDetailModal({
       setCopied(key);
       setTimeout(() => setCopied((v) => (v === key ? null : v)), 1500);
     });
-  }
-
-  async function handleCancel() {
-    setBusy(true);
-    try {
-      await mutate(`/api/rentals/${rental.id}/cancel`, { method: 'POST' });
-      onChanged();
-      onClose();
-    } catch {
-      // mutate() already surfaced the error via toast — leave the modal open.
-    } finally {
-      setBusy(false);
-    }
   }
 
   async function handleToggleAutoRenew() {
@@ -170,15 +155,6 @@ export function RentalDetailModal({
           )}
         </div>
 
-        {rental.status === 'WAITING' && (
-          <button
-            onClick={handleCancel}
-            disabled={busy}
-            className="w-full rounded-lg border border-rose-200 py-2.5 font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-50"
-          >
-            {busy ? 'Cancelling…' : 'Cancel Rental'}
-          </button>
-        )}
       </div>
     </Modal>
   );
