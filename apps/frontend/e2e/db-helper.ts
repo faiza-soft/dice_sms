@@ -58,7 +58,6 @@ export async function deleteTestUser(email: string): Promise<void> {
     await client.query('DELETE FROM webhooks WHERE "userId" = $1', [userId]);
     await client.query('DELETE FROM notifications WHERE "userId" = $1', [userId]);
     await client.query('DELETE FROM fraud_flags WHERE "userId" = $1', [userId]);
-    await client.query('DELETE FROM push_devices WHERE "userId" = $1', [userId]);
     await client.query('DELETE FROM pending_deposits WHERE "userId" = $1', [userId]);
     await client.query('DELETE FROM password_reset_tokens WHERE "userId" = $1', [userId]);
     await client.query('DELETE FROM email_verification_tokens WHERE "userId" = $1', [userId]);
