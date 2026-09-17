@@ -1924,7 +1924,7 @@ Actual variable names, sourced from what the code reads (`process.env.*`) — cr
 
 | Variable | Required | Purpose | Example |
 |---|---|---|---|
-| `DATABASE_URL` | Yes | PostgreSQL connection string | `postgresql://odosms:<REDACTED>@postgres:5432/odosms` |
+| `DATABASE_URL` | Yes | PostgreSQL connection string | `postgresql://odosms:<REDACTED>@postgres:5432/dicesms` |
 | `RABBITMQ_URL` | Yes | Domain event broker | `amqp://guest:guest@rabbitmq:5672` |
 | `REDIS_URL` | Yes | BullMQ job storage | `redis://redis:6379` |
 | `JWT_SECRET` | Yes | Session signing key — **must match the frontend and mobile-bff exactly** | `<REDACTED>` (generate with `openssl rand -hex 32`) |
@@ -2261,7 +2261,7 @@ Lowercases/trims an email before validation runs; still rejects a genuinely malf
 
 ### Test Environment
 
-Existing tests mock Prisma/gateway/provider dependencies directly (no real test database is spun up) — they are true unit tests of business logic, not integration tests. A real integration-test database (separate from dev, e.g. `odosms_test`) is **not currently configured**.
+Existing tests mock Prisma/gateway/provider dependencies directly (no real test database is spun up) — they are true unit tests of business logic, not integration tests. A real integration-test database (separate from dev, e.g. `dicesms_test`) is **not currently configured**.
 
 ### Recommended Priority for New Tests
 

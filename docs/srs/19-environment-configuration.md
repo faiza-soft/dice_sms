@@ -6,7 +6,7 @@ Source of truth: `.env.example` (root) and `docker-compose.yml`. This document i
 
 | Variable | Consumed by | Local dev value (docker-compose) | Production requirement |
 |---|---|---|---|
-| `DATABASE_URL` | backend | `postgresql://odosms:odosms_dev_password@postgres:5432/odosms` | Real Postgres connection string, real credentials, network-restricted (`17-deployment.md`) |
+| `DATABASE_URL` | backend | `postgresql://odosms:odosms_dev_password@postgres:5432/dicesms` | Real Postgres connection string, real credentials, network-restricted (`17-deployment.md`) |
 | `RABBITMQ_URL` | backend, mobile-bff | `amqp://guest:guest@rabbitmq:5672` | Real RabbitMQ connection string, not the `guest:guest` default |
 | `REDIS_URL` | backend | `redis://redis:6379` | Real Redis connection string |
 | `JWT_SECRET` | backend, frontend | `dev-secret-change-me` | Real random value (`openssl rand -hex 32`) — **must be byte-identical between backend and frontend**, since the frontend's `proxy.ts` verifies the same JWT the backend issues (§10.4). Never the dev default. |

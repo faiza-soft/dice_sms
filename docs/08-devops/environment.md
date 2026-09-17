@@ -6,7 +6,7 @@ Actual variable names, sourced from what the code reads (`process.env.*`) — cr
 
 | Variable | Required | Purpose | Example |
 |---|---|---|---|
-| `DATABASE_URL` | Yes | PostgreSQL connection string | `postgresql://odosms:<REDACTED>@postgres:5432/odosms` |
+| `DATABASE_URL` | Yes | PostgreSQL connection string | `postgresql://odosms:<REDACTED>@postgres:5432/dicesms` |
 | `RABBITMQ_URL` | Yes | Domain event broker | `amqp://guest:guest@rabbitmq:5672` |
 | `REDIS_URL` | Yes | BullMQ job storage | `redis://redis:6379` |
 | `JWT_SECRET` | Yes | Session signing key — **must match the frontend exactly** | `<REDACTED>` (generate with `openssl rand -hex 32`) |
