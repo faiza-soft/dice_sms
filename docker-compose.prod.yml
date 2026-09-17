@@ -9,9 +9,11 @@ name: odosms-prod
 #   - builds the real multi-stage `Dockerfile`s (compiled output, non-root
 #     `node` user, HEALTHCHECK baked in), not the `.dev` ones
 #   - no source bind-mounts — the image carries the built code
-#   - Postgres / Redis / RabbitMQ are NOT published to the host — only the
-#     two app services (backend, frontend) are reachable from outside the
-#     compose network
+#   - Redis / RabbitMQ are NOT published to the host — only the two app
+#     services (backend, frontend) and Postgres (for direct external admin
+#     access, e.g. pgAdmin — on 5433, not 5432, to avoid clashing with an
+#     unrelated Postgres already bound to 5432 on the same host) are
+#     reachable from outside the compose network
 #
 # Secrets: the 5 below (POSTGRES/REDIS/RABBITMQ passwords, JWT_SECRET,
 # CREDENTIALS_ENCRYPTION_KEY) use Coolify's own "magic variable" convention
@@ -47,6 +49,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
 
   redis:
     image: redis:7-alpine
