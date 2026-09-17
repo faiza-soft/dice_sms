@@ -10,12 +10,21 @@ interface ModalProps {
   children: React.ReactNode;
   /** Tailwind max-width class for the card — defaults to the original size; wider modals (e.g. Add Funds) can opt into 'max-w-xl'. */
   maxWidthClassName?: string;
+  /** Tailwind max-height class for the card — defaults to the original 90vh; content-heavy modals (e.g. Rent Number's multi-select) can opt into more room. */
+  maxHeightClassName?: string;
 }
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function Modal({ title, subtitle, onClose, children, maxWidthClassName = 'max-w-lg' }: ModalProps) {
+export function Modal({
+  title,
+  subtitle,
+  onClose,
+  children,
+  maxWidthClassName = 'max-w-lg',
+  maxHeightClassName = 'max-h-[90vh]',
+}: ModalProps) {
   const titleId = useId();
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -68,9 +77,9 @@ export function Modal({ title, subtitle, onClose, children, maxWidthClassName = 
         aria-labelledby={titleId}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className={`w-full ${maxWidthClassName} max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-5 shadow-xl outline-none`}
+        className={`flex w-full ${maxWidthClassName} ${maxHeightClassName} flex-col rounded-2xl bg-white p-5 shadow-xl outline-none`}
       >
-        <div className="mb-4 flex items-start justify-between">
+        <div className="mb-4 flex shrink-0 items-start justify-between">
           <div>
             <h2 id={titleId} className="text-base font-semibold text-slate-900">
               {title}
@@ -85,7 +94,12 @@ export function Modal({ title, subtitle, onClose, children, maxWidthClassName = 
             <XIcon width={18} height={18} />
           </button>
         </div>
-        {children}
+        {/* A flex container itself (not just overflow-y-auto) so a child
+            using flex-1 (rather than h-full, which needs a % height chain
+            that flex-basis: 0% siblings don't reliably provide) can claim
+            the remaining space below the pinned header — see
+            RentNumberButton's modal for the caller that relies on this. */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
       </div>
     </div>
   );
