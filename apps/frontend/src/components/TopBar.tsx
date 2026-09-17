@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Avatar } from './Avatar';
+import { AddFundsModal } from './AddFundsModal';
 import { DashboardSearch } from './dashboard/DashboardSearch';
 import { NotificationsBell } from './dashboard/NotificationsBell';
 import { ChevronDownIcon, LogoutIcon, MenuIcon, ShieldIcon } from './icons';
@@ -28,6 +29,7 @@ export function TopBar() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [addFundsOpen, setAddFundsOpen] = useState(false);
 
   useEffect(() => {
     useWalletStore.getState().refresh();
@@ -80,13 +82,14 @@ export function TopBar() {
           </span>
         </div>
 
-        <Link
-          href="/wallet"
+        <button
+          type="button"
+          onClick={() => setAddFundsOpen(true)}
           className="shrink-0 whitespace-nowrap rounded-lg bg-indigo-600 px-2.5 py-2 text-sm font-medium text-white hover:bg-indigo-500 sm:px-3.5"
         >
           <span className="sm:hidden">+ Add</span>
           <span className="hidden sm:inline">+ Add Funds</span>
-        </Link>
+        </button>
 
         <div className="relative shrink-0">
           <button
@@ -122,6 +125,14 @@ export function TopBar() {
           )}
         </div>
       </div>
+
+      {addFundsOpen && (
+        <AddFundsModal
+          onClose={() => setAddFundsOpen(false)}
+          onDeposited={() => useWalletStore.getState().refresh()}
+          onTransferred={() => useWalletStore.getState().refresh()}
+        />
+      )}
     </header>
   );
 }
