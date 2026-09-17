@@ -145,6 +145,7 @@ model User {
   emailVerificationTokens EmailVerificationToken[]
   twoFactorCodes          TwoFactorCode[]
   adminAuditLogs          AdminAuditLog[]
+  serviceBookmarks        ServiceBookmark[]
 
   /// Covers the admin Users list's default (no-filter) orderBy: { createdAt:
   /// 'desc' }, and FraudDetectionCron.detectSharedSignupIps()'s now-windowed
@@ -171,6 +172,7 @@ model Service {
 
   providerMappings ProviderServiceMap[]
   rentals          Rental[]
+  bookmarkedBy     ServiceBookmark[]
 
   @@map("services")
 }
@@ -347,6 +349,22 @@ model Webhook {
   /// webhooks.service.ts's real upsert().
   @@unique([userId])
   @@map("webhooks")
+}
+
+/// A user's saved shortcut services in the Rent Number modal's "BookMark"
+/// row — replaces what used to be a per-device localStorage list so it
+/// follows the account across devices/browsers.
+model ServiceBookmark {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  serviceId String
+  service   Service  @relation(fields: [serviceId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([userId, serviceId])
+  @@index([userId])
+  @@map("service_bookmarks")
 }
 
 /// In-app notification feed, backing the dashboard TopBar's bell icon

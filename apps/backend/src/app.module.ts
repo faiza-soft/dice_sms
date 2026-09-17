@@ -9,6 +9,7 @@ import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
 import { BannerModule } from './banner/banner.module';
 import { BlogModule } from './blog/blog.module';
+import { BookmarksModule } from './bookmarks/bookmarks.module';
 import { EventsModule } from './events/events.module';
 import { FaqModule } from './faq/faq.module';
 import { FeaturesModule } from './features/features.module';
@@ -60,6 +61,7 @@ import { WebhooksModule } from './webhooks/webhooks.module';
     WebhooksModule,
     SearchModule,
     NotificationsModule,
+    BookmarksModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
