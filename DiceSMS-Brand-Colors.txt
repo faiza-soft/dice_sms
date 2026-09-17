@@ -1,0 +1,33 @@
+DiceSMS — Brand Color Palette
+==============================
+For logo design reference.
+
+PRIMARY BRAND GRADIENT
+-----------------------
+Cyan   #06B6D4  ->  Violet  #7C3AED
+This cyan-to-violet gradient is the core brand identity, used across the
+website's hero sections, buttons, and the existing logo mark.
+
+FULL COLOR LIST
+-----------------------
+Cyan (primary accent)........... #06B6D4
+Cyan (light tone)................ #22D3EE
+Violet (primary, gradient end)... #7C3AED
+Violet (light tone).............. #8B5CF6
+Blue (supporting tone)........... #2563EB
+Indigo (supporting tone)......... #6366F1
+
+Background (near-black).......... #05070F
+Text / Foreground (light slate).. #E2E8F0
+
+NOTES FOR THE DESIGNER
+-----------------------
+- The site runs on a dark background (#05070F), so the logo should read
+  clearly against a near-black background as the primary use case.
+- The existing logo mark is a 3D dice cube rendered in a cyan-to-violet
+  gradient, with white dice-dots and a stylized "D" / chat-bubble shape
+  representing SMS/messaging — see the attached logo-mark.png for the
+  current visual direction.
+- Cyan and violet are the two colors that must appear in any new logo
+  concept to stay on-brand; blue and indigo are secondary/supporting
+  tones seen elsewhere on the site, not required in the logo itself.
