@@ -4,10 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { SearchInput } from '@/components/SearchInput';
 import { TablePagination } from '@/components/TablePagination';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
-import { CheckIcon, CopyIcon, RefreshIcon, XIcon } from '@/components/icons';
+import { CheckIcon, ClockIcon, CopyIcon, RefreshIcon, XIcon } from '@/components/icons';
 import { countryFromPhoneNumber } from '@/lib/phoneCountry';
-import { formatPrice, type Rental } from '@/lib/dashboardFormat';
-import { formatTimeLeft } from '@/lib/dashboardFormat';
+import { formatDurationSeconds, formatPrice, formatTimeLeft, type Rental } from '@/lib/dashboardFormat';
 import { useRentalsPolling, useRentalsStore } from '@/stores/rentalsStore';
 import type { Paginated } from '@/lib/pagination';
 import { mutate } from '@/lib/mutate';
@@ -168,17 +167,24 @@ export function ActiveRentalsTable({
       ) : (
         <div className="relative mt-3 overflow-x-auto">
           {loading && <LoadingOverlay />}
-          <table className="w-full min-w-[980px] text-sm">
+          {/* table-fixed + an explicit width per column — otherwise the browser's
+              default auto layout recomputes every column's width from its
+              content on every render, and Timer/Time Left's text length
+              changes every second (poll tick), which visibly shrinks/jitters
+              every OTHER column in lockstep as the ticking cells resize. */}
+          <table className="w-full min-w-[1350px] table-fixed text-sm">
             <thead className="text-left text-xs text-slate-500">
               <tr className="border-b border-slate-100">
-                <th className="pb-2 font-medium">Service</th>
-                <th className="pb-2 font-medium">Country</th>
-                <th className="pb-2 font-medium">Phone Number</th>
-                <th className="pb-2 font-medium">SMS Received</th>
-                <th className="pb-2 font-medium">Time Left</th>
-                <th className="pb-2 font-medium">Price</th>
-                <th className="pb-2 font-medium">Message</th>
-                <th className="pb-2 text-right font-medium">Action</th>
+                <th className="w-[130px] pb-2 font-medium">Service</th>
+                <th className="w-[130px] pb-2 font-medium">Country</th>
+                <th className="w-[150px] pb-2 font-medium">Phone Number</th>
+                <th className="w-[140px] pb-2 font-medium">SMS Received</th>
+                <th className="w-[130px] pb-2 font-medium">Time</th>
+                <th className="w-[120px] pb-2 font-medium">Timer</th>
+                <th className="w-[110px] pb-2 font-medium">Time Left</th>
+                <th className="w-[90px] pb-2 font-medium">Price</th>
+                <th className="w-[180px] pb-2 font-medium">Message</th>
+                <th className="w-[160px] pb-2 text-right font-medium">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -231,6 +237,25 @@ export function ActiveRentalsTable({
                       ) : (
                         <span className="text-slate-400">Waiting…</span>
                       )}
+                    </td>
+                    <td className="py-3 text-slate-500">
+                      <span className="inline-flex items-center gap-1.5">
+                        <ClockIcon width={13} height={13} className="text-amber-500" />
+                        {new Date(r.createdAt).toLocaleString('en-GB', {
+                          day: '2-digit',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          timeZone: 'UTC',
+                        })}
+                      </span>
+                    </td>
+                    <td className="py-3 text-slate-500">
+                      {lastCode
+                        ? `Received in ${formatDurationSeconds(
+                            (new Date(lastCode.receivedAt).getTime() - new Date(r.createdAt).getTime()) / 1000,
+                          )}`
+                        : formatDurationSeconds((now - new Date(r.createdAt).getTime()) / 1000)}
                     </td>
                     <td className="py-3 text-amber-600">
                       {r.isLtr && r.autoRenew ? (

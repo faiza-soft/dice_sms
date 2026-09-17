@@ -98,17 +98,48 @@ export const STATUS_STYLES: Record<Rental['status'], string> = {
 /** Dot + short-label styling for the Rentals table's Status column. */
 export const STATUS_DOT_STYLES: Record<Rental['status'], { dot: string; text: string; label: string }> = {
   WAITING: { dot: 'bg-amber-500', text: 'text-amber-600', label: 'Waiting' },
-  RECEIVED: { dot: 'bg-emerald-500', text: 'text-emerald-600', label: 'Active' },
-  FINISHED: { dot: 'bg-violet-500', text: 'text-violet-600', label: 'Completed' },
+  // "Active"/"Completed" (the old labels here) read as lifecycle states
+  // unrelated to what actually happened — this way the label always
+  // answers "did the code arrive or not", the only thing that matters to
+  // the renter, matching the raw RentalStatus name so it's never a second
+  // vocabulary to learn on top of the one used everywhere else (SMS
+  // Received column, LTR badge, etc).
+  RECEIVED: { dot: 'bg-emerald-500', text: 'text-emerald-600', label: 'Received' },
+  FINISHED: { dot: 'bg-violet-500', text: 'text-violet-600', label: 'Finished' },
   CANCELLED: { dot: 'bg-rose-500', text: 'text-rose-600', label: 'Cancelled' },
   EXPIRED: { dot: 'bg-rose-500', text: 'text-rose-600', label: 'Expired' },
 };
 
+/**
+ * A plain M:SS wraps around into unreadable triple/quadruple digits once
+ * expiresAt is a day away (LTR rentals run on a 24h cycle, see
+ * ltr-billing.cron.ts) — "1439:58" instead of "23h 59m". Switches to
+ * day/hour/minute granularity past an hour, and drops seconds once they
+ * stop being the useful unit (nobody needs second-level precision on a
+ * days-away renewal).
+ */
 export function formatTimeLeft(expiresAt: string, now: number) {
   const diffMs = new Date(expiresAt).getTime() - now;
   if (diffMs <= 0) return 'Expired';
   const totalSec = Math.floor(diffMs / 1000);
-  const min = Math.floor(totalSec / 60);
-  const sec = totalSec % 60;
-  return `${min}:${sec.toString().padStart(2, '0')}`;
+
+  if (totalSec < 3600) {
+    const min = Math.floor(totalSec / 60);
+    const sec = totalSec % 60;
+    return `${min}:${sec.toString().padStart(2, '0')}`;
+  }
+
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  return days > 0 ? `${days}d ${hours}h ${minutes}m` : `${hours}h ${minutes}m`;
+}
+
+/** "42s" under a minute, "2m 15s" past it — shared by the Timer column on the dashboard and full Rentals table. */
+export function formatDurationSeconds(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return `${minutes}m ${rest}s`;
 }

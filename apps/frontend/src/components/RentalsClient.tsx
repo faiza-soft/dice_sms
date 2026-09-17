@@ -8,7 +8,7 @@ import { SearchInput } from './SearchInput';
 import { LoadingOverlay } from './LoadingOverlay';
 import { CountrySelect } from './CountrySelect';
 import { ToggleSwitch } from './ToggleSwitch';
-import { STATUS_DOT_STYLES, formatPrice, type Rental } from '@/lib/dashboardFormat';
+import { STATUS_DOT_STYLES, formatDurationSeconds, formatPrice, type Rental } from '@/lib/dashboardFormat';
 import { countryFromPhoneNumber } from '@/lib/phoneCountry';
 import { useRentalsPolling, useRentalsStore } from '@/stores/rentalsStore';
 import { DEFAULT_PAGE_SIZE, DEFAULT_TAB_KEY, TERM_TABS, buildHistoryQuery } from '@/lib/rentalTabs';
@@ -49,6 +49,16 @@ export function RentalsClient({
   const [search, setSearch] = useState(initialSearch);
   const [loading, setLoading] = useState(false);
   const [renewingId, setRenewingId] = useState<string | null>(null);
+  // Drives the Timer column's live WAITING countdown independently of the
+  // 3s data-poll cadence below — that poll only re-renders when its fetch
+  // actually resolves, so a Timer reading Date.now() off of it alone ticks
+  // in coarse, uneven 3s jumps (or appears fully frozen between polls)
+  // instead of a real per-second stopwatch.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, []);
 
   // The URL is the source of truth for tab/page/limit/search/country — every
   // state change below writes to it via history.replaceState (no new
@@ -286,18 +296,24 @@ export function RentalsClient({
 
       <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-auto">
         {loading && <LoadingOverlay />}
-        <table className="w-full min-w-[1200px] text-sm">
+        {/* table-fixed + an explicit width per column — otherwise the browser's
+            default auto layout recomputes every column's width from its
+            content on every render, and Timer/Time Left's text length
+            changes every second (poll tick), which visibly shrinks/jitters
+            every OTHER column in lockstep as the ticking cells resize. */}
+        <table className="w-full min-w-[1350px] table-fixed text-sm">
           <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
             <tr>
-              <th className="pb-2 font-medium">Service</th>
-              <th className="pb-2 font-medium">Country</th>
-              <th className="pb-2 font-medium">Phone Number</th>
-              <th className="pb-2 font-medium">Status</th>
-              <th className="pb-2 font-medium">SMS Received</th>
-              <th className="pb-2 font-medium">Price</th>
-              <th className="pb-2 font-medium">Time</th>
-              <th className="pb-2 font-medium">Message</th>
-              <th className="pb-2 font-medium text-right">Action</th>
+              <th className="w-[130px] pb-2 font-medium">Service</th>
+              <th className="w-[130px] pb-2 font-medium">Country</th>
+              <th className="w-[150px] pb-2 font-medium">Phone Number</th>
+              <th className="w-[100px] pb-2 font-medium">Status</th>
+              <th className="w-[140px] pb-2 font-medium">SMS Received</th>
+              <th className="w-[90px] pb-2 font-medium">Price</th>
+              <th className="w-[130px] pb-2 font-medium">Time</th>
+              <th className="w-[120px] pb-2 font-medium">Timer</th>
+              <th className="w-[180px] pb-2 font-medium">Message</th>
+              <th className="w-[160px] pb-2 font-medium text-right">Action</th>
             </tr>
           </thead>
           <tbody>
@@ -362,15 +378,36 @@ export function RentalsClient({
                   <td className="py-3 text-slate-500">
                     <span className="inline-flex items-center gap-1.5">
                       <ClockIcon width={13} height={13} className="text-amber-500" />
-                      {/* UTC, matching the "Time is in UTC time zone" note above the
+                      {/* Date + time, not just clock time — a bare "12:09" can't tell
+                          today's rental from yesterday's at the same time of day.
+                          UTC, matching the "Time is in UTC time zone" note above the
                           table — deterministic across server and client, so unlike
                           viewer-local time this needs no hydration workaround. */}
-                      {new Date(r.createdAt).toLocaleTimeString('en-GB', {
+                      {new Date(r.createdAt).toLocaleString('en-GB', {
+                        day: '2-digit',
+                        month: 'short',
                         hour: '2-digit',
                         minute: '2-digit',
                         timeZone: 'UTC',
                       })}
                     </span>
+                  </td>
+                  <td className="py-3 text-slate-500">
+                    {/* WAITING: counts up from createdAt — the "history" list this
+                        renders from is silently re-fetched every 3s (see the poll
+                        effect above), so this recomputes and visibly ticks on its
+                        own without a dedicated setInterval/clock state here.
+                        Once a code lands, freeze it as the total time that took —
+                        more useful than re-showing the same date/time already in
+                        the Time column, and matches Tell A Bot's own pattern (a
+                        countdown while waiting, a fixed value once resolved). */}
+                    {lastCode
+                      ? `Received in ${formatDurationSeconds(
+                          (new Date(lastCode.receivedAt).getTime() - new Date(r.createdAt).getTime()) / 1000,
+                        )}`
+                      : r.status === 'WAITING'
+                        ? formatDurationSeconds((now - new Date(r.createdAt).getTime()) / 1000)
+                        : '—'}
                   </td>
                   <td className="max-w-[200px] truncate py-3 text-slate-500" title={lastCode?.fullText ?? undefined}>
                     {lastCode?.fullText ?? '—'}
@@ -394,13 +431,22 @@ export function RentalsClient({
                           <XIcon width={14} height={14} />
                         </button>
                       )}
-                      <button
-                        onClick={() => handleRenew(r)}
-                        disabled={renewingId === r.id}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
-                      >
-                        <RefreshIcon width={13} height={13} /> {renewingId === r.id ? 'Renewing…' : 'Renew'}
-                      </button>
+                      {/* Standard pattern (matches Tell A Bot etc.): a row-level "buy
+                          again" shortcut only makes sense once this rental is actually
+                          done — WAITING/RECEIVED are still current, so "renewing" them
+                          reads as a second concurrent purchase, not a repeat. LTR rows
+                          skip this entirely — they already have the auto-renew toggle
+                          above as their one renewal mechanism; showing both here would
+                          be two overlapping ways to do the same thing. */}
+                      {!r.isLtr && (r.status === 'FINISHED' || r.status === 'EXPIRED' || r.status === 'CANCELLED') && (
+                        <button
+                          onClick={() => handleRenew(r)}
+                          disabled={renewingId === r.id}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                        >
+                          <RefreshIcon width={13} height={13} /> {renewingId === r.id ? 'Renewing…' : 'Renew'}
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
