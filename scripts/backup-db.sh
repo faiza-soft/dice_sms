@@ -23,7 +23,7 @@ OUT_FILE="$OUT_DIR/dicesms_${TIMESTAMP}.sql.gz"
 
 # Matches docker-compose.yml's postgres service — POSTGRES_USER/POSTGRES_DB
 # below are its dev defaults; override via env if a deployment changes them.
-POSTGRES_USER="${POSTGRES_USER:-odosms}"
+POSTGRES_USER="${POSTGRES_USER:-dicesms}"
 POSTGRES_DB="${POSTGRES_DB:-dicesms}"
 
 echo "Dumping $POSTGRES_DB (as $POSTGRES_USER) -> $OUT_FILE"

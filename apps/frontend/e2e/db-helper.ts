@@ -11,7 +11,7 @@ import { Client } from 'pg';
 // pattern used manually (curl + a one-off node script) earlier in this
 // project's own QA passes, just made repeatable here.
 const CONNECTION_STRING =
-  process.env.E2E_DATABASE_URL ?? 'postgresql://odosms:odosms_dev_password@localhost:5434/dicesms';
+  process.env.E2E_DATABASE_URL ?? 'postgresql://dicesms:odosms_dev_password@localhost:5434/dicesms';
 
 async function withClient<T>(fn: (client: Client) => Promise<T>): Promise<T> {
   const client = new Client({ connectionString: CONNECTION_STRING });

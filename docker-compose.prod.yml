@@ -39,13 +39,13 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-odosms}
+      POSTGRES_USER: ${POSTGRES_USER:-dicesms}
       POSTGRES_PASSWORD: ${SERVICE_PASSWORD_64_POSTGRES}
       POSTGRES_DB: ${POSTGRES_DB:-dicesms}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-odosms}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dicesms}"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -98,7 +98,7 @@ services:
       # once; leaving it auto-detected risks a small, host-CPU-dependent
       # pool becoming the next bottleneck. Postgres 16's own default
       # max_connections=100 has plenty of headroom above this.
-      DATABASE_URL: postgresql://${POSTGRES_USER:-odosms}:${SERVICE_PASSWORD_64_POSTGRES}@postgres:5432/${POSTGRES_DB:-dicesms}?connection_limit=20
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dicesms}:${SERVICE_PASSWORD_64_POSTGRES}@postgres:5432/${POSTGRES_DB:-dicesms}?connection_limit=20
       REDIS_URL: redis://:${SERVICE_PASSWORD_64_REDIS}@redis:6379
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-odosms}:${SERVICE_PASSWORD_64_RABBITMQ}@rabbitmq:5672
       PORT: 3000

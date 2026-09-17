@@ -5,7 +5,7 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: odosms
+      POSTGRES_USER: dicesms
       POSTGRES_PASSWORD: odosms_dev_password
       POSTGRES_DB: dicesms
     ports:
@@ -17,7 +17,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U odosms"]
+      test: ["CMD-SHELL", "pg_isready -U dicesms"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -68,13 +68,22 @@ services:
       redis:
         condition: service_healthy
     environment:
+      # Tried CHOKIDAR_USEPOLLING=true here to fix hot-reload not detecting
+      # saves (native inotify doesn't reliably cross the Windows-host/
+      # Linux-container bind-mount boundary) — reverted: polling the whole
+      # watched tree made every request 10-20x slower across the board (a
+      # ~200ms API call became 10-20s), a far worse regression than the
+      # restart-to-pick-up-changes workaround it was meant to replace. Back
+      # to restarting the container after backend edits until a cheaper fix
+      # (e.g. a longer poll interval, or scoping which paths are watched) is
+      # tried.
       # connection_limit=20 explicitly, not Prisma's own num_cpus*2+1 default
       # — the rental-polling (concurrency 20) and webhook-delivery
       # (concurrency 10) BullMQ workers alone can want ~30 DB connections at
       # once; leaving it auto-detected risks a small, host-CPU-dependent
       # pool becoming the next bottleneck. Postgres 16's own default
       # max_connections=100 has plenty of headroom above this.
-      DATABASE_URL: postgresql://odosms:odosms_dev_password@postgres:5432/dicesms?connection_limit=20
+      DATABASE_URL: postgresql://dicesms:odosms_dev_password@postgres:5432/dicesms?connection_limit=20
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
       REDIS_URL: redis://redis:6379
       JWT_SECRET: dev-secret-change-me
@@ -138,6 +147,10 @@ services:
       # next dev cold-compiles the first route on first hit.
       start_period: 120s
     environment:
+      # Tried WATCHPACK_POLLING=true here (same inotify-across-bind-mount
+      # reasoning as the backend's CHOKIDAR_USEPOLLING attempt) — reverted,
+      # see the backend service's comment: it made every request 10-20x
+      # slower, worse than the restart-to-pick-up-changes it was meant to fix.
       # Used by the browser directly (e.g. the dashboard's service dropdown) —
       # must be reachable from the host machine, so localhost, not the Docker
       # service name.

@@ -13,7 +13,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 DUMP_FILE="${1:?Usage: scripts/restore-db.sh path/to/dump.sql.gz}"
 [ -f "$DUMP_FILE" ] || { echo "No such file: $DUMP_FILE" >&2; exit 1; }
 
-POSTGRES_USER="${POSTGRES_USER:-odosms}"
+POSTGRES_USER="${POSTGRES_USER:-dicesms}"
 POSTGRES_DB="${POSTGRES_DB:-dicesms}"
 
 echo "About to DROP and restore '$POSTGRES_DB' from $DUMP_FILE"
