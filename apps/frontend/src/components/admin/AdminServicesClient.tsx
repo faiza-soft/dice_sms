@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Select from 'react-select';
 import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
 import { SearchInput } from '@/components/SearchInput';
@@ -13,6 +14,13 @@ import { formatPrice } from '@/lib/format';
 import { mutate } from '@/lib/mutate';
 import { Paginated } from '@/lib/pagination';
 
+interface ActiveProvider {
+  id: string;
+  providerName: string;
+  /** Distinguishes this account from another account of the same providerName (e.g. two Tell A Bot accounts) — null until an admin sets one. */
+  label: string | null;
+}
+
 interface AdminService {
   id: string;
   name: string;
@@ -20,13 +28,7 @@ interface AdminService {
   basePriceCents: number;
   ltrDailyPriceCents: number | null;
   isActive: boolean;
-}
-
-interface ActiveProvider {
-  id: string;
-  providerName: string;
-  /** Distinguishes this account from another account of the same providerName (e.g. two Tell A Bot accounts) — null until an admin sets one. */
-  label: string | null;
+  providerMappings: { providerAccount: ActiveProvider }[];
 }
 
 interface CatalogEntry {
@@ -239,6 +241,19 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
   // provider's own wholesale cost, when the catalog didn't report one)
   // still needs a manual, required input.
   const catalogPicked = editingId === null && selectedCatalogEntry !== null;
+  // A real provider catalog (Tell A Bot's especially) can run into the
+  // hundreds of entries — a plain native <select> with that many <option>s
+  // triggers the browser's own multi-column dropdown rendering, which
+  // isn't bounded by the modal and spills off the right edge of the
+  // screen. react-select's menu is always a single, contained, scrollable
+  // column (see menuList below) regardless of option count, and as a
+  // bonus gets free type-to-filter over a list this long.
+  const catalogSelectOptions = (catalog ?? []).map((c) => ({
+    value: c.providerServiceCode,
+    label: `${c.providerServiceCode}${
+      c.wholesaleCostCents !== undefined ? ` — ${formatPrice(c.wholesaleCostCents)} wholesale` : ''
+    } (~${c.shortTermAvailable} available)`,
+  }));
 
   return (
     <div className="flex h-full flex-col">
@@ -259,14 +274,16 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
         <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search services..." />
       </div>
 
-      <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <p className="mb-1 shrink-0 text-xs text-slate-400 sm:hidden dark:text-slate-500">Swipe the table to see more →</p>
         <div className="relative min-h-0 flex-1 overflow-auto">
           {loading && <LoadingOverlay />}
-          <table className="w-full min-w-[760px] text-sm">
-            <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
+          <table className="w-full min-w-[900px] text-sm">
+            <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400 dark:bg-slate-900 dark:text-slate-500">
               <tr>
                 <th className="pb-2 font-medium">Name</th>
                 <th className="pb-2 font-medium">Code</th>
+                <th className="pb-2 font-medium">Provider</th>
                 <th className="pb-2 font-medium">Retail Price</th>
                 <th className="pb-2 font-medium">LTR Price / day</th>
                 <th className="pb-2 font-medium">Active</th>
@@ -275,17 +292,28 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
             </thead>
             <tbody>
               {services.map((s) => (
-                <tr key={s.id} className="border-t border-slate-100">
-                  <td className="py-2 text-slate-900">{s.name}</td>
-                  <td className="py-2 font-mono text-slate-600">{s.code}</td>
-                  <td className="py-2 text-slate-600">{formatPrice(s.basePriceCents)}</td>
-                  <td className="py-2 text-slate-600">
-                    {s.ltrDailyPriceCents ? formatPrice(s.ltrDailyPriceCents) : <span className="text-slate-300">—</span>}
+                <tr key={s.id} className="border-t border-slate-100 dark:border-slate-800">
+                  <td className="py-2 text-slate-900 dark:text-slate-100">{s.name}</td>
+                  <td className="py-2 font-mono text-slate-600 dark:text-slate-400">{s.code}</td>
+                  <td className="py-2 text-slate-600 dark:text-slate-400">
+                    {s.providerMappings.length > 0 ? (
+                      s.providerMappings
+                        .map((m) => (m.providerAccount.label ? `${m.providerAccount.label} (${m.providerAccount.providerName})` : m.providerAccount.providerName))
+                        .join(', ')
+                    ) : (
+                      <span className="text-slate-300 dark:text-slate-600">—</span>
+                    )}
+                  </td>
+                  <td className="py-2 text-slate-600 dark:text-slate-400">{formatPrice(s.basePriceCents)}</td>
+                  <td className="py-2 text-slate-600 dark:text-slate-400">
+                    {s.ltrDailyPriceCents ? formatPrice(s.ltrDailyPriceCents) : <span className="text-slate-300 dark:text-slate-600">—</span>}
                   </td>
                   <td className="py-2">
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        s.isActive ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
+                        s.isActive
+                          ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400'
+                          : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                       }`}
                     >
                       {s.isActive ? 'Active' : 'Disabled'}
@@ -302,7 +330,7 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
                         onClick={() => openEdit(s)}
                         title="Edit"
                         aria-label="Edit"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
                       >
                         <EditIcon width={15} height={15} />
                       </button>
@@ -310,7 +338,7 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
                         onClick={() => handleDelete(s)}
                         title="Delete"
                         aria-label="Delete"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-rose-400"
                       >
                         <TrashIcon width={15} height={15} />
                       </button>
@@ -320,7 +348,7 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
               ))}
             </tbody>
           </table>
-          {services.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No services found.</p>}
+          {services.length === 0 && <p className="py-8 text-center text-sm text-slate-400 dark:text-slate-500">No services found.</p>}
         </div>
 
         <div className="mt-3 shrink-0">
@@ -339,14 +367,14 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
         <Modal title={editingId ? 'Edit Service' : 'Add Service'} onClose={() => setModalOpen(false)} maxWidthClassName="max-w-xl">
           <form onSubmit={handleSave} className="space-y-4 text-sm">
             {!editingId && (
-              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-500">1. Provider</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">1. Provider</label>
                   <select
                     required
                     value={selectedProviderId}
                     onChange={(e) => handleProviderChange(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   >
                     <option value="">Select a provider…</option>
                     {providers.map((p) => (
@@ -357,9 +385,9 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
                   </select>
                 </div>
 
-                {catalogLoading && <p className="text-xs text-slate-400">Loading this provider&apos;s service list…</p>}
+                {catalogLoading && <p className="text-xs text-slate-400 dark:text-slate-500">Loading this provider&apos;s service list…</p>}
 
-                {catalogUnsupported && <p className="text-xs text-amber-600">{catalogUnsupported}</p>}
+                {catalogUnsupported && <p className="text-xs text-amber-600 dark:text-amber-400">{catalogUnsupported}</p>}
 
                 {catalog && (
                   <div>
@@ -371,10 +399,10 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
                           : selected.providerName
                         : '';
                       return (
-                        <label className="mb-1 flex items-center gap-2 text-xs font-medium text-slate-500">
+                        <label className="mb-1 flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
                           2. Service (from {selectedLabel}&apos;s {catalogIsDemo ? 'sample' : 'live'} catalog)
                           {catalogIsDemo && (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:bg-amber-500/10 dark:text-amber-400">
                               Demo data
                             </span>
                           )}
@@ -382,42 +410,59 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
                       );
                     })()}
                     {catalogIsDemo && (
-                      <p className="mb-1.5 text-xs text-amber-600">
+                      <p className="mb-1.5 text-xs text-amber-600 dark:text-amber-400">
                         This provider has no real credentials configured yet, so these are sample services — real ones will show automatically once credentials are set.
                       </p>
                     )}
-                    <select
-                      required
-                      value={selectedProviderServiceCode}
-                      onChange={(e) => handleCatalogServiceChange(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
-                    >
-                      <option value="">Select a service…</option>
-                      {catalog.map((c) => (
-                        <option key={c.providerServiceCode} value={c.providerServiceCode}>
-                          {c.providerServiceCode}
-                          {c.wholesaleCostCents !== undefined ? ` — ${formatPrice(c.wholesaleCostCents)} wholesale` : ''}
-                          {` (~${c.shortTermAvailable} available)`}
-                        </option>
-                      ))}
-                    </select>
+                    <Select
+                      inputId="catalog-service-select"
+                      unstyled
+                      options={catalogSelectOptions}
+                      value={catalogSelectOptions.find((o) => o.value === selectedProviderServiceCode) ?? null}
+                      onChange={(opt) => handleCatalogServiceChange(opt?.value ?? '')}
+                      placeholder="Select a service…"
+                      noOptionsMessage={() => 'No services match'}
+                      classNames={{
+                        control: ({ isFocused }) =>
+                          `rounded-lg border bg-white px-2.5 py-1 text-sm shadow-sm transition-colors dark:bg-slate-800 ${
+                            isFocused ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-700'
+                          }`,
+                        placeholder: () => 'text-slate-400 dark:text-slate-500',
+                        input: () => 'text-slate-900 dark:text-slate-100',
+                        singleValue: () => 'text-slate-900 dark:text-slate-100',
+                        menu: () => 'relative z-10 mt-1 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden dark:border-slate-700 dark:bg-slate-900',
+                        menuList: () => 'max-h-64 overflow-y-auto py-1.5',
+                        option: ({ isFocused, isSelected }) =>
+                          `px-3 py-2 cursor-pointer text-sm ${
+                            isSelected
+                              ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-400'
+                              : isFocused
+                                ? 'bg-slate-50 text-slate-900 dark:bg-slate-800 dark:text-slate-100'
+                                : 'bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100'
+                          }`,
+                        noOptionsMessage: () => 'px-3 py-6 text-center text-sm text-slate-400 dark:text-slate-500',
+                        indicatorSeparator: () => 'hidden',
+                        dropdownIndicator: () => 'shrink-0 text-slate-400 px-1.5 dark:text-slate-500',
+                        clearIndicator: () => 'shrink-0 text-slate-400 px-1.5 cursor-pointer hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300',
+                      }}
+                    />
                   </div>
                 )}
 
                 {catalogPicked && selectedCatalogEntry && (
-                  <div className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+                  <div className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300">
                     <p>
                       <span className="font-medium">Name:</span> {form.name}
-                      <span className="mx-2 text-emerald-300">·</span>
+                      <span className="mx-2 text-emerald-300 dark:text-emerald-600">·</span>
                       <span className="font-medium">Code:</span> {form.code}
-                      <span className="mx-2 text-emerald-300">·</span>
+                      <span className="mx-2 text-emerald-300 dark:text-emerald-600">·</span>
                       <span className="font-medium">Provider&apos;s code:</span> {form.providerServiceCode}
                     </p>
                     <p>
                       <span className="font-medium">Cost to us (wholesale):</span>{' '}
                       {selectedCatalogEntry.wholesaleCostCents !== undefined ? formatPrice(selectedCatalogEntry.wholesaleCostCents) : 'not reported — enter below'}
                     </p>
-                    <p className="pt-1 text-emerald-600">All auto-filled from the provider — just set what YOU charge the customer below.</p>
+                    <p className="pt-1 text-emerald-600 dark:text-emerald-400">All auto-filled from the provider — just set what YOU charge the customer below.</p>
                   </div>
                 )}
               </div>
@@ -425,41 +470,41 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
 
             {catalogPicked && selectedCatalogEntry?.wholesaleCostCents === undefined && (
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Cost to us — wholesale (USD, not reported by this provider)</label>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Cost to us — wholesale (USD, not reported by this provider)</label>
                 <input
                   type="number"
                   step="0.01"
                   required
                   value={form.providerCostCents}
                   onChange={(e) => setForm({ ...form, providerCostCents: e.target.value })}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 />
               </div>
             )}
 
             {(editingId !== null || !catalogPicked) && (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Name</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Name</label>
                   <input
                     placeholder="e.g. WhatsApp"
                     required
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Code</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Code</label>
                   <input
                     placeholder="e.g. wa"
                     required
                     value={form.code}
                     onChange={(e) => setForm({ ...form, code: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   />
                   {editingId && (
-                    <p className="mt-1 text-xs text-amber-600">
+                    <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
                       This is the lookup key rentals and the legacy API use — changing it breaks anything already
                       referencing the old code.
                     </p>
@@ -468,24 +513,24 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
                 {!editingId && manualProviderEntry && (
                   <>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-700">Provider&apos;s service code</label>
+                      <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Provider&apos;s service code</label>
                       <input
                         placeholder="e.g. wa"
                         required
                         value={form.providerServiceCode}
                         onChange={(e) => setForm({ ...form, providerServiceCode: e.target.value })}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-700">Cost to us — wholesale (USD)</label>
+                      <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Cost to us — wholesale (USD)</label>
                       <input
                         type="number"
                         step="0.01"
                         required
                         value={form.providerCostCents}
                         onChange={(e) => setForm({ ...form, providerCostCents: e.target.value })}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                       />
                     </div>
                   </>
@@ -493,9 +538,9 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
                   What the customer pays (USD) <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -504,20 +549,20 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
                   required
                   value={form.basePriceCents}
                   onChange={(e) => setForm({ ...form, basePriceCents: e.target.value })}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Long-term price per day (USD, optional)</label>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Long-term price per day (USD, optional)</label>
                 <input
                   type="number"
                   step="0.01"
                   min="0"
                   value={form.ltrDailyPriceCents}
                   onChange={(e) => setForm({ ...form, ltrDailyPriceCents: e.target.value })}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 />
-                <p className="mt-1 text-xs text-slate-400">Leave blank to keep long-term rental unavailable for this service.</p>
+                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">Leave blank to keep long-term rental unavailable for this service.</p>
               </div>
             </div>
 

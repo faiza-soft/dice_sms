@@ -1,10 +1,29 @@
 import { Injectable } from '@nestjs/common';
 import {
   ProviderAdapter,
+  ProviderCatalogEntry,
   ProviderStatusResult,
   RentNumberParams,
   RentedNumber,
 } from '../interfaces/provider-adapter.interface';
+
+/**
+ * A small fixed set of common service names — purely so the admin "Add
+ * Service" catalog picker has something to select from instead of falling
+ * back to manual name/code entry for mock, matching the picker UX every
+ * real provider gets. Not a "never invent" violation the way a fabricated
+ * customer-facing stock number would be: mock is already 100% fake data
+ * end to end (fake numbers, fake codes, a fake $10,000 balance above) — this
+ * is just more of the same fakeness, for the same dev/testing purpose.
+ */
+const MOCK_CATALOG: ProviderCatalogEntry[] = [
+  { providerServiceCode: 'whatsapp', shortTermAvailable: 999, wholesaleCostCents: 45 },
+  { providerServiceCode: 'telegram', shortTermAvailable: 999, wholesaleCostCents: 30 },
+  { providerServiceCode: 'google', shortTermAvailable: 999, wholesaleCostCents: 25 },
+  { providerServiceCode: 'discord', shortTermAvailable: 999, wholesaleCostCents: 35 },
+  { providerServiceCode: 'facebook', shortTermAvailable: 999, wholesaleCostCents: 40 },
+  { providerServiceCode: 'instagram', shortTermAvailable: 999, wholesaleCostCents: 38 },
+];
 
 /**
  * In-memory fake provider — no network calls, no cost. Used when
@@ -50,5 +69,9 @@ export class MockProviderAdapter implements ProviderAdapter {
 
   async cancel(_accountId: string, providerActivationId: string): Promise<void> {
     this.pollCounts.delete(providerActivationId);
+  }
+
+  async getServiceCatalog(_accountId: string): Promise<ProviderCatalogEntry[]> {
+    return MOCK_CATALOG;
   }
 }

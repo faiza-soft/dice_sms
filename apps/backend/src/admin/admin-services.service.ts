@@ -59,6 +59,7 @@ export class AdminServicesService {
                 select: {
                   id: true,
                   providerName: true,
+                  label: true,
                   liveBalanceCents: true,
                   isActive: true,
                   healthStatus: true,
