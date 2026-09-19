@@ -47,7 +47,7 @@ export function AdminPagesClient({ initialPages }: { initialPages: StaticPage[] 
 
   return (
     <div className="max-w-3xl">
-      <div className="mb-4 flex gap-2 border-b border-slate-200">
+      <div className="mb-4 flex gap-2 border-b border-slate-200 dark:border-slate-800">
         {Object.keys(SLUG_LABELS).map((slug) => (
           <button
             key={slug}
@@ -56,7 +56,9 @@ export function AdminPagesClient({ initialPages }: { initialPages: StaticPage[] 
               setStatus(null);
             }}
             className={`border-b-2 px-3 pb-2 text-sm font-medium ${
-              activeSlug === slug ? 'border-indigo-600 text-slate-900' : 'border-transparent text-slate-500'
+              activeSlug === slug
+                ? 'border-indigo-600 text-slate-900 dark:text-slate-100'
+                : 'border-transparent text-slate-500 dark:text-slate-400'
             }`}
           >
             {SLUG_LABELS[slug]}
@@ -64,22 +66,22 @@ export function AdminPagesClient({ initialPages }: { initialPages: StaticPage[] 
         ))}
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-4">
-          <label className="mb-1 block text-sm text-slate-600">Page title</label>
+          <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">Page title</label>
           <input
             value={current.title}
             onChange={(e) => updateCurrent({ title: e.target.value })}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-sm text-slate-600">Content</label>
+          <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">Content</label>
           <RichTextEditor value={current.content} onChange={(html) => updateCurrent({ content: html })} />
         </div>
 
-        {status && <p className="mt-3 text-sm text-slate-600">{status}</p>}
+        {status && <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">{status}</p>}
 
         <button
           onClick={handleSave}

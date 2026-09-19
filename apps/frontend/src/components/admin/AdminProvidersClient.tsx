@@ -9,7 +9,7 @@ import { ToggleSwitch } from '../ToggleSwitch';
 import { Modal } from '../Modal';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { TooltipProvider } from '../Tooltip';
-import { CheckIcon, EditIcon, PlusIcon, TrashIcon, XIcon } from '../icons';
+import { CheckIcon, EditIcon, PlusIcon, RefreshIcon, TrashIcon, XIcon } from '../icons';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { formatPrice } from '@/lib/format';
 import { mutate } from '@/lib/mutate';
@@ -266,53 +266,37 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
           <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search providers..." />
         </div>
 
-        <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="mb-1 shrink-0 text-xs text-slate-400 sm:hidden dark:text-slate-500">Swipe the table to see more →</p>
           <div className="relative min-h-0 flex-1 overflow-auto">
             {loading && <LoadingOverlay />}
             <table className="w-full min-w-[960px] text-sm">
-              <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
+              <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400 dark:bg-slate-900 dark:text-slate-500">
                 <tr>
                   <th className="pb-2 font-medium">Account Name</th>
                   <th className="pb-2 font-medium">Provider</th>
                   <th className="pb-2 font-medium">Live balance</th>
-                  <th className="pb-2 font-medium">Credentials</th>
                   <th className="pb-2 font-medium">Health</th>
                   <th className="pb-2 font-medium">Active</th>
-                  <th className="pb-2 font-medium" />
+                  <th className="pb-2 text-right font-medium">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {providers.map((p) => (
-                  <tr key={p.id} className="border-t border-slate-100">
-                    <td className="py-2 font-medium text-slate-900">{p.label || <span className="italic text-slate-400">Unnamed</span>}</td>
-                    <td className="py-2 capitalize text-slate-600">{p.providerName}</td>
-                    <td className="py-2 text-slate-600">{formatPrice(p.liveBalanceCents)}</td>
-                    <td className="py-2">
-                      {(CREDENTIAL_FIELDS[p.providerName]?.length ?? 0) === 0 ? (
-                        // e.g. mock — nothing to configure, so "Not configured" would
-                        // misleadingly read as broken/incomplete for a provider that's
-                        // actually fully functional with zero credentials.
-                        <span className="text-slate-400">—</span>
-                      ) : (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                            p.hasCredentials ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
-                          }`}
-                        >
-                          {p.hasCredentials ? 'Configured' : 'Not configured'}
-                        </span>
-                      )}
-                    </td>
+                  <tr key={p.id} className="border-t border-slate-100 dark:border-slate-800">
+                    <td className="py-2 font-medium text-slate-900 dark:text-slate-100">{p.label || <span className="italic text-slate-400 dark:text-slate-500">Unnamed</span>}</td>
+                    <td className="py-2 capitalize text-slate-600 dark:text-slate-400">{p.providerName}</td>
+                    <td className="py-2 text-slate-600 dark:text-slate-400">{formatPrice(p.liveBalanceCents)}</td>
                     <td className="py-2">
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
                           p.healthStatus === 'healthy'
-                            ? 'bg-emerald-50 text-emerald-600'
+                            ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400'
                             : p.healthStatus === 'down'
-                              ? 'bg-rose-50 text-rose-600'
+                              ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400'
                               : p.healthStatus === 'degraded'
-                                ? 'bg-amber-50 text-amber-600'
-                                : 'bg-slate-100 text-slate-500'
+                                ? 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400'
+                                : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                         }`}
                       >
                         {p.healthStatus === 'healthy' && <CheckIcon width={11} height={11} />}
@@ -329,7 +313,9 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
                     <td className="py-2">
                       <span
                         className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                          p.isActive ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
+                          p.isActive
+                            ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400'
+                            : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                         }`}
                       >
                         {p.isActive ? 'Active' : 'Inactive'}
@@ -343,23 +329,10 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
                           label={p.isActive ? 'Deactivate' : 'Activate'}
                         />
                         <button
-                          onClick={() => handleVerify(p)}
-                          disabled={verifyingId === p.id}
-                          title="Verify — real API call, updates Health and Live balance"
-                          aria-label="Verify health"
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-600 disabled:opacity-50"
-                        >
-                          <CheckIcon
-                            width={15}
-                            height={15}
-                            className={verifyingId === p.id ? 'animate-pulse' : undefined}
-                          />
-                        </button>
-                        <button
                           onClick={() => openEdit(p)}
                           title="Edit"
                           aria-label="Edit"
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
                         >
                           <EditIcon width={15} height={15} />
                         </button>
@@ -367,9 +340,27 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
                           onClick={() => setConfirmDelete(p)}
                           title="Delete"
                           aria-label="Delete"
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-rose-400"
                         >
                           <TrashIcon width={15} height={15} />
+                        </button>
+                        {/* CheckIcon (what this used before) doubles as the Health
+                            badge's own "Verified" glyph a few columns over — same
+                            icon for "click to check" and "already checked" read as
+                            the same thing. RefreshIcon reads as the recheck action
+                            it actually is, and spins while the real API call runs. */}
+                        <button
+                          onClick={() => handleVerify(p)}
+                          disabled={verifyingId === p.id}
+                          title="Verify — real API call, updates Health and Live balance"
+                          aria-label="Verify health"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-600 disabled:opacity-50 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-emerald-400"
+                        >
+                          <RefreshIcon
+                            width={15}
+                            height={15}
+                            className={verifyingId === p.id ? 'animate-spin' : undefined}
+                          />
                         </button>
                       </span>
                     </td>
@@ -377,7 +368,7 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
                 ))}
               </tbody>
             </table>
-            {providers.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No providers found.</p>}
+            {providers.length === 0 && <p className="py-8 text-center text-sm text-slate-400 dark:text-slate-500">No providers found.</p>}
           </div>
 
           <div className="mt-3 shrink-0">
@@ -396,18 +387,18 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
           <Modal title="Add Provider" onClose={() => setModalOpen(false)}>
             <form onSubmit={handleSave} className="space-y-4 text-sm">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Account Name</label>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Account Name</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Tell A Bot — Reseller 2"
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Provider</label>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Provider</label>
                 <select
                   required
                   value={providerName}
@@ -415,7 +406,7 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
                     setProviderName(e.target.value);
                     setCredentials(EMPTY_CREDENTIALS);
                   }}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 capitalize text-slate-900"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 capitalize text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 >
                   {(availableNames ?? []).map((name) => (
                     <option key={name} value={name} className="capitalize">
@@ -426,18 +417,18 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
               </div>
               {createFields.map((field) => (
                 <div key={field.key}>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">{field.label}</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">{field.label}</label>
                   <input
                     type="text"
                     required
                     autoComplete="off"
                     value={credentials[field.key]}
                     onChange={(e) => setCredentials((c) => ({ ...c, [field.key]: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   />
                 </div>
               ))}
-              <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+              <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                 {createFields.length > 0
                   ? 'Stored encrypted.'
                   : 'This provider needs no credentials.'}{' '}
@@ -462,43 +453,45 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
           <Modal title="Edit Provider" onClose={() => setEditingProvider(null)}>
             <form onSubmit={handleEditSave} className="space-y-4 text-sm">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Account Name</label>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Account Name</label>
                 <input
                   type="text"
                   required
                   value={editLabel}
                   onChange={(e) => setEditLabel(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 />
               </div>
-              <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                <span className="capitalize text-slate-700">{editingProvider.providerName}</span>
+              <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+                <span className="capitalize text-slate-700 dark:text-slate-300">{editingProvider.providerName}</span>
                 <span
                   className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                    editingProvider.hasCredentials ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
+                    editingProvider.hasCredentials
+                      ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400'
+                      : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                   }`}
                 >
                   {editingProvider.hasCredentials ? 'Configured' : 'Not configured'}
                 </span>
               </div>
               {editFields.length === 0 ? (
-                <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">This provider needs no credentials.</p>
+                <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">This provider needs no credentials.</p>
               ) : (
                 <>
                   {editFields.map((field) => (
                     <div key={field.key}>
-                      <label className="mb-1 block text-xs font-medium text-slate-700">{field.label}</label>
+                      <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">{field.label}</label>
                       <input
                         type="text"
                         autoComplete="off"
                         placeholder={editingProvider.hasCredentials ? '•••••••• (leave blank to keep)' : 'Not set'}
                         value={editCredentials[field.key]}
                         onChange={(e) => setEditCredentials((c) => ({ ...c, [field.key]: e.target.value }))}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                       />
                     </div>
                   ))}
-                  <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                  <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                     Stored encrypted, never shown back here. Leave a field blank to keep its current value unchanged.
                   </p>
                 </>

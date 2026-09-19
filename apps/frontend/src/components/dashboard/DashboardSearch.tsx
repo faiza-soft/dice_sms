@@ -72,7 +72,7 @@ export function DashboardSearch() {
 
   return (
     <div className="relative hidden md:block md:w-48 lg:w-64">
-      <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width={16} height={16} />
+      <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" width={16} height={16} />
       <input
         type="text"
         value={query}
@@ -80,41 +80,41 @@ export function DashboardSearch() {
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder="Search service, code..."
-        className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+        className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:placeholder:text-slate-500"
       />
 
       {open && hasQuery && (
-        <div className="absolute left-0 right-0 z-20 mt-1.5 max-h-96 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
-          {loading && <p className="px-2 py-4 text-center text-xs text-slate-400">Searching…</p>}
-          {!loading && !hasResults && <p className="px-2 py-4 text-center text-xs text-slate-400">No matches for &quot;{query}&quot;.</p>}
+        <div className="absolute left-0 right-0 z-20 mt-1.5 max-h-96 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+          {loading && <p className="px-2 py-4 text-center text-xs text-slate-400 dark:text-slate-500">Searching…</p>}
+          {!loading && !hasResults && <p className="px-2 py-4 text-center text-xs text-slate-400 dark:text-slate-500">No matches for &quot;{query}&quot;.</p>}
           {!loading && results.services.length > 0 && (
             <div className="mb-1">
-              <p className="px-2 py-1 text-[11px] font-medium uppercase tracking-wide text-slate-400">Services</p>
+              <p className="px-2 py-1 text-[11px] font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">Services</p>
               {results.services.map((s) => (
                 <button
                   key={s.code}
                   type="button"
                   onMouseDown={() => goToService(s.name)}
-                  className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-50"
+                  className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
-                  <span className="text-slate-900">{s.name}</span>
-                  <span className="text-xs text-slate-400">{formatPrice(s.priceCents)}</span>
+                  <span className="text-slate-900 dark:text-slate-100">{s.name}</span>
+                  <span className="text-xs text-slate-400 dark:text-slate-500">{formatPrice(s.priceCents)}</span>
                 </button>
               ))}
             </div>
           )}
           {!loading && results.rentals.length > 0 && (
             <div>
-              <p className="px-2 py-1 text-[11px] font-medium uppercase tracking-wide text-slate-400">Your Rentals</p>
+              <p className="px-2 py-1 text-[11px] font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">Your Rentals</p>
               {results.rentals.map((r) => (
                 <button
                   key={r.id}
                   type="button"
                   onMouseDown={() => goToRental(r.phoneNumber)}
-                  className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-50"
+                  className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
-                  <span className="text-slate-900">{r.serviceName}</span>
-                  <span className="font-mono text-xs text-slate-400">+{r.phoneNumber}</span>
+                  <span className="text-slate-900 dark:text-slate-100">{r.serviceName}</span>
+                  <span className="font-mono text-xs text-slate-400 dark:text-slate-500">+{r.phoneNumber}</span>
                 </button>
               ))}
             </div>

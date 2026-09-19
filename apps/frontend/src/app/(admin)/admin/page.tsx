@@ -27,7 +27,7 @@ export default async function AdminOverviewPage() {
   const trend: OverviewTrend = trendRes.ok ? await trendRes.json() : EMPTY_TREND;
 
   if (!stats) {
-    return <p className="text-slate-500 text-sm">Could not load stats — are you logged in as an admin?</p>;
+    return <p className="text-slate-500 text-sm dark:text-slate-400">Could not load stats — are you logged in as an admin?</p>;
   }
 
   return (

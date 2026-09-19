@@ -36,8 +36,8 @@ interface ReferralHistory {
 const EMPTY_HISTORY: ReferralHistory = { items: [], total: 0, page: 1, limit: 20, pageCount: 1, successfulReferrals: 0 };
 
 const STATUS_STYLES: Record<ReferralRow['status'], { dot: string; text: string; label: string }> = {
-  verified: { dot: 'bg-emerald-500', text: 'text-emerald-600', label: 'Verified' },
-  active: { dot: 'bg-sky-500', text: 'text-sky-600', label: 'Active' },
+  verified: { dot: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400', label: 'Verified' },
+  active: { dot: 'bg-sky-500', text: 'text-sky-600 dark:text-sky-400', label: 'Active' },
 };
 
 export function ReferralsClient({
@@ -145,13 +145,13 @@ export function ReferralsClient({
         subtitle="Invite users and earn a 5% commission on rentals they complete within 40 days of signing up."
       />
 
-      <div className="mb-6 flex shrink-0 flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="mb-6 flex shrink-0 flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div>
-          <span className="inline-block rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-indigo-600">
+          <span className="inline-block rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">
             5% Commission · $1,000 cap · 40-day window
           </span>
-          <h2 className="mt-2.5 text-base font-semibold text-slate-900">Your Personal Referral Link</h2>
-          <p className="mt-1 text-xs text-slate-500">
+          <h2 className="mt-2.5 text-base font-semibold text-slate-900 dark:text-slate-100">Your Personal Referral Link</h2>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Share this link. When users sign up and rent a number, you automatically receive commission payouts
             directly to your wallet balance.
           </p>
@@ -160,7 +160,7 @@ export function ReferralsClient({
           <input
             readOnly
             value={link || '—'}
-            className="w-64 min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 sm:w-80"
+            className="w-64 min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 sm:w-80 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
           />
           <button
             onClick={() => handleCopy('link')}
@@ -198,11 +198,11 @@ export function ReferralsClient({
         />
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">Referral History & Affiliates</h2>
-            <p className="text-xs text-slate-500">Track individuals registered with your invitation link.</p>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Referral History & Affiliates</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Track individuals registered with your invitation link.</p>
           </div>
           <SearchInput
             value={searchInput}
@@ -214,10 +214,11 @@ export function ReferralsClient({
           />
         </div>
 
+        <p className="mb-1 shrink-0 text-xs text-slate-400 sm:hidden dark:text-slate-500">Swipe the table to see more →</p>
         <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-auto">
           {loading && <LoadingOverlay />}
           <table className="w-full min-w-[720px] text-sm">
-            <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
+            <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400 dark:bg-slate-900 dark:text-slate-500">
               <tr>
                 <th className="pb-2 font-medium">User</th>
                 <th className="pb-2 font-medium">Joined Date</th>
@@ -230,26 +231,26 @@ export function ReferralsClient({
               {safeHistory.items.map((r) => {
                 const s = STATUS_STYLES[r.status];
                 return (
-                  <tr key={r.email} className="border-t border-slate-100">
-                    <td className="py-3 font-medium text-slate-900">{r.email}</td>
-                    <td className="py-3 text-slate-500">
+                  <tr key={r.email} className="border-t border-slate-100 dark:border-slate-800">
+                    <td className="py-3 font-medium text-slate-900 dark:text-slate-100">{r.email}</td>
+                    <td className="py-3 text-slate-500 dark:text-slate-400">
                       <span suppressHydrationWarning>{new Date(r.joinedAt).toLocaleDateString()}</span>
                     </td>
-                    <td className="py-3 text-slate-600">{r.rentalsDone} rentals</td>
+                    <td className="py-3 text-slate-600 dark:text-slate-400">{r.rentalsDone} rentals</td>
                     <td className="py-3">
                       <span className={`inline-flex items-center gap-1.5 font-medium ${s.text}`}>
                         <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
                         {s.label}
                       </span>
                     </td>
-                    <td className="py-3 text-right font-semibold text-emerald-600">+{formatPrice(r.commissionEarnedCents)}</td>
+                    <td className="py-3 text-right font-semibold text-emerald-600 dark:text-emerald-400">+{formatPrice(r.commissionEarnedCents)}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
           {safeHistory.items.length === 0 && !loading && (
-            <p className="py-8 text-center text-sm text-slate-400">No referrals yet — share your link to get started.</p>
+            <p className="py-8 text-center text-sm text-slate-400 dark:text-slate-500">No referrals yet — share your link to get started.</p>
           )}
         </div>
 

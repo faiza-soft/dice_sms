@@ -50,19 +50,21 @@ export function TrendChart({ title, subtitle, labels, series, windowDays, onWind
   const labelEvery = Math.max(1, Math.ceil(count / 7));
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
-          <p className="text-xs text-slate-500">{subtitle}</p>
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
         </div>
-        <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs">
+        <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs dark:border-slate-700">
           {WINDOW_OPTIONS.map((opt) => (
             <button
               key={opt}
               onClick={() => onWindowChange(opt)}
               className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
-                windowDays === opt ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-900'
+                windowDays === opt
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
               }`}
             >
               {opt} Days
@@ -71,7 +73,7 @@ export function TrendChart({ title, subtitle, labels, series, windowDays, onWind
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-500">
+      <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-500 dark:text-slate-400">
         {series.map((s) => (
           <span key={s.label} className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} /> {s.label}
@@ -83,7 +85,16 @@ export function TrendChart({ title, subtitle, labels, series, windowDays, onWind
         {hasData ? (
           <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={title}>
             {[0, 0.5, 1].map((t) => (
-              <line key={t} x1={padLeft} x2={width - 8} y1={8 + plotHeight * t} y2={8 + plotHeight * t} stroke="#E2E8F0" strokeWidth={1} />
+              <line
+                key={t}
+                x1={padLeft}
+                x2={width - 8}
+                y1={8 + plotHeight * t}
+                y2={8 + plotHeight * t}
+                stroke="currentColor"
+                strokeWidth={1}
+                className="text-slate-200 dark:text-slate-800"
+              />
             ))}
             {series.map((s) => (
               <polyline
@@ -97,14 +108,22 @@ export function TrendChart({ title, subtitle, labels, series, windowDays, onWind
             ))}
             {labels.map((label, i) =>
               i % labelEvery === 0 ? (
-                <text key={label + i} x={padLeft + stepX * i} y={height - 4} fontSize={9} fill="#94A3B8" textAnchor="middle">
+                <text
+                  key={label + i}
+                  x={padLeft + stepX * i}
+                  y={height - 4}
+                  fontSize={9}
+                  fill="currentColor"
+                  textAnchor="middle"
+                  className="text-slate-400 dark:text-slate-500"
+                >
                   {label}
                 </text>
               ) : null,
             )}
           </svg>
         ) : (
-          <p className="py-10 text-center text-sm text-slate-400">{emptyMessage}</p>
+          <p className="py-10 text-center text-sm text-slate-400 dark:text-slate-500">{emptyMessage}</p>
         )}
       </div>
     </div>

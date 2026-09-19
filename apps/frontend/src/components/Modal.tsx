@@ -67,7 +67,13 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 p-4"
+      // dark:bg-black/70, not just a darker version of the light backdrop —
+      // in dark mode the page behind is already near-black, so a
+      // slate-900/40 tint barely dims it at all and the modal (also
+      // slate-900) never visually separates from its own backdrop. A truly
+      // black, more opaque scrim gives the card something to pop forward
+      // against, the same way the light backdrop does over a white page.
+      className="fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 p-4 dark:bg-black/70"
       onClick={onClose}
     >
       <div
@@ -77,19 +83,23 @@ export function Modal({
         aria-labelledby={titleId}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className={`flex w-full ${maxWidthClassName} ${maxHeightClassName} flex-col rounded-2xl bg-white p-5 shadow-xl outline-none`}
+        // dark:border — shadow-xl alone (a black shadow) does nothing
+        // against an already-dark backdrop, so the card's edge needs an
+        // actual border to read as a distinct surface instead of blurring
+        // into the scrim behind it.
+        className={`flex w-full ${maxWidthClassName} ${maxHeightClassName} flex-col rounded-2xl bg-white p-5 shadow-xl outline-none dark:border dark:border-slate-700 dark:bg-slate-900`}
       >
         <div className="mb-4 flex shrink-0 items-start justify-between">
           <div>
-            <h2 id={titleId} className="text-base font-semibold text-slate-900">
+            <h2 id={titleId} className="text-base font-semibold text-slate-900 dark:text-slate-100">
               {title}
             </h2>
-            {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
+            {subtitle && <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
           </div>
           <button
             onClick={onClose}
             aria-label="Close"
-            className="shrink-0 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="shrink-0 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300"
           >
             <XIcon width={18} height={18} />
           </button>

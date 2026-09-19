@@ -202,10 +202,10 @@ export function WalletClient({
         />
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-4 shrink-0">
-          <h2 className="text-base font-semibold text-slate-900">All Transaction History</h2>
-          <p className="mt-0.5 text-sm text-slate-500">Every deposit, rental charge, refund, and referral payout on your account.</p>
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">All Transaction History</h2>
+          <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Every deposit, rental charge, refund, and referral payout on your account.</p>
         </div>
 
         <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
@@ -234,10 +234,11 @@ export function WalletClient({
           </div>
         </div>
 
+        <p className="mb-1 shrink-0 text-xs text-slate-400 sm:hidden dark:text-slate-500">Swipe the table to see more →</p>
         <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-auto">
           {historyLoading && <LoadingOverlay />}
           <table className="w-full min-w-[840px] text-sm">
-            <thead className="sticky top-0 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
+            <thead className="sticky top-0 bg-white text-left text-xs uppercase tracking-wide text-slate-400 dark:bg-slate-900 dark:text-slate-500">
               <tr>
                 <th className="pb-2 font-medium">Date</th>
                 <th className="pb-2 font-medium">Type</th>
@@ -249,8 +250,8 @@ export function WalletClient({
             </thead>
             <tbody>
               {history.items.map((tx) => (
-                <tr key={tx.id} className="border-t border-slate-100">
-                  <td className="whitespace-nowrap py-2.5 text-slate-500">
+                <tr key={tx.id} className="border-t border-slate-100 dark:border-slate-800">
+                  <td className="whitespace-nowrap py-2.5 text-slate-500 dark:text-slate-400">
                     {/* suppressHydrationWarning: renders in the viewer's own timezone, which
                         the server can't know ahead of time — corrects itself instantly on mount. */}
                     <span suppressHydrationWarning>
@@ -264,17 +265,17 @@ export function WalletClient({
                     </span>
                   </td>
                   <td className="py-2.5">
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                       {TX_LABELS[tx.type] ?? tx.type}
                     </span>
                   </td>
-                  <td className="py-2.5 font-medium text-slate-900">{describeTransaction(tx)}</td>
+                  <td className="py-2.5 font-medium text-slate-900 dark:text-slate-100">{describeTransaction(tx)}</td>
                   <td className="py-2.5">
                     <button
                       type="button"
                       onClick={() => copyReference(referenceOf(tx))}
                       title="Copy reference"
-                      className="group flex items-center gap-1.5 font-mono text-xs text-slate-400 hover:text-slate-600"
+                      className="group flex items-center gap-1.5 font-mono text-xs text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
                     >
                       {referenceOf(tx)}
                       <CopyIcon width={12} height={12} className="shrink-0 opacity-0 group-hover:opacity-100" />
@@ -287,18 +288,18 @@ export function WalletClient({
                   </td>
                   <td
                     className={`py-2.5 text-right font-semibold tabular-nums ${
-                      tx.amountCents >= 0 ? 'text-emerald-600' : 'text-slate-900'
+                      tx.amountCents >= 0 ? 'text-emerald-600' : 'text-slate-900 dark:text-slate-100'
                     }`}
                   >
                     {tx.amountCents >= 0 ? '+' : ''}
                     {formatPrice(tx.amountCents)}
-                    <span className="ml-1 text-xs font-normal text-slate-400">USD</span>
+                    <span className="ml-1 text-xs font-normal text-slate-400 dark:text-slate-500">USD</span>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {history.items.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No transactions found.</p>}
+          {history.items.length === 0 && <p className="py-8 text-center text-sm text-slate-400 dark:text-slate-500">No transactions found.</p>}
         </div>
 
         <div className="mt-3 shrink-0">

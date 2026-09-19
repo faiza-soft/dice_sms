@@ -26,8 +26,8 @@ const TYPE_LABELS: Record<FraudFlag['type'], string> = {
 };
 
 const STATUS_STYLES: Record<FraudFlag['status'], string> = {
-  OPEN: 'bg-amber-50 text-amber-600',
-  DISMISSED: 'bg-slate-100 text-slate-500',
+  OPEN: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400',
+  DISMISSED: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
 };
 
 /**
@@ -82,11 +82,12 @@ export function AdminFraudClient({ initialData }: { initialData: Paginated<Fraud
         <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search by email..." />
       </div>
 
-      <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <p className="mb-1 shrink-0 text-xs text-slate-400 sm:hidden dark:text-slate-500">Swipe the table to see more →</p>
         <div className="relative min-h-0 flex-1 overflow-auto">
           {loading && <LoadingOverlay />}
           <table className="w-full min-w-[840px] text-sm">
-            <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
+            <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400 dark:bg-slate-900 dark:text-slate-500">
               <tr>
                 <th className="pb-2 font-medium">Pattern</th>
                 <th className="pb-2 font-medium">User</th>
@@ -98,28 +99,28 @@ export function AdminFraudClient({ initialData }: { initialData: Paginated<Fraud
             </thead>
             <tbody>
               {flags.map((f) => (
-                <tr key={f.id} className="border-t border-slate-100 align-top">
-                  <td className="py-2 font-medium text-slate-900">{TYPE_LABELS[f.type]}</td>
-                  <td className="py-2 text-slate-600">
+                <tr key={f.id} className="border-t border-slate-100 align-top dark:border-slate-800">
+                  <td className="py-2 font-medium text-slate-900 dark:text-slate-100">{TYPE_LABELS[f.type]}</td>
+                  <td className="py-2 text-slate-600 dark:text-slate-400">
                     {f.user?.email ?? '—'}
                     {f.user?.isBanned && (
-                      <span className="ml-1.5 rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-600">Banned</span>
+                      <span className="ml-1.5 rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">Banned</span>
                     )}
                   </td>
-                  <td className="py-2 max-w-sm text-slate-600">{f.detail}</td>
+                  <td className="py-2 max-w-sm text-slate-600 dark:text-slate-400">{f.detail}</td>
                   <td className="py-2">
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[f.status]}`}>{f.status}</span>
                   </td>
                   {/* suppressHydrationWarning: renders in the viewer's own timezone, which the
                       server can't know ahead of time — corrects itself instantly on mount. */}
-                  <td className="py-2 text-slate-500" suppressHydrationWarning>
+                  <td className="py-2 text-slate-500 dark:text-slate-400" suppressHydrationWarning>
                     {new Date(f.createdAt).toLocaleDateString()}
                   </td>
                   <td className="py-2 text-right whitespace-nowrap">
                     <span className="inline-flex items-center gap-1">
                       <Link
                         href="/admin/users"
-                        className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                        className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
                       >
                         Review in Users
                       </Link>
@@ -128,7 +129,7 @@ export function AdminFraudClient({ initialData }: { initialData: Paginated<Fraud
                           onClick={() => dismiss(f.id)}
                           title="Dismiss"
                           aria-label="Dismiss"
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-600"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-emerald-400"
                         >
                           <CheckIcon width={15} height={15} />
                         </button>
@@ -140,7 +141,7 @@ export function AdminFraudClient({ initialData }: { initialData: Paginated<Fraud
             </tbody>
           </table>
           {flags.length === 0 && (
-            <p className="py-8 text-center text-sm text-slate-400">
+            <p className="py-8 text-center text-sm text-slate-400 dark:text-slate-500">
               {search === '' ? 'No fraud signals found — checked hourly.' : 'No flags match this filter.'}
             </p>
           )}

@@ -130,7 +130,7 @@ export function WebhookPanel({ initial }: { initial: WebhookState }) {
           value={urlInput}
           onChange={(e) => setUrlInput(e.target.value)}
           placeholder="https://your-server.com/webhooks/sms"
-          className="w-full min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+          className="w-full min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
         />
         <button
           type="submit"
@@ -140,20 +140,20 @@ export function WebhookPanel({ initial }: { initial: WebhookState }) {
           {saving ? 'Saving…' : hasWebhook ? 'Update' : 'Save'}
         </button>
       </form>
-      <p className="mt-1.5 text-xs text-slate-400">
+      <p className="mt-1.5 text-xs text-slate-400 dark:text-slate-500">
         We&apos;ll POST here the moment an SMS code arrives for one of your rentals, signed with an HMAC-SHA256
         secret so you can verify it&apos;s really us.
       </p>
-      {error && <p className="mt-1.5 text-xs text-rose-600">{error}</p>}
+      {error && <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{error}</p>}
 
       {secret && (
-        <div className="mt-3 rounded-lg bg-slate-50 p-3">
-          <p className="text-xs font-medium text-slate-700">Signing secret</p>
+        <div className="mt-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-800">
+          <p className="text-xs font-medium text-slate-700 dark:text-slate-300">Signing secret</p>
           <div className="mt-1.5 flex items-center gap-2">
             <input
               readOnly
               value={secret}
-              className="w-full min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs text-slate-700"
+              className="w-full min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
             />
             <button
               onClick={handleCopy}
@@ -162,35 +162,35 @@ export function WebhookPanel({ initial }: { initial: WebhookState }) {
               <CopyIcon width={13} height={13} /> {copied ? 'Copied' : 'Copy'}
             </button>
           </div>
-          <p className="mt-1.5 text-xs text-slate-400">Shown once — copy it now, it can’t be viewed again after you leave this page.</p>
+          <p className="mt-1.5 text-xs text-slate-400 dark:text-slate-500">Shown once — copy it now, it can’t be viewed again after you leave this page.</p>
         </div>
       )}
 
       {hasWebhook && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
           <div className="flex items-center gap-3">
             <ToggleSwitch checked={isActive} onChange={handleToggleActive} disabled={busy} label={isActive ? 'Pause deliveries' : 'Resume deliveries'} />
-            <span className="text-xs text-slate-500">{isActive ? 'Active' : 'Paused'}</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">{isActive ? 'Active' : 'Paused'}</span>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={handleTest}
               disabled={busy}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               Send test
             </button>
             <button
               onClick={handleRegenerateSecret}
               disabled={busy}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <UndoIcon width={12} height={12} /> Regenerate secret
             </button>
             <button
               onClick={handleRemove}
               disabled={busy}
-              className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+              className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-500/10"
             >
               Remove
             </button>
@@ -199,7 +199,7 @@ export function WebhookPanel({ initial }: { initial: WebhookState }) {
       )}
 
       {testResult && (
-        <p className={`mt-2 text-xs ${testResult.ok ? 'text-emerald-600' : 'text-rose-600'}`}>
+        <p className={`mt-2 text-xs ${testResult.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
           {testResult.ok
             ? `Test delivered successfully (status ${testResult.status}).`
             : `Test failed — ${testResult.error ?? `status ${testResult.status}`}`}

@@ -8,6 +8,7 @@ import { AddFundsModal } from './AddFundsModal';
 import { DashboardSearch } from './dashboard/DashboardSearch';
 import { NotificationsBell } from './dashboard/NotificationsBell';
 import { ChevronDownIcon, LogoutIcon, MenuIcon, ShieldIcon } from './icons';
+import { ThemeToggle } from './ThemeToggle';
 import { formatPrice } from '@/lib/format';
 import { useWalletPolling, useWalletStore } from '@/stores/walletStore';
 import { useUiStore } from '@/stores/uiStore';
@@ -56,18 +57,18 @@ export function TopBar() {
   }
 
   return (
-    <header className="flex shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 py-3 sm:gap-4 sm:px-6">
+    <header className="flex shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 py-3 sm:gap-4 sm:px-6 dark:border-slate-800 dark:bg-slate-900">
       <button
         type="button"
         onClick={() => useUiStore.getState().openSidebar()}
         aria-label="Open menu"
-        className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-50 lg:hidden"
+        className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-50 lg:hidden dark:text-slate-400 dark:hover:bg-slate-800"
       >
         <MenuIcon width={20} height={20} />
       </button>
 
-      <p className="hidden shrink-0 text-sm text-slate-400 lg:block">
-        Platform / <span className="font-medium text-slate-900">{breadcrumbLabel(pathname)}</span>
+      <p className="hidden shrink-0 text-sm text-slate-400 lg:block dark:text-slate-500">
+        Platform / <span className="font-medium text-slate-900 dark:text-slate-100">{breadcrumbLabel(pathname)}</span>
       </p>
 
       <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
@@ -75,9 +76,11 @@ export function TopBar() {
 
         <NotificationsBell />
 
-        <div className="hidden shrink-0 items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-sm sm:flex">
-          <span className="text-slate-500">Balance</span>
-          <span className="font-semibold tabular-nums text-slate-900">
+        <ThemeToggle />
+
+        <div className="hidden shrink-0 items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-sm sm:flex dark:border-slate-700">
+          <span className="text-slate-500 dark:text-slate-400">Balance</span>
+          <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
             {balanceCents !== null ? formatPrice(balanceCents) : '—'}
           </span>
         </div>
@@ -95,7 +98,7 @@ export function TopBar() {
           <button
             type="button"
             onClick={() => setMenuOpen((v) => !v)}
-            className="flex items-center gap-1.5 rounded-lg p-1 text-slate-500 hover:bg-slate-50"
+            className="flex items-center gap-1.5 rounded-lg p-1 text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800"
           >
             <Avatar name={email ?? '?'} src={avatarUrl} size={28} />
             <ChevronDownIcon width={14} height={14} />
@@ -103,20 +106,20 @@ export function TopBar() {
           {menuOpen && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-              <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
-                <p className="truncate px-2 py-1.5 text-xs text-slate-500">{email ?? '—'}</p>
+              <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                <p className="truncate px-2 py-1.5 text-xs text-slate-500 dark:text-slate-400">{email ?? '—'}</p>
                 {role === 'admin' && (
                   <Link
                     href="/admin"
                     onClick={() => setMenuOpen(false)}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-50"
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
                   >
                     <ShieldIcon width={16} height={16} /> Admin Panel
                   </Link>
                 )}
                 <button
                   onClick={handleLogout}
-                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-50"
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
                 >
                   <LogoutIcon width={16} height={16} /> Log out
                 </button>

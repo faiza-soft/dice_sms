@@ -23,13 +23,13 @@ interface SearchInputProps {
 export function SearchInput({ value, onChange, placeholder, className = 'w-64', onSubmit, onClear }: SearchInputProps) {
   const inner = (
     <>
-      <SearchIcon width={14} height={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+      <SearchIcon width={14} height={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
       <input
         type="text"
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`w-full rounded-lg border border-slate-200 bg-slate-50 py-2 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 ${
+        className={`w-full rounded-lg border border-slate-200 bg-slate-50 py-2 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:placeholder:text-slate-500 ${
           onClear ? 'pl-8 pr-7' : 'pl-8 pr-3'
         }`}
       />
@@ -38,7 +38,7 @@ export function SearchInput({ value, onChange, placeholder, className = 'w-64', 
           type="button"
           onClick={onClear}
           aria-label="Clear search"
-          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300"
         >
           <XIcon width={13} height={13} />
         </button>

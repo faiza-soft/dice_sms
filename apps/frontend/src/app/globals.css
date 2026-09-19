@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* Class-based dark mode (not just prefers-color-scheme) so an explicit
+   Light/Dark choice in the navbar can override the OS setting — "System"
+   still works by having ThemeProvider apply this same .dark class itself
+   when the OS is dark and the user picked "system". Every `dark:` utility
+   in the app resolves against this. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   /* DiceSMS is now a fixed dark-mode product (brand pivot to match the
      cyan/violet neon logo) — this is the page-level fallback background;

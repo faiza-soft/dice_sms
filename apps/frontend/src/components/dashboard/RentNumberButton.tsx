@@ -36,14 +36,18 @@ function makeWebsiteOptionRow(bookmarkedCodes: string[], onToggleBookmark: (code
         <span className="flex min-w-0 items-center gap-2.5">
           <span
             className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors ${
-              isSelected ? 'border-indigo-600 bg-indigo-600' : isFocused ? 'border-indigo-300 bg-white' : 'border-slate-300 bg-white'
+              isSelected
+                ? 'border-indigo-600 bg-indigo-600'
+                : isFocused
+                  ? 'border-indigo-300 bg-white dark:bg-slate-900'
+                  : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900'
             }`}
           >
             {isSelected && <FiCheck size={12} className="text-white" strokeWidth={3} />}
           </span>
           <ServiceAvatar name={data.service.name} code={data.service.code} size={24} />
-          <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900">{data.label}</span>
-          <span className="shrink-0 text-xs font-semibold text-slate-500">
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900 dark:text-slate-100">{data.label}</span>
+          <span className="shrink-0 text-xs font-semibold text-slate-500 dark:text-slate-400">
             {formatPrice(data.priceCents)}
             {data.perDay ? '/day' : ''}
           </span>
@@ -55,7 +59,7 @@ function makeWebsiteOptionRow(bookmarkedCodes: string[], onToggleBookmark: (code
             }}
             title={bookmarked ? 'Remove bookmark' : 'Bookmark this service'}
             aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark this service'}
-            className={`shrink-0 p-0.5 transition-colors ${bookmarked ? 'text-indigo-600' : 'text-slate-300 hover:text-slate-400'}`}
+            className={`shrink-0 p-0.5 transition-colors ${bookmarked ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-300 hover:text-slate-400 dark:text-slate-600 dark:hover:text-slate-500'}`}
           >
             {bookmarked ? <HiBookmark size={16} /> : <HiOutlineBookmark size={16} />}
           </button>
@@ -318,14 +322,18 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
                 the bottom of the modal regardless of how tall this gets (many
                 selected services, an open country list, etc). */}
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
-            <div className="flex items-center justify-between gap-3">
-              <label className="text-sm font-medium text-slate-700">Select Service / Application</label>
-              <div className="flex shrink-0 rounded-lg border border-slate-200 p-0.5 text-sm font-medium">
+            {/* flex-wrap — at narrow (mobile) widths the label + toggle pill
+                group don't fit on one row; without wrapping, the shrink-0
+                toggle group overflowed the modal's right edge instead of
+                dropping to its own line. */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Select Service / Application</label>
+              <div className="flex shrink-0 rounded-lg border border-slate-200 p-0.5 text-sm font-medium dark:border-slate-700">
                 <button
                   type="button"
                   onClick={() => handleTermChange('short')}
                   className={`rounded-md px-3 py-1.5 transition-colors ${
-                    term === 'short' ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-700'
+                    term === 'short' ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300'
                   }`}
                 >
                   Short Term Rental
@@ -334,7 +342,7 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
                   type="button"
                   onClick={() => handleTermChange('long')}
                   className={`rounded-md px-3 py-1.5 transition-colors ${
-                    term === 'long' ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-700'
+                    term === 'long' ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300'
                   }`}
                 >
                   Long Term Rental
@@ -356,7 +364,9 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
                       type="button"
                       onClick={() => handleDurationChange(label)}
                       className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                        active ? 'border-indigo-500 bg-indigo-50 text-indigo-600' : 'border-slate-200 text-slate-600 hover:border-slate-300'
+                        active
+                          ? 'border-indigo-500 bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400'
+                          : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-600'
                       }`}
                     >
                       {label}
@@ -368,7 +378,7 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
 
             {bookmarkServices.length > 0 && (
               <div>
-                <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                   <HiBookmark size={13} className="text-indigo-500" /> BookMark
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -379,8 +389,8 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
                       onClick={() => toggleService(service!.code)}
                       className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                         selectedCodes.includes(service!.code)
-                          ? 'border-indigo-500 bg-indigo-50 text-indigo-600'
-                          : 'border-slate-200 text-slate-600 hover:border-slate-300'
+                          ? 'border-indigo-500 bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400'
+                          : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-600'
                       }`}
                     >
                       {label}
@@ -392,9 +402,9 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
 
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <label className="text-sm font-medium text-slate-700">Select Website</label>
+                <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Select Website</label>
                 {selectedCodes.length > 0 && (
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-slate-400 dark:text-slate-500">
                     {selectedCodes.length} {selectedCodes.length === 1 ? 'service' : 'services'} selected
                   </span>
                 )}
@@ -414,38 +424,42 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
                 }
                 components={{ Option: makeWebsiteOptionRow(bookmarkedCodes, toggleBookmark) }}
                 classNames={{
+                  // dark:bg-slate-800, not -900 — the modal itself is
+                  // dark:bg-slate-900, and a form control the exact same
+                  // shade as the surface it sits on reads as part of the
+                  // background instead of a distinct, clickable field.
                   control: ({ isFocused }) =>
-                    `rounded-xl border bg-white px-2.5 py-1.5 text-sm shadow-sm transition-colors ${
-                      isFocused ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200'
+                    `rounded-xl border bg-white px-2.5 py-1.5 text-sm shadow-sm transition-colors dark:bg-slate-800 ${
+                      isFocused ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-700'
                     }`,
-                  placeholder: () => 'text-slate-400',
-                  input: () => 'text-slate-900',
+                  placeholder: () => 'text-slate-400 dark:text-slate-500',
+                  input: () => 'text-slate-900 dark:text-slate-100',
                   // Selected chips can grow to a lot of lines with many
                   // services picked — cap that area's own height with its
                   // own scroll too, so it can never be the thing that grows
                   // the modal either.
                   valueContainer: () => 'gap-1 py-0.5 max-h-24 overflow-y-auto',
-                  menu: () => 'relative z-10 mt-2 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden',
+                  menu: () => 'relative z-10 mt-2 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden dark:border-slate-700 dark:bg-slate-900',
                   menuList: () => 'max-h-60 py-1.5',
-                  option: ({ isFocused }) => `px-3 py-2.5 cursor-pointer ${isFocused ? 'bg-slate-50' : 'bg-white'}`,
-                  noOptionsMessage: () => 'px-3 py-6 text-center text-sm text-slate-400',
-                  multiValue: () => 'flex items-center gap-1.5 rounded-lg bg-indigo-50 pl-2 pr-1 py-1 m-0.5',
-                  multiValueLabel: () => 'text-xs font-semibold text-indigo-700',
-                  multiValueRemove: () => 'rounded-md p-0.5 text-indigo-400 hover:bg-indigo-100 hover:text-indigo-700',
+                  option: ({ isFocused }) => `px-3 py-2.5 cursor-pointer ${isFocused ? 'bg-slate-50 dark:bg-slate-800' : 'bg-white dark:bg-slate-900'}`,
+                  noOptionsMessage: () => 'px-3 py-6 text-center text-sm text-slate-400 dark:text-slate-500',
+                  multiValue: () => 'flex items-center gap-1.5 rounded-lg bg-indigo-50 pl-2 pr-1 py-1 m-0.5 dark:bg-indigo-500/10',
+                  multiValueLabel: () => 'text-xs font-semibold text-indigo-700 dark:text-indigo-400',
+                  multiValueRemove: () => 'rounded-md p-0.5 text-indigo-400 hover:bg-indigo-100 hover:text-indigo-700 dark:text-indigo-500 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-300',
                   indicatorSeparator: () => 'hidden',
-                  dropdownIndicator: () => 'shrink-0 text-slate-400 px-1.5',
-                  clearIndicator: () => 'shrink-0 text-slate-400 px-1.5 cursor-pointer hover:text-slate-600',
+                  dropdownIndicator: () => 'shrink-0 text-slate-400 px-1.5 dark:text-slate-500',
+                  clearIndicator: () => 'shrink-0 text-slate-400 px-1.5 cursor-pointer hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300',
                 }}
               />
             </div>
 
             {countries.length > 0 && (
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">Select Country</label>
+                <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Select Country</label>
                 <select
                   value={selectedCountry}
                   onChange={(e) => setSelectedCountry(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 >
                   <option value="">Provider default</option>
                   {countries.map((c) => (
@@ -462,10 +476,10 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
             <div className="shrink-0 space-y-4 pt-4">
             {error && <p className="text-sm text-rose-600">{error}</p>}
 
-            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800">
               <div className="flex justify-between gap-3">
-                <span className="shrink-0 text-slate-500">Service:</span>
-                <span className="truncate text-right font-medium text-slate-900">
+                <span className="shrink-0 text-slate-500 dark:text-slate-400">Service:</span>
+                <span className="truncate text-right font-medium text-slate-900 dark:text-slate-100">
                   {selectedServices.length === 0
                     ? '—'
                     : selectedServices.length === 1
@@ -474,29 +488,29 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
                 </span>
               </div>
               {selectedCountryEntry && (
-                <div className="flex justify-between border-t border-slate-200 pt-1.5">
-                  <span className="text-slate-500">Region:</span>
-                  <span className="font-medium text-slate-900">{selectedCountryEntry.name}</span>
+                <div className="flex justify-between border-t border-slate-200 pt-1.5 dark:border-slate-700">
+                  <span className="text-slate-500 dark:text-slate-400">Region:</span>
+                  <span className="font-medium text-slate-900 dark:text-slate-100">{selectedCountryEntry.name}</span>
                 </div>
               )}
               {selectedCountryEntry?.availableCount !== undefined && (
-                <div className="flex justify-between border-t border-slate-200 pt-1.5">
-                  <span className="text-slate-500">Available Stock:</span>
+                <div className="flex justify-between border-t border-slate-200 pt-1.5 dark:border-slate-700">
+                  <span className="text-slate-500 dark:text-slate-400">Available Stock:</span>
                   <span className="font-medium text-emerald-600">{selectedCountryEntry.availableCount} numbers online</span>
                 </div>
               )}
-              <div className="flex justify-between border-t border-slate-200 pt-1.5">
-                <span className="text-slate-500">
+              <div className="flex justify-between border-t border-slate-200 pt-1.5 dark:border-slate-700">
+                <span className="text-slate-500 dark:text-slate-400">
                   {activeLtr ? 'Price / day:' : selectedServices.length > 1 ? 'Total Rental Cost (all):' : 'Total Rental Cost:'}
                 </span>
-                <span className="font-semibold text-indigo-600">
+                <span className="font-semibold text-indigo-600 dark:text-indigo-400">
                   {selectedServices.length > 0 ? formatPrice(totalPriceCents) : '—'}
                 </span>
               </div>
             </div>
 
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-400">
+              <span className="text-slate-400 dark:text-slate-500">
                 Available Balance: {balanceCents !== null ? formatPrice(balanceCents) : '—'}
               </span>
               {!activeLtr && primaryService && selectedServices.length === 1 && (
@@ -506,11 +520,11 @@ export function RentNumberButton({ services }: { services: ServiceOption[] }) {
               )}
             </div>
 
-            <div className="flex gap-2 border-t border-slate-100 pt-4">
+            <div className="flex gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="flex-1 rounded-lg border border-slate-200 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="flex-1 rounded-lg border border-slate-200 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 Cancel
               </button>

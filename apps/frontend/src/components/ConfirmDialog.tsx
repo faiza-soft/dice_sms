@@ -32,11 +32,11 @@ export function ConfirmDialog({
   return (
     <Modal title={title} onClose={onCancel}>
       <div className="space-y-4 text-sm">
-        <p className="text-slate-600">{message}</p>
+        <p className="text-slate-600 dark:text-slate-300">{message}</p>
         <div className="flex justify-end gap-2">
           <button
             onClick={onCancel}
-            className="rounded-lg border border-slate-200 px-4 py-2 font-medium text-slate-600 hover:bg-slate-50"
+            className="rounded-lg border border-slate-200 px-4 py-2 font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             {cancelLabel}
           </button>

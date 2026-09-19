@@ -104,11 +104,13 @@ export function AddFundsModal({
       maxWidthClassName="max-w-xl"
     >
       {showTransferTab && (
-        <div className="mb-4 flex gap-4 border-b border-slate-200 text-sm">
+        <div className="mb-4 flex gap-4 border-b border-slate-200 text-sm dark:border-slate-700">
           <button
             onClick={() => setModalTab('deposit')}
             className={
-              modalTab === 'deposit' ? 'border-b-2 border-indigo-600 pb-2 font-medium text-slate-900' : 'pb-2 text-slate-500'
+              modalTab === 'deposit'
+                ? 'border-b-2 border-indigo-600 pb-2 font-medium text-slate-900 dark:text-slate-100'
+                : 'pb-2 text-slate-500 dark:text-slate-400'
             }
           >
             Deposit money
@@ -116,7 +118,9 @@ export function AddFundsModal({
           <button
             onClick={() => setModalTab('transfer')}
             className={
-              modalTab === 'transfer' ? 'border-b-2 border-indigo-600 pb-2 font-medium text-slate-900' : 'pb-2 text-slate-500'
+              modalTab === 'transfer'
+                ? 'border-b-2 border-indigo-600 pb-2 font-medium text-slate-900 dark:text-slate-100'
+                : 'pb-2 text-slate-500 dark:text-slate-400'
             }
           >
             Transfer
@@ -127,7 +131,7 @@ export function AddFundsModal({
       {modalTab === 'deposit' && (
         <form onSubmit={handleDeposit} className="space-y-5">
           <div>
-            <p className="mb-2 text-sm font-medium text-slate-700">Select Deposit Amount (USD)</p>
+            <p className="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">Select Deposit Amount (USD)</p>
             <div className="grid grid-cols-5 gap-2">
               {PRESET_AMOUNTS.map((amount) => (
                 <button
@@ -136,8 +140,8 @@ export function AddFundsModal({
                   onClick={() => setDepositAmount(String(amount))}
                   className={`rounded-lg border px-2 py-2 text-sm font-medium transition-colors ${
                     depositAmountNumber === amount
-                      ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                      : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                      ? 'border-indigo-600 bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-400'
+                      : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
                   }`}
                 >
                   ${amount}
@@ -145,7 +149,7 @@ export function AddFundsModal({
               ))}
             </div>
             <div className="relative mt-2">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">$</span>
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400 dark:text-slate-500">$</span>
               <input
                 type="number"
                 min={DEPOSIT_MIN_USD}
@@ -153,7 +157,7 @@ export function AddFundsModal({
                 value={depositAmount}
                 onChange={(e) => setDepositAmount(e.target.value)}
                 placeholder={`Or enter custom amount (Min $${DEPOSIT_MIN_USD})`}
-                className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-6 pr-3 text-sm text-slate-900 placeholder:text-slate-400"
+                className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-6 pr-3 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
               />
             </div>
             {!depositAmountValid && depositAmount !== '' && (
@@ -162,38 +166,38 @@ export function AddFundsModal({
           </div>
 
           <div>
-            <p className="mb-2 text-sm font-medium text-slate-700">Payment Gateway</p>
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-indigo-500 bg-indigo-50/60 p-3 ring-1 ring-indigo-500">
+            <p className="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">Payment Gateway</p>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-indigo-500 bg-indigo-50/60 p-3 ring-1 ring-indigo-500 dark:bg-indigo-500/10">
               <div className="flex items-center gap-3">
                 <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-indigo-600">
                   <span className="h-1.5 w-1.5 rounded-full bg-indigo-600" />
                 </span>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">
                   <CreditCardIcon width={16} height={16} />
                 </span>
                 <div>
-                  <p className="text-sm font-medium text-slate-900">Crypto Checkout</p>
-                  <p className="text-xs text-slate-500">BTC, USDT and more — currency is chosen at checkout</p>
+                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Crypto Checkout</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">BTC, USDT and more — currency is chosen at checkout</p>
                 </div>
               </div>
-              <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-600">
+              <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
                 0% Fee
               </span>
             </div>
           </div>
 
-          <div className="space-y-1.5 rounded-lg bg-slate-50 p-3 text-sm">
+          <div className="space-y-1.5 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800">
             <div className="flex justify-between">
-              <span className="text-slate-500">Amount:</span>
-              <span className="font-medium text-slate-900">{formatPrice(Math.round(depositAmountNumber * 100))}</span>
+              <span className="text-slate-500 dark:text-slate-400">Amount:</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100">{formatPrice(Math.round(depositAmountNumber * 100))}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Processing Fee:</span>
+              <span className="text-slate-500 dark:text-slate-400">Processing Fee:</span>
               <span className="font-medium text-emerald-600">$0.00 (Free)</span>
             </div>
-            <div className="flex justify-between border-t border-slate-200 pt-1.5">
-              <span className="font-medium text-slate-900">You will receive:</span>
-              <span className="font-semibold text-indigo-600">{formatPrice(Math.round(depositAmountNumber * 100))}</span>
+            <div className="flex justify-between border-t border-slate-200 pt-1.5 dark:border-slate-700">
+              <span className="font-medium text-slate-900 dark:text-slate-100">You will receive:</span>
+              <span className="font-semibold text-indigo-600 dark:text-indigo-400">{formatPrice(Math.round(depositAmountNumber * 100))}</span>
             </div>
           </div>
 
@@ -203,7 +207,7 @@ export function AddFundsModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               Cancel
             </button>
@@ -221,15 +225,15 @@ export function AddFundsModal({
 
       {modalTab === 'transfer' && (
         <form onSubmit={handleTransfer} className="space-y-3">
-          <label className="block text-sm text-slate-600">Recipient email</label>
+          <label className="block text-sm text-slate-600 dark:text-slate-400">Recipient email</label>
           <input
             type="email"
             required
             value={toEmail}
             onChange={(e) => setToEmail(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           />
-          <label className="block text-sm text-slate-600">Amount (USD)</label>
+          <label className="block text-sm text-slate-600 dark:text-slate-400">Amount (USD)</label>
           <input
             type="number"
             min={0.01}
@@ -237,7 +241,7 @@ export function AddFundsModal({
             required
             value={transferAmount}
             onChange={(e) => setTransferAmount(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           />
           <button
             type="submit"
@@ -246,7 +250,7 @@ export function AddFundsModal({
           >
             {transferring ? 'Transferring…' : 'Transfer money'}
           </button>
-          {message && <p className="text-sm text-slate-600">{message}</p>}
+          {message && <p className="text-sm text-slate-600 dark:text-slate-400">{message}</p>}
         </form>
       )}
     </Modal>

@@ -40,11 +40,12 @@ export function AdminAuditLogClient({ initialData }: { initialData: Paginated<Au
         <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search by action or target..." />
       </div>
 
-      <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <p className="mb-1 shrink-0 text-xs text-slate-400 sm:hidden dark:text-slate-500">Swipe the table to see more →</p>
         <div className="relative min-h-0 flex-1 overflow-auto">
           {loading && <LoadingOverlay />}
           <table className="w-full min-w-[720px] text-sm">
-            <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
+            <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400 dark:bg-slate-900 dark:text-slate-500">
               <tr>
                 <th className="pb-2 font-medium">Action</th>
                 <th className="pb-2 font-medium">Target</th>
@@ -55,23 +56,23 @@ export function AdminAuditLogClient({ initialData }: { initialData: Paginated<Au
             </thead>
             <tbody>
               {entries.map((entry) => (
-                <tr key={entry.id} className="border-t border-slate-100 align-top">
-                  <td className="py-2 font-mono text-xs text-slate-900">{entry.action}</td>
-                  <td className="py-2 font-mono text-xs text-slate-600">{entry.target ?? '—'}</td>
-                  <td className="py-2 font-mono text-xs text-slate-500">{entry.adminId}</td>
-                  <td className="py-2 max-w-xs truncate text-xs text-slate-500">
+                <tr key={entry.id} className="border-t border-slate-100 align-top dark:border-slate-800">
+                  <td className="py-2 font-mono text-xs text-slate-900 dark:text-slate-100">{entry.action}</td>
+                  <td className="py-2 font-mono text-xs text-slate-600 dark:text-slate-400">{entry.target ?? '—'}</td>
+                  <td className="py-2 font-mono text-xs text-slate-500 dark:text-slate-400">{entry.adminId}</td>
+                  <td className="py-2 max-w-xs truncate text-xs text-slate-500 dark:text-slate-400">
                     {entry.meta ? JSON.stringify(entry.meta) : '—'}
                   </td>
                   {/* suppressHydrationWarning: renders in the viewer's own timezone, which the
                       server can't know ahead of time — corrects itself instantly on mount. */}
-                  <td className="py-2 text-xs text-slate-500" suppressHydrationWarning>
+                  <td className="py-2 text-xs text-slate-500 dark:text-slate-400" suppressHydrationWarning>
                     {new Date(entry.createdAt).toLocaleString()}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {entries.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No audit log entries found.</p>}
+          {entries.length === 0 && <p className="py-8 text-center text-sm text-slate-400 dark:text-slate-500">No audit log entries found.</p>}
         </div>
 
         <div className="mt-3 shrink-0">

@@ -165,11 +165,12 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
         <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search posts..." />
       </div>
 
-      <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <p className="mb-1 shrink-0 text-xs text-slate-400 sm:hidden dark:text-slate-500">Swipe the table to see more →</p>
         <div className="relative min-h-0 flex-1 overflow-auto">
           {loading && <LoadingOverlay />}
           <table className="w-full min-w-[720px] text-sm">
-            <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
+            <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400 dark:bg-slate-900 dark:text-slate-500">
               <tr>
                 <th className="pb-2 font-medium">Title</th>
                 <th className="pb-2 font-medium">Slug</th>
@@ -179,13 +180,15 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
             </thead>
             <tbody>
               {posts.map((post) => (
-                <tr key={post.id} className="border-t border-slate-100">
-                  <td className="py-2 text-slate-900">{post.title}</td>
-                  <td className="py-2 font-mono text-xs text-slate-500">{post.slug}</td>
+                <tr key={post.id} className="border-t border-slate-100 dark:border-slate-800">
+                  <td className="py-2 text-slate-900 dark:text-slate-100">{post.title}</td>
+                  <td className="py-2 font-mono text-xs text-slate-500 dark:text-slate-400">{post.slug}</td>
                   <td className="py-2">
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        post.isPublished ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
+                        post.isPublished
+                          ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400'
+                          : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                       }`}
                     >
                       {post.isPublished ? 'Active' : 'Inactive'}
@@ -202,7 +205,7 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
                         onClick={() => openEdit(post)}
                         title="Edit"
                         aria-label="Edit"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
                       >
                         <EditIcon width={15} height={15} />
                       </button>
@@ -210,7 +213,7 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
                         onClick={() => handleDelete(post)}
                         title="Delete"
                         aria-label="Delete"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-rose-400"
                       >
                         <TrashIcon width={15} height={15} />
                       </button>
@@ -220,7 +223,7 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
               ))}
             </tbody>
           </table>
-          {posts.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No posts found.</p>}
+          {posts.length === 0 && <p className="py-8 text-center text-sm text-slate-400 dark:text-slate-500">No posts found.</p>}
         </div>
 
         <div className="mt-3 shrink-0">
@@ -243,21 +246,21 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
               required
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
             <input
               placeholder="Cover image URL (optional)"
               type="url"
               value={form.coverImageUrl}
               onChange={(e) => setForm({ ...form, coverImageUrl: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
             <input
               placeholder="Category"
               required
               value={form.category}
               onChange={(e) => setForm({ ...form, category: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
             <div className="flex gap-3">
               <input
@@ -265,14 +268,14 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
                 required
                 value={form.authorName}
                 onChange={(e) => setForm({ ...form, authorName: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
               <input
                 placeholder="Author role"
                 required
                 value={form.authorRole}
                 onChange={(e) => setForm({ ...form, authorRole: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
             </div>
             <textarea
@@ -281,14 +284,14 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
               rows={2}
               value={form.excerpt}
               onChange={(e) => setForm({ ...form, excerpt: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
             <div>
-              <label className="mb-1 block text-sm text-slate-600">Content</label>
+              <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">Content</label>
               <RichTextEditor value={form.content} onChange={(html) => setForm((f) => ({ ...f, content: html }))} />
             </div>
             {!editingId && (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-400 dark:text-slate-500">
                 The URL slug is generated automatically from the title, and the post goes live immediately — use the
                 on/off button in the table to take it down later.
               </p>

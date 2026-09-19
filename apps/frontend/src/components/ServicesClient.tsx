@@ -170,24 +170,24 @@ export function ServicesClient({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <div className="mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-sm">
             {TERM_TABS.map((t, i) => (
               <span key={t.key} className="flex items-center gap-2">
-                {i > 0 && <span className="text-slate-300">/</span>}
+                {i > 0 && <span className="text-slate-300 dark:text-slate-600">/</span>}
                 <button
                   type="button"
                   onClick={() => handleTabClick(t.key)}
-                  className={tab === t.key ? 'font-semibold text-slate-900' : 'text-slate-400 hover:text-slate-600'}
+                  className={tab === t.key ? 'font-semibold text-slate-900 dark:text-slate-100' : 'text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-400'}
                 >
                   {t.label}
                 </button>
               </span>
             ))}
           </div>
-          <p className="mt-1 pl-1 text-xs text-slate-400">Time is in UTC time zone</p>
+          <p className="mt-1 pl-1 text-xs text-slate-400 dark:text-slate-500">Time is in UTC time zone</p>
         </div>
 
         <SearchInput
@@ -203,7 +203,7 @@ export function ServicesClient({
       <div className="relative min-h-0 flex-1 overflow-y-auto">
         {loading && <LoadingOverlay />}
         {history.items.length === 0 ? (
-          <p className="py-10 text-center text-sm text-slate-400">
+          <p className="py-10 text-center text-sm text-slate-400 dark:text-slate-500">
             {tab === 'long' ? 'No services currently offer long-term rentals.' : `No services match "${search}".`}
           </p>
         ) : (
@@ -212,63 +212,63 @@ export function ServicesClient({
               const isLtr = findTab(tab).isLtr;
               const unitPriceCents = isLtr ? s.ltrDailyPriceCents! : s.priceCents;
               return (
-                <div key={s.code} className="flex flex-col rounded-2xl border border-slate-200 p-4">
+                <div key={s.code} className="flex flex-col rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
                   <div className="flex items-start justify-between gap-2">
-                    <h2 className="text-sm font-semibold text-slate-900">{s.name}</h2>
+                    <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{s.name}</h2>
                     {s.popular && (
-                      <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-600">
+                      <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
                         Popular
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-400">{s.category}</p>
+                  <p className="text-xs text-slate-400 dark:text-slate-500">{s.category}</p>
 
                   <dl className="mt-3 space-y-1.5 text-xs">
                     <div className="flex items-center justify-between">
-                      <dt className="flex items-center gap-1.5 text-slate-500">
+                      <dt className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                         <ClockIcon width={12} height={12} /> Rental window
                       </dt>
-                      <dd className="font-medium text-slate-700">{s.rentMinutes} min</dd>
+                      <dd className="font-medium text-slate-700 dark:text-slate-300">{s.rentMinutes} min</dd>
                     </div>
                     {s.multipleSms && (
                       <div className="flex items-center justify-between">
-                        <dt className="flex items-center gap-1.5 text-slate-500">
+                        <dt className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                           <MessageSquareIcon width={12} height={12} /> Multiple codes
                         </dt>
-                        <dd className="font-medium text-emerald-600">Supported</dd>
+                        <dd className="font-medium text-emerald-600 dark:text-emerald-400">Supported</dd>
                       </div>
                     )}
                     <div className="flex items-center justify-between">
-                      <dt className="text-slate-500">Available stock</dt>
-                      <dd className="font-medium text-slate-700">
-                        {s.availableStock !== null ? `~${s.availableStock} numbers` : <span className="text-slate-400">—</span>}
+                      <dt className="text-slate-500 dark:text-slate-400">Available stock</dt>
+                      <dd className="font-medium text-slate-700 dark:text-slate-300">
+                        {s.availableStock !== null ? `~${s.availableStock} numbers` : <span className="text-slate-400 dark:text-slate-500">—</span>}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between">
-                      <dt className="text-slate-500">Countries</dt>
+                      <dt className="text-slate-500 dark:text-slate-400">Countries</dt>
                       {/* Real, constant fact — every provider this system
                           integrates with (SMS-Man, Tell A Bot) is US-only
                           today, not a per-service value. */}
-                      <dd className="font-medium text-slate-700">1 Region (US)</dd>
+                      <dd className="font-medium text-slate-700 dark:text-slate-300">1 Region (US)</dd>
                     </div>
                     <div className="flex items-center justify-between">
-                      <dt className="text-slate-500">Success rate</dt>
-                      <dd className="font-medium text-slate-700">
+                      <dt className="text-slate-500 dark:text-slate-400">Success rate</dt>
+                      <dd className="font-medium text-slate-700 dark:text-slate-300">
                         {s.successRatePercent !== null ? (
-                          <span className="text-emerald-600">{s.successRatePercent}%</span>
+                          <span className="text-emerald-600 dark:text-emerald-400">{s.successRatePercent}%</span>
                         ) : (
-                          <span className="text-slate-400">No rentals yet</span>
+                          <span className="text-slate-400 dark:text-slate-500">No rentals yet</span>
                         )}
                       </dd>
                     </div>
                   </dl>
 
-                  {errors[s.code] && <p className="mt-2 text-xs text-rose-600">{errors[s.code]}</p>}
+                  {errors[s.code] && <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">{errors[s.code]}</p>}
 
-                  <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
+                  <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
                     <div>
-                      <p className="text-[11px] text-slate-400">{isLtr ? 'Price / day' : 'Starts from'}</p>
-                      <p className="text-base font-bold text-indigo-600">
+                      <p className="text-[11px] text-slate-400 dark:text-slate-500">{isLtr ? 'Price / day' : 'Starts from'}</p>
+                      <p className="text-base font-bold text-indigo-600 dark:text-indigo-400">
                         {unitPriceCents !== undefined ? formatPrice(unitPriceCents) : '—'}
                       </p>
                     </div>

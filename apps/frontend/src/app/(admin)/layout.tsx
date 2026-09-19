@@ -10,7 +10,7 @@ import { AdminTopBar } from '@/components/admin/AdminTopBar';
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <RoleGuard area="admin">
-      <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-900">
+      <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
         <AdminSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <AdminTopBar />

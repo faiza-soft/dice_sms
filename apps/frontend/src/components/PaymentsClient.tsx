@@ -168,6 +168,7 @@ export function PaymentsClient({
           />
         </div>
 
+        <p className="mb-1 shrink-0 text-xs text-slate-400 sm:hidden dark:text-slate-500">Swipe the table to see more →</p>
         <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-auto">
           {loading && <LoadingOverlay />}
           <table className="w-full min-w-[960px] text-sm">

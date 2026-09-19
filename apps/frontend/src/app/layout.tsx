@@ -2,7 +2,21 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import { SiteBanner } from "@/components/SiteBanner";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
+
+// Runs before React hydrates, so the page never paints the wrong theme and
+// then flips (FOUC) — reads the same "theme" localStorage key
+// ThemeProvider itself reads afterward, just to keep the two in sync.
+const THEME_INIT_SCRIPT = `
+(function () {
+  try {
+    var t = localStorage.getItem('theme') || 'system';
+    var isDark = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.classList.toggle('dark', isDark);
+  } catch (e) {}
+})();
+`;
 
 const CORE_API_URL = process.env.CORE_API_URL ?? "http://backend:3000";
 
@@ -59,11 +73,23 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      // The inline theme script below adds/removes "dark" on this element
+      // before React hydrates (to avoid a flash of the wrong theme) — React
+      // then sees a className that doesn't match what it rendered
+      // server-side and logs a hydration-mismatch warning for this one
+      // attribute. That's expected and harmless (the same pattern every
+      // dark-mode library uses); this just tells React not to warn about it.
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">
-        <SiteBanner message={banner.message} isEnabled={banner.isEnabled} />
-        {children}
-        <Toaster position="top-center" richColors />
+        <ThemeProvider>
+          <SiteBanner message={banner.message} isEnabled={banner.isEnabled} />
+          {children}
+          <Toaster position="top-center" richColors />
+        </ThemeProvider>
       </body>
     </html>
   );

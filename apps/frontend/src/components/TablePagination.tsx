@@ -48,8 +48,8 @@ export function TablePagination({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white pt-3 text-sm">
-      <span className="flex items-center gap-3 text-slate-500">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white pt-3 text-sm dark:border-slate-800 dark:bg-slate-900">
+      <span className="flex items-center gap-3 text-slate-500 dark:text-slate-400">
         Showing {start}–{end} of {totalItems} results
         {pageSize !== undefined && onPageSizeChange && (
           <label className="flex items-center gap-1.5 text-xs">
@@ -57,7 +57,7 @@ export function TablePagination({
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
             >
               {PAGE_SIZE_OPTIONS.map((size) => (
                 <option key={size} value={size}>
@@ -73,11 +73,11 @@ export function TablePagination({
           onClick={() => onPageChange(page - 1)}
           disabled={page <= 1}
           aria-label="Previous page"
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-transparent"
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-transparent dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
         >
           <ChevronLeftIcon width={16} height={16} />
         </button>
-        <span className="flex items-center gap-1.5 text-slate-500">
+        <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
           <input
             type="number"
             inputMode="numeric"
@@ -93,7 +93,7 @@ export function TablePagination({
               }
             }}
             aria-label="Page number"
-            className="h-9 w-14 rounded-lg border border-slate-200 bg-white px-2 text-center font-medium text-slate-700 [appearance:textfield] focus:outline-none focus:ring-2 focus:ring-indigo-500/30 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            className="h-9 w-14 rounded-lg border border-slate-200 bg-white px-2 text-center font-medium text-slate-700 [appearance:textfield] focus:outline-none focus:ring-2 focus:ring-indigo-500/30 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
           />
           <span>of {pageCount}</span>
         </span>
@@ -101,7 +101,7 @@ export function TablePagination({
           onClick={() => onPageChange(page + 1)}
           disabled={page >= pageCount}
           aria-label="Next page"
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-transparent"
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-transparent dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
         >
           <ChevronRightIcon width={16} height={16} />
         </button>

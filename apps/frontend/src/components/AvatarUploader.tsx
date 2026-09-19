@@ -52,7 +52,7 @@ export function AvatarUploader({ email, initialAvatarUrl }: { email: string; ini
           // eslint-disable-next-line @next/next/no-img-element
           <img src={avatarUrl} alt={email} width={80} height={80} className="h-20 w-20 rounded-full object-cover" />
         ) : (
-          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
             <UserCircleIcon width={40} height={40} />
           </span>
         )}

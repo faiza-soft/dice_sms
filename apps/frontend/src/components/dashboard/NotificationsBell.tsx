@@ -103,7 +103,7 @@ export function NotificationsBell() {
         type="button"
         onClick={handleToggle}
         aria-label="Notifications"
-        className="relative hidden shrink-0 rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 sm:block"
+        className="relative hidden shrink-0 rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 sm:block dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
       >
         <BellIcon width={18} height={18} />
         {unreadCount > 0 && (
@@ -116,32 +116,32 @@ export function NotificationsBell() {
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 z-20 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+          <div className="absolute right-0 z-20 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900">
             <div className="flex items-center justify-between px-2 py-1.5">
-              <p className="text-sm font-semibold text-slate-900">Notifications</p>
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Notifications</p>
               {unreadCount > 0 && (
-                <button type="button" onClick={handleMarkAllRead} className="text-xs font-medium text-indigo-600 hover:underline">
+                <button type="button" onClick={handleMarkAllRead} className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
                   Mark all read
                 </button>
               )}
             </div>
             <div className="max-h-80 overflow-y-auto">
               {items.length === 0 ? (
-                <p className="px-2 py-6 text-center text-sm text-slate-400">No notifications yet.</p>
+                <p className="px-2 py-6 text-center text-sm text-slate-400 dark:text-slate-500">No notifications yet.</p>
               ) : (
                 items.map((n) => (
                   <button
                     key={n.id}
                     type="button"
                     onClick={() => handleItemClick(n)}
-                    className={`block w-full rounded-lg px-2 py-2 text-left hover:bg-slate-50 ${!n.readAt ? 'bg-indigo-50/60' : ''}`}
+                    className={`block w-full rounded-lg px-2 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 ${!n.readAt ? 'bg-indigo-50/60 dark:bg-indigo-500/10' : ''}`}
                   >
-                    <span className="flex items-center gap-1.5 text-sm font-medium text-slate-900">
+                    <span className="flex items-center gap-1.5 text-sm font-medium text-slate-900 dark:text-slate-100">
                       {!n.readAt && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />}
                       {n.title}
                     </span>
-                    <p className="mt-0.5 text-xs text-slate-500">{n.body}</p>
-                    <p className="mt-0.5 text-[11px] text-slate-400" suppressHydrationWarning>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{n.body}</p>
+                    <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500" suppressHydrationWarning>
                       {new Date(n.createdAt).toLocaleString()}
                     </p>
                   </button>

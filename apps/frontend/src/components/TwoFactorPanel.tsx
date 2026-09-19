@@ -79,8 +79,8 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
       {step === 'idle' && (
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="font-medium text-slate-700">Two-Factor Authentication (2FA)</p>
-            <p className="text-xs text-slate-400">Protect your account with a code sent to your email at login</p>
+            <p className="font-medium text-slate-700 dark:text-slate-300">Two-Factor Authentication (2FA)</p>
+            <p className="text-xs text-slate-400 dark:text-slate-500">Protect your account with a code sent to your email at login</p>
           </div>
           {/* Same shared switch every other toggle in the app uses (Wallet &
               Transfers, Webhook) — clicking it starts the actual enable flow
@@ -97,7 +97,7 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
 
       {step === 'setup' && (
         <form onSubmit={confirmEnable} className="space-y-2 text-xs">
-          <p className="text-slate-500">
+          <p className="text-slate-500 dark:text-slate-400">
             We&apos;ve emailed a 6-digit code to your address. Enter it below to turn on two-factor authentication —
             from now on, logging in will ask for a fresh code sent the same way.
           </p>
@@ -110,7 +110,7 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
             autoFocus
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-            className="w-32 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-center tracking-[0.3em] text-slate-900"
+            className="w-32 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-center tracking-[0.3em] text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           />
           <div className="flex gap-2">
             <button
@@ -127,7 +127,7 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
                 setCode('');
                 setError(null);
               }}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-slate-200 px-3 py-1.5 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               Cancel
             </button>
@@ -137,13 +137,13 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
 
       {step === 'disable' && (
         <form onSubmit={confirmDisable} className="space-y-2 text-xs">
-          <p className="text-slate-500">Enter your password to disable two-factor authentication.</p>
+          <p className="text-slate-500 dark:text-slate-400">Enter your password to disable two-factor authentication.</p>
           <input
             type="password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full max-w-xs rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-900"
+            className="w-full max-w-xs rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           />
           <div className="flex gap-2">
             <button
@@ -160,7 +160,7 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
                 setPassword('');
                 setError(null);
               }}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-slate-200 px-3 py-1.5 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               Cancel
             </button>
@@ -168,7 +168,7 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
         </form>
       )}
 
-      {error && <p className="mt-2 text-xs text-rose-600">{error}</p>}
+      {error && <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">{error}</p>}
     </div>
   );
 }

@@ -222,7 +222,7 @@ const LOGO_MAP: Record<string, { render: () => React.ReactElement; bg: string }>
   tg: { render: TelegramMark, bg: 'bg-[#229ED9]' },
   fb: { render: FacebookMark, bg: 'bg-[#1877F2]' },
   paypal: { render: PayPalMark, bg: 'bg-[#0070BA]' },
-  go: { render: GoogleMark, bg: 'bg-white border border-slate-200' },
+  go: { render: GoogleMark, bg: 'bg-white border border-slate-200 dark:border-slate-700 dark:bg-slate-800' },
   craigslist: { render: CraigslistMark, bg: 'bg-[#7B1FA2]' },
   ig: { render: InstagramMark, bg: 'bg-gradient-to-br from-[#F58529] via-[#DD2A7B] to-[#8134AF]' },
   gm: { render: GmailMark, bg: 'bg-[#EA4335]' },
@@ -233,13 +233,13 @@ const LOGO_MAP: Record<string, { render: () => React.ReactElement; bg: string }>
   dc: { render: DiscordMark, bg: 'bg-[#5865F2]' },
   li: { render: LinkedInMark, bg: 'bg-[#0A66C2]' },
   ub: { render: UberMark, bg: 'bg-black' },
-  ms: { render: MicrosoftMark, bg: 'bg-white border border-slate-200' },
+  ms: { render: MicrosoftMark, bg: 'bg-white border border-slate-200 dark:border-slate-700 dark:bg-slate-800' },
   ap: { render: AppleMark, bg: 'bg-[#1d1d1f]' },
   nf: { render: NetflixMark, bg: 'bg-[#E50914]' },
   sp: { render: SpotifyMark, bg: 'bg-[#1DB954]' },
   sm: { render: SteamMark, bg: 'bg-[#1B2838]' },
   tc: { render: TwitchMark, bg: 'bg-[#9146FF]' },
-  sl: { render: SlackMark, bg: 'bg-white border border-slate-200' },
+  sl: { render: SlackMark, bg: 'bg-white border border-slate-200 dark:border-slate-700 dark:bg-slate-800' },
   // keyed by normalised service name, not internal code
   skype: { render: SkypeMark, bg: 'bg-[#00AFF0]' },
   costco: { render: CostcoMark, bg: 'bg-[#E31837]' },
@@ -279,7 +279,7 @@ export function ServiceAvatar({ name, code, size = 36 }: { name: string; code: s
     return (
       <span
         aria-hidden="true"
-        className="flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white"
+        className="flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"
         style={{ width: size, height: size }}
       >
         <svg viewBox="0 0 24 24" width="58%" height="58%" fill={isTooPale(brand.hex) ? '#0f172a' : `#${brand.hex}`}>
@@ -294,7 +294,7 @@ export function ServiceAvatar({ name, code, size = 36 }: { name: string; code: s
     return (
       <span
         aria-hidden="true"
-        className="flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white"
+        className="flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"
         style={{ width: size, height: size }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}

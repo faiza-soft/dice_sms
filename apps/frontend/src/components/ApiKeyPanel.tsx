@@ -34,17 +34,17 @@ export function ApiKeyPanel({ initialHasKey }: { initialHasKey: boolean }) {
 
   return (
     <div>
-      <p className="text-sm font-medium text-slate-700">Live REST API Token</p>
+      <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Live REST API Token</p>
       <div className="mt-1.5 flex items-center gap-2">
         <input
           readOnly
           value={apiKey ?? (hasKey ? '•'.repeat(32) : 'No API key generated yet')}
-          className="w-full min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-700"
+          className="w-full min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
         />
         <button
           onClick={handleRegenerate}
           disabled={loading}
-          className="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          className="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
         >
           <UndoIcon width={13} height={13} /> {loading ? 'Generating…' : 'Regenerate'}
         </button>
@@ -56,7 +56,7 @@ export function ApiKeyPanel({ initialHasKey }: { initialHasKey: boolean }) {
           <CopyIcon width={13} height={13} /> {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
-      <p className="mt-1.5 text-xs text-slate-400">
+      <p className="mt-1.5 text-xs text-slate-400 dark:text-slate-500">
         {apiKey
           ? 'Shown once — copy it now, it can’t be viewed again after you leave this page.'
           : hasKey

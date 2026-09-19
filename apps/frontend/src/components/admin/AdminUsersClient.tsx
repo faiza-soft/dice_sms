@@ -90,17 +90,18 @@ export function AdminUsersClient({ initialData }: { initialData: Paginated<Admin
         <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search by email..." />
         <a
           href={`/api/admin/users/export?${new URLSearchParams(search ? { search } : {}).toString()}`}
-          className="shrink-0 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          className="shrink-0 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
         >
           Export CSV
         </a>
       </div>
 
-      <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <p className="mb-1 shrink-0 text-xs text-slate-400 sm:hidden dark:text-slate-500">Swipe the table to see more →</p>
         <div className="relative min-h-0 flex-1 overflow-auto">
           {loading && <LoadingOverlay />}
           <table className="w-full min-w-[900px] text-sm">
-            <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
+            <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400 dark:bg-slate-900 dark:text-slate-500">
               <tr>
                 <th className="pb-2 font-medium">Email</th>
                 <th className="pb-2 font-medium">Balance</th>
@@ -112,14 +113,16 @@ export function AdminUsersClient({ initialData }: { initialData: Paginated<Admin
             </thead>
             <tbody>
               {users.map((u) => (
-                <tr key={u.id} className="border-t border-slate-100">
-                  <td className="py-2 text-slate-900">{u.email}</td>
-                  <td className="py-2 text-slate-600">{formatPrice(u.balanceCents)}</td>
-                  <td className="py-2 text-slate-600">{u.rentalLimit}</td>
+                <tr key={u.id} className="border-t border-slate-100 dark:border-slate-800">
+                  <td className="py-2 text-slate-900 dark:text-slate-100">{u.email}</td>
+                  <td className="py-2 text-slate-600 dark:text-slate-400">{formatPrice(u.balanceCents)}</td>
+                  <td className="py-2 text-slate-600 dark:text-slate-400">{u.rentalLimit}</td>
                   <td className="py-2">
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        u.isBanned ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'
+                        u.isBanned
+                          ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400'
+                          : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400'
                       }`}
                     >
                       {u.isBanned ? 'Banned' : 'Active'}
@@ -134,19 +137,19 @@ export function AdminUsersClient({ initialData }: { initialData: Paginated<Admin
                           placeholder="+/- USD"
                           value={adjustAmount[u.id] ?? ''}
                           onChange={(e) => setAdjustAmount((prev) => ({ ...prev, [u.id]: e.target.value }))}
-                          className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-900"
+                          className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                         />
                         <button
                           onClick={() => adjustBalance(u)}
                           title="Apply"
                           aria-label="Apply balance adjustment"
-                          className="ml-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-600"
+                          className="ml-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-emerald-400"
                         >
                           <CheckIcon width={15} height={15} />
                         </button>
                       </>
                     ) : (
-                      <span className="text-xs text-slate-400">View only</span>
+                      <span className="text-xs text-slate-400 dark:text-slate-500">View only</span>
                     )}
                   </td>
                   <td className="py-2 text-right">
@@ -155,7 +158,11 @@ export function AdminUsersClient({ initialData }: { initialData: Paginated<Admin
                         onClick={() => toggleBan(u)}
                         title={u.isBanned ? 'Unban' : 'Ban'}
                         aria-label={u.isBanned ? 'Unban' : 'Ban'}
-                        className={`rounded-lg p-1.5 hover:bg-slate-100 ${u.isBanned ? 'text-slate-400 hover:text-emerald-600' : 'text-slate-400 hover:text-rose-600'}`}
+                        className={`rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 ${
+                          u.isBanned
+                            ? 'text-slate-400 hover:text-emerald-600 dark:text-slate-500 dark:hover:text-emerald-400'
+                            : 'text-slate-400 hover:text-rose-600 dark:text-slate-500 dark:hover:text-rose-400'
+                        }`}
                       >
                         <BanIcon width={15} height={15} />
                       </button>
@@ -165,7 +172,7 @@ export function AdminUsersClient({ initialData }: { initialData: Paginated<Admin
               ))}
             </tbody>
           </table>
-          {users.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No users found.</p>}
+          {users.length === 0 && <p className="py-8 text-center text-sm text-slate-400 dark:text-slate-500">No users found.</p>}
         </div>
 
         <div className="mt-3 shrink-0">
