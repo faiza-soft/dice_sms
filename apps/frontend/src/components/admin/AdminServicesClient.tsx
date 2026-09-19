@@ -25,6 +25,8 @@ interface AdminService {
 interface ActiveProvider {
   id: string;
   providerName: string;
+  /** Distinguishes this account from another account of the same providerName (e.g. two Tell A Bot accounts) — null until an admin sets one. */
+  label: string | null;
 }
 
 interface CatalogEntry {
@@ -345,7 +347,7 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
                     <option value="">Select a provider…</option>
                     {providers.map((p) => (
                       <option key={p.id} value={p.id} className="capitalize">
-                        {p.providerName}
+                        {p.label ? `${p.label} (${p.providerName})` : p.providerName}
                       </option>
                     ))}
                   </select>
@@ -357,14 +359,24 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
 
                 {catalog && (
                   <div>
-                    <label className="mb-1 flex items-center gap-2 text-xs font-medium text-slate-500">
-                      2. Service (from {providers.find((p) => p.id === selectedProviderId)?.providerName}&apos;s {catalogIsDemo ? 'sample' : 'live'} catalog)
-                      {catalogIsDemo && (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
-                          Demo data
-                        </span>
-                      )}
-                    </label>
+                    {(() => {
+                      const selected = providers.find((p) => p.id === selectedProviderId);
+                      const selectedLabel = selected
+                        ? selected.label
+                          ? `${selected.label} (${selected.providerName})`
+                          : selected.providerName
+                        : '';
+                      return (
+                        <label className="mb-1 flex items-center gap-2 text-xs font-medium text-slate-500">
+                          2. Service (from {selectedLabel}&apos;s {catalogIsDemo ? 'sample' : 'live'} catalog)
+                          {catalogIsDemo && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+                              Demo data
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })()}
                     {catalogIsDemo && (
                       <p className="mb-1.5 text-xs text-amber-600">
                         This provider has no real credentials configured yet, so these are sample services — real ones will show automatically once credentials are set.

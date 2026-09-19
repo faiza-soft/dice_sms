@@ -8,7 +8,7 @@ import { DashboardPageHeader } from '../DashboardPageHeader';
 import { ToggleSwitch } from '../ToggleSwitch';
 import { Modal } from '../Modal';
 import { ConfirmDialog } from '../ConfirmDialog';
-import { Tooltip, TooltipProvider } from '../Tooltip';
+import { TooltipProvider } from '../Tooltip';
 import { CheckIcon, EditIcon, PlusIcon, TrashIcon, XIcon } from '../icons';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { formatPrice } from '@/lib/format';
@@ -18,6 +18,8 @@ import { Paginated } from '@/lib/pagination';
 interface AdminProvider {
   id: string;
   providerName: string;
+  /** Admin-given nickname distinguishing this account from another account of the same providerName (e.g. two Tell A Bot accounts) — null until set. */
+  label: string | null;
   liveBalanceCents: number;
   isActive: boolean;
   healthStatus: string;
@@ -49,6 +51,10 @@ const CREDENTIAL_FIELDS: Record<string, { key: 'apiUsername' | 'apiKey'; label: 
 type CredentialDraft = { apiUsername: string; apiKey: string };
 const EMPTY_CREDENTIALS: CredentialDraft = { apiUsername: '', apiKey: '' };
 
+function providerDisplayName(p: AdminProvider): string {
+  return p.label ? `${p.label} (${p.providerName})` : p.providerName;
+}
+
 export function AdminProvidersClient({ initialData }: { initialData: Paginated<AdminProvider> }) {
   const {
     items: providers,
@@ -66,10 +72,12 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
     refetch: fetchList,
   } = usePaginatedList<AdminProvider>('/api/admin/providers', initialData);
 
-  // ============= Add Provider (only the still-unconfigured adapters) =============
+  // ============= Add Provider (any coded adapter — several accounts per
+  // provider are allowed, e.g. two separate Tell A Bot accounts) =============
   const [modalOpen, setModalOpen] = useState(false);
   const [availableNames, setAvailableNames] = useState<string[] | null>(null);
   const [providerName, setProviderName] = useState('');
+  const [label, setLabel] = useState('');
   const [credentials, setCredentials] = useState<CredentialDraft>(EMPTY_CREDENTIALS);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +90,7 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
 
   function openCreate() {
     setProviderName(availableNames?.[0] ?? '');
+    setLabel('');
     setCredentials(EMPTY_CREDENTIALS);
     setError(null);
     setModalOpen(true);
@@ -99,6 +108,7 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             providerName,
+            label,
             ...(credentials.apiKey && { apiKey: credentials.apiKey }),
             ...(credentials.apiUsername && { apiUsername: credentials.apiUsername }),
           }),
@@ -106,8 +116,7 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
         { loading: 'Adding provider…', success: 'Provider added.' },
       );
       setModalOpen(false);
-      setAvailableNames((names) => (names ?? []).filter((n) => n !== providerName));
-      fetchList();
+      fetchList({ silent: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not add this provider.');
     } finally {
@@ -125,15 +134,25 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
   async function toggleActive(provider: AdminProvider) {
     setConfirmToggle(null);
     try {
-      await mutate(`/api/admin/providers/${provider.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isActive: !provider.isActive }),
-      });
+      await mutate(
+        `/api/admin/providers/${provider.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isActive: !provider.isActive }),
+        },
+        {
+          loading: provider.isActive ? 'Deactivating…' : 'Activating…',
+          success: provider.isActive ? 'Deactivated.' : 'Activated.',
+        },
+      );
     } catch {
       return;
     }
-    fetchList();
+    // silent: this is a one-row change with its own toast + the row's own
+    // Active badge flipping — a full-table loading flash for it reads as
+    // the whole list reloading when nothing but that row actually changed.
+    fetchList({ silent: true });
   }
 
   // ============= Edit credentials =============
@@ -142,12 +161,14 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
   // blank field on submit means "leave the stored value unchanged", not
   // "clear it".
   const [editingProvider, setEditingProvider] = useState<AdminProvider | null>(null);
+  const [editLabel, setEditLabel] = useState('');
   const [editCredentials, setEditCredentials] = useState<CredentialDraft>(EMPTY_CREDENTIALS);
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
   function openEdit(provider: AdminProvider) {
     setEditingProvider(provider);
+    setEditLabel(provider.label ?? '');
     setEditCredentials(EMPTY_CREDENTIALS);
     setEditError(null);
   }
@@ -164,14 +185,15 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            ...(editLabel !== (editingProvider.label ?? '') && { label: editLabel }),
             ...(editCredentials.apiKey && { apiKey: editCredentials.apiKey }),
             ...(editCredentials.apiUsername && { apiUsername: editCredentials.apiUsername }),
           }),
         },
-        { loading: 'Saving credentials…', success: 'Credentials saved.' },
+        { loading: 'Saving changes…', success: 'Changes saved.' },
       );
       setEditingProvider(null);
-      fetchList();
+      fetchList({ silent: true });
     } catch (err) {
       setEditError(err instanceof Error ? err.message : 'Could not update this provider.');
     } finally {
@@ -182,22 +204,21 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
   // ============= Delete =============
   // A provider with any rental history can't be deleted (real FK
   // constraint, not just a UI rule — see admin-providers.service.ts); the
-  // backend's error message explains that and points at Deactivate
-  // instead, so it's shown as-is rather than replaced with something
-  // generic.
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
+  // backend's error message explains that and points at Deactivate instead
+  // — mutate()'s own error toast surfaces it as-is, no separate inline copy
+  // needed.
   async function handleDelete(provider: AdminProvider) {
     setConfirmDelete(null);
-    setDeleteError(null);
-    const res = await fetch(`/api/admin/providers/${provider.id}`, { method: 'DELETE' });
-    if (!res.ok) {
-      const data = await res.json().catch(() => null);
-      setDeleteError(data?.message ?? 'Could not delete this provider.');
+    try {
+      await mutate(
+        `/api/admin/providers/${provider.id}`,
+        { method: 'DELETE' },
+        { loading: 'Deleting…', success: 'Provider deleted.' },
+      );
+    } catch {
       return;
     }
-    setAvailableNames((names) => (names ? [...names, provider.providerName] : names));
-    fetchList();
+    fetchList({ silent: true });
   }
 
   // ============= Verify (real health check) =============
@@ -205,25 +226,23 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
   // admin explicitly checks it here — nothing in the backend polls this on
   // its own (see admin-providers.service.ts's verifyHealth() docstring).
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
-  const [verifyError, setVerifyError] = useState<string | null>(null);
 
   async function handleVerify(provider: AdminProvider) {
     setVerifyingId(provider.id);
-    setVerifyError(null);
     try {
-      const res = await fetch(`/api/admin/providers/${provider.id}/verify-health`, { method: 'POST' });
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        setVerifyError(data?.message ?? `Could not verify ${provider.providerName}.`);
-        return;
-      }
-      fetchList();
+      await mutate(
+        `/api/admin/providers/${provider.id}/verify-health`,
+        { method: 'POST' },
+        { loading: `Verifying ${providerDisplayName(provider)}…`, success: 'Verified.' },
+      );
+    } catch {
+      return;
     } finally {
       setVerifyingId(null);
     }
+    fetchList({ silent: true });
   }
 
-  const nothingLeftToAdd = availableNames !== null && availableNames.length === 0;
   const createFields = CREDENTIAL_FIELDS[providerName] ?? [];
   const editFields = editingProvider ? (CREDENTIAL_FIELDS[editingProvider.providerName] ?? []) : [];
 
@@ -234,22 +253,12 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
           title="Providers"
           subtitle="Wholesale SMS provider accounts and their live health."
           action={
-            <Tooltip content={nothingLeftToAdd ? 'All supported providers already have an account' : undefined}>
-              {/* The span — not the button — is the actual Tooltip trigger.
-                  A disabled <button> never receives hover/focus events at
-                  all (browser-level, not a Radix limitation), so hovering
-                  it directly would never open anything; tabIndex={0} here
-                  also makes the hint reachable by keyboard when disabled. */}
-              <span tabIndex={nothingLeftToAdd ? 0 : undefined} className="inline-block">
-                <button
-                  onClick={openCreate}
-                  disabled={nothingLeftToAdd}
-                  className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-indigo-600"
-                >
-                  <PlusIcon width={16} height={16} /> Add Provider
-                </button>
-              </span>
-            </Tooltip>
+            <button
+              onClick={openCreate}
+              className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+            >
+              <PlusIcon width={16} height={16} /> Add Provider
+            </button>
           }
         />
 
@@ -257,19 +266,13 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
           <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search providers..." />
         </div>
 
-        {deleteError && (
-          <p className="mb-2 shrink-0 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{deleteError}</p>
-        )}
-        {verifyError && (
-          <p className="mb-2 shrink-0 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{verifyError}</p>
-        )}
-
         <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="relative min-h-0 flex-1 overflow-auto">
             {loading && <LoadingOverlay />}
-            <table className="w-full min-w-[840px] text-sm">
+            <table className="w-full min-w-[960px] text-sm">
               <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
                 <tr>
+                  <th className="pb-2 font-medium">Account Name</th>
                   <th className="pb-2 font-medium">Provider</th>
                   <th className="pb-2 font-medium">Live balance</th>
                   <th className="pb-2 font-medium">Credentials</th>
@@ -281,16 +284,24 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
               <tbody>
                 {providers.map((p) => (
                   <tr key={p.id} className="border-t border-slate-100">
-                    <td className="py-2 capitalize text-slate-900">{p.providerName}</td>
+                    <td className="py-2 font-medium text-slate-900">{p.label || <span className="italic text-slate-400">Unnamed</span>}</td>
+                    <td className="py-2 capitalize text-slate-600">{p.providerName}</td>
                     <td className="py-2 text-slate-600">{formatPrice(p.liveBalanceCents)}</td>
                     <td className="py-2">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                          p.hasCredentials ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
-                        }`}
-                      >
-                        {p.hasCredentials ? 'Configured' : 'Not configured'}
-                      </span>
+                      {(CREDENTIAL_FIELDS[p.providerName]?.length ?? 0) === 0 ? (
+                        // e.g. mock — nothing to configure, so "Not configured" would
+                        // misleadingly read as broken/incomplete for a provider that's
+                        // actually fully functional with zero credentials.
+                        <span className="text-slate-400">—</span>
+                      ) : (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                            p.hasCredentials ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
+                          }`}
+                        >
+                          {p.hasCredentials ? 'Configured' : 'Not configured'}
+                        </span>
+                      )}
                     </td>
                     <td className="py-2">
                       <span
@@ -344,16 +355,14 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
                             className={verifyingId === p.id ? 'animate-pulse' : undefined}
                           />
                         </button>
-                        {(CREDENTIAL_FIELDS[p.providerName]?.length ?? 0) > 0 && (
-                          <button
-                            onClick={() => openEdit(p)}
-                            title="Edit credentials"
-                            aria-label="Edit credentials"
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
-                          >
-                            <EditIcon width={15} height={15} />
-                          </button>
-                        )}
+                        <button
+                          onClick={() => openEdit(p)}
+                          title="Edit"
+                          aria-label="Edit"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
+                        >
+                          <EditIcon width={15} height={15} />
+                        </button>
                         <button
                           onClick={() => setConfirmDelete(p)}
                           title="Delete"
@@ -387,6 +396,17 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
           <Modal title="Add Provider" onClose={() => setModalOpen(false)}>
             <form onSubmit={handleSave} className="space-y-4 text-sm">
               <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Account Name</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Tell A Bot — Reseller 2"
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                />
+              </div>
+              <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">Provider</label>
                 <select
                   required
@@ -406,9 +426,10 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
               </div>
               {createFields.map((field) => (
                 <div key={field.key}>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">{field.label} (optional)</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">{field.label}</label>
                   <input
                     type="text"
+                    required
                     autoComplete="off"
                     value={credentials[field.key]}
                     onChange={(e) => setCredentials((c) => ({ ...c, [field.key]: e.target.value }))}
@@ -418,14 +439,16 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
               ))}
               <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
                 {createFields.length > 0
-                  ? 'Stored encrypted. Leave blank to configure it later via Edit — an unconfigured credential falls back to the server\'s environment variable, if one is set there.'
+                  ? 'Stored encrypted.'
                   : 'This provider needs no credentials.'}{' '}
                 Either way, the provider starts <span className="font-medium">Inactive</span> until you verify it and
                 switch it on from the table.
               </p>
               <button
                 type="submit"
-                disabled={saving}
+                disabled={
+                  saving || !label.trim() || createFields.some((field) => !credentials[field.key].trim())
+                }
                 className="w-full rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
               >
                 {saving ? 'Adding…' : 'Add Provider'}
@@ -438,6 +461,16 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
         {editingProvider && (
           <Modal title="Edit Provider" onClose={() => setEditingProvider(null)}>
             <form onSubmit={handleEditSave} className="space-y-4 text-sm">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Account Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editLabel}
+                  onChange={(e) => setEditLabel(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                />
+              </div>
               <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
                 <span className="capitalize text-slate-700">{editingProvider.providerName}</span>
                 <span
@@ -472,7 +505,7 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
               )}
               <button
                 type="submit"
-                disabled={editSaving || editFields.length === 0}
+                disabled={editSaving || !editLabel.trim()}
                 className="w-full rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
               >
                 {editSaving ? 'Saving…' : 'Save Changes'}
@@ -488,12 +521,12 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
             message={
               confirmToggle.isActive ? (
                 <>
-                  <span className="font-medium capitalize">{confirmToggle.providerName}</span> will stop being used
-                  for new rentals. Rentals already in progress through it are unaffected.
+                  <span className="font-medium capitalize">{providerDisplayName(confirmToggle)}</span> will stop being
+                  used for new rentals. Rentals already in progress through it are unaffected.
                 </>
               ) : (
                 <>
-                  <span className="font-medium capitalize">{confirmToggle.providerName}</span> will start being
+                  <span className="font-medium capitalize">{providerDisplayName(confirmToggle)}</span> will start being
                   eligible for new rentals right away.
                 </>
               )
@@ -510,7 +543,7 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
             title="Delete provider?"
             message={
               <>
-                <span className="font-medium capitalize">{confirmDelete.providerName}</span> will be removed
+                <span className="font-medium capitalize">{providerDisplayName(confirmDelete)}</span> will be removed
                 entirely. This only works if it has no rental history — otherwise Deactivate is the safe option.
               </>
             }

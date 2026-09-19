@@ -15,7 +15,13 @@ interface UsePaginatedListResult<T> {
   submitSearch: (e?: { preventDefault?: () => void }) => void;
   clearSearch: () => void;
   loading: boolean;
-  refetch: () => Promise<void>;
+  /** `silent: true` skips the loading flag — for a refresh after a row-level
+   *  mutation (toggle/verify/delete/add) whose own toast already gives
+   *  feedback, so the whole list doesn't visibly dim/reload for a change
+   *  that's really just one row. Omit it (or pass nothing) for a
+   *  user-initiated page/search change, where the loading state is the
+   *  right feedback. */
+  refetch: (opts?: { silent?: boolean }) => Promise<void>;
 }
 
 /**
@@ -46,11 +52,11 @@ export function usePaginatedList<T>(
   // results.
   const requestIdRef = useRef(0);
 
-  const fetchList = useCallback(async () => {
+  const fetchList = useCallback(async (opts?: { silent?: boolean }) => {
     const requestId = ++requestIdRef.current;
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (search) params.set('search', search);
-    setLoading(true);
+    if (!opts?.silent) setLoading(true);
     try {
       const res = await fetch(`${endpoint}?${params}`, { cache: 'no-store' });
       if (requestIdRef.current !== requestId) return; // a newer request has since superseded this one
@@ -64,7 +70,7 @@ export function usePaginatedList<T>(
     } catch {
       // Network failure — keep whatever was last on screen.
     } finally {
-      if (requestIdRef.current === requestId) setLoading(false);
+      if (requestIdRef.current === requestId && !opts?.silent) setLoading(false);
     }
   }, [endpoint, page, limit, search]);
 
