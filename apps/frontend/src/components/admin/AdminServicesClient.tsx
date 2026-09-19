@@ -60,7 +60,6 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // ============= Provider → catalog picker (create mode only) =============
   // Pick a provider first, then a real service from that provider's own
@@ -188,7 +187,7 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
           : { loading: 'Adding service…', success: 'Service added.' },
       );
       setModalOpen(false);
-      fetchList();
+      fetchList({ silent: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : `Could not ${editingId ? 'save' : 'create'} the service.`);
     } finally {
@@ -198,30 +197,39 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
 
   async function toggleActive(service: AdminService) {
     try {
-      await mutate(`/api/admin/services/${service.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isActive: !service.isActive }),
-      });
+      await mutate(
+        `/api/admin/services/${service.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isActive: !service.isActive }),
+        },
+        {
+          loading: service.isActive ? 'Disabling…' : 'Enabling…',
+          success: service.isActive ? 'Disabled.' : 'Enabled.',
+        },
+      );
     } catch {
       return;
     }
-    fetchList();
+    fetchList({ silent: true });
   }
 
   // A service with any rental history can't be deleted (real FK constraint,
   // not just a UI rule — see admin-services.service.ts) — the backend's
-  // error message explains that and points at Disable instead, so it's
-  // shown as-is rather than replaced with something generic.
+  // error message explains that and points at Disable instead — mutate()'s
+  // own error toast surfaces it as-is, no separate inline copy needed.
   async function handleDelete(service: AdminService) {
-    setDeleteError(null);
-    const res = await fetch(`/api/admin/services/${service.id}`, { method: 'DELETE' });
-    if (!res.ok) {
-      const data = await res.json().catch(() => null);
-      setDeleteError(data?.message ?? 'Could not delete this service.');
+    try {
+      await mutate(
+        `/api/admin/services/${service.id}`,
+        { method: 'DELETE' },
+        { loading: 'Deleting…', success: 'Service deleted.' },
+      );
+    } catch {
       return;
     }
-    fetchList();
+    fetchList({ silent: true });
   }
 
   const manualProviderEntry = editingId === null && (catalogUnsupported !== null || selectedProviderId === '');
@@ -250,10 +258,6 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
       <div className="mb-4 shrink-0">
         <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search services..." />
       </div>
-
-      {deleteError && (
-        <p className="mb-2 shrink-0 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{deleteError}</p>
-      )}
 
       <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="relative min-h-0 flex-1 overflow-auto">

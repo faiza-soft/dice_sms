@@ -88,7 +88,7 @@ export function AdminFeaturesClient({ initialData }: { initialData: Paginated<Fe
           : { loading: 'Adding feature…', success: 'Feature added.' },
       );
       setModalOpen(false);
-      fetchList();
+      fetchList({ silent: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save the feature.');
     } finally {
@@ -98,24 +98,35 @@ export function AdminFeaturesClient({ initialData }: { initialData: Paginated<Fe
 
   async function toggleActive(item: Feature) {
     try {
-      await mutate(`/api/admin/features/${item.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isActive: !item.isActive }),
-      });
+      await mutate(
+        `/api/admin/features/${item.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isActive: !item.isActive }),
+        },
+        {
+          loading: item.isActive ? 'Disabling…' : 'Enabling…',
+          success: item.isActive ? 'Disabled.' : 'Enabled.',
+        },
+      );
     } catch {
       return;
     }
-    fetchList();
+    fetchList({ silent: true });
   }
 
   async function handleDelete(item: Feature) {
     try {
-      await mutate(`/api/admin/features/${item.id}`, { method: 'DELETE' });
+      await mutate(
+        `/api/admin/features/${item.id}`,
+        { method: 'DELETE' },
+        { loading: 'Deleting…', success: 'Feature deleted.' },
+      );
     } catch {
       return;
     }
-    fetchList();
+    fetchList({ silent: true });
   }
 
   return (

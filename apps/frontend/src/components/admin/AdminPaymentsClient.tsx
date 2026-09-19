@@ -9,6 +9,7 @@ import { DashboardPageHeader } from '../DashboardPageHeader';
 import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { formatPrice } from '@/lib/format';
+import { mutate } from '@/lib/mutate';
 import { Paginated } from '@/lib/pagination';
 
 interface AdminTransaction {
@@ -40,23 +41,22 @@ export function AdminPaymentsClient({ initialData }: { initialData: Paginated<Ad
     loading,
     refetch: fetchList,
   } = usePaginatedList<AdminTransaction>('/api/admin/payments', initialData);
-  const [refundError, setRefundError] = useState<string | null>(null);
   const [refundingId, setRefundingId] = useState<string | null>(null);
 
   async function refund(rentalId: string) {
-    setRefundError(null);
     setRefundingId(rentalId);
     try {
-      const res = await fetch(`/api/admin/payments/rentals/${rentalId}/refund`, { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) {
-        setRefundError(data.message ?? 'Could not refund this rental.');
-        return;
-      }
-      fetchList();
+      await mutate(
+        `/api/admin/payments/rentals/${rentalId}/refund`,
+        { method: 'POST' },
+        { loading: 'Processing refund…', success: 'Refunded.' },
+      );
+    } catch {
+      return;
     } finally {
       setRefundingId(null);
     }
+    fetchList({ silent: true });
   }
 
   return (
@@ -74,8 +74,6 @@ export function AdminPaymentsClient({ initialData }: { initialData: Paginated<Ad
       </div>
 
       <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        {refundError && <p className="mb-2 shrink-0 text-xs text-rose-600">{refundError}</p>}
-
         <div className="relative min-h-0 flex-1 overflow-auto">
           {loading && <LoadingOverlay />}
           <table className="w-full min-w-[840px] text-sm">

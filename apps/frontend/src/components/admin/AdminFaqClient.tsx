@@ -58,7 +58,7 @@ export function AdminFaqClient({ initialData }: { initialData: Paginated<FaqItem
       );
       setForm(EMPTY_FORM);
       setModalOpen(false);
-      fetchList();
+      fetchList({ silent: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not add the FAQ item.');
     }
@@ -66,24 +66,35 @@ export function AdminFaqClient({ initialData }: { initialData: Paginated<FaqItem
 
   async function toggleActive(item: FaqItem) {
     try {
-      await mutate(`/api/admin/faq/${item.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isActive: !item.isActive }),
-      });
+      await mutate(
+        `/api/admin/faq/${item.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isActive: !item.isActive }),
+        },
+        {
+          loading: item.isActive ? 'Disabling…' : 'Enabling…',
+          success: item.isActive ? 'Disabled.' : 'Enabled.',
+        },
+      );
     } catch {
       return;
     }
-    fetchList();
+    fetchList({ silent: true });
   }
 
   async function handleDelete(item: FaqItem) {
     try {
-      await mutate(`/api/admin/faq/${item.id}`, { method: 'DELETE' });
+      await mutate(
+        `/api/admin/faq/${item.id}`,
+        { method: 'DELETE' },
+        { loading: 'Deleting…', success: 'FAQ item deleted.' },
+      );
     } catch {
       return;
     }
-    fetchList();
+    fetchList({ silent: true });
   }
 
   return (

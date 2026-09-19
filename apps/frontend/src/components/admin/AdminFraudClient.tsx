@@ -56,15 +56,19 @@ export function AdminFraudClient({ initialData }: { initialData: Paginated<Fraud
 
   async function dismiss(id: string) {
     try {
-      await mutate(`/api/admin/fraud/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'DISMISSED' }),
-      });
+      await mutate(
+        `/api/admin/fraud/${id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'DISMISSED' }),
+        },
+        { loading: 'Dismissing…', success: 'Dismissed.' },
+      );
     } catch {
       return;
     }
-    fetchList();
+    fetchList({ silent: true });
   }
 
   return (

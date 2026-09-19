@@ -105,7 +105,7 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
           : { loading: 'Adding post…', success: 'Post added.' },
       );
       setModalOpen(false);
-      fetchList();
+      fetchList({ silent: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save the post.');
     } finally {
@@ -115,24 +115,35 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
 
   async function handleDelete(post: BlogPost) {
     try {
-      await mutate(`/api/admin/blog/${post.id}`, { method: 'DELETE' });
+      await mutate(
+        `/api/admin/blog/${post.id}`,
+        { method: 'DELETE' },
+        { loading: 'Deleting post…', success: 'Post deleted.' },
+      );
     } catch {
       return;
     }
-    fetchList();
+    fetchList({ silent: true });
   }
 
   async function togglePublished(post: BlogPost) {
     try {
-      await mutate(`/api/admin/blog/${post.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isPublished: !post.isPublished }),
-      });
+      await mutate(
+        `/api/admin/blog/${post.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isPublished: !post.isPublished }),
+        },
+        {
+          loading: post.isPublished ? 'Unpublishing…' : 'Publishing…',
+          success: post.isPublished ? 'Unpublished.' : 'Published.',
+        },
+      );
     } catch {
       return;
     }
-    fetchList();
+    fetchList({ silent: true });
   }
 
   return (

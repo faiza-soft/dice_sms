@@ -44,31 +44,42 @@ export function AdminUsersClient({ initialData }: { initialData: Paginated<Admin
 
   async function toggleBan(user: AdminUser) {
     try {
-      await mutate(`/api/admin/users/${user.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isBanned: !user.isBanned }),
-      });
+      await mutate(
+        `/api/admin/users/${user.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isBanned: !user.isBanned }),
+        },
+        {
+          loading: user.isBanned ? 'Unbanning…' : 'Banning…',
+          success: user.isBanned ? 'Unbanned.' : 'Banned.',
+        },
+      );
     } catch {
       return;
     }
-    fetchList();
+    fetchList({ silent: true });
   }
 
   async function adjustBalance(user: AdminUser) {
     const amount = Number(adjustAmount[user.id]);
     if (!amount) return;
     try {
-      await mutate(`/api/admin/users/${user.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ balanceAdjustmentCents: Math.round(amount * 100) }),
-      });
+      await mutate(
+        `/api/admin/users/${user.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ balanceAdjustmentCents: Math.round(amount * 100) }),
+        },
+        { loading: 'Adjusting balance…', success: 'Balance adjusted.' },
+      );
     } catch {
       return;
     }
     setAdjustAmount((prev) => ({ ...prev, [user.id]: '' }));
-    fetchList();
+    fetchList({ silent: true });
   }
 
   return (
