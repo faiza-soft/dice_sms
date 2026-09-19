@@ -497,6 +497,103 @@ export class RentalsService {
   }
 
   /**
+   * Lets a customer pay for one more code on an already-active short-term
+   * rental (Service.multipleSms only) instead of buying a whole new number
+   * — e.g. an app that sends a second OTP mid-flow. Priced above the
+   * rental's own frozen costCents (never the service's current live price
+   * — same precedent as LtrBillingCron billing off Rental.costCents, not a
+   * fresh Service read) by SiteSetting.shortTermResendSurchargePercent
+   * (admin-configurable, e.g. 60 = 160% of the original price), and charged
+   * up front rather than on code receipt — this doesn't call the provider
+   * again, it only re-opens this app's own polling window on the same
+   * number, so there's no provider-cost signal to defer billing on.
+   */
+  async resend(userId: string, rentalId: string) {
+    const rental = await this.prisma.rental.findFirst({
+      where: { id: rentalId, userId },
+      include: { service: true },
+    });
+    if (!rental) throw new NotFoundException('Rental not found');
+    if (rental.isLtr) {
+      throw new BadRequestException(
+        'Long-term rentals renew automatically each day at the same price — this is only for short-term rentals.',
+      );
+    }
+    if (!rental.service.multipleSms) {
+      throw new BadRequestException('This service does not support requesting another code.');
+    }
+    if (
+      (rental.status !== 'WAITING' && rental.status !== 'RECEIVED') ||
+      rental.expiresAt.getTime() <= Date.now()
+    ) {
+      throw new BadRequestException('This rental is no longer active — rent a new number instead.');
+    }
+
+    const settings = await this.prisma.siteSetting.upsert({
+      where: { id: 'singleton' },
+      update: {},
+      create: { id: 'singleton' },
+    });
+    const chargeCents = Math.round(
+      (rental.costCents * (100 + settings.shortTermResendSurchargePercent)) / 100,
+    );
+    const expiresAt = new Date(Date.now() + rental.service.rentMinutes * 60_000);
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      // Same conditional-updateMany claim idiom as the original rental
+      // charge — never let this push the balance negative.
+      const debited = await tx.user.updateMany({
+        where: { id: userId, balanceCents: { gte: chargeCents } },
+        data: { balanceCents: { decrement: chargeCents } },
+      });
+      if (debited.count === 0) {
+        throw new BadRequestException('Not enough balance for another code.');
+      }
+
+      const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+      await tx.transaction.create({
+        data: {
+          userId,
+          type: 'RENTAL_CHARGE',
+          amountCents: -chargeCents,
+          balanceAfterCents: user.balanceCents,
+          rentalId: rental.id,
+          meta: {
+            rentalId: rental.id,
+            service: rental.service.name,
+            resend: true,
+            surchargePercent: settings.shortTermResendSurchargePercent,
+          },
+        },
+      });
+      try {
+        await applyReferralCommission(tx, user, rental.id, chargeCents, this.logger);
+      } catch (err) {
+        // Must not roll back the charge that already stands — same
+        // guarantee as the polling processor's own referral-commission
+        // try/catch around the original rental charge.
+        this.logger.error(
+          `Referral commission crediting failed for resend on rental ${rental.id} — the charge still stands: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+
+      return tx.rental.update({
+        where: { id: rental.id },
+        data: { status: 'WAITING', expiresAt },
+        include: { service: true, smsCodes: true },
+      });
+    });
+
+    await this.pollingQueue.add(
+      'poll',
+      { rentalId: rental.id },
+      { delay: POLL_INTERVAL_MS, removeOnComplete: true, removeOnFail: true },
+    );
+
+    return { ...this.toDto(updated), chargeCents };
+  }
+
+  /**
    * Toggles whether an LTR rental keeps billing itself forward. Turning it
    * off doesn't cancel the number immediately — it just lets LtrBillingCron
    * let it lapse to EXPIRED at its current expiresAt instead of charging
@@ -549,6 +646,9 @@ export class RentalsService {
       })),
       status: rental.status,
       costCents: rental.costCents,
+      // Drives the frontend's "Get another code" button — only shown for a
+      // short rental whose service supports it (see resend() above).
+      multipleSms: rental.service.multipleSms,
       // isLtr/autoRenew: false/false for every ordinary short rental — only
       // meaningful once a rental was created with isLtr: true (see create()).
       isLtr: rental.isLtr,

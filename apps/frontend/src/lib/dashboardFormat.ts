@@ -34,6 +34,8 @@ export interface Rental {
   smsCodes: SmsCode[];
   status: 'WAITING' | 'RECEIVED' | 'CANCELLED' | 'EXPIRED' | 'FINISHED';
   costCents: number;
+  /** Whether this rental's service supports requesting another code on the same number (see the "Get another code" action) — always false for LTR. */
+  multipleSms: boolean;
   /** Long-term rental — billed costCents per day instead of once on code receipt, kept alive for repeat use. */
   isLtr: boolean;
   /** Only meaningful when isLtr is true — whether the next daily charge will happen automatically. */

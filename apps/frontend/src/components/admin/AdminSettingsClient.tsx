@@ -15,6 +15,7 @@ interface Admin {
 interface Settings {
   siteName: string;
   supportEmail: string;
+  shortTermResendSurchargePercent: number;
   admins: Admin[];
 }
 
@@ -45,6 +46,9 @@ export function AdminSettingsClient({
 
   const [siteName, setSiteName] = useState(initialSettings.siteName);
   const [supportEmail, setSupportEmail] = useState(initialSettings.supportEmail);
+  const [resendSurchargePercent, setResendSurchargePercent] = useState(
+    String(initialSettings.shortTermResendSurchargePercent),
+  );
   const [savingGeneral, setSavingGeneral] = useState(false);
   const [generalStatus, setGeneralStatus] = useState<string | null>(null);
 
@@ -61,7 +65,11 @@ export function AdminSettingsClient({
       const res = await fetch('/api/admin/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ siteName, supportEmail }),
+        body: JSON.stringify({
+          siteName,
+          supportEmail,
+          shortTermResendSurchargePercent: Number(resendSurchargePercent),
+        }),
       });
       const data = await res.json();
       setGeneralStatus(res.ok ? 'Saved.' : (data.message ?? 'Could not save.'));
@@ -112,28 +120,45 @@ export function AdminSettingsClient({
       </div>
 
       {section === 'general' && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-semibold text-slate-900">General</h2>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">General</h2>
           <form onSubmit={handleSaveGeneral} className="mt-4 space-y-4">
             <div>
-              <label className="mb-1 block text-sm text-slate-600">Site name</label>
+              <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">Site name</label>
               <input
                 value={siteName}
                 onChange={(e) => setSiteName(e.target.value)}
                 maxLength={100}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm text-slate-600">Support email / contact</label>
+              <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">Support email / contact</label>
               <input
                 value={supportEmail}
                 onChange={(e) => setSupportEmail(e.target.value)}
                 maxLength={200}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
             </div>
-            {generalStatus && <p className="text-sm text-slate-600">{generalStatus}</p>}
+            <div>
+              <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">
+                Short-term &quot;get another code&quot; surcharge (%)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={500}
+                step={1}
+                value={resendSurchargePercent}
+                onChange={(e) => setResendSurchargePercent(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+              <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+                Extra percentage charged when a customer requests another code on an active short-term rental (multiple-SMS services only) — e.g. 60 means 160% of that rental&apos;s price. Long-term rentals always renew at their plain daily price, unaffected by this.
+              </p>
+            </div>
+            {generalStatus && <p className="text-sm text-slate-600 dark:text-slate-400">{generalStatus}</p>}
             <button
               type="submit"
               disabled={savingGeneral}
@@ -146,27 +171,27 @@ export function AdminSettingsClient({
       )}
 
       {section === 'admins' && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-semibold text-slate-900">Admin team</h2>
-          <p className="mt-1 text-xs text-slate-500">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Admin team</h2>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Anyone granted here gets full admin access — same as every other admin (no per-admin permission levels).
           </p>
 
-          <div className="mt-3 divide-y divide-slate-100">
+          <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
             {admins.map((admin) => (
               <div key={admin.id} className="flex items-center justify-between py-2.5 text-sm">
-                <span className="text-slate-900">{admin.email}</span>
+                <span className="text-slate-900 dark:text-slate-100">{admin.email}</span>
                 <button
                   onClick={() => handleRevoke(admin.id)}
                   disabled={admin.id === currentAdminId}
-                  className="text-xs font-medium text-slate-400 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="text-xs font-medium text-slate-400 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-500 dark:hover:text-rose-400"
                   title={admin.id === currentAdminId ? "You can't remove your own admin access" : undefined}
                 >
                   Remove
                 </button>
               </div>
             ))}
-            {admins.length === 0 && <p className="py-3 text-sm text-slate-400">No admins yet.</p>}
+            {admins.length === 0 && <p className="py-3 text-sm text-slate-400 dark:text-slate-500">No admins yet.</p>}
           </div>
 
           <form onSubmit={handleGrant} className="mt-4 flex items-center gap-2">
@@ -176,7 +201,7 @@ export function AdminSettingsClient({
               value={grantEmail}
               onChange={(e) => setGrantEmail(e.target.value)}
               placeholder="existing-user@example.com"
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
             <button
               type="submit"
@@ -187,7 +212,7 @@ export function AdminSettingsClient({
             </button>
           </form>
           {adminError && <p className="mt-2 text-sm text-rose-600">{adminError}</p>}
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
             They must already have a DiceSMS account — this promotes an existing user, it doesn&apos;t send an invite email.
           </p>
         </div>

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { CheckIcon, ClockIcon, CopyIcon, RefreshIcon, XIcon } from './icons';
+import { CheckIcon, ClockIcon, CopyIcon, MessageSquareIcon, RefreshIcon, XIcon } from './icons';
 import { TablePagination } from './TablePagination';
 import { SearchInput } from './SearchInput';
 import { LoadingOverlay } from './LoadingOverlay';
@@ -49,6 +49,7 @@ export function RentalsClient({
   const [search, setSearch] = useState(initialSearch);
   const [loading, setLoading] = useState(false);
   const [renewingId, setRenewingId] = useState<string | null>(null);
+  const [resendingId, setResendingId] = useState<string | null>(null);
   // Drives the Timer column's live WAITING countdown independently of the
   // 3s data-poll cadence below — that poll only re-renders when its fetch
   // actually resolves, so a Timer reading Date.now() off of it alone ticks
@@ -204,6 +205,23 @@ export function RentalsClient({
     refetch();
   }
 
+  async function handleResend(id: string) {
+    setResendingId(id);
+    try {
+      await mutate(
+        `/api/rentals/${id}/resend`,
+        { method: 'POST' },
+        { loading: 'Requesting another code…', success: 'Charged — listening for another code.' },
+      );
+    } catch {
+      return;
+    } finally {
+      setResendingId(null);
+    }
+    useRentalsStore.getState().refresh();
+    refetch();
+  }
+
   async function handleToggleAutoRenew(id: string, enabled: boolean) {
     try {
       await mutate(`/api/rentals/${id}/auto-renew`, {
@@ -252,7 +270,7 @@ export function RentalsClient({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <div className="mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div>
           {/* Plain text + "/" separator, not the pill-style TabBar used for
@@ -261,14 +279,14 @@ export function RentalsClient({
           <div className="flex items-center gap-2 text-sm">
             {TERM_TABS.map((t, i) => (
               <span key={t.key} className="flex items-center gap-2">
-                {i > 0 && <span className="text-slate-300">/</span>}
+                {i > 0 && <span className="text-slate-300 dark:text-slate-600">/</span>}
                 <button
                   type="button"
                   onClick={() => handleTabClick(t.key)}
                   className={
                     statusTab === t.key
-                      ? 'font-semibold text-slate-900'
-                      : 'text-slate-400 hover:text-slate-600'
+                      ? 'font-semibold text-slate-900 dark:text-slate-100'
+                      : 'text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300'
                   }
                 >
                   {t.label}
@@ -276,7 +294,7 @@ export function RentalsClient({
               </span>
             ))}
           </div>
-          <p className="mt-1 pl-1 text-xs text-slate-400">Time is in UTC time zone</p>
+          <p className="mt-1 pl-1 text-xs text-slate-400 dark:text-slate-500">Time is in UTC time zone</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -294,6 +312,11 @@ export function RentalsClient({
         </div>
       </div>
 
+      {/* The table below is always wider than a phone screen (table-fixed,
+          min-w-[1350px]) and scrolls horizontally inside its own wrapper —
+          with no visible scrollbar on touch devices, nothing else on
+          screen hints that more columns exist off to the right. */}
+      <p className="mb-1 shrink-0 text-xs text-slate-400 sm:hidden dark:text-slate-500">Swipe the table to see more →</p>
       <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-auto">
         {loading && <LoadingOverlay />}
         {/* table-fixed + an explicit width per column — otherwise the browser's
@@ -302,7 +325,7 @@ export function RentalsClient({
             changes every second (poll tick), which visibly shrinks/jitters
             every OTHER column in lockstep as the ticking cells resize. */}
         <table className="w-full min-w-[1350px] table-fixed text-sm">
-          <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
+          <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400 dark:bg-slate-900 dark:text-slate-500">
             <tr>
               <th className="w-[130px] pb-2 font-medium">Service</th>
               <th className="w-[130px] pb-2 font-medium">Country</th>
@@ -322,16 +345,16 @@ export function RentalsClient({
               const dot = STATUS_DOT_STYLES[r.status];
               const lastCode = r.smsCodes.at(-1) ?? null;
               return (
-                <tr key={r.id} className="border-t border-slate-100">
-                  <td className="py-3 font-medium text-slate-900">
+                <tr key={r.id} className="border-t border-slate-100 dark:border-slate-800">
+                  <td className="py-3 font-medium text-slate-900 dark:text-slate-100">
                     <span className="inline-flex items-center gap-1.5">
                       {r.serviceName}
                       {r.isLtr && (
-                        <span className="rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600">LTR</span>
+                        <span className="rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">LTR</span>
                       )}
                     </span>
                   </td>
-                  <td className="py-3 text-slate-600">
+                  <td className="py-3 text-slate-600 dark:text-slate-300">
                     {c ? (
                       <span className="inline-flex items-center gap-1.5">
                         <span>{c.flag}</span> {c.name}
@@ -340,13 +363,13 @@ export function RentalsClient({
                       '—'
                     )}
                   </td>
-                  <td className="py-3 text-slate-600">
+                  <td className="py-3 text-slate-600 dark:text-slate-300">
                     <span className="inline-flex items-center gap-1.5">
                       +{r.phoneNumber}
                       <button
                         onClick={() => handleCopy(r.id, r.phoneNumber)}
                         title={copiedId === r.id ? 'Copied' : 'Copy'}
-                        className={copiedId === r.id ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700'}
+                        className={copiedId === r.id ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300'}
                       >
                         {copiedId === r.id ? <CheckIcon width={13} height={13} /> : <CopyIcon width={13} height={13} />}
                       </button>
@@ -358,24 +381,24 @@ export function RentalsClient({
                       {dot.label}
                     </span>
                   </td>
-                  <td className="py-3 text-slate-600">
+                  <td className="py-3 text-slate-600 dark:text-slate-300">
                     {lastCode ? (
                       <span className="inline-flex items-center gap-1.5 text-emerald-600">
                         <CheckIcon width={13} height={13} /> {lastCode.code}
                         <button
                           onClick={() => handleCopy(`code-${r.id}`, lastCode.code)}
                           title={copiedId === `code-${r.id}` ? 'Copied' : 'Copy'}
-                          className={copiedId === `code-${r.id}` ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700'}
+                          className={copiedId === `code-${r.id}` ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300'}
                         >
                           {copiedId === `code-${r.id}` ? <CheckIcon width={13} height={13} /> : <CopyIcon width={13} height={13} />}
                         </button>
                       </span>
                     ) : (
-                      <span className="text-slate-400">{r.status === 'WAITING' ? 'Waiting…' : '—'}</span>
+                      <span className="text-slate-400 dark:text-slate-500">{r.status === 'WAITING' ? 'Waiting…' : '—'}</span>
                     )}
                   </td>
-                  <td className="py-3 font-medium text-slate-900">{formatPrice(r.costCents)}</td>
-                  <td className="py-3 text-slate-500">
+                  <td className="py-3 font-medium text-slate-900 dark:text-slate-100">{formatPrice(r.costCents)}</td>
+                  <td className="py-3 text-slate-500 dark:text-slate-400">
                     <span className="inline-flex items-center gap-1.5">
                       <ClockIcon width={13} height={13} className="text-amber-500" />
                       {/* Date + time, not just clock time — a bare "12:09" can't tell
@@ -392,7 +415,7 @@ export function RentalsClient({
                       })}
                     </span>
                   </td>
-                  <td className="py-3 text-slate-500">
+                  <td className="py-3 text-slate-500 dark:text-slate-400">
                     {/* WAITING: counts up from createdAt — the "history" list this
                         renders from is silently re-fetched every 3s (see the poll
                         effect above), so this recomputes and visibly ticks on its
@@ -409,7 +432,7 @@ export function RentalsClient({
                         ? formatDurationSeconds((now - new Date(r.createdAt).getTime()) / 1000)
                         : '—'}
                   </td>
-                  <td className="max-w-[200px] truncate py-3 text-slate-500" title={lastCode?.fullText ?? undefined}>
+                  <td className="max-w-[200px] truncate py-3 text-slate-500 dark:text-slate-400" title={lastCode?.fullText ?? undefined}>
                     {lastCode?.fullText ?? '—'}
                   </td>
                   <td className="py-3 text-right">
@@ -426,9 +449,20 @@ export function RentalsClient({
                           onClick={() => handleCancelRow(r.id)}
                           title="Cancel"
                           aria-label="Cancel rental"
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
                         >
                           <XIcon width={14} height={14} />
+                        </button>
+                      )}
+                      {!r.isLtr && r.multipleSms && (r.status === 'WAITING' || r.status === 'RECEIVED') && (
+                        <button
+                          onClick={() => handleResend(r.id)}
+                          disabled={resendingId === r.id}
+                          title="Get another code on this same number — charges an extra fee"
+                          aria-label="Get another code"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-50 dark:text-slate-500 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-400"
+                        >
+                          <MessageSquareIcon width={14} height={14} />
                         </button>
                       )}
                       {/* Standard pattern (matches Tell A Bot etc.): a row-level "buy
@@ -455,7 +489,7 @@ export function RentalsClient({
           </tbody>
         </table>
         {history.items.length === 0 && !loading && (
-          <p className="py-8 text-center text-sm text-slate-400">No rentals found.</p>
+          <p className="py-8 text-center text-sm text-slate-400 dark:text-slate-500">No rentals found.</p>
         )}
       </div>
 

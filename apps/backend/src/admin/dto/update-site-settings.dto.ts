@@ -1,4 +1,4 @@
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 export class UpdateSiteSettingsDto {
   @IsOptional()
@@ -11,4 +11,11 @@ export class UpdateSiteSettingsDto {
   @IsString()
   @MaxLength(200)
   supportEmail?: string;
+
+  /** e.g. 60 means "get another code" charges 160% of the rental's original price — see RentalsService.resend. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(500)
+  shortTermResendSurchargePercent?: number;
 }

@@ -6,7 +6,7 @@ export default async function AdminSettingsPage() {
   const [settingsRes, meRes] = await Promise.all([backendFetch('/admin/settings'), backendFetch('/auth/me')]);
   const settings = settingsRes.ok
     ? await settingsRes.json()
-    : { siteName: 'DiceSMS', supportEmail: '', admins: [] };
+    : { siteName: 'DiceSMS', supportEmail: '', shortTermResendSurchargePercent: 60, admins: [] };
   const me = meRes.ok ? await meRes.json() : null;
 
   return (

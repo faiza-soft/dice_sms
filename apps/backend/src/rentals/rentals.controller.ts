@@ -49,6 +49,11 @@ export class RentalsController {
     return this.rentalsService.finish(user.sub, id);
   }
 
+  @Post(':id/resend')
+  resend(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.rentalsService.resend(user.sub, id);
+  }
+
   @Patch(':id/auto-renew')
   setAutoRenew(
     @CurrentUser() user: JwtPayload,

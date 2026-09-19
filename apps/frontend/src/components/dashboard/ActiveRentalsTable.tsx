@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SearchInput } from '@/components/SearchInput';
 import { TablePagination } from '@/components/TablePagination';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
-import { CheckIcon, ClockIcon, CopyIcon, RefreshIcon, XIcon } from '@/components/icons';
+import { CheckIcon, ClockIcon, CopyIcon, MessageSquareIcon, RefreshIcon, XIcon } from '@/components/icons';
 import { countryFromPhoneNumber } from '@/lib/phoneCountry';
 import { formatDurationSeconds, formatPrice, formatTimeLeft, type Rental } from '@/lib/dashboardFormat';
 import { useRentalsPolling, useRentalsStore } from '@/stores/rentalsStore';
@@ -145,12 +145,29 @@ export function ActiveRentalsTable({
     refetch();
   }
 
+  async function handleResend(id: string) {
+    setBusyId(id);
+    try {
+      await mutate(
+        `/api/rentals/${id}/resend`,
+        { method: 'POST' },
+        { loading: 'Requesting another code…', success: 'Charged — listening for another code.' },
+      );
+    } catch {
+      return;
+    } finally {
+      setBusyId(null);
+    }
+    useRentalsStore.getState().refresh();
+    refetch();
+  }
+
   return (
-    <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900">Active &amp; Waiting Rentals</h2>
-          <p className="text-xs text-slate-500">Real-time numbers currently listening for incoming SMS codes</p>
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Active &amp; Waiting Rentals</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Real-time numbers currently listening for incoming SMS codes</p>
         </div>
         <SearchInput
           value={searchInput}
@@ -163,9 +180,11 @@ export function ActiveRentalsTable({
       </div>
 
       {history.items.length === 0 && !loading ? (
-        <p className="mt-6 text-center text-sm text-slate-400">No active rentals — rent a number to get started.</p>
+        <p className="mt-6 text-center text-sm text-slate-400 dark:text-slate-500">No active rentals — rent a number to get started.</p>
       ) : (
-        <div className="relative mt-3 overflow-x-auto">
+        <>
+          <p className="mt-3 mb-1 text-xs text-slate-400 sm:hidden dark:text-slate-500">Swipe the table to see more →</p>
+          <div className="relative overflow-x-auto">
           {loading && <LoadingOverlay />}
           {/* table-fixed + an explicit width per column — otherwise the browser's
               default auto layout recomputes every column's width from its
@@ -173,8 +192,8 @@ export function ActiveRentalsTable({
               changes every second (poll tick), which visibly shrinks/jitters
               every OTHER column in lockstep as the ticking cells resize. */}
           <table className="w-full min-w-[1350px] table-fixed text-sm">
-            <thead className="text-left text-xs text-slate-500">
-              <tr className="border-b border-slate-100">
+            <thead className="text-left text-xs text-slate-500 dark:text-slate-400">
+              <tr className="border-b border-slate-100 dark:border-slate-800">
                 <th className="w-[130px] pb-2 font-medium">Service</th>
                 <th className="w-[130px] pb-2 font-medium">Country</th>
                 <th className="w-[150px] pb-2 font-medium">Phone Number</th>
@@ -192,16 +211,16 @@ export function ActiveRentalsTable({
                 const country = countryFromPhoneNumber(r.phoneNumber);
                 const lastCode = r.smsCodes.at(-1) ?? null;
                 return (
-                  <tr key={r.id} className="border-t border-slate-100">
-                    <td className="py-3 font-medium text-slate-900">
+                  <tr key={r.id} className="border-t border-slate-100 dark:border-slate-800">
+                    <td className="py-3 font-medium text-slate-900 dark:text-slate-100">
                       <span className="inline-flex items-center gap-1.5">
                         {r.serviceName}
                         {r.isLtr && (
-                          <span className="rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600">LTR</span>
+                          <span className="rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">LTR</span>
                         )}
                       </span>
                     </td>
-                    <td className="py-3 text-slate-600">
+                    <td className="py-3 text-slate-600 dark:text-slate-300">
                       {country ? (
                         <span className="inline-flex items-center gap-1.5">
                           <span>{country.flag}</span> {country.name}
@@ -210,35 +229,35 @@ export function ActiveRentalsTable({
                         '—'
                       )}
                     </td>
-                    <td className="py-3 text-slate-600">
+                    <td className="py-3 text-slate-600 dark:text-slate-300">
                       <span className="inline-flex items-center gap-1.5">
                         +{r.phoneNumber}
                         <button
                           onClick={() => handleCopy(`ph-${r.id}`, r.phoneNumber)}
                           title={copiedKey === `ph-${r.id}` ? 'Copied' : 'Copy'}
-                          className={copiedKey === `ph-${r.id}` ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700'}
+                          className={copiedKey === `ph-${r.id}` ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300'}
                         >
                           {copiedKey === `ph-${r.id}` ? <CheckIcon width={13} height={13} /> : <CopyIcon width={13} height={13} />}
                         </button>
                       </span>
                     </td>
-                    <td className="py-3 text-slate-600">
+                    <td className="py-3 text-slate-600 dark:text-slate-300">
                       {lastCode ? (
                         <span className="inline-flex items-center gap-1.5 text-emerald-600">
                           <CheckIcon width={13} height={13} /> {lastCode.code}
                           <button
                             onClick={() => handleCopy(`code-${r.id}`, lastCode.code)}
                             title={copiedKey === `code-${r.id}` ? 'Copied' : 'Copy'}
-                            className={copiedKey === `code-${r.id}` ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700'}
+                            className={copiedKey === `code-${r.id}` ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300'}
                           >
                             {copiedKey === `code-${r.id}` ? <CheckIcon width={13} height={13} /> : <CopyIcon width={13} height={13} />}
                           </button>
                         </span>
                       ) : (
-                        <span className="text-slate-400">Waiting…</span>
+                        <span className="text-slate-400 dark:text-slate-500">Waiting…</span>
                       )}
                     </td>
-                    <td className="py-3 text-slate-500">
+                    <td className="py-3 text-slate-500 dark:text-slate-400">
                       <span className="inline-flex items-center gap-1.5">
                         <ClockIcon width={13} height={13} className="text-amber-500" />
                         {new Date(r.createdAt).toLocaleString('en-GB', {
@@ -250,14 +269,14 @@ export function ActiveRentalsTable({
                         })}
                       </span>
                     </td>
-                    <td className="py-3 text-slate-500">
+                    <td className="py-3 text-slate-500 dark:text-slate-400">
                       {lastCode
                         ? `Received in ${formatDurationSeconds(
                             (new Date(lastCode.receivedAt).getTime() - new Date(r.createdAt).getTime()) / 1000,
                           )}`
                         : formatDurationSeconds((now - new Date(r.createdAt).getTime()) / 1000)}
                     </td>
-                    <td className="py-3 text-amber-600">
+                    <td className="py-3 text-amber-600 dark:text-amber-400">
                       {r.isLtr && r.autoRenew ? (
                         <span title="Auto-renews daily — this only resets the countdown, it doesn't expire the number.">
                           Renews in {formatTimeLeft(r.expiresAt, now)}
@@ -267,7 +286,7 @@ export function ActiveRentalsTable({
                       )}
                     </td>
                     <td className="py-3 font-medium text-emerald-600">{formatPrice(r.costCents)}</td>
-                    <td className="max-w-[220px] truncate py-3 text-slate-500" title={lastCode?.fullText ?? undefined}>
+                    <td className="max-w-[220px] truncate py-3 text-slate-500 dark:text-slate-400" title={lastCode?.fullText ?? undefined}>
                       {lastCode?.fullText ?? '—'}
                     </td>
                     <td className="py-3 text-right">
@@ -278,9 +297,20 @@ export function ActiveRentalsTable({
                             disabled={busyId === r.id}
                             title="Cancel"
                             aria-label="Cancel rental"
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:text-slate-500 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
                           >
                             <XIcon width={14} height={14} />
+                          </button>
+                        )}
+                        {!r.isLtr && r.multipleSms && (r.status === 'WAITING' || r.status === 'RECEIVED') && (
+                          <button
+                            onClick={() => handleResend(r.id)}
+                            disabled={busyId === r.id}
+                            title="Get another code on this same number — charges an extra fee"
+                            aria-label="Get another code"
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-50 dark:text-slate-500 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-400"
+                          >
+                            <MessageSquareIcon width={14} height={14} />
                           </button>
                         )}
                         <button
@@ -297,7 +327,8 @@ export function ActiveRentalsTable({
               })}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
 
       {history.total > 0 && (

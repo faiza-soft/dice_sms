@@ -596,6 +596,11 @@ model SiteSetting {
   id           String   @id @default("singleton")
   siteName     String   @default("DiceSMS")
   supportEmail String   @default("")
+  /// Extra percentage charged when a customer requests another code on an
+  /// already-active short-term rental (Service.multipleSms only) — e.g. 60
+  /// means 160% of the rental's original costCents. Never applies to LTR,
+  /// which keeps renewing at its plain daily price (RentalsService.resend).
+  shortTermResendSurchargePercent Int @default(60)
   updatedAt    DateTime @updatedAt
 
   @@map("site_settings")
