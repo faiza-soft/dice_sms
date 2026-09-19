@@ -20,4 +20,9 @@ export class UpdateProviderDto {
   @IsOptional()
   @IsString()
   apiUsername?: string;
+
+  /** Rename this account's label — blank clears it back to unset (falls back to displaying providerName alone). */
+  @IsOptional()
+  @IsString()
+  label?: string;
 }

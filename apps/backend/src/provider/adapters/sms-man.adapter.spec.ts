@@ -33,7 +33,7 @@ describe('SmsManAdapter', () => {
   describe('getBalanceCents', () => {
     it('converts the decimal-dollar balance to integer cents', async () => {
       httpGet.mockResolvedValue({ data: { balance: '12.34' } });
-      await expect(adapter.getBalanceCents()).resolves.toBe(1234);
+      await expect(adapter.getBalanceCents('acc-1')).resolves.toBe(1234);
     });
   });
 
@@ -42,7 +42,7 @@ describe('SmsManAdapter', () => {
       httpGet.mockResolvedValue({
         data: { request_id: '10000001', number: '15302286946' },
       });
-      const result = await adapter.getNumber({ providerServiceCode: 'wa' });
+      const result = await adapter.getNumber('acc-1', { providerServiceCode: 'wa' });
       expect(result).toEqual({
         providerActivationId: '10000001',
         phoneNumber: '15302286946',
@@ -55,7 +55,7 @@ describe('SmsManAdapter', () => {
         data: { error_code: 'no_numbers', error_msg: 'No numbers available' },
       });
       await expect(
-        adapter.getNumber({ providerServiceCode: 'wa' }),
+        adapter.getNumber('acc-1', { providerServiceCode: 'wa' }),
       ).rejects.toThrow('No numbers available');
     });
 
@@ -63,7 +63,7 @@ describe('SmsManAdapter', () => {
       httpGet.mockResolvedValue({
         data: { request_id: '1', number: '15551234567' },
       });
-      await adapter.getNumber({ providerServiceCode: 'wa', countryCode: '5' });
+      await adapter.getNumber('acc-1', { providerServiceCode: 'wa', countryCode: '5' });
       expect(httpGet).toHaveBeenCalledWith('/get-number', {
         params: { token: 'test-token', application_id: 'wa', country_id: '5' },
       });
@@ -73,7 +73,7 @@ describe('SmsManAdapter', () => {
       httpGet.mockResolvedValue({
         data: { request_id: '1', number: '15551234567' },
       });
-      await adapter.getNumber({ providerServiceCode: 'wa' });
+      await adapter.getNumber('acc-1', { providerServiceCode: 'wa' });
       expect(httpGet).toHaveBeenCalledWith('/get-number', {
         params: { token: 'test-token', application_id: 'wa', country_id: '12' },
       });
@@ -88,7 +88,7 @@ describe('SmsManAdapter', () => {
           { id: 5, title: 'USA' },
         ],
       });
-      await expect(adapter.getCountryList('wa')).resolves.toEqual([
+      await expect(adapter.getCountryList('acc-1')).resolves.toEqual([
         { code: '0', name: 'Russia' },
         { code: '5', name: 'USA' },
       ]);
@@ -99,7 +99,7 @@ describe('SmsManAdapter', () => {
 
     it('returns an empty list rather than throwing on an unexpected response shape', async () => {
       httpGet.mockResolvedValue({ data: { error_code: 'wrong_token' } });
-      await expect(adapter.getCountryList('wa')).resolves.toEqual([]);
+      await expect(adapter.getCountryList('acc-1')).resolves.toEqual([]);
     });
   });
 
@@ -108,7 +108,7 @@ describe('SmsManAdapter', () => {
       httpGet.mockResolvedValue({
         data: { sms_code: '123456', sms_text: 'Your code is 123456' },
       });
-      await expect(adapter.getStatus('10000001')).resolves.toEqual({
+      await expect(adapter.getStatus('acc-1', '10000001')).resolves.toEqual({
         status: 'received',
         code: '123456',
         fullText: 'Your code is 123456',
@@ -117,7 +117,7 @@ describe('SmsManAdapter', () => {
 
     it('reports waiting on the documented "still waiting" signal (error_code: wait_sms)', async () => {
       httpGet.mockResolvedValue({ data: { error_code: 'wait_sms' } });
-      await expect(adapter.getStatus('10000001')).resolves.toEqual({
+      await expect(adapter.getStatus('acc-1', '10000001')).resolves.toEqual({
         status: 'waiting',
         code: null,
       });
@@ -132,7 +132,7 @@ describe('SmsManAdapter', () => {
     // expiresAt instead of being closed promptly.
     it('reports cancelled for any other error_code, not waiting', async () => {
       httpGet.mockResolvedValue({ data: { error_code: 'no_activation' } });
-      await expect(adapter.getStatus('10000001')).resolves.toEqual({
+      await expect(adapter.getStatus('acc-1', '10000001')).resolves.toEqual({
         status: 'cancelled',
         code: null,
       });
@@ -140,7 +140,7 @@ describe('SmsManAdapter', () => {
 
     it('reports cancelled when there is no sms_code and no error_code at all', async () => {
       httpGet.mockResolvedValue({ data: {} });
-      await expect(adapter.getStatus('10000001')).resolves.toEqual({
+      await expect(adapter.getStatus('acc-1', '10000001')).resolves.toEqual({
         status: 'cancelled',
         code: null,
       });
@@ -150,7 +150,7 @@ describe('SmsManAdapter', () => {
   describe('cancel', () => {
     it('sends status=8 and does not throw on a provider-side failure', async () => {
       httpGet.mockRejectedValue(new Error('network error'));
-      await expect(adapter.cancel('10000001')).resolves.toBeUndefined();
+      await expect(adapter.cancel('acc-1', '10000001')).resolves.toBeUndefined();
       expect(httpGet).toHaveBeenCalledWith('/set-status', {
         params: { token: 'test-token', request_id: '10000001', status: 8 },
       });

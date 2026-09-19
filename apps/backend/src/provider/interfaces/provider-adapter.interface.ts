@@ -66,10 +66,20 @@ export interface ProviderAdapter {
    *  set this only when a provider documents a stricter minimum
    *  (e.g. Tell A Bot recommends at least 15000ms). */
   readonly pollIntervalMs?: number;
-  getBalanceCents(): Promise<number>;
-  getNumber(params: RentNumberParams): Promise<RentedNumber>;
-  getStatus(providerActivationId: string): Promise<ProviderStatusResult>;
-  cancel(providerActivationId: string): Promise<void>;
+  /**
+   * Every method below takes `accountId` (a ProviderAccount.id) first —
+   * since ProviderAccount.providerName is no longer unique (an admin can
+   * add several accounts for the same coded provider, e.g. two Tell A Bot
+   * resellers), a shared adapter instance can no longer assume there's only
+   * ever one credential row for its own name. The caller always already has
+   * the specific account in hand (from ProviderRouterService.getAvailable(),
+   * or a Rental's own providerAccountId) — this just makes that explicit
+   * instead of the adapter re-guessing which row to read.
+   */
+  getBalanceCents(accountId: string): Promise<number>;
+  getNumber(accountId: string, params: RentNumberParams): Promise<RentedNumber>;
+  getStatus(accountId: string, providerActivationId: string): Promise<ProviderStatusResult>;
+  cancel(accountId: string, providerActivationId: string): Promise<void>;
   /**
    * Real live-catalog query (service names/prices/available counts) — for
    * providers whose API supports it, e.g. Tell A Bot's `list_services`.
@@ -77,7 +87,7 @@ export interface ProviderAdapter {
    * don't implement this. Callers must treat its absence, or a rejected
    * promise, as "no stock data available" — never fall back to a guess.
    */
-  getServiceCatalog?(): Promise<ProviderCatalogEntry[]>;
+  getServiceCatalog?(accountId: string): Promise<ProviderCatalogEntry[]>;
   /**
    * Real live country list for a given service, when the provider's own API
    * supports discovering it (today: SMS-Man, Durian RCS). Optional — most
@@ -85,7 +95,7 @@ export interface ProviderAdapter {
    * treat its absence, or a rejected promise, as "no country choice
    * available", never fall back to a guess.
    */
-  getCountryList?(providerServiceCode: string): Promise<ProviderCountryEntry[]>;
+  getCountryList?(accountId: string, providerServiceCode: string): Promise<ProviderCountryEntry[]>;
   /**
    * True when getServiceCatalog() (and every other real API call this
    * adapter makes) has real credentials configured and would hit the real
@@ -98,7 +108,7 @@ export interface ProviderAdapter {
    * Services page's stock display) is untouched by this and always gets
    * real data or a real failure, never a demo substitute.
    */
-  isCatalogLive?(): Promise<boolean>;
+  isCatalogLive?(accountId: string): Promise<boolean>;
 }
 
 export const PROVIDER_ADAPTER = Symbol('PROVIDER_ADAPTERS');

@@ -267,6 +267,7 @@ describe('RentalsService', () => {
         id: 'rental-1',
         status: 'RECEIVED',
         providerActivationId: 'act-1',
+        providerAccountId: providerAccount.id,
         providerAccount,
       });
 
@@ -281,6 +282,7 @@ describe('RentalsService', () => {
         id: 'rental-1',
         status: 'WAITING',
         providerActivationId: 'act-1',
+        providerAccountId: providerAccount.id,
         providerAccount,
       });
 
@@ -288,7 +290,7 @@ describe('RentalsService', () => {
 
       expect(result).toEqual({ success: true });
       expect(providerRouter.getByProviderName).toHaveBeenCalledWith('mock');
-      expect(adapter.cancel).toHaveBeenCalledWith('act-1');
+      expect(adapter.cancel).toHaveBeenCalledWith(providerAccount.id, 'act-1');
       expect(prisma.rental.update).toHaveBeenCalledWith({
         where: { id: 'rental-1' },
         data: { status: 'CANCELLED' },

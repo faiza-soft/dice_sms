@@ -48,7 +48,7 @@ describe('DurianRcsAdapter', () => {
           },
         },
       });
-      await expect(adapter.getBalanceCents()).resolves.toBe(1055);
+      await expect(adapter.getBalanceCents('acc-1')).resolves.toBe(1055);
       expect(httpGet).toHaveBeenCalledWith('/getUserInfo', {
         params: { name: 'testuser', ApiKey: 'testkey' },
       });
@@ -58,7 +58,7 @@ describe('DurianRcsAdapter', () => {
       httpGet.mockResolvedValue({
         data: { code: 401, msg: 'Incorrect username or ApiKey', data: '' },
       });
-      await expect(adapter.getBalanceCents()).rejects.toThrow(
+      await expect(adapter.getBalanceCents('acc-1')).rejects.toThrow(
         'Incorrect username or ApiKey',
       );
     });
@@ -69,7 +69,7 @@ describe('DurianRcsAdapter', () => {
       httpGet.mockResolvedValue({
         data: { code: 200, msg: 'Success', data: '8801700000000' },
       });
-      const result = await adapter.getNumber({ providerServiceCode: '1' });
+      const result = await adapter.getNumber('acc-1', { providerServiceCode: '1' });
       expect(result).toEqual({
         providerActivationId: '1:8801700000000',
         phoneNumber: '8801700000000',
@@ -96,7 +96,7 @@ describe('DurianRcsAdapter', () => {
           data: ['8801700000000', '8801700000001'],
         },
       });
-      const result = await adapter.getNumber({ providerServiceCode: '1' });
+      const result = await adapter.getNumber('acc-1', { providerServiceCode: '1' });
       expect(result.phoneNumber).toBe('8801700000000');
     });
 
@@ -109,7 +109,7 @@ describe('DurianRcsAdapter', () => {
         },
       });
       await expect(
-        adapter.getNumber({ providerServiceCode: '1' }),
+        adapter.getNumber('acc-1', { providerServiceCode: '1' }),
       ).rejects.toThrow('Insufficient credits balance');
     });
 
@@ -117,7 +117,7 @@ describe('DurianRcsAdapter', () => {
       httpGet.mockResolvedValue({
         data: { code: 200, msg: 'Success', data: '8801700000000' },
       });
-      await adapter.getNumber({ providerServiceCode: '1', countryCode: '84' });
+      await adapter.getNumber('acc-1', { providerServiceCode: '1', countryCode: '84' });
       expect(httpGet).toHaveBeenCalledWith('/getMobile', {
         params: expect.objectContaining({ cuy: '84' }),
       });
@@ -136,7 +136,7 @@ describe('DurianRcsAdapter', () => {
           ],
         },
       });
-      await expect(adapter.getCountryList('1')).resolves.toEqual([
+      await expect(adapter.getCountryList('acc-1', '1')).resolves.toEqual([
         { code: '1', name: 'US/CA', availableCount: 1500 },
         { code: '84', name: 'Vietnam', availableCount: 320 },
       ]);
@@ -149,7 +149,7 @@ describe('DurianRcsAdapter', () => {
       httpGet.mockResolvedValue({
         data: { code: 200, msg: 'Success', data: [{ count: 5, cuy: '999' }] },
       });
-      await expect(adapter.getCountryList('1')).resolves.toEqual([
+      await expect(adapter.getCountryList('acc-1', '1')).resolves.toEqual([
         { code: '999', name: 'Country 999', availableCount: 5 },
       ]);
     });
@@ -158,7 +158,7 @@ describe('DurianRcsAdapter', () => {
       httpGet.mockResolvedValue({
         data: { code: 400, msg: 'Account is blocked', data: '' },
       });
-      await expect(adapter.getCountryList('1')).resolves.toEqual([]);
+      await expect(adapter.getCountryList('acc-1', '1')).resolves.toEqual([]);
     });
   });
 
@@ -167,7 +167,7 @@ describe('DurianRcsAdapter', () => {
       httpGet.mockResolvedValue({
         data: { code: 404, msg: 'SMS not ready, try again later', data: '' },
       });
-      await expect(adapter.getStatus('1:+5517384170')).resolves.toEqual({
+      await expect(adapter.getStatus('acc-1', '1:+5517384170')).resolves.toEqual({
         status: 'waiting',
         code: null,
       });
@@ -186,7 +186,7 @@ describe('DurianRcsAdapter', () => {
       httpGet.mockResolvedValue({
         data: { code: 200, msg: 'Success', data: '123456' },
       });
-      await expect(adapter.getStatus('1:+5517384170')).resolves.toEqual({
+      await expect(adapter.getStatus('acc-1', '1:+5517384170')).resolves.toEqual({
         status: 'received',
         code: '123456',
       });
@@ -196,7 +196,7 @@ describe('DurianRcsAdapter', () => {
       httpGet.mockResolvedValue({
         data: { code: 400, msg: 'Account is blocked', data: '' },
       });
-      await expect(adapter.getStatus('1:+5517384170')).resolves.toEqual({
+      await expect(adapter.getStatus('acc-1', '1:+5517384170')).resolves.toEqual({
         status: 'cancelled',
         code: null,
       });
@@ -204,7 +204,7 @@ describe('DurianRcsAdapter', () => {
 
     it('splits the composite id into pid and pn correctly', async () => {
       httpGet.mockResolvedValue({ data: { code: 404, msg: '', data: '' } });
-      await adapter.getStatus('42:+15550001234');
+      await adapter.getStatus('acc-1', '42:+15550001234');
       expect(httpGet).toHaveBeenCalledWith('/getMsg', {
         params: expect.objectContaining({ pid: '42', pn: '+15550001234' }),
       });
@@ -216,7 +216,7 @@ describe('DurianRcsAdapter', () => {
       httpGet.mockResolvedValue({
         data: { code: 200, msg: 'Success', data: '' },
       });
-      await adapter.cancel('1:+5517384170');
+      await adapter.cancel('acc-1', '1:+5517384170');
       expect(httpGet).toHaveBeenCalledWith('/passMobile', {
         params: {
           name: 'testuser',
@@ -230,13 +230,13 @@ describe('DurianRcsAdapter', () => {
 
     it('swallows a thrown error instead of propagating it', async () => {
       httpGet.mockRejectedValue(new Error('network error'));
-      await expect(adapter.cancel('1:+5517384170')).resolves.toBeUndefined();
+      await expect(adapter.cancel('acc-1', '1:+5517384170')).resolves.toBeUndefined();
     });
   });
 
   describe('resolveCredentials (via isCatalogLive)', () => {
     it('resolves true when env vars are configured', async () => {
-      await expect(adapter.isCatalogLive()).resolves.toBe(true);
+      await expect(adapter.isCatalogLive('acc-1')).resolves.toBe(true);
     });
 
     it('resolves false when neither DB nor env vars are configured', async () => {
@@ -247,7 +247,7 @@ describe('DurianRcsAdapter', () => {
         providerAccount: { findUnique: jest.fn().mockResolvedValue(null) },
       } as any;
       const unconfigured = new DurianRcsAdapter(emptyConfig, emptyPrisma);
-      await expect(unconfigured.isCatalogLive()).resolves.toBe(false);
+      await expect(unconfigured.isCatalogLive('acc-1')).resolves.toBe(false);
     });
   });
 });

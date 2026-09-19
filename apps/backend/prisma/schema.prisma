@@ -179,7 +179,19 @@ model Service {
 
 model ProviderAccount {
   id                   String               @id @default(uuid())
-  providerName         String               @unique // e.g. "sms-activate", "5sim"
+  /// No longer @unique — an admin can add several accounts for the same
+  /// coded adapter (e.g. two separate Tell A Bot accounts/resellers), each
+  /// with its own credentials, routed and failed-over between exactly like
+  /// accounts of different providers already were. `label` is what tells
+  /// two same-providerName rows apart in the admin UI; the adapter class
+  /// itself is still one shared, stateless singleton per providerName (see
+  /// ProviderRouterService) — every credential-touching call now takes this
+  /// row's own id explicitly instead of the adapter assuming there's only
+  /// ever one row for its name.
+  providerName         String // e.g. "sms-man", "tellabot"
+  /// Admin-given nickname to tell apart multiple accounts of the same
+  /// provider (e.g. "Tell A Bot — Reseller 2") — optional, purely cosmetic.
+  label                String?
   /// AES-256-GCM ciphertext (see common/crypto/secret-cipher.ts), never
   /// plaintext — null means no credential is configured for this provider
   /// via the admin panel, in which case its adapter falls back to the

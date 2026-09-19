@@ -53,8 +53,13 @@ export abstract class BaseHttpProviderAdapter {
    * the *same* source, DB or env, never a mix of one field from each.
    * Throws a uniform, provider-named error when neither source is fully
    * configured.
+   *
+   * Looks up by `accountId` (ProviderAccount.id), not this adapter's own
+   * `name` — providerName is no longer unique (see ProviderAccount schema
+   * comment), so this instance can't assume there's only one row for it.
    */
   protected async resolveProviderCredentials<K extends string>(
+    accountId: string,
     fields: Record<K, CredentialFieldSpec>,
     providerLabel: string,
   ): Promise<Record<K, string>> {
@@ -64,7 +69,7 @@ export abstract class BaseHttpProviderAdapter {
       entries.map(([, spec]) => [spec.dbField, true]),
     );
     const account = (await this.prisma.providerAccount.findUnique({
-      where: { providerName: this.name },
+      where: { id: accountId },
       select,
     })) as Record<string, string | null> | null;
 

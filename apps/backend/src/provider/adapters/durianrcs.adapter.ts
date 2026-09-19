@@ -76,8 +76,9 @@ export class DurianRcsAdapter
    * See BaseHttpProviderAdapter.resolveProviderCredentials — two-secret
    * shape (both must resolve from the same source; every call needs both).
    */
-  private resolveCredentials(): Promise<{ name: string; apiKey: string }> {
+  private resolveCredentials(accountId: string): Promise<{ name: string; apiKey: string }> {
     return this.resolveProviderCredentials(
+      accountId,
       {
         name: { dbField: 'apiUsernameEncrypted', envVar: 'DURIANRCS_NAME' },
         apiKey: { dbField: 'apiKeyEncrypted', envVar: 'DURIANRCS_API_KEY' },
@@ -90,12 +91,12 @@ export class DurianRcsAdapter
     return this.config.get<string>('DURIANRCS_COUNTRY_CODE', '');
   }
 
-  async isCatalogLive(): Promise<boolean> {
-    return this.isConfiguredCredentialsLive(() => this.resolveCredentials());
+  async isCatalogLive(accountId: string): Promise<boolean> {
+    return this.isConfiguredCredentialsLive(() => this.resolveCredentials(accountId));
   }
 
-  async getBalanceCents(): Promise<number> {
-    const auth = await this.resolveCredentials();
+  async getBalanceCents(accountId: string): Promise<number> {
+    const auth = await this.resolveCredentials(accountId);
     const { data } = await this.http.get('/getUserInfo', {
       params: { name: auth.name, ApiKey: auth.apiKey },
     });
@@ -105,8 +106,8 @@ export class DurianRcsAdapter
     return Math.round(Number(data.data?.score ?? 0) * 100);
   }
 
-  async getNumber(params: RentNumberParams): Promise<RentedNumber> {
-    const auth = await this.resolveCredentials();
+  async getNumber(accountId: string, params: RentNumberParams): Promise<RentedNumber> {
+    const auth = await this.resolveCredentials(accountId);
     const { data } = await this.http.get('/getMobile', {
       params: {
         name: auth.name,
@@ -137,9 +138,9 @@ export class DurianRcsAdapter
     };
   }
 
-  async getStatus(providerActivationId: string): Promise<ProviderStatusResult> {
+  async getStatus(accountId: string, providerActivationId: string): Promise<ProviderStatusResult> {
     const [pid, pn] = providerActivationId.split(':');
-    const auth = await this.resolveCredentials();
+    const auth = await this.resolveCredentials(accountId);
     const { data } = await this.http.get('/getMsg', {
       params: {
         name: auth.name,
@@ -174,9 +175,10 @@ export class DurianRcsAdapter
    * label rather than guessing.
    */
   async getCountryList(
+    accountId: string,
     providerServiceCode: string,
   ): Promise<ProviderCountryEntry[]> {
-    const auth = await this.resolveCredentials();
+    const auth = await this.resolveCredentials(accountId);
     const { data } = await this.http.get('/getCountryNumber', {
       params: { name: auth.name, ApiKey: auth.apiKey, pid: providerServiceCode },
     });
@@ -188,10 +190,10 @@ export class DurianRcsAdapter
     }));
   }
 
-  async cancel(providerActivationId: string): Promise<void> {
+  async cancel(accountId: string, providerActivationId: string): Promise<void> {
     try {
       const [pid, pn] = providerActivationId.split(':');
-      const auth = await this.resolveCredentials();
+      const auth = await this.resolveCredentials(accountId);
       await this.http.get('/passMobile', {
         params: {
           name: auth.name,

@@ -12,17 +12,21 @@ const prisma = new PrismaClient();
  * once a real SMS-Man provider account + PROVIDER_MODE=live is configured.
  */
 async function main() {
-  const mockProvider = await prisma.providerAccount.upsert({
-    where: { providerName: 'mock' },
-    update: {},
-    create: {
-      providerName: 'mock',
-      apiKeyEncrypted: null,
-      liveBalanceCents: 1_000_000_00,
-      isActive: true,
-      healthStatus: 'healthy',
-    },
-  });
+  // providerName is no longer @unique (multiple accounts per provider are
+  // allowed — see the ProviderAccount schema comment), so this seed's own
+  // idempotency now has to do its own find-or-create instead of relying on
+  // upsert's unique-key match.
+  const mockProvider =
+    (await prisma.providerAccount.findFirst({ where: { providerName: 'mock' } })) ??
+    (await prisma.providerAccount.create({
+      data: {
+        providerName: 'mock',
+        apiKeyEncrypted: null,
+        liveBalanceCents: 1_000_000_00,
+        isActive: true,
+        healthStatus: 'healthy',
+      },
+    }));
 
   const services = [
     { name: 'Craigslist', code: 'craigslist', category: 'Shopping & Marketplace', basePriceCents: 10 },
@@ -122,16 +126,18 @@ async function main() {
   // and real provider_service_map rows built from Tell A Bot's own
   // list_services response (see docs/COMPLETE_SOFTWARE_DOCUMENTATION.md
   // §24.6, Clarification C-30 — nothing is fabricated here).
-  await prisma.providerAccount.upsert({
+  const existingTellabot = await prisma.providerAccount.findFirst({
     where: { providerName: 'tellabot' },
-    update: {},
-    create: {
-      providerName: 'tellabot',
-      apiKeyEncrypted: null,
-      liveBalanceCents: 0,
-      isActive: false,
-      healthStatus: 'unknown',
-    },
+  });
+  if (!existingTellabot)
+    await prisma.providerAccount.create({
+      data: {
+        providerName: 'tellabot',
+        apiKeyEncrypted: null,
+        liveBalanceCents: 0,
+        isActive: false,
+        healthStatus: 'unknown',
+      },
   });
 
   // Public Features page (icon names must match ICON_MAP in

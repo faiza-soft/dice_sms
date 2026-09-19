@@ -45,14 +45,14 @@ describe('TellabotAdapter', () => {
   describe('getBalanceCents', () => {
     it('converts the decimal-dollar balance string to integer cents', async () => {
       httpGet.mockResolvedValue({ data: { status: 'ok', message: '10.00' } });
-      await expect(adapter.getBalanceCents()).resolves.toBe(1000);
+      await expect(adapter.getBalanceCents('acc-1')).resolves.toBe(1000);
     });
 
     it('throws when the provider reports an error', async () => {
       httpGet.mockResolvedValue({
         data: { status: 'error', message: 'Invalid API key' },
       });
-      await expect(adapter.getBalanceCents()).rejects.toThrow(
+      await expect(adapter.getBalanceCents('acc-1')).rejects.toThrow(
         'Invalid API key',
       );
     });
@@ -68,7 +68,7 @@ describe('TellabotAdapter', () => {
           ],
         },
       });
-      const result = await adapter.getNumber({ providerServiceCode: 'Amazon' });
+      const result = await adapter.getNumber('acc-1', { providerServiceCode: 'Amazon' });
       expect(result).toEqual({
         providerActivationId: '10000001',
         phoneNumber: '15302286946',
@@ -85,7 +85,7 @@ describe('TellabotAdapter', () => {
         },
       });
       await expect(
-        adapter.getNumber({ providerServiceCode: 'Amazon' }),
+        adapter.getNumber('acc-1', { providerServiceCode: 'Amazon' }),
       ).rejects.toThrow('Awaiting MDN');
     });
 
@@ -94,7 +94,7 @@ describe('TellabotAdapter', () => {
         data: { status: 'error', message: 'No numbers available, retry later' },
       });
       await expect(
-        adapter.getNumber({ providerServiceCode: 'Amazon' }),
+        adapter.getNumber('acc-1', { providerServiceCode: 'Amazon' }),
       ).rejects.toThrow('No numbers available');
     });
   });
@@ -104,7 +104,7 @@ describe('TellabotAdapter', () => {
       httpGet.mockResolvedValueOnce({
         data: { status: 'ok', message: [{ status: 'Reserved' }] },
       });
-      await expect(adapter.getStatus('10000001')).resolves.toEqual({
+      await expect(adapter.getStatus('acc-1', '10000001')).resolves.toEqual({
         status: 'waiting',
         code: null,
       });
@@ -122,7 +122,7 @@ describe('TellabotAdapter', () => {
           },
         });
 
-      const result = await adapter.getStatus('10000001');
+      const result = await adapter.getStatus('acc-1', '10000001');
 
       expect(result).toEqual({
         status: 'received',
@@ -139,7 +139,7 @@ describe('TellabotAdapter', () => {
       httpGet.mockResolvedValueOnce({
         data: { status: 'ok', message: [{ status: 'Rejected' }] },
       });
-      await expect(adapter.getStatus('10000001')).resolves.toEqual({
+      await expect(adapter.getStatus('acc-1', '10000001')).resolves.toEqual({
         status: 'cancelled',
         code: null,
       });
@@ -147,7 +147,7 @@ describe('TellabotAdapter', () => {
       httpGet.mockResolvedValueOnce({
         data: { status: 'ok', message: [{ status: 'Timed Out' }] },
       });
-      await expect(adapter.getStatus('10000002')).resolves.toEqual({
+      await expect(adapter.getStatus('acc-1', '10000002')).resolves.toEqual({
         status: 'cancelled',
         code: null,
       });
@@ -157,7 +157,7 @@ describe('TellabotAdapter', () => {
       httpGet.mockResolvedValue({
         data: { status: 'error', message: 'Invalid request ID' },
       });
-      await expect(adapter.getStatus('bad-id')).resolves.toEqual({
+      await expect(adapter.getStatus('acc-1', 'bad-id')).resolves.toEqual({
         status: 'cancelled',
         code: null,
       });
@@ -167,7 +167,7 @@ describe('TellabotAdapter', () => {
   describe('cancel', () => {
     it('calls the reject command and does not throw on a provider-side failure', async () => {
       httpGet.mockRejectedValue(new Error('network error'));
-      await expect(adapter.cancel('10000001')).resolves.toBeUndefined();
+      await expect(adapter.cancel('acc-1', '10000001')).resolves.toBeUndefined();
       expect(httpGet).toHaveBeenCalledWith('', {
         params: { ...AUTH_PARAMS, cmd: 'reject', id: '10000001' },
       });
@@ -190,7 +190,7 @@ describe('TellabotAdapter', () => {
       // only asserts the DB row is consulted at all (isCatalogLive swallows
       // any error into `false`), not a full encrypt/decrypt round trip
       // (see common/crypto/secret-cipher.spec.ts for that).
-      await dbAdapter.isCatalogLive();
+      await dbAdapter.isCatalogLive('acc-1');
       expect(prisma.providerAccount.findUnique).toHaveBeenCalledWith({
         where: { providerName: 'tellabot' },
         select: { apiKeyEncrypted: true, apiUsernameEncrypted: true },
@@ -203,11 +203,11 @@ describe('TellabotAdapter', () => {
         providerAccount: { findUnique: jest.fn().mockResolvedValue(null) },
       } as any;
       const bareAdapter = new TellabotAdapter(config, prisma);
-      await expect(bareAdapter.isCatalogLive()).resolves.toBe(false);
+      await expect(bareAdapter.isCatalogLive('acc-1')).resolves.toBe(false);
     });
 
     it('is live via the env-var fallback when no DB row is configured', async () => {
-      await expect(adapter.isCatalogLive()).resolves.toBe(true);
+      await expect(adapter.isCatalogLive('acc-1')).resolves.toBe(true);
     });
   });
 });

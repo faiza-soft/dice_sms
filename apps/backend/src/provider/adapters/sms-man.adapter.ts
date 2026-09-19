@@ -46,21 +46,22 @@ export class SmsManAdapter
   }
 
   /** See BaseHttpProviderAdapter.resolveProviderCredentials — single-secret shape. */
-  private resolveToken(): Promise<string> {
+  private resolveToken(accountId: string): Promise<string> {
     return this.resolveProviderCredentials(
+      accountId,
       { token: { dbField: 'apiKeyEncrypted', envVar: 'SMS_MAN_API_KEY' } },
       'SMS-Man',
     ).then((r) => r.token);
   }
 
-  async getBalanceCents(): Promise<number> {
-    const token = await this.resolveToken();
+  async getBalanceCents(accountId: string): Promise<number> {
+    const token = await this.resolveToken(accountId);
     const { data } = await this.http.get('/get-balance', { params: { token } });
     return Math.round(Number(data.balance) * 100);
   }
 
-  async getNumber(params: RentNumberParams): Promise<RentedNumber> {
-    const token = await this.resolveToken();
+  async getNumber(accountId: string, params: RentNumberParams): Promise<RentedNumber> {
+    const token = await this.resolveToken(accountId);
     const { data } = await this.http.get('/get-number', {
       params: {
         token,
@@ -85,8 +86,8 @@ export class SmsManAdapter
     };
   }
 
-  async getStatus(providerActivationId: string): Promise<ProviderStatusResult> {
-    const token = await this.resolveToken();
+  async getStatus(accountId: string, providerActivationId: string): Promise<ProviderStatusResult> {
+    const token = await this.resolveToken(accountId);
     const { data } = await this.http.get('/get-sms', {
       params: { token, request_id: providerActivationId },
     });
@@ -117,8 +118,8 @@ export class SmsManAdapter
    * per-service — SMS-Man's country list is global, so the
    * providerServiceCode param is unused here.
    */
-  async getCountryList(): Promise<ProviderCountryEntry[]> {
-    const token = await this.resolveToken();
+  async getCountryList(accountId: string): Promise<ProviderCountryEntry[]> {
+    const token = await this.resolveToken(accountId);
     const { data } = await this.http.get('/countries', { params: { token } });
     if (!Array.isArray(data)) return [];
     return data.map((c: { id: number | string; title: string }) => ({
@@ -127,9 +128,9 @@ export class SmsManAdapter
     }));
   }
 
-  async cancel(providerActivationId: string): Promise<void> {
+  async cancel(accountId: string, providerActivationId: string): Promise<void> {
     try {
-      const token = await this.resolveToken();
+      const token = await this.resolveToken(accountId);
       // status=8 mirrors the industry-standard "reject/cancel" code used by
       // sms-activate-compatible APIs; confirm SMS-Man accepts the same value.
       await this.http.get('/set-status', {

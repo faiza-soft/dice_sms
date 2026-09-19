@@ -57,8 +57,9 @@ export class TellabotAdapter
    * shape (both must resolve from the same source; every call site needs
    * both values to do anything real).
    */
-  private resolveCredentials(): Promise<{ user: string; api_key: string }> {
+  private resolveCredentials(accountId: string): Promise<{ user: string; api_key: string }> {
     return this.resolveProviderCredentials(
+      accountId,
       {
         user: { dbField: 'apiUsernameEncrypted', envVar: 'TELLABOT_USER' },
         api_key: { dbField: 'apiKeyEncrypted', envVar: 'TELLABOT_API_KEY' },
@@ -67,12 +68,12 @@ export class TellabotAdapter
     );
   }
 
-  async isCatalogLive(): Promise<boolean> {
-    return this.isConfiguredCredentialsLive(() => this.resolveCredentials());
+  async isCatalogLive(accountId: string): Promise<boolean> {
+    return this.isConfiguredCredentialsLive(() => this.resolveCredentials(accountId));
   }
 
-  async getBalanceCents(): Promise<number> {
-    const auth = await this.resolveCredentials();
+  async getBalanceCents(accountId: string): Promise<number> {
+    const auth = await this.resolveCredentials(accountId);
     const { data } = await this.http.get('', {
       params: { ...auth, cmd: 'balance' },
     });
@@ -82,8 +83,8 @@ export class TellabotAdapter
     return Math.round(Number(data.message) * 100);
   }
 
-  async getNumber(params: RentNumberParams): Promise<RentedNumber> {
-    const auth = await this.resolveCredentials();
+  async getNumber(accountId: string, params: RentNumberParams): Promise<RentedNumber> {
+    const auth = await this.resolveCredentials(accountId);
     const { data } = await this.http.get('', {
       params: {
         ...auth,
@@ -124,8 +125,8 @@ export class TellabotAdapter
     };
   }
 
-  async getStatus(providerActivationId: string): Promise<ProviderStatusResult> {
-    const auth = await this.resolveCredentials();
+  async getStatus(accountId: string, providerActivationId: string): Promise<ProviderStatusResult> {
+    const auth = await this.resolveCredentials(accountId);
     const { data } = await this.http.get('', {
       params: { ...auth, cmd: 'request_status', id: providerActivationId },
     });
@@ -157,9 +158,9 @@ export class TellabotAdapter
     return { status: 'waiting', code: null };
   }
 
-  async cancel(providerActivationId: string): Promise<void> {
+  async cancel(accountId: string, providerActivationId: string): Promise<void> {
     try {
-      const auth = await this.resolveCredentials();
+      const auth = await this.resolveCredentials(accountId);
       await this.http.get('', {
         params: { ...auth, cmd: 'reject', id: providerActivationId },
       });
@@ -184,8 +185,8 @@ export class TellabotAdapter
    * deliberately not parsed here: retail pricing is always an admin
    * decision, never provider-suggested.
    */
-  async getServiceCatalog(): Promise<ProviderCatalogEntry[]> {
-    const auth = await this.resolveCredentials();
+  async getServiceCatalog(accountId: string): Promise<ProviderCatalogEntry[]> {
+    const auth = await this.resolveCredentials(accountId);
     const { data } = await this.http.get('', {
       params: { ...auth, cmd: 'list_services' },
     });

@@ -89,7 +89,7 @@ export class RentalsService {
       // racing the same count) — either way a real number is already
       // allocated from the provider, so release it before erroring out.
       await usedAdapter
-        .cancel(rented.providerActivationId)
+        .cancel(usedProviderAccountId, rented.providerActivationId)
         .catch((cancelErr) => {
           this.logger.warn(
             `Failed to release provider number ${rented.providerActivationId} after a failed rental create: ${cancelErr}`,
@@ -179,7 +179,7 @@ export class RentalsService {
       mappingFound = true;
 
       try {
-        rented = await candidate.adapter.getNumber({
+        rented = await candidate.adapter.getNumber(candidate.account.id, {
           providerServiceCode: mapping.providerServiceCode,
           areaCode: dto.areaCode,
           carrier: dto.carrier,
@@ -457,7 +457,7 @@ export class RentalsService {
     const adapter = this.providerRouter.getByProviderName(
       rental.providerAccount.providerName,
     );
-    await adapter.cancel(rental.providerActivationId);
+    await adapter.cancel(rental.providerAccountId, rental.providerActivationId);
 
     await this.prisma.rental.update({
       where: { id: rental.id },

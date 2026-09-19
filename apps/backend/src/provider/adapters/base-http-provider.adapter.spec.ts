@@ -11,6 +11,7 @@ class TestAdapter extends BaseHttpProviderAdapter {
 
   resolveOne() {
     return this.resolveProviderCredentials(
+      'acc-1',
       { apiKey: { dbField: 'apiKeyEncrypted', envVar: 'TEST_API_KEY' } },
       'TestProvider',
     );
@@ -18,6 +19,7 @@ class TestAdapter extends BaseHttpProviderAdapter {
 
   resolveTwo() {
     return this.resolveProviderCredentials(
+      'acc-1',
       {
         user: { dbField: 'apiUsernameEncrypted', envVar: 'TEST_USER' },
         api_key: { dbField: 'apiKeyEncrypted', envVar: 'TEST_API_KEY' },

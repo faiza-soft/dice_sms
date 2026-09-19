@@ -46,7 +46,7 @@ describe('GetatextAdapter', () => {
       httpGet.mockResolvedValue({
         data: { status: 'success', balance: '10.55' },
       });
-      await expect(adapter.getBalanceCents()).resolves.toBe(1055);
+      await expect(adapter.getBalanceCents('acc-1')).resolves.toBe(1055);
       expect(httpGet).toHaveBeenCalledWith('/balance', {
         headers: { Auth: 'test-key' },
       });
@@ -56,7 +56,7 @@ describe('GetatextAdapter', () => {
       httpGet.mockResolvedValue({
         data: { status: 'error', errors: 'Wrong Api Key' },
       });
-      await expect(adapter.getBalanceCents()).rejects.toThrow('Wrong Api Key');
+      await expect(adapter.getBalanceCents('acc-1')).rejects.toThrow('Wrong Api Key');
     });
   });
 
@@ -74,7 +74,7 @@ describe('GetatextAdapter', () => {
           end_time: futureTime,
         },
       });
-      const result = await adapter.getNumber({
+      const result = await adapter.getNumber('acc-1', {
         providerServiceCode: 'whatsapp',
       });
       expect(result.providerActivationId).toBe('12345');
@@ -88,7 +88,7 @@ describe('GetatextAdapter', () => {
       httpPost.mockResolvedValue({
         data: { status: 'success', id: 1, number: '1', end_time: undefined },
       });
-      await adapter.getNumber({
+      await adapter.getNumber('acc-1', {
         providerServiceCode: 'whatsapp',
         carrier: 'at&t',
         areaCode: '212',
@@ -111,7 +111,7 @@ describe('GetatextAdapter', () => {
         data: { status: 'error', message: 'Service is out of stock' },
       });
       await expect(
-        adapter.getNumber({ providerServiceCode: 'whatsapp' }),
+        adapter.getNumber('acc-1', { providerServiceCode: 'whatsapp' }),
       ).rejects.toThrow('out of stock');
     });
 
@@ -121,7 +121,7 @@ describe('GetatextAdapter', () => {
         data: { status: 'error', message: 'Insufficient balance' },
       });
       await expect(
-        adapter.getNumber({ providerServiceCode: 'whatsapp' }),
+        adapter.getNumber('acc-1', { providerServiceCode: 'whatsapp' }),
       ).rejects.toThrow('Insufficient balance');
     });
   });
@@ -135,7 +135,7 @@ describe('GetatextAdapter', () => {
       httpPost.mockResolvedValue({
         data: { status: 'active', code: null, end_time: futureTime },
       });
-      await expect(adapter.getStatus('12345')).resolves.toEqual({
+      await expect(adapter.getStatus('acc-1', '12345')).resolves.toEqual({
         status: 'waiting',
         code: null,
       });
@@ -143,7 +143,7 @@ describe('GetatextAdapter', () => {
 
     it('reports received once a code is populated, regardless of the status field', async () => {
       httpPost.mockResolvedValue({ data: { status: 'active', code: 654321 } });
-      await expect(adapter.getStatus('12345')).resolves.toEqual({
+      await expect(adapter.getStatus('acc-1', '12345')).resolves.toEqual({
         status: 'received',
         code: '654321',
       });
@@ -157,7 +157,7 @@ describe('GetatextAdapter', () => {
       httpPost.mockResolvedValue({
         data: { status: 'active', code: null, end_time: pastTime },
       });
-      await expect(adapter.getStatus('12345')).resolves.toEqual({
+      await expect(adapter.getStatus('acc-1', '12345')).resolves.toEqual({
         status: 'cancelled',
         code: null,
       });
@@ -165,7 +165,7 @@ describe('GetatextAdapter', () => {
 
     it('maps an explicit cancelled/completed status straight through', async () => {
       httpPost.mockResolvedValue({ data: { status: 'cancelled', code: null } });
-      await expect(adapter.getStatus('12345')).resolves.toEqual({
+      await expect(adapter.getStatus('acc-1', '12345')).resolves.toEqual({
         status: 'cancelled',
         code: null,
       });
@@ -175,7 +175,7 @@ describe('GetatextAdapter', () => {
   describe('cancel', () => {
     it('calls cancel-rental and does not throw on a provider-side failure', async () => {
       httpPost.mockRejectedValue(new Error('network error'));
-      await expect(adapter.cancel('12345')).resolves.toBeUndefined();
+      await expect(adapter.cancel('acc-1', '12345')).resolves.toBeUndefined();
       expect(httpPost).toHaveBeenCalledWith(
         '/cancel-rental',
         { id: 12345 },
@@ -195,7 +195,7 @@ describe('GetatextAdapter', () => {
           '187': { whatsapp: { cost: 0.55, count: 1200 } },
         },
       });
-      const entries = await adapter.getServiceCatalog();
+      const entries = await adapter.getServiceCatalog('acc-1');
       expect(entries).toEqual([
         {
           providerServiceCode: 'whatsapp',
@@ -215,7 +215,7 @@ describe('GetatextAdapter', () => {
 
     it('returns an empty catalog when the response has no "usa" key', async () => {
       legacyGet.mockResolvedValue({ data: {} });
-      await expect(adapter.getServiceCatalog()).resolves.toEqual([]);
+      await expect(adapter.getServiceCatalog('acc-1')).resolves.toEqual([]);
     });
   });
 
@@ -234,7 +234,7 @@ describe('GetatextAdapter', () => {
       // only asserts the DB row is consulted at all (isCatalogLive
       // swallows any error into `false`), matching tellabot.adapter.spec.ts's
       // equivalent test.
-      await dbAdapter.isCatalogLive();
+      await dbAdapter.isCatalogLive('acc-1');
       expect(prisma.providerAccount.findUnique).toHaveBeenCalledWith({
         where: { providerName: 'getatext' },
         select: { apiKeyEncrypted: true },
@@ -247,11 +247,11 @@ describe('GetatextAdapter', () => {
         providerAccount: { findUnique: jest.fn().mockResolvedValue(null) },
       } as any;
       const bareAdapter = new GetatextAdapter(config, prisma);
-      await expect(bareAdapter.isCatalogLive()).resolves.toBe(false);
+      await expect(bareAdapter.isCatalogLive('acc-1')).resolves.toBe(false);
     });
 
     it('is live via the env-var fallback when no DB row is configured', async () => {
-      await expect(adapter.isCatalogLive()).resolves.toBe(true);
+      await expect(adapter.isCatalogLive('acc-1')).resolves.toBe(true);
     });
   });
 });

@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -87,6 +86,24 @@ const DEMO_CATALOG_BY_PROVIDER: Record<string, ProviderCatalogEntry[]> = {
   ],
 };
 
+/**
+ * Which credential field(s) each coded adapter actually reads (matches each
+ * adapter's own resolveCredentials()/resolveToken()/resolveApiKey() call —
+ * see provider/adapters/*.ts) — mirrors CREDENTIAL_FIELDS in
+ * AdminProvidersClient.tsx, which drives the same set for the create form's
+ * inputs. Used by create() below to require them: leaving a real provider's
+ * account without its credential(s) would create a row that can never
+ * actually be activated, only silently sit there until someone remembers to
+ * fill it in via Edit — better to ask for it up front.
+ */
+const REQUIRED_CREDENTIAL_FIELDS: Record<string, ('apiKey' | 'apiUsername')[]> = {
+  mock: [],
+  'sms-man': ['apiKey'],
+  tellabot: ['apiUsername', 'apiKey'],
+  getatext: ['apiKey'],
+  'durian-rcs': ['apiUsername', 'apiKey'],
+};
+
 @Injectable()
 export class AdminProvidersService {
   constructor(
@@ -105,6 +122,7 @@ export class AdminProvidersService {
   private readonly rawSelect = {
     id: true,
     providerName: true,
+    label: true,
     liveBalanceCents: true,
     isActive: true,
     healthStatus: true,
@@ -115,6 +133,7 @@ export class AdminProvidersService {
   private toResponseShape(row: {
     id: string;
     providerName: string;
+    label: string | null;
     liveBalanceCents: number;
     isActive: boolean;
     healthStatus: string;
@@ -124,6 +143,7 @@ export class AdminProvidersService {
     return {
       id: row.id,
       providerName: row.providerName,
+      label: row.label,
       liveBalanceCents: row.liveBalanceCents,
       isActive: row.isActive,
       healthStatus: row.healthStatus,
@@ -142,7 +162,12 @@ export class AdminProvidersService {
     // whitespace still matches instead of silently returning nothing.
     const trimmedSearch = (search ?? '').trim();
     const baseWhere: Prisma.ProviderAccountWhereInput = trimmedSearch
-      ? { providerName: { contains: trimmedSearch, mode: 'insensitive' } }
+      ? {
+          OR: [
+            { providerName: { contains: trimmedSearch, mode: 'insensitive' } },
+            { label: { contains: trimmedSearch, mode: 'insensitive' } },
+          ],
+        }
       : {};
     const where: Prisma.ProviderAccountWhereInput = {
       ...baseWhere,
@@ -185,29 +210,29 @@ export class AdminProvidersService {
   }
 
   /**
-   * Every coded adapter (mock/sms-man/tellabot/getatext) that doesn't
-   * already have a ProviderAccount row — since providerName is @unique,
-   * this is exactly what's left to onboard. Backs both the "Add Provider"
-   * dropdown and its disabled-when-empty state.
+   * Every coded adapter (mock/sms-man/tellabot/getatext/durian-rcs) — always
+   * the full list now. providerName is no longer @unique (an admin can add
+   * several accounts for the same one, e.g. two Tell A Bot resellers), so
+   * there's no "already taken" concept left to filter out here.
    */
-  async getAvailableProviderNames(): Promise<string[]> {
-    const known = this.providerRouter.getKnownProviderNames();
-    const existing = await this.prisma.providerAccount.findMany({
-      select: { providerName: true },
-    });
-    const taken = new Set(existing.map((e) => e.providerName));
-    return known.filter((name) => !taken.has(name));
+  getAvailableProviderNames(): string[] {
+    return this.providerRouter.getKnownProviderNames();
   }
 
   /**
-   * Onboards one of the still-available coded adapters. apiKey/apiUsername
-   * are both optional — the credential can be set now or later via Edit;
-   * either way it's encrypted before it ever reaches the database (see
-   * common/crypto/secret-cipher.ts). Still starts inactive regardless of
-   * whether a credential was provided: the admin should verify it actually
-   * works (e.g. via the Add Service catalog picker) before it can take
-   * live traffic, not have it silently start routing rentals the moment
-   * it's created.
+   * Onboards a new account for one of the coded adapters — providerName can
+   * repeat (multiple accounts per provider are allowed, see the
+   * ProviderAccount schema comment); `label` is the required, primary way
+   * to tell two same-provider rows apart. apiKey/apiUsername are required
+   * too, whenever the chosen provider actually needs them (see
+   * REQUIRED_CREDENTIAL_FIELDS above — mock needs neither) — a real
+   * provider's account with no credential could never be activated anyway,
+   * only sit there until someone remembers to fill it in via Edit, so this
+   * asks for it up front instead. Either way it's encrypted before it ever
+   * reaches the database (see common/crypto/secret-cipher.ts). Still starts
+   * inactive regardless: the admin should verify it actually works (e.g.
+   * via the Add Service catalog picker) before it can take live traffic,
+   * not have it silently start routing rentals the moment it's created.
    */
   async create(adminId: string, dto: CreateProviderDto) {
     const known = this.providerRouter.getKnownProviderNames();
@@ -217,12 +242,11 @@ export class AdminProvidersService {
       );
     }
 
-    const existing = await this.prisma.providerAccount.findUnique({
-      where: { providerName: dto.providerName },
-    });
-    if (existing) {
-      throw new ConflictException(
-        `A provider account for "${dto.providerName}" already exists`,
+    const requiredFields = REQUIRED_CREDENTIAL_FIELDS[dto.providerName] ?? [];
+    const missingFields = requiredFields.filter((field) => !dto[field]);
+    if (missingFields.length > 0) {
+      throw new BadRequestException(
+        `${dto.providerName} requires: ${missingFields.join(', ')}`,
       );
     }
 
@@ -234,6 +258,7 @@ export class AdminProvidersService {
     const provider = await this.prisma.providerAccount.create({
       data: {
         providerName: dto.providerName,
+        label: dto.label,
         apiKeyEncrypted: dto.apiKey
           ? encryptSecret(dto.apiKey, encryptionKey!)
           : null,
@@ -246,6 +271,7 @@ export class AdminProvidersService {
     });
     await this.audit.log(adminId, 'provider.create', provider.id, {
       providerName: provider.providerName,
+      label: provider.label,
       credentialsProvided: Boolean(dto.apiKey || dto.apiUsername),
     });
     return this.toResponseShape(provider);
@@ -266,6 +292,7 @@ export class AdminProvidersService {
   async update(adminId: string, providerId: string, dto: UpdateProviderDto) {
     const data: Prisma.ProviderAccountUpdateInput = {};
     if (dto.isActive !== undefined) data.isActive = dto.isActive;
+    if (dto.label !== undefined) data.label = dto.label || null;
     if (dto.apiKey) {
       data.apiKeyEncrypted = encryptSecret(
         dto.apiKey,
@@ -286,6 +313,7 @@ export class AdminProvidersService {
     });
     await this.audit.log(adminId, 'provider.update', providerId, {
       ...(dto.isActive !== undefined && { isActive: dto.isActive }),
+      ...(dto.label !== undefined && { label: dto.label || null }),
       ...(dto.apiKey && { apiKeyChanged: true }),
       ...(dto.apiUsername && { apiUsernameChanged: true }),
     });
@@ -347,7 +375,7 @@ export class AdminProvidersService {
     let healthStatus: 'healthy' | 'down';
     let liveBalanceCents = account.liveBalanceCents;
     try {
-      liveBalanceCents = await adapter.getBalanceCents();
+      liveBalanceCents = await adapter.getBalanceCents(account.id);
       healthStatus = 'healthy';
     } catch {
       healthStatus = 'down';
@@ -395,14 +423,14 @@ export class AdminProvidersService {
       );
     }
 
-    if (adapter.isCatalogLive && !(await adapter.isCatalogLive())) {
+    if (adapter.isCatalogLive && !(await adapter.isCatalogLive(account.id))) {
       return {
         isDemo: true,
         entries: DEMO_CATALOG_BY_PROVIDER[account.providerName] ?? [],
       };
     }
 
-    const entries = await adapter.getServiceCatalog();
+    const entries = await adapter.getServiceCatalog(account.id);
     return { isDemo: false, entries };
   }
 }

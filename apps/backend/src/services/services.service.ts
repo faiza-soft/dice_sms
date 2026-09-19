@@ -68,7 +68,7 @@ export class ServicesService {
           try {
             return {
               accountId: c.account.id,
-              entries: await c.adapter.getServiceCatalog!(),
+              entries: await c.adapter.getServiceCatalog!(c.account.id),
             };
           } catch {
             // One provider's catalog call failing shouldn't take stock
@@ -137,6 +137,7 @@ export class ServicesService {
 
       try {
         return await candidate.adapter.getCountryList(
+          candidate.account.id,
           mapping.providerServiceCode,
         );
       } catch {

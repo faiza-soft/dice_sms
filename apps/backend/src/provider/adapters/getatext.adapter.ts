@@ -82,19 +82,20 @@ export class GetatextAdapter
   }
 
   /** See BaseHttpProviderAdapter.resolveProviderCredentials — single-secret shape. */
-  private resolveApiKey(): Promise<string> {
+  private resolveApiKey(accountId: string): Promise<string> {
     return this.resolveProviderCredentials(
+      accountId,
       { apiKey: { dbField: 'apiKeyEncrypted', envVar: 'GETATEXT_API_KEY' } },
       'Getatext',
     ).then((r) => r.apiKey);
   }
 
-  async isCatalogLive(): Promise<boolean> {
-    return this.isConfiguredCredentialsLive(() => this.resolveApiKey());
+  async isCatalogLive(accountId: string): Promise<boolean> {
+    return this.isConfiguredCredentialsLive(() => this.resolveApiKey(accountId));
   }
 
-  async getBalanceCents(): Promise<number> {
-    const apiKey = await this.resolveApiKey();
+  async getBalanceCents(accountId: string): Promise<number> {
+    const apiKey = await this.resolveApiKey(accountId);
     const { data, status } = await this.http.get('/balance', {
       headers: { Auth: apiKey },
     });
@@ -106,8 +107,8 @@ export class GetatextAdapter
     return Math.round(Number(data.balance) * 100);
   }
 
-  async getNumber(params: RentNumberParams): Promise<RentedNumber> {
-    const apiKey = await this.resolveApiKey();
+  async getNumber(accountId: string, params: RentNumberParams): Promise<RentedNumber> {
+    const apiKey = await this.resolveApiKey(accountId);
     const { data, status } = await this.http.post(
       '/rent-a-number',
       {
@@ -141,8 +142,8 @@ export class GetatextAdapter
     };
   }
 
-  async getStatus(providerActivationId: string): Promise<ProviderStatusResult> {
-    const apiKey = await this.resolveApiKey();
+  async getStatus(accountId: string, providerActivationId: string): Promise<ProviderStatusResult> {
+    const apiKey = await this.resolveApiKey(accountId);
     const { data, status } = await this.http.post(
       '/rental-status',
       { id: Number(providerActivationId) },
@@ -171,9 +172,9 @@ export class GetatextAdapter
     return { status: 'waiting', code: null };
   }
 
-  async cancel(providerActivationId: string): Promise<void> {
+  async cancel(accountId: string, providerActivationId: string): Promise<void> {
     try {
-      const apiKey = await this.resolveApiKey();
+      const apiKey = await this.resolveApiKey(accountId);
       await this.http.post(
         '/cancel-rental',
         { id: Number(providerActivationId) },
@@ -194,8 +195,8 @@ export class GetatextAdapter
    * confirmed in its own docs — the numeric-country-code key duplicates
    * the same data).
    */
-  async getServiceCatalog(): Promise<ProviderCatalogEntry[]> {
-    const apiKey = await this.resolveApiKey();
+  async getServiceCatalog(accountId: string): Promise<ProviderCatalogEntry[]> {
+    const apiKey = await this.resolveApiKey(accountId);
     const { data, status } = await this.legacyHttp.get('/handler_api.php', {
       params: { api_key: apiKey, action: 'getPrices', country: 'usa' },
     });
