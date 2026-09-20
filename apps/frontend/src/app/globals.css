@@ -4,8 +4,15 @@
    Light/Dark choice in the navbar can override the OS setting — "System"
    still works by having ThemeProvider apply this same .dark class itself
    when the OS is dark and the user picked "system". Every `dark:` utility
-   in the app resolves against this. */
-@custom-variant dark (&:where(.dark, .dark *));
+   in the app resolves against this.
+   The :not(...) escape hatch is for fixed-light marketing pages (see
+   SiteHeader's LIGHT_PAGES) that mount a Dashboard-shared component, e.g.
+   RentNumberModal opened from /pricing — .dark lives on <html>, so without
+   this a shared component's dark: classes leak through even though its
+   host page never opts into the toggle at all. Wrap that host page's root
+   in .theme-light-scope to force it (and everything inside it) light
+   regardless of the global toggle. */
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.theme-light-scope, .theme-light-scope *)));
 
 :root {
   /* DiceSMS is now a fixed dark-mode product (brand pivot to match the

@@ -6,6 +6,8 @@ interface ServiceOption {
   name: string;
   category: string;
   priceCents: number;
+  ltrDailyPriceCents?: number | null;
+  rentMinutes: number;
 }
 
 const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
@@ -18,15 +20,15 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   const services: ServiceOption[] = res.ok ? await res.json() : [];
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="min-h-screen bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <section className="relative isolate overflow-hidden px-6 pb-20 pt-16 text-center sm:pt-20">
         <div
           aria-hidden="true"
           className="absolute inset-0 -z-10 bg-cover bg-center opacity-[0.07] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,black,transparent)]"
           style={{ backgroundImage: `url(${SITE_IMAGES.aurora})` }}
         />
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Flexible Pricing for Your Needs</h1>
-        <p className="mx-auto mt-3 max-w-xl text-slate-500">
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-slate-100">Flexible Pricing for Your Needs</h1>
+        <p className="mx-auto mt-3 max-w-xl text-slate-500 dark:text-slate-400">
           Real per-service prices — no subscriptions, no hidden fees. Pay only when a code actually arrives.
         </p>
 

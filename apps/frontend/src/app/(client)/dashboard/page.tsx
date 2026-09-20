@@ -15,13 +15,18 @@ const ACTIVE_TABLE_PAGE_SIZE = 6;
  * only the polling it actually needs, instead of one large client component
  * doing all the fetching, state, and rendering itself.
  */
-export default async function DashboardPage() {
-  const [rentalsRes, activeHistoryRes, walletRes, servicesRes, meRes] = await Promise.all([
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ service?: string }>;
+}) {
+  const [rentalsRes, activeHistoryRes, walletRes, servicesRes, meRes, { service }] = await Promise.all([
     backendFetch('/rentals'),
     backendFetch(`/rentals/history?status=WAITING,RECEIVED&limit=${ACTIVE_TABLE_PAGE_SIZE}`),
     backendFetch('/wallet'),
     fetch(`${CORE_API_URL_PUBLIC}/services`, { cache: 'no-store' }),
     backendFetch('/auth/me'),
+    searchParams,
   ]);
 
   const rentals: Rental[] = rentalsRes.ok ? await rentalsRes.json() : [];
@@ -38,7 +43,7 @@ export default async function DashboardPage() {
       <DashboardPageHeader
         title="Dashboard"
         subtitle="Overview of your account activity, active rentals, and verification usage."
-        action={<RentNumberButton services={services} />}
+        action={<RentNumberButton services={services} initialServiceCode={service} autoOpen={!!service} />}
       />
 
       <DashboardStats initialRentals={rentals} initialWallet={wallet} referredCount={referredCount} />
