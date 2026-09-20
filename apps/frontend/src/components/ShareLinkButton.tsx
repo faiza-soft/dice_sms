@@ -17,7 +17,7 @@ export function ShareLinkButton() {
   return (
     <button
       onClick={handleClick}
-      className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+      className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
     >
       <CopyIcon width={14} height={14} /> {copied ? 'Link Copied' : 'Copy Link'}
     </button>

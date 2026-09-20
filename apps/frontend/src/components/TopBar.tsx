@@ -5,7 +5,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Avatar } from './Avatar';
 import { AddFundsModal } from './AddFundsModal';
-import { DashboardSearch } from './dashboard/DashboardSearch';
 import { NotificationsBell } from './dashboard/NotificationsBell';
 import { ChevronDownIcon, LogoutIcon, MenuIcon, ShieldIcon } from './icons';
 import { ThemeToggle } from './ThemeToggle';
@@ -13,12 +12,18 @@ import { formatPrice } from '@/lib/format';
 import { useWalletPolling, useWalletStore } from '@/stores/walletStore';
 import { useUiStore } from '@/stores/uiStore';
 
+// Segments whose real display name doesn't follow simple
+// capitalize-first-letter rules (a branded acronym, mixed casing, etc).
+const BREADCRUMB_OVERRIDES: Record<string, string> = {
+  esim: 'eSIM',
+};
+
 function breadcrumbLabel(pathname: string | null) {
   // The *first* segment, not the last — a detail route like /news/some-slug
   // should still show "News" in the breadcrumb, not the slug itself
   // capitalized into something like "Some-slug".
   const segment = pathname?.split('/').filter(Boolean).at(0) ?? 'dashboard';
-  return segment.charAt(0).toUpperCase() + segment.slice(1);
+  return BREADCRUMB_OVERRIDES[segment] ?? segment.charAt(0).toUpperCase() + segment.slice(1);
 }
 
 export function TopBar() {
@@ -72,8 +77,6 @@ export function TopBar() {
       </p>
 
       <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
-        <DashboardSearch />
-
         <NotificationsBell />
 
         <ThemeToggle />

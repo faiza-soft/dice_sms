@@ -8,6 +8,7 @@ import { CarrierStatus } from './CarrierStatus';
 import { useUiStore } from '@/stores/uiStore';
 import {
   DashboardIcon,
+  GlobeIcon,
   GridIcon,
   HistoryIcon,
   NewspaperIcon,
@@ -41,6 +42,17 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: '/rentals', label: 'Rentals', icon: <HistoryIcon />, badge: <ActiveRentalsBadge /> },
       { href: '/services', label: 'Services', icon: <GridIcon /> },
+      {
+        href: '/esim',
+        label: 'eSIM',
+        icon: <GlobeIcon />,
+        // Design preview only — no live eSIM provider is wired up yet, see EsimClient.tsx.
+        badge: (
+          <span className="ml-auto rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-amber-500">
+            Preview
+          </span>
+        ),
+      },
     ],
   },
   {
