@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { resolveCredentialsEncryptionKey } from './common/crypto/secret-cipher';
+import { initSentry, Sentry } from './common/sentry';
 
 /**
  * SECURITY_REQUIREMENTS.md §5 flagged `app.enableCors()` with no options as
@@ -32,6 +33,10 @@ function resolveCorsOrigins(): string[] | boolean {
 }
 
 async function bootstrap() {
+  // Before anything else, so a boot-time crash (bad DB URL, failed module
+  // init, etc.) is reported too, not just request-time errors.
+  initSentry();
+
   // rawBody: true preserves the exact request bytes on `req.rawBody`, needed
   // by WalletController's deposit webhook to verify the MerchantGatewayGateway
   // signature (HMAC over the raw payload, not the re-serialized parsed body).
@@ -105,5 +110,6 @@ bootstrap().catch((err) => {
     'Failed to start',
     err instanceof Error ? err.stack : String(err),
   );
+  Sentry.captureException(err);
   process.exit(1);
 });

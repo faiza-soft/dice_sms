@@ -102,6 +102,8 @@ services:
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      # Error tracking — unset in local dev by default; logs to console only.
+      SENTRY_DSN: ${SENTRY_DSN:-}
       # Real transactional email (password reset, verification) — see
       # mail.service.ts. Postmark is tried first, then Gmail; unset in
       # local dev by default, which falls back to logging the email

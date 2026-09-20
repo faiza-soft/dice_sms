@@ -132,6 +132,7 @@ services:
       TELLABOT_USER: ${TELLABOT_USER:-}
       TELLABOT_API_KEY: ${TELLABOT_API_KEY:-}
       GETATEXT_API_KEY: ${GETATEXT_API_KEY:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
     ports:
       - "${BACKEND_PORT:-3000}:3000"
 

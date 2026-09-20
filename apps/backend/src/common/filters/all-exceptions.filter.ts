@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Response } from 'express';
+import { Sentry } from '../sentry';
 
 /** Prisma error codes worth mapping to a specific HTTP status rather than falling through to a bare 500. */
 const PRISMA_STATUS_MAP: Record<string, HttpStatus> = {
@@ -44,6 +45,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       // The Prisma error code/meta is useful for debugging but names real
       // column/table identifiers — logged internally, never in the response.
       this.logger.error(`Prisma ${exception.code}: ${exception.message}`);
+      if (status === HttpStatus.INTERNAL_SERVER_ERROR) {
+        Sentry.captureException(exception);
+      }
       response.status(status).json({
         statusCode: status,
         message:
@@ -60,6 +64,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const err =
       exception instanceof Error ? exception : new Error(String(exception));
     this.logger.error(err.message, err.stack);
+    Sentry.captureException(err);
     response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       message: 'Internal server error',
