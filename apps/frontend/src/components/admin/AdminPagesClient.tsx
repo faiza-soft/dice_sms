@@ -46,7 +46,7 @@ export function AdminPagesClient({ initialPages }: { initialPages: StaticPage[] 
   }
 
   return (
-    <div className="max-w-3xl">
+    <div className="mx-auto max-w-3xl">
       <div className="mb-4 flex gap-2 border-b border-slate-200 dark:border-slate-800">
         {Object.keys(SLUG_LABELS).map((slug) => (
           <button
