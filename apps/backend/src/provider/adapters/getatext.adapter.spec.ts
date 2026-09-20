@@ -236,7 +236,7 @@ describe('GetatextAdapter', () => {
       // equivalent test.
       await dbAdapter.isCatalogLive('acc-1');
       expect(prisma.providerAccount.findUnique).toHaveBeenCalledWith({
-        where: { providerName: 'getatext' },
+        where: { id: 'acc-1' },
         select: { apiKeyEncrypted: true },
       });
     });

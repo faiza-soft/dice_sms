@@ -192,7 +192,7 @@ describe('TellabotAdapter', () => {
       // (see common/crypto/secret-cipher.spec.ts for that).
       await dbAdapter.isCatalogLive('acc-1');
       expect(prisma.providerAccount.findUnique).toHaveBeenCalledWith({
-        where: { providerName: 'tellabot' },
+        where: { id: 'acc-1' },
         select: { apiKeyEncrypted: true, apiUsernameEncrypted: true },
       });
     });

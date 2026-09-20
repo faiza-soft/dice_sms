@@ -23,6 +23,7 @@ describe('LtrBillingCron', () => {
       costCents: 100,
       expiresAt: new Date(Date.now() - 60_000), // already due
       providerActivationId: 'act-1',
+      providerAccountId: 'acc-1',
       service: { name: 'Craigslist' },
       providerAccount: { providerName: 'mock' },
       ...overrides,
@@ -91,7 +92,7 @@ describe('LtrBillingCron', () => {
       where: { id: 'rental-1' },
       data: { status: 'EXPIRED' },
     });
-    expect(adapter.cancel).toHaveBeenCalledWith('act-1');
+    expect(adapter.cancel).toHaveBeenCalledWith('acc-1', 'act-1');
   });
 
   it('re-reads autoRenew fresh inside the transaction instead of trusting the outer batch snapshot — a user turning it off after the hourly fetch is not billed', async () => {

@@ -51,7 +51,7 @@ describe('BaseHttpProviderAdapter.resolveProviderCredentials', () => {
       // discipline tellabot/getatext's own credential tests already use.
       await expect(adapter.resolveOne()).rejects.toThrow();
       expect(prisma.providerAccount.findUnique).toHaveBeenCalledWith({
-        where: { providerName: 'test-provider' },
+        where: { id: 'acc-1' },
         select: { apiKeyEncrypted: true },
       });
     });
