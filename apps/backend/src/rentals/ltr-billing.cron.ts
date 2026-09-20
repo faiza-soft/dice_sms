@@ -186,7 +186,10 @@ export class LtrBillingCron {
       const adapter = this.providerRouter.getByProviderName(
         rental.providerAccount.providerName,
       );
-      await adapter.cancel(rental.providerAccountId, rental.providerActivationId);
+      await adapter.cancel(
+        rental.providerAccountId,
+        rental.providerActivationId,
+      );
     } catch (err) {
       this.logger.warn(
         `Failed to release provider number for lapsed LTR rental ${rental.id}: ${err instanceof Error ? err.message : String(err)}`,

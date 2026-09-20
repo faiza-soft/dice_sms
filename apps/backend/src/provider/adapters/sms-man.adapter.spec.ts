@@ -42,7 +42,9 @@ describe('SmsManAdapter', () => {
       httpGet.mockResolvedValue({
         data: { request_id: '10000001', number: '15302286946' },
       });
-      const result = await adapter.getNumber('acc-1', { providerServiceCode: 'wa' });
+      const result = await adapter.getNumber('acc-1', {
+        providerServiceCode: 'wa',
+      });
       expect(result).toEqual({
         providerActivationId: '10000001',
         phoneNumber: '15302286946',
@@ -63,7 +65,10 @@ describe('SmsManAdapter', () => {
       httpGet.mockResolvedValue({
         data: { request_id: '1', number: '15551234567' },
       });
-      await adapter.getNumber('acc-1', { providerServiceCode: 'wa', countryCode: '5' });
+      await adapter.getNumber('acc-1', {
+        providerServiceCode: 'wa',
+        countryCode: '5',
+      });
       expect(httpGet).toHaveBeenCalledWith('/get-number', {
         params: { token: 'test-token', application_id: 'wa', country_id: '5' },
       });
@@ -150,7 +155,9 @@ describe('SmsManAdapter', () => {
   describe('cancel', () => {
     it('sends status=8 and does not throw on a provider-side failure', async () => {
       httpGet.mockRejectedValue(new Error('network error'));
-      await expect(adapter.cancel('acc-1', '10000001')).resolves.toBeUndefined();
+      await expect(
+        adapter.cancel('acc-1', '10000001'),
+      ).resolves.toBeUndefined();
       expect(httpGet).toHaveBeenCalledWith('/set-status', {
         params: { token: 'test-token', request_id: '10000001', status: 8 },
       });

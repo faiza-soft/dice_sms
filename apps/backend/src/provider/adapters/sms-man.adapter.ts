@@ -60,7 +60,10 @@ export class SmsManAdapter
     return Math.round(Number(data.balance) * 100);
   }
 
-  async getNumber(accountId: string, params: RentNumberParams): Promise<RentedNumber> {
+  async getNumber(
+    accountId: string,
+    params: RentNumberParams,
+  ): Promise<RentedNumber> {
     const token = await this.resolveToken(accountId);
     const { data } = await this.http.get('/get-number', {
       params: {
@@ -86,7 +89,10 @@ export class SmsManAdapter
     };
   }
 
-  async getStatus(accountId: string, providerActivationId: string): Promise<ProviderStatusResult> {
+  async getStatus(
+    accountId: string,
+    providerActivationId: string,
+  ): Promise<ProviderStatusResult> {
     const token = await this.resolveToken(accountId);
     const { data } = await this.http.get('/get-sms', {
       params: { token, request_id: providerActivationId },

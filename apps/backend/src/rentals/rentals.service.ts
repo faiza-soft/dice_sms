@@ -520,13 +520,17 @@ export class RentalsService {
       );
     }
     if (!rental.service.multipleSms) {
-      throw new BadRequestException('This service does not support requesting another code.');
+      throw new BadRequestException(
+        'This service does not support requesting another code.',
+      );
     }
     if (
       (rental.status !== 'WAITING' && rental.status !== 'RECEIVED') ||
       rental.expiresAt.getTime() <= Date.now()
     ) {
-      throw new BadRequestException('This rental is no longer active — rent a new number instead.');
+      throw new BadRequestException(
+        'This rental is no longer active — rent a new number instead.',
+      );
     }
 
     const settings = await this.prisma.siteSetting.upsert({
@@ -535,9 +539,12 @@ export class RentalsService {
       create: { id: 'singleton' },
     });
     const chargeCents = Math.round(
-      (rental.costCents * (100 + settings.shortTermResendSurchargePercent)) / 100,
+      (rental.costCents * (100 + settings.shortTermResendSurchargePercent)) /
+        100,
     );
-    const expiresAt = new Date(Date.now() + rental.service.rentMinutes * 60_000);
+    const expiresAt = new Date(
+      Date.now() + rental.service.rentMinutes * 60_000,
+    );
 
     const updated = await this.prisma.$transaction(async (tx) => {
       // Same conditional-updateMany claim idiom as the original rental
@@ -567,7 +574,13 @@ export class RentalsService {
         },
       });
       try {
-        await applyReferralCommission(tx, user, rental.id, chargeCents, this.logger);
+        await applyReferralCommission(
+          tx,
+          user,
+          rental.id,
+          chargeCents,
+          this.logger,
+        );
       } catch (err) {
         // Must not roll back the charge that already stands — same
         // guarantee as the polling processor's own referral-commission

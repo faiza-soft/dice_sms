@@ -96,7 +96,10 @@ export class RentalPollingProcessor extends WorkerHost {
 
     let result: Awaited<ReturnType<typeof adapter.getStatus>>;
     try {
-      result = await adapter.getStatus(rental.providerAccountId, rental.providerActivationId);
+      result = await adapter.getStatus(
+        rental.providerAccountId,
+        rental.providerActivationId,
+      );
     } catch (err) {
       // No retry/backoff policy previously existed here (docs C-15) — a
       // single transient provider error would throw out of process(),

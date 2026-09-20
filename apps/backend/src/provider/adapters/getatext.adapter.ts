@@ -91,7 +91,9 @@ export class GetatextAdapter
   }
 
   async isCatalogLive(accountId: string): Promise<boolean> {
-    return this.isConfiguredCredentialsLive(() => this.resolveApiKey(accountId));
+    return this.isConfiguredCredentialsLive(() =>
+      this.resolveApiKey(accountId),
+    );
   }
 
   async getBalanceCents(accountId: string): Promise<number> {
@@ -107,7 +109,10 @@ export class GetatextAdapter
     return Math.round(Number(data.balance) * 100);
   }
 
-  async getNumber(accountId: string, params: RentNumberParams): Promise<RentedNumber> {
+  async getNumber(
+    accountId: string,
+    params: RentNumberParams,
+  ): Promise<RentedNumber> {
     const apiKey = await this.resolveApiKey(accountId);
     const { data, status } = await this.http.post(
       '/rent-a-number',
@@ -142,7 +147,10 @@ export class GetatextAdapter
     };
   }
 
-  async getStatus(accountId: string, providerActivationId: string): Promise<ProviderStatusResult> {
+  async getStatus(
+    accountId: string,
+    providerActivationId: string,
+  ): Promise<ProviderStatusResult> {
     const apiKey = await this.resolveApiKey(accountId);
     const { data, status } = await this.http.post(
       '/rental-status',

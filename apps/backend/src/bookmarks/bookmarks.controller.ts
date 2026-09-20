@@ -1,4 +1,12 @@
-import { Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/jwt-payload';
@@ -25,7 +33,10 @@ export class BookmarksController {
   }
 
   @Delete(':serviceCode')
-  remove(@CurrentUser() user: JwtPayload, @Param('serviceCode') serviceCode: string) {
+  remove(
+    @CurrentUser() user: JwtPayload,
+    @Param('serviceCode') serviceCode: string,
+  ) {
     return this.bookmarksService.remove(user.sub, serviceCode);
   }
 }

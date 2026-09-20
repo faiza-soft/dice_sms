@@ -96,13 +96,14 @@ const DEMO_CATALOG_BY_PROVIDER: Record<string, ProviderCatalogEntry[]> = {
  * actually be activated, only silently sit there until someone remembers to
  * fill it in via Edit — better to ask for it up front.
  */
-const REQUIRED_CREDENTIAL_FIELDS: Record<string, ('apiKey' | 'apiUsername')[]> = {
-  mock: [],
-  'sms-man': ['apiKey'],
-  tellabot: ['apiUsername', 'apiKey'],
-  getatext: ['apiKey'],
-  'durian-rcs': ['apiUsername', 'apiKey'],
-};
+const REQUIRED_CREDENTIAL_FIELDS: Record<string, ('apiKey' | 'apiUsername')[]> =
+  {
+    mock: [],
+    'sms-man': ['apiKey'],
+    tellabot: ['apiUsername', 'apiKey'],
+    getatext: ['apiKey'],
+    'durian-rcs': ['apiUsername', 'apiKey'],
+  };
 
 @Injectable()
 export class AdminProvidersService {

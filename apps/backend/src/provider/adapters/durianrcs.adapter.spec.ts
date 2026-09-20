@@ -69,7 +69,9 @@ describe('DurianRcsAdapter', () => {
       httpGet.mockResolvedValue({
         data: { code: 200, msg: 'Success', data: '8801700000000' },
       });
-      const result = await adapter.getNumber('acc-1', { providerServiceCode: '1' });
+      const result = await adapter.getNumber('acc-1', {
+        providerServiceCode: '1',
+      });
       expect(result).toEqual({
         providerActivationId: '1:8801700000000',
         phoneNumber: '8801700000000',
@@ -96,7 +98,9 @@ describe('DurianRcsAdapter', () => {
           data: ['8801700000000', '8801700000001'],
         },
       });
-      const result = await adapter.getNumber('acc-1', { providerServiceCode: '1' });
+      const result = await adapter.getNumber('acc-1', {
+        providerServiceCode: '1',
+      });
       expect(result.phoneNumber).toBe('8801700000000');
     });
 
@@ -117,7 +121,10 @@ describe('DurianRcsAdapter', () => {
       httpGet.mockResolvedValue({
         data: { code: 200, msg: 'Success', data: '8801700000000' },
       });
-      await adapter.getNumber('acc-1', { providerServiceCode: '1', countryCode: '84' });
+      await adapter.getNumber('acc-1', {
+        providerServiceCode: '1',
+        countryCode: '84',
+      });
       expect(httpGet).toHaveBeenCalledWith('/getMobile', {
         params: expect.objectContaining({ cuy: '84' }),
       });
@@ -125,7 +132,7 @@ describe('DurianRcsAdapter', () => {
   });
 
   describe('getCountryList', () => {
-    it('maps getCountryNumber\'s {count, cuy} entries to ProviderCountryEntry, naming known cuy values from CALLING_CODES', async () => {
+    it("maps getCountryNumber's {count, cuy} entries to ProviderCountryEntry, naming known cuy values from CALLING_CODES", async () => {
       httpGet.mockResolvedValue({
         data: {
           code: 200,
@@ -167,7 +174,9 @@ describe('DurianRcsAdapter', () => {
       httpGet.mockResolvedValue({
         data: { code: 404, msg: 'SMS not ready, try again later', data: '' },
       });
-      await expect(adapter.getStatus('acc-1', '1:+5517384170')).resolves.toEqual({
+      await expect(
+        adapter.getStatus('acc-1', '1:+5517384170'),
+      ).resolves.toEqual({
         status: 'waiting',
         code: null,
       });
@@ -186,7 +195,9 @@ describe('DurianRcsAdapter', () => {
       httpGet.mockResolvedValue({
         data: { code: 200, msg: 'Success', data: '123456' },
       });
-      await expect(adapter.getStatus('acc-1', '1:+5517384170')).resolves.toEqual({
+      await expect(
+        adapter.getStatus('acc-1', '1:+5517384170'),
+      ).resolves.toEqual({
         status: 'received',
         code: '123456',
       });
@@ -196,7 +207,9 @@ describe('DurianRcsAdapter', () => {
       httpGet.mockResolvedValue({
         data: { code: 400, msg: 'Account is blocked', data: '' },
       });
-      await expect(adapter.getStatus('acc-1', '1:+5517384170')).resolves.toEqual({
+      await expect(
+        adapter.getStatus('acc-1', '1:+5517384170'),
+      ).resolves.toEqual({
         status: 'cancelled',
         code: null,
       });
@@ -230,7 +243,9 @@ describe('DurianRcsAdapter', () => {
 
     it('swallows a thrown error instead of propagating it', async () => {
       httpGet.mockRejectedValue(new Error('network error'));
-      await expect(adapter.cancel('acc-1', '1:+5517384170')).resolves.toBeUndefined();
+      await expect(
+        adapter.cancel('acc-1', '1:+5517384170'),
+      ).resolves.toBeUndefined();
     });
   });
 

@@ -57,7 +57,9 @@ export class TellabotAdapter
    * shape (both must resolve from the same source; every call site needs
    * both values to do anything real).
    */
-  private resolveCredentials(accountId: string): Promise<{ user: string; api_key: string }> {
+  private resolveCredentials(
+    accountId: string,
+  ): Promise<{ user: string; api_key: string }> {
     return this.resolveProviderCredentials(
       accountId,
       {
@@ -69,7 +71,9 @@ export class TellabotAdapter
   }
 
   async isCatalogLive(accountId: string): Promise<boolean> {
-    return this.isConfiguredCredentialsLive(() => this.resolveCredentials(accountId));
+    return this.isConfiguredCredentialsLive(() =>
+      this.resolveCredentials(accountId),
+    );
   }
 
   async getBalanceCents(accountId: string): Promise<number> {
@@ -83,7 +87,10 @@ export class TellabotAdapter
     return Math.round(Number(data.message) * 100);
   }
 
-  async getNumber(accountId: string, params: RentNumberParams): Promise<RentedNumber> {
+  async getNumber(
+    accountId: string,
+    params: RentNumberParams,
+  ): Promise<RentedNumber> {
     const auth = await this.resolveCredentials(accountId);
     const { data } = await this.http.get('', {
       params: {
@@ -125,7 +132,10 @@ export class TellabotAdapter
     };
   }
 
-  async getStatus(accountId: string, providerActivationId: string): Promise<ProviderStatusResult> {
+  async getStatus(
+    accountId: string,
+    providerActivationId: string,
+  ): Promise<ProviderStatusResult> {
     const auth = await this.resolveCredentials(accountId);
     const { data } = await this.http.get('', {
       params: { ...auth, cmd: 'request_status', id: providerActivationId },

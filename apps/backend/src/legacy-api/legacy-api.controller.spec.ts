@@ -100,7 +100,7 @@ describe('LegacyApiController', () => {
       expect(result).toBe('ACCESS_CANCEL');
     });
 
-    it('status=8 returns BAD_ID for an id that is not one of the caller\'s rentals', async () => {
+    it("status=8 returns BAD_ID for an id that is not one of the caller's rentals", async () => {
       const controller = makeStatusController({
         cancel: async () => {
           throw new NotFoundException('Rental not found');
@@ -138,7 +138,7 @@ describe('LegacyApiController', () => {
       expect(result).toBe('ACCESS_ACTIVATION');
     });
 
-    it('status=6 returns BAD_ID for an id that is not one of the caller\'s rentals', async () => {
+    it("status=6 returns BAD_ID for an id that is not one of the caller's rentals", async () => {
       const controller = makeStatusController({
         finish: async () => {
           throw new NotFoundException('Rental not found');

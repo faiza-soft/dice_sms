@@ -16,7 +16,9 @@ export class BookmarksService {
 
   /** Idempotent — bookmarking an already-bookmarked service is a harmless no-op, not a conflict. */
   async add(userId: string, serviceCode: string): Promise<string[]> {
-    const service = await this.prisma.service.findUnique({ where: { code: serviceCode } });
+    const service = await this.prisma.service.findUnique({
+      where: { code: serviceCode },
+    });
     if (!service) throw new NotFoundException('Service not found');
     await this.prisma.serviceBookmark.upsert({
       where: { userId_serviceId: { userId, serviceId: service.id } },
@@ -28,9 +30,13 @@ export class BookmarksService {
 
   /** deleteMany, not delete-by-id — removing a bookmark that's already gone (or a service that no longer exists) is a harmless no-op. */
   async remove(userId: string, serviceCode: string): Promise<string[]> {
-    const service = await this.prisma.service.findUnique({ where: { code: serviceCode } });
+    const service = await this.prisma.service.findUnique({
+      where: { code: serviceCode },
+    });
     if (service) {
-      await this.prisma.serviceBookmark.deleteMany({ where: { userId, serviceId: service.id } });
+      await this.prisma.serviceBookmark.deleteMany({
+        where: { userId, serviceId: service.id },
+      });
     }
     return this.findForUser(userId);
   }

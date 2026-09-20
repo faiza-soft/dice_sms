@@ -78,7 +78,10 @@ export interface ProviderAdapter {
    */
   getBalanceCents(accountId: string): Promise<number>;
   getNumber(accountId: string, params: RentNumberParams): Promise<RentedNumber>;
-  getStatus(accountId: string, providerActivationId: string): Promise<ProviderStatusResult>;
+  getStatus(
+    accountId: string,
+    providerActivationId: string,
+  ): Promise<ProviderStatusResult>;
   cancel(accountId: string, providerActivationId: string): Promise<void>;
   /**
    * Real live-catalog query (service names/prices/available counts) — for
@@ -95,7 +98,10 @@ export interface ProviderAdapter {
    * treat its absence, or a rejected promise, as "no country choice
    * available", never fall back to a guess.
    */
-  getCountryList?(accountId: string, providerServiceCode: string): Promise<ProviderCountryEntry[]>;
+  getCountryList?(
+    accountId: string,
+    providerServiceCode: string,
+  ): Promise<ProviderCountryEntry[]>;
   /**
    * True when getServiceCatalog() (and every other real API call this
    * adapter makes) has real credentials configured and would hit the real

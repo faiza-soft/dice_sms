@@ -17,12 +17,36 @@ import {
  * is just more of the same fakeness, for the same dev/testing purpose.
  */
 const MOCK_CATALOG: ProviderCatalogEntry[] = [
-  { providerServiceCode: 'whatsapp', shortTermAvailable: 999, wholesaleCostCents: 45 },
-  { providerServiceCode: 'telegram', shortTermAvailable: 999, wholesaleCostCents: 30 },
-  { providerServiceCode: 'google', shortTermAvailable: 999, wholesaleCostCents: 25 },
-  { providerServiceCode: 'discord', shortTermAvailable: 999, wholesaleCostCents: 35 },
-  { providerServiceCode: 'facebook', shortTermAvailable: 999, wholesaleCostCents: 40 },
-  { providerServiceCode: 'instagram', shortTermAvailable: 999, wholesaleCostCents: 38 },
+  {
+    providerServiceCode: 'whatsapp',
+    shortTermAvailable: 999,
+    wholesaleCostCents: 45,
+  },
+  {
+    providerServiceCode: 'telegram',
+    shortTermAvailable: 999,
+    wholesaleCostCents: 30,
+  },
+  {
+    providerServiceCode: 'google',
+    shortTermAvailable: 999,
+    wholesaleCostCents: 25,
+  },
+  {
+    providerServiceCode: 'discord',
+    shortTermAvailable: 999,
+    wholesaleCostCents: 35,
+  },
+  {
+    providerServiceCode: 'facebook',
+    shortTermAvailable: 999,
+    wholesaleCostCents: 40,
+  },
+  {
+    providerServiceCode: 'instagram',
+    shortTermAvailable: 999,
+    wholesaleCostCents: 38,
+  },
 ];
 
 /**
@@ -44,14 +68,20 @@ export class MockProviderAdapter implements ProviderAdapter {
     return 10_000_00; // $10,000 fake balance
   }
 
-  async getNumber(_accountId: string, _params: RentNumberParams): Promise<RentedNumber> {
+  async getNumber(
+    _accountId: string,
+    _params: RentNumberParams,
+  ): Promise<RentedNumber> {
     const id = `mock_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
     const phoneNumber = `1${Math.floor(2000000000 + Math.random() * 999999999)}`;
     this.pollCounts.set(id, 0);
     return { providerActivationId: id, phoneNumber, costCents: 0 };
   }
 
-  async getStatus(_accountId: string, providerActivationId: string): Promise<ProviderStatusResult> {
+  async getStatus(
+    _accountId: string,
+    providerActivationId: string,
+  ): Promise<ProviderStatusResult> {
     const polls = (this.pollCounts.get(providerActivationId) ?? 0) + 1;
     this.pollCounts.set(providerActivationId, polls);
 
@@ -67,7 +97,10 @@ export class MockProviderAdapter implements ProviderAdapter {
     };
   }
 
-  async cancel(_accountId: string, providerActivationId: string): Promise<void> {
+  async cancel(
+    _accountId: string,
+    providerActivationId: string,
+  ): Promise<void> {
     this.pollCounts.delete(providerActivationId);
   }
 

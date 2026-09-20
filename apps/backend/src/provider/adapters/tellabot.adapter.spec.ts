@@ -68,7 +68,9 @@ describe('TellabotAdapter', () => {
           ],
         },
       });
-      const result = await adapter.getNumber('acc-1', { providerServiceCode: 'Amazon' });
+      const result = await adapter.getNumber('acc-1', {
+        providerServiceCode: 'Amazon',
+      });
       expect(result).toEqual({
         providerActivationId: '10000001',
         phoneNumber: '15302286946',
@@ -167,7 +169,9 @@ describe('TellabotAdapter', () => {
   describe('cancel', () => {
     it('calls the reject command and does not throw on a provider-side failure', async () => {
       httpGet.mockRejectedValue(new Error('network error'));
-      await expect(adapter.cancel('acc-1', '10000001')).resolves.toBeUndefined();
+      await expect(
+        adapter.cancel('acc-1', '10000001'),
+      ).resolves.toBeUndefined();
       expect(httpGet).toHaveBeenCalledWith('', {
         params: { ...AUTH_PARAMS, cmd: 'reject', id: '10000001' },
       });

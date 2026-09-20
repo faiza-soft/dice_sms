@@ -76,7 +76,9 @@ export class DurianRcsAdapter
    * See BaseHttpProviderAdapter.resolveProviderCredentials — two-secret
    * shape (both must resolve from the same source; every call needs both).
    */
-  private resolveCredentials(accountId: string): Promise<{ name: string; apiKey: string }> {
+  private resolveCredentials(
+    accountId: string,
+  ): Promise<{ name: string; apiKey: string }> {
     return this.resolveProviderCredentials(
       accountId,
       {
@@ -92,7 +94,9 @@ export class DurianRcsAdapter
   }
 
   async isCatalogLive(accountId: string): Promise<boolean> {
-    return this.isConfiguredCredentialsLive(() => this.resolveCredentials(accountId));
+    return this.isConfiguredCredentialsLive(() =>
+      this.resolveCredentials(accountId),
+    );
   }
 
   async getBalanceCents(accountId: string): Promise<number> {
@@ -106,7 +110,10 @@ export class DurianRcsAdapter
     return Math.round(Number(data.data?.score ?? 0) * 100);
   }
 
-  async getNumber(accountId: string, params: RentNumberParams): Promise<RentedNumber> {
+  async getNumber(
+    accountId: string,
+    params: RentNumberParams,
+  ): Promise<RentedNumber> {
     const auth = await this.resolveCredentials(accountId);
     const { data } = await this.http.get('/getMobile', {
       params: {
@@ -138,7 +145,10 @@ export class DurianRcsAdapter
     };
   }
 
-  async getStatus(accountId: string, providerActivationId: string): Promise<ProviderStatusResult> {
+  async getStatus(
+    accountId: string,
+    providerActivationId: string,
+  ): Promise<ProviderStatusResult> {
     const [pid, pn] = providerActivationId.split(':');
     const auth = await this.resolveCredentials(accountId);
     const { data } = await this.http.get('/getMsg', {
@@ -180,7 +190,11 @@ export class DurianRcsAdapter
   ): Promise<ProviderCountryEntry[]> {
     const auth = await this.resolveCredentials(accountId);
     const { data } = await this.http.get('/getCountryNumber', {
-      params: { name: auth.name, ApiKey: auth.apiKey, pid: providerServiceCode },
+      params: {
+        name: auth.name,
+        ApiKey: auth.apiKey,
+        pid: providerServiceCode,
+      },
     });
     if (data.code !== 200 || !Array.isArray(data.data)) return [];
     return data.data.map((entry: { count: number; cuy: string }) => ({

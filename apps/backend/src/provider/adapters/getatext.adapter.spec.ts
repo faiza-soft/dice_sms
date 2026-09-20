@@ -56,7 +56,9 @@ describe('GetatextAdapter', () => {
       httpGet.mockResolvedValue({
         data: { status: 'error', errors: 'Wrong Api Key' },
       });
-      await expect(adapter.getBalanceCents('acc-1')).rejects.toThrow('Wrong Api Key');
+      await expect(adapter.getBalanceCents('acc-1')).rejects.toThrow(
+        'Wrong Api Key',
+      );
     });
   });
 
