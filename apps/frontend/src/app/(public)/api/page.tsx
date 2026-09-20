@@ -63,8 +63,13 @@ export default function ApiDocsPage() {
               <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
                 The DiceSMS API is one endpoint, differentiated by an <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-slate-800">action</code> query
                 parameter — the same shape sms-activate and DaisySMS clients already expect, so existing automation
-                works by changing only the base URL and key. Every response is plain text (not JSON), in the format
-                shown under each endpoint below.
+                works by changing only the base URL and key. Every response is a plain-text status keyword in the
+                format shown under each endpoint below, except <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-slate-800">getPrices</code>, which
+                returns a JSON object body (still under a plain-text content type — parse it as JSON regardless).
+              </p>
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+                Requests are rate-limited per IP — build in a retry/backoff if you&apos;re polling <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-slate-800">getStatus</code> in
+                a tight loop instead of using a webhook.
               </p>
 
               <div className="mt-5 flex items-start gap-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 dark:border-indigo-500/20 dark:bg-indigo-500/10">
@@ -93,8 +98,9 @@ export default function ApiDocsPage() {
                   { code: 'BAD_KEY', desc: 'Missing or invalid api_key (401).' },
                   { code: 'BANNED', desc: 'Account is banned (401).' },
                   { code: 'BAD_ACTION', desc: 'Unrecognized action value.' },
-                  { code: 'BAD_SERVICE', desc: 'service code doesn’t match a real, active service.' },
-                  { code: 'BAD_ID', desc: 'id doesn’t match one of your rentals.' },
+                  { code: 'BAD_SERVICE', desc: 'service code is missing or doesn’t match a real, active service.' },
+                  { code: 'BAD_ID', desc: 'id is missing or doesn’t match one of your rentals.' },
+                  { code: 'BAD_STATUS', desc: 'setStatus called with a status value other than 6 or 8.' },
                   { code: 'NO_BALANCE', desc: 'Not enough wallet balance to rent this service.' },
                   { code: 'MAX_PRICE_EXCEEDED', desc: 'The service costs more than the max_price you set.' },
                   { code: 'TOO_MANY_ACTIVE_RENTALS', desc: 'You’ve hit the concurrent-rental limit on your account.' },
@@ -144,8 +150,8 @@ export default function ApiDocsPage() {
                 {[
                   { name: 'service', req: true, type: 'string', desc: 'The service code to rent (e.g. "wa" for WhatsApp, "go" for Google) — see the full list via getPrices.' },
                   { name: 'max_price', req: false, type: 'float', desc: 'Reject the rental if the service costs more than this, in USD.' },
-                  { name: 'areas', req: false, type: 'string', desc: 'Optional area-code filter, forwarded to the provider as-is.' },
-                  { name: 'carriers', req: false, type: 'string', desc: 'Optional carrier filter, forwarded to the provider as-is.' },
+                  { name: 'areas', req: false, type: 'string', desc: 'Optional area-code filter, forwarded as-is to whichever provider fulfils the rental. No provider currently configured on this platform honors it — sent for forward compatibility, not guaranteed to narrow anything today.' },
+                  { name: 'carriers', req: false, type: 'string', desc: 'Optional carrier filter, forwarded as-is to whichever provider fulfils the rental. Same caveat as areas — not currently honored by any configured provider.' },
                 ].map((p) => (
                   <div
                     key={p.name}
@@ -169,7 +175,7 @@ export default function ApiDocsPage() {
                 <ApiCodeBlock label="Request sample" lines={[`curl "${stubUrl}?api_key=YOUR_API_KEY&action=getNumber&service=wa&max_price=1.50"`]} />
               </div>
               <div className="mt-3">
-                <ApiCodeBlock label="Response" lines={['ACCESS_NUMBER:8241109:12025550148']} />
+                <ApiCodeBlock label="Response" lines={['ACCESS_NUMBER:a1b2c3d4-5e6f-7890-abcd-ef1234567890:12025550148']} />
               </div>
               <ApiTryItOut
                 baseUrl={stubUrl}
@@ -179,6 +185,7 @@ export default function ApiDocsPage() {
                   { name: 'max_price', placeholder: 'max_price (optional)' },
                 ]}
                 caption="Rents a real number — this will hold your balance for it."
+                confirmBeforeSend
               />
             </div>
 
@@ -197,7 +204,7 @@ export default function ApiDocsPage() {
                 and skip polling entirely.
               </p>
               <div className="mt-4">
-                <ApiCodeBlock label="Request" lines={[`curl "${stubUrl}?api_key=YOUR_API_KEY&action=getStatus&id=8241109"`]} />
+                <ApiCodeBlock label="Request" lines={[`curl "${stubUrl}?api_key=YOUR_API_KEY&action=getStatus&id=a1b2c3d4-5e6f-7890-abcd-ef1234567890"`]} />
               </div>
               <div className="mt-3">
                 <ApiCodeBlock
@@ -213,7 +220,7 @@ export default function ApiDocsPage() {
               />
             </div>
 
-            {/* ---- Cancel a rental ---- */}
+            {/* ---- Cancel / finish a rental ---- */}
             <div id="cancel-a-rental" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7 dark:border-slate-700 dark:bg-slate-900">
               <div className="flex items-center gap-2">
                 <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">GET</span>
@@ -225,10 +232,10 @@ export default function ApiDocsPage() {
                 the first place, so there&apos;s nothing to refund.
               </p>
               <div className="mt-4">
-                <ApiCodeBlock label="Request" lines={[`curl "${stubUrl}?api_key=YOUR_API_KEY&action=setStatus&id=8241109&status=8"`]} />
+                <ApiCodeBlock label="Request" lines={[`curl "${stubUrl}?api_key=YOUR_API_KEY&action=setStatus&id=a1b2c3d4-5e6f-7890-abcd-ef1234567890&status=8"`]} />
               </div>
               <div className="mt-3">
-                <ApiCodeBlock label="Response" lines={['ACCESS_CANCEL          # cancelled', 'ACCESS_READY           # already resolved, not cancellable']} />
+                <ApiCodeBlock label="Response" lines={['ACCESS_CANCEL          # cancelled', 'ACCESS_READY           # already resolved, not cancellable', 'BAD_ID                 # id isn’t one of your rentals']} />
               </div>
               <ApiTryItOut
                 baseUrl={stubUrl}
@@ -236,7 +243,35 @@ export default function ApiDocsPage() {
                 fixedParams={{ status: '8' }}
                 extraParams={[{ name: 'id', placeholder: 'rental id', required: true }]}
                 caption="Cancels a real rental — this can't be undone."
+                confirmBeforeSend
               />
+
+              <div className="mt-7 border-t border-slate-100 pt-6 dark:border-slate-800">
+                <div className="flex items-center gap-2">
+                  <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">GET</span>
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Finish a rental early</h3>
+                  <code className="text-xs text-slate-400 dark:text-slate-500">action=setStatus&amp;status=6</code>
+                </div>
+                <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
+                  Once a code has arrived, this closes the rental out early instead of leaving it to expire on its
+                  own — mirrors sms-activate&apos;s &quot;confirm activation&quot; convention. Only works on a
+                  rental that&apos;s already received its code; a rental still waiting isn&apos;t eligible.
+                </p>
+                <div className="mt-4">
+                  <ApiCodeBlock label="Request" lines={[`curl "${stubUrl}?api_key=YOUR_API_KEY&action=setStatus&id=a1b2c3d4-5e6f-7890-abcd-ef1234567890&status=6"`]} />
+                </div>
+                <div className="mt-3">
+                  <ApiCodeBlock label="Response" lines={['ACCESS_ACTIVATION      # finished', 'ACCESS_READY           # not eligible (still waiting on a code)', 'BAD_ID                 # id isn’t one of your rentals']} />
+                </div>
+                <ApiTryItOut
+                  baseUrl={stubUrl}
+                  action="setStatus"
+                  fixedParams={{ status: '6' }}
+                  extraParams={[{ name: 'id', placeholder: 'rental id', required: true }]}
+                  caption="Finishes a real rental early — this can't be undone."
+                  confirmBeforeSend
+                />
+              </div>
             </div>
 
             {/* ---- Get prices ---- */}
@@ -284,7 +319,7 @@ export default function ApiDocsPage() {
                   lines={[
                     '{',
                     '  "event": "sms.received",',
-                    '  "rentalId": "8241109",',
+                    '  "rentalId": "a1b2c3d4-5e6f-7890-abcd-ef1234567890",',
                     '  "service": "wa",',
                     '  "code": "482913",',
                     '  "timestamp": "2026-09-02T18:45:02Z"',
@@ -302,11 +337,14 @@ export default function ApiDocsPage() {
               </div>
               <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
                 The stub endpoint above covers rentals end-to-end, but the same JSON REST API the dashboard itself
-                uses — auth, wallet, referrals, and more — is fully documented at{' '}
+                uses — auth, wallet, referrals, and more — has an interactive Swagger doc at{' '}
                 <a href={`${apiUrl}/docs`} className="text-indigo-600 hover:underline dark:text-indigo-400">
                   {apiUrl}/docs
-                </a>
-                . It authenticates with a session token from logging in, not an <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-slate-800">api_key</code>, so
+                </a>{' '}
+                when the backend is running in development, or on any deployment where an operator has explicitly
+                opted in — it&apos;s intentionally not exposed by default in production, since it publishes the
+                full API shape including admin routes. It authenticates with a session token from logging in, not an{' '}
+                <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-slate-800">api_key</code>, so
                 it&apos;s built for the dashboard&apos;s own use more than third-party scripts — the stub endpoint above
                 is the one meant for that.
               </p>

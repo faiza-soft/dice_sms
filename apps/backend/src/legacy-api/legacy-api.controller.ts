@@ -1,8 +1,9 @@
 import {
-  BadRequestException,
   Controller,
   Get,
   Header,
+  Logger,
+  NotFoundException,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -30,6 +31,8 @@ import { LegacyApiQueryDto } from './dto/legacy-api-query.dto';
 @UseGuards(ApiKeyGuard)
 @Controller('stubs/handler_api.php')
 export class LegacyApiController {
+  private readonly logger = new Logger(LegacyApiController.name);
+
   constructor(
     private readonly rentalsService: RentalsService,
     private readonly servicesService: ServicesService,
@@ -63,7 +66,13 @@ export class LegacyApiController {
   }
 
   private async getNumber(user: User, query: LegacyApiQueryDto) {
-    if (!query.service) throw new BadRequestException('BAD_SERVICE');
+    // A plain 'BAD_SERVICE' return, not a thrown HTTP exception — every
+    // other error path on this endpoint is a 200 + plain-text body (the
+    // sms-activate convention this mirrors), and a script parsing that body
+    // shouldn't have to special-case the one param that happens to be
+    // missing entirely vs. present-but-invalid (which already returns this
+    // same string via mapRentalError below).
+    if (!query.service) return 'BAD_SERVICE';
 
     try {
       const rental = await this.rentalsService.create(user.id, {
@@ -103,13 +112,21 @@ export class LegacyApiController {
       try {
         await this.rentalsService.cancel(user.id, query.id);
         return 'ACCESS_CANCEL';
-      } catch {
-        return 'ACCESS_READY'; // already resolved/not cancellable
+      } catch (err) {
+        // NotFoundException means the id isn't one of this user's rentals
+        // at all — a real BAD_ID, not "already resolved" (a genuinely
+        // different failure the old bare catch used to collapse together).
+        return err instanceof NotFoundException ? 'BAD_ID' : 'ACCESS_READY';
       }
     }
 
     if (query.status === '6') {
-      return 'ACCESS_ACTIVATION';
+      try {
+        await this.rentalsService.finish(user.id, query.id);
+        return 'ACCESS_ACTIVATION';
+      } catch (err) {
+        return err instanceof NotFoundException ? 'BAD_ID' : 'ACCESS_READY';
+      }
     }
 
     return 'BAD_STATUS';
@@ -132,7 +149,16 @@ export class LegacyApiController {
   // matching its exception message (see docs/CODE_REVIEW.md M-3) — renaming
   // a message there can no longer silently break this mapping.
   private mapRentalError(err: unknown): string {
-    if (!isRentalErrorCode(err)) return 'NO_NUMBERS';
+    if (!isRentalErrorCode(err)) {
+      // An unclassified error (provider outage, a real bug, a DB error) —
+      // the client still just sees NO_NUMBERS (a script shouldn't have to
+      // parse a stack trace), but this is the only place that failure is
+      // otherwise invisible, so log it here rather than losing it.
+      this.logger.warn(
+        `Unmapped rental error, returning NO_NUMBERS: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return 'NO_NUMBERS';
+    }
     switch (err.code) {
       case RentalErrorCode.MAX_PRICE_EXCEEDED:
         return 'MAX_PRICE_EXCEEDED';

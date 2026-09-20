@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { User } from '@prisma/client';
 import { LegacyApiController } from './legacy-api.controller';
 import {
@@ -65,6 +66,100 @@ describe('LegacyApiController', () => {
         service: 'wa',
       });
       expect(result).toBe('ACCESS_NUMBER:rental-1:15005550006');
+    });
+
+    it('returns a plain BAD_SERVICE (not a thrown exception) when service is missing entirely', async () => {
+      const controller = makeController(async () => {
+        throw new Error('create() should never be reached');
+      });
+      const result = await controller.handle(user, { action: 'getNumber' });
+      expect(result).toBe('BAD_SERVICE');
+    });
+  });
+
+  describe('setStatus', () => {
+    function makeStatusController(overrides: {
+      cancel?: () => Promise<unknown>;
+      finish?: () => Promise<unknown>;
+    }) {
+      const rentalsService = {
+        cancel: jest.fn(overrides.cancel ?? (async () => undefined)),
+        finish: jest.fn(overrides.finish ?? (async () => undefined)),
+      } as any;
+      const servicesService = {} as any;
+      return new LegacyApiController(rentalsService, servicesService);
+    }
+
+    it('status=8 cancels and returns ACCESS_CANCEL on success', async () => {
+      const controller = makeStatusController({});
+      const result = await controller.handle(user, {
+        action: 'setStatus',
+        id: 'rental-1',
+        status: '8',
+      });
+      expect(result).toBe('ACCESS_CANCEL');
+    });
+
+    it('status=8 returns BAD_ID for an id that is not one of the caller\'s rentals', async () => {
+      const controller = makeStatusController({
+        cancel: async () => {
+          throw new NotFoundException('Rental not found');
+        },
+      });
+      const result = await controller.handle(user, {
+        action: 'setStatus',
+        id: 'not-mine',
+        status: '8',
+      });
+      expect(result).toBe('BAD_ID');
+    });
+
+    it('status=8 returns ACCESS_READY when the rental exists but is not cancellable', async () => {
+      const controller = makeStatusController({
+        cancel: async () => {
+          throw new Error('ACCESS_READY');
+        },
+      });
+      const result = await controller.handle(user, {
+        action: 'setStatus',
+        id: 'rental-1',
+        status: '8',
+      });
+      expect(result).toBe('ACCESS_READY');
+    });
+
+    it('status=6 finishes the rental and returns ACCESS_ACTIVATION on success', async () => {
+      const controller = makeStatusController({});
+      const result = await controller.handle(user, {
+        action: 'setStatus',
+        id: 'rental-1',
+        status: '6',
+      });
+      expect(result).toBe('ACCESS_ACTIVATION');
+    });
+
+    it('status=6 returns BAD_ID for an id that is not one of the caller\'s rentals', async () => {
+      const controller = makeStatusController({
+        finish: async () => {
+          throw new NotFoundException('Rental not found');
+        },
+      });
+      const result = await controller.handle(user, {
+        action: 'setStatus',
+        id: 'not-mine',
+        status: '6',
+      });
+      expect(result).toBe('BAD_ID');
+    });
+
+    it('an unrecognized status returns BAD_STATUS', async () => {
+      const controller = makeStatusController({});
+      const result = await controller.handle(user, {
+        action: 'setStatus',
+        id: 'rental-1',
+        status: '99',
+      });
+      expect(result).toBe('BAD_STATUS');
     });
   });
 });
