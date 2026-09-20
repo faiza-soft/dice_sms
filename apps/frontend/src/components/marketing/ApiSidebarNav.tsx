@@ -43,13 +43,13 @@ export function ApiSidebarNav({ items }: { items: NavItem[] }) {
             key={item.id}
             href={`#${item.id}`}
             className={`mx-1.5 my-0.5 flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
-              active ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50'
+              active ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800'
             }`}
           >
             <span className="truncate">{item.label}</span>
             <span
               className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                active ? 'bg-white/20 text-white' : (TAG_STYLE[item.tag] ?? 'bg-slate-200 text-slate-500')
+                active ? 'bg-white/20 text-white' : (TAG_STYLE[item.tag] ?? 'bg-slate-200 text-slate-500 dark:bg-slate-700 dark:text-slate-400')
               }`}
             >
               {item.tag}

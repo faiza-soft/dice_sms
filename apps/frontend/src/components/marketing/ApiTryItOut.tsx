@@ -90,7 +90,7 @@ export function ApiTryItOut({
           lines={formatResponse(result.text)}
           tone={result.ok ? 'success' : 'error'}
         />
-        <button type="button" onClick={reset} className="mt-2 text-xs font-medium text-indigo-600 hover:underline">
+        <button type="button" onClick={reset} className="mt-2 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
           Try again
         </button>
       </div>
@@ -106,7 +106,7 @@ export function ApiTryItOut({
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
           placeholder="Your api_key"
-          className="rounded-md border border-slate-200 px-2.5 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+          className="rounded-md border border-slate-200 px-2.5 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
         />
         {extraParams.map((p) => (
           <input
@@ -115,7 +115,7 @@ export function ApiTryItOut({
             value={values[p.name] ?? ''}
             onChange={(e) => setValues((v) => ({ ...v, [p.name]: e.target.value }))}
             placeholder={p.placeholder}
-            className="rounded-md border border-slate-200 px-2.5 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            className="rounded-md border border-slate-200 px-2.5 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
           />
         ))}
         <button
@@ -126,7 +126,7 @@ export function ApiTryItOut({
         >
           {loading ? 'Sending…' : 'Send'}
         </button>
-        <button type="button" onClick={reset} className="text-sm text-slate-400 hover:text-slate-600">
+        <button type="button" onClick={reset} className="text-sm text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300">
           Cancel
         </button>
       </div>
@@ -142,7 +142,7 @@ export function ApiTryItOut({
       >
         Try it out
       </button>
-      <span className="text-sm text-slate-400">{caption}</span>
+      <span className="text-sm text-slate-400 dark:text-slate-500">{caption}</span>
     </div>
   );
 }

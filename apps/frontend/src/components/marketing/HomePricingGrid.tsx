@@ -74,13 +74,13 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
     <div className="mx-auto max-w-4xl">
       <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
         <div className="relative w-full max-w-sm">
-          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width={16} height={16} />
+          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" width={16} height={16} />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={`Filter ${services.length}+ services by name...`}
-            className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
           />
         </div>
 
@@ -89,18 +89,18 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
             type="button"
             onClick={() => setCountryOpen((v) => !v)}
             aria-expanded={countryOpen}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-600 shadow-sm hover:bg-slate-50"
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-600 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800"
           >
             <span>{country.flag}</span>
             <span>{country.label}</span>
             <ChevronDownIcon
               width={14}
               height={14}
-              className={`text-slate-400 transition-transform ${countryOpen ? 'rotate-180' : ''}`}
+              className={`text-slate-400 transition-transform dark:text-slate-500 ${countryOpen ? 'rotate-180' : ''}`}
             />
           </button>
           {countryOpen && (
-            <div className="absolute right-0 z-10 mt-1.5 w-48 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+            <div className="absolute right-0 z-10 mt-1.5 w-48 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
               {COUNTRIES.map((c) => (
                 <button
                   key={c.code}
@@ -109,8 +109,8 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
                     setCountry(c);
                     setCountryOpen(false);
                   }}
-                  className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50 ${
-                    c.code === country.code ? 'font-medium text-indigo-600' : 'text-slate-600'
+                  className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800 ${
+                    c.code === country.code ? 'font-medium text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
                   <span>{c.flag}</span>
@@ -134,7 +134,7 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
             <button
               onClick={() => setCategory('')}
               className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                category === '' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                category === '' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-700 dark:hover:bg-slate-800'
               }`}
             >
               All Services ({services.length})
@@ -144,7 +144,7 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
                 key={c}
                 onClick={() => setCategory(c)}
                 className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                  category === c ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                  category === c ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-700 dark:hover:bg-slate-800'
                 }`}
               >
                 {c}
@@ -156,7 +156,7 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
               type="button"
               onClick={() => scrollByAmount(-1)}
               aria-label="Scroll categories left"
-              className="absolute left-0 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm hover:bg-slate-50"
+              className="absolute left-0 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800"
             >
               <ChevronLeftIcon width={13} height={13} />
             </button>
@@ -166,7 +166,7 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
               type="button"
               onClick={() => scrollByAmount(1)}
               aria-label="Scroll categories right"
-              className="absolute right-0 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm hover:bg-slate-50"
+              className="absolute right-0 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800"
             >
               <ChevronRightIcon width={13} height={13} />
             </button>
@@ -178,23 +178,23 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
         {preview.map((s) => (
           <div
             key={s.code}
-            className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm transition-shadow hover:shadow-md"
+            className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm transition-shadow hover:shadow-md dark:border-slate-700 dark:bg-slate-900"
           >
             <ServiceAvatar name={s.name} code={s.code} />
             <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">United States</p>
-              <p className="truncate text-sm font-medium text-slate-900">{s.name}</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">United States</p>
+              <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">{s.name}</p>
             </div>
-            <span className="shrink-0 font-semibold tabular-nums text-indigo-600">{formatPrice(s.priceCents)}</span>
+            <span className="shrink-0 font-semibold tabular-nums text-indigo-600 dark:text-indigo-400">{formatPrice(s.priceCents)}</span>
           </div>
         ))}
         {preview.length === 0 && (
-          <p className="col-span-full py-10 text-center text-sm text-slate-400">No services match &quot;{search}&quot;.</p>
+          <p className="col-span-full py-10 text-center text-sm text-slate-400 dark:text-slate-500">No services match &quot;{search}&quot;.</p>
         )}
       </div>
 
       <p className="mt-8 text-center">
-        <Link href="/pricing" className="text-sm font-medium text-indigo-600 hover:underline">
+        <Link href="/pricing" className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
           See full pricing →
         </Link>
       </p>

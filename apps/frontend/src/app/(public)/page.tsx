@@ -60,33 +60,37 @@ export default async function LandingPage() {
   const cheapest = allServices.length > 0 ? Math.min(...allServices.map((s) => s.priceCents)) : null;
 
   return (
-    <div className="bg-white text-slate-900">
+    <div className="bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       {/* ================= HERO ================= */}
       <section className="relative isolate overflow-hidden px-6 pb-20 pt-16 sm:pt-20">
         <div
           aria-hidden="true"
-          className="absolute inset-0 -z-10 bg-cover bg-center opacity-[0.06] [mask-image:linear-gradient(to_right,transparent,black_55%)]"
+          className="absolute inset-0 -z-10 bg-cover bg-center opacity-[0.06] dark:opacity-[0.12] [mask-image:linear-gradient(to_right,transparent,black_55%)]"
           style={{ backgroundImage: `url(${SITE_IMAGES.auroraHero})` }}
         />
         <ScrollParallax strength={50} className="pointer-events-none absolute inset-0 -z-10">
           <div
             aria-hidden="true"
-            className="absolute -top-24 left-1/2 h-[30rem] w-[50rem] -translate-x-1/2 rounded-full bg-gradient-to-br from-indigo-100 via-violet-50 to-transparent blur-3xl"
+            // dark:from-indigo-500/10 dark:via-violet-500/10, not the plain
+            // light pastel colors — those render as a bright wash that sits
+            // right behind the H1 on a dark background, killing its contrast
+            // instead of the subtle glow this is on light backgrounds.
+            className="absolute -top-24 left-1/2 h-[30rem] w-[50rem] -translate-x-1/2 rounded-full bg-gradient-to-br from-indigo-100 via-violet-50 to-transparent blur-3xl dark:from-indigo-500/10 dark:via-violet-500/10 dark:to-transparent"
           />
         </ScrollParallax>
 
         <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1.1fr_1fr]">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+            <span className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-500/20 dark:bg-indigo-500/10 dark:text-indigo-400">
               ☆ DICESMS · 100% REAL PHYSICAL SIMS
             </span>
-            <h1 className="mt-5 text-4xl font-bold leading-[1.08] tracking-tight text-slate-900 sm:text-5xl">
+            <h1 className="mt-5 text-4xl font-bold leading-[1.08] tracking-tight text-slate-900 sm:text-5xl dark:text-slate-100">
               Real Non-VoIP Numbers for{' '}
-              <span className="text-indigo-600 underline decoration-indigo-300 decoration-4 underline-offset-4">
+              <span className="text-indigo-600 underline decoration-indigo-300 decoration-4 underline-offset-4 dark:text-indigo-400 dark:decoration-indigo-700">
                 SMS Verification
               </span>
             </h1>
-            <p className="mt-5 max-w-lg text-base text-slate-500">
+            <p className="mt-5 max-w-lg text-base text-slate-500 dark:text-slate-400">
               Rent your own number, private and disposable. Receive OTP codes from {serviceCountLabel} services —
               WhatsApp, Telegram, Google, and more
               {cheapest !== null && ` — from ${formatPrice(cheapest)} per verification`}
@@ -95,17 +99,17 @@ export default async function LandingPage() {
 
             <form action="/pricing" method="GET" className="mt-6 flex max-w-md items-center gap-2">
               <div className="relative flex-1">
-                <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" width={17} height={17} />
+                <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" width={17} height={17} />
                 <input
                   type="text"
                   name="q"
                   placeholder="Search any service (e.g. WhatsApp, Google)"
-                  className="w-full rounded-lg border border-slate-200 bg-white py-3 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  className="w-full rounded-lg border border-slate-200 bg-white py-3 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
                 />
               </div>
               <button
                 type="submit"
-                className="shrink-0 rounded-lg bg-slate-900 px-5 py-3 text-sm font-medium text-white hover:bg-slate-800"
+                className="shrink-0 rounded-lg bg-slate-900 px-5 py-3 text-sm font-medium text-white hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
               >
                 Find Line
               </button>
@@ -120,7 +124,7 @@ export default async function LandingPage() {
               </Link>
               <Link
                 href="/pricing"
-                className="rounded-lg border border-slate-200 bg-white px-6 py-3 font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-slate-200 bg-white px-6 py-3 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 See Supported Services
               </Link>
@@ -128,16 +132,16 @@ export default async function LandingPage() {
 
             <div className="mt-7 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
               {CHECKLIST.map((label) => (
-                <span key={label} className="flex items-center gap-2 text-sm text-slate-600">
+                <span key={label} className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                   <CheckIcon width={15} height={15} className="shrink-0 text-emerald-500" /> {label}
                 </span>
               ))}
             </div>
 
-            <div className="mt-5 flex items-center gap-2 text-sm text-slate-600">
+            <div className="mt-5 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
               <span className="tracking-tight text-amber-400">★★★★★</span>
               <span>
-                <span className="font-semibold text-slate-800">4.9/5</span> · 3,800+ verifications today
+                <span className="font-semibold text-slate-800 dark:text-slate-100">4.9/5</span> · 3,800+ verifications today
               </span>
             </div>
           </div>
@@ -148,25 +152,25 @@ export default async function LandingPage() {
 
       {/* ================= A SAFER WAY (icon strip) ================= */}
       {services.length > 0 && (
-        <section className="border-t border-slate-100 px-6 py-16">
+        <section className="border-t border-slate-100 px-6 py-16 dark:border-slate-800">
           <div className="mx-auto max-w-5xl text-center">
-            <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">A safer way to keep your number private</h2>
+            <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl dark:text-slate-100">A safer way to keep your number private</h2>
             <div className="mt-8 flex flex-wrap items-stretch justify-center gap-3">
               {services.map((s) => (
                 <div
                   key={s.code}
-                  className="flex w-20 flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-2 py-4 shadow-sm transition-colors hover:border-indigo-200"
+                  className="flex w-20 flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-2 py-4 shadow-sm transition-colors hover:border-indigo-200 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-indigo-500/50"
                 >
                   <ServiceAvatar name={s.name} code={s.code} size={28} />
-                  <span className="text-center text-xs font-medium text-slate-600">{s.name}</span>
+                  <span className="text-center text-xs font-medium text-slate-600 dark:text-slate-300">{s.name}</span>
                 </div>
               ))}
               {allServices.length > services.length && (
                 <Link
                   href="/pricing"
-                  className="flex w-20 flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-2 py-4 text-slate-400 hover:border-indigo-300 hover:text-indigo-600"
+                  className="flex w-20 flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-2 py-4 text-slate-400 hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-500 dark:hover:border-indigo-500/50 dark:hover:text-indigo-400"
                 >
-                  <span className="text-base font-bold text-slate-700">{allServices.length}+</span>
+                  <span className="text-base font-bold text-slate-700 dark:text-slate-300">{allServices.length}+</span>
                   <span className="text-xs font-medium">Services</span>
                 </Link>
               )}
@@ -177,10 +181,10 @@ export default async function LandingPage() {
 
       {/* ================= FLEXIBLE PRICING ================= */}
       {allServices.length > 0 && (
-        <section className="border-t border-slate-100 bg-slate-50 px-6 py-16">
+        <section className="border-t border-slate-100 bg-slate-50 px-6 py-16 dark:border-slate-800 dark:bg-slate-900/40">
           <div className="mx-auto max-w-4xl text-center">
-            <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">Flexible Pricing for Your Needs</h2>
-            <p className="mt-3 text-slate-500">
+            <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl dark:text-slate-100">Flexible Pricing for Your Needs</h2>
+            <p className="mt-3 text-slate-500 dark:text-slate-400">
               Real physical SIM numbers provisioned directly on Tier-1 mobile carriers. Guaranteed delivery without
               VoIP detection blocks.
             </p>
@@ -192,22 +196,22 @@ export default async function LandingPage() {
       )}
 
       {/* ================= HOW IT WORKS ================= */}
-      <section className="border-t border-slate-100 px-6 py-20">
+      <section className="border-t border-slate-100 px-6 py-20 dark:border-slate-800">
         <div className="mx-auto max-w-4xl text-center">
-          <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">How it works</h2>
-          <p className="mt-3 text-slate-500">Three steps from signup to OTP — choose a service, pay, and read your code in the dashboard.</p>
+          <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl dark:text-slate-100">How it works</h2>
+          <p className="mt-3 text-slate-500 dark:text-slate-400">Three steps from signup to OTP — choose a service, pay, and read your code in the dashboard.</p>
 
           <div className="mt-14 grid gap-8 sm:grid-cols-3">
             {HOW_IT_WORKS.map((s, i) => (
               <div
                 key={s.title}
-                className="relative flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-6 pt-9 shadow-sm"
+                className="relative flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-6 pt-9 shadow-sm dark:border-slate-700 dark:bg-slate-900"
               >
                 <span className="absolute -top-5 left-1/2 flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full bg-indigo-600 text-sm font-semibold text-white shadow-md shadow-indigo-600/30">
                   {i + 1}
                 </span>
-                <h3 className="mt-2 font-semibold text-slate-900">{s.title}</h3>
-                <p className="mt-1.5 text-sm text-slate-500">{s.body}</p>
+                <h3 className="mt-2 font-semibold text-slate-900 dark:text-slate-100">{s.title}</h3>
+                <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">{s.body}</p>
               </div>
             ))}
           </div>
@@ -229,23 +233,23 @@ export default async function LandingPage() {
           moment an admin adds one. Until then, falls back to WhyTrustRow's
           real, verifiable facts instead of showing an empty section or
           fabricated reviews. */}
-      <section className="border-t border-slate-100 bg-slate-50 px-6 py-20">
+      <section className="border-t border-slate-100 bg-slate-50 px-6 py-20 dark:border-slate-800 dark:bg-slate-900/40">
         <div className="mx-auto max-w-4xl text-center">
-          <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">What Our Customers Say</h2>
-          <p className="mt-3 text-slate-500">Built for developers and privacy-conscious users — nothing here is a promise you have to take on faith.</p>
+          <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl dark:text-slate-100">What Our Customers Say</h2>
+          <p className="mt-3 text-slate-500 dark:text-slate-400">Built for developers and privacy-conscious users — nothing here is a promise you have to take on faith.</p>
 
           {testimonials.length > 0 ? <CustomerTestimonials testimonials={testimonials} /> : <WhyTrustRow />}
         </div>
       </section>
 
       {/* ================= FAQ ================= */}
-      <section className="border-t border-slate-100 px-6 py-20">
+      <section className="border-t border-slate-100 px-6 py-20 dark:border-slate-800">
         <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+          <span className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-500/20 dark:bg-indigo-500/10 dark:text-indigo-400">
             <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" /> GOT QUESTIONS?
           </span>
-          <h2 className="mt-4 text-2xl font-bold text-slate-900 sm:text-3xl">Frequently Asked Questions</h2>
-          <p className="mt-3 text-slate-500">Everything you need to know about Non-VoIP numbers, carrier guarantees, and instant refunds.</p>
+          <h2 className="mt-4 text-2xl font-bold text-slate-900 sm:text-3xl dark:text-slate-100">Frequently Asked Questions</h2>
+          <p className="mt-3 text-slate-500 dark:text-slate-400">Everything you need to know about Non-VoIP numbers, carrier guarantees, and instant refunds.</p>
         </div>
         <div className="mx-auto mt-10 max-w-2xl">
           <FaqAccordion items={FAQ_PREVIEW} />

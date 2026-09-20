@@ -30,21 +30,21 @@ export default async function FaqPage() {
         subtitle="Billing, account security, the API, and support — the questions that come up most."
         image={SITE_IMAGES.aurora}
       />
-      <section className="px-6 pb-24">
+      <section className="min-h-screen bg-white px-6 pb-24 dark:bg-slate-950">
         <div className="mx-auto max-w-2xl space-y-10">
           {categories.map((cat, i) => (
             <Reveal key={cat.name} delayMs={i * 60}>
-              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-cyan-400">{cat.name}</h2>
+              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-cyan-600 dark:text-cyan-400">{cat.name}</h2>
               <FaqAccordion items={cat.items} dark />
             </Reveal>
           ))}
           {categories.length === 0 && (
-            <p className="text-center text-sm text-slate-500">No FAQ entries yet.</p>
+            <p className="text-center text-sm text-slate-500 dark:text-slate-400">No FAQ entries yet.</p>
           )}
           <Reveal delayMs={categories.length * 60} className="text-center">
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               Still stuck?{' '}
-              <Link href="/contact" className="font-medium text-cyan-400 hover:underline">
+              <Link href="/contact" className="font-medium text-cyan-600 hover:underline dark:text-cyan-400">
                 Contact support
               </Link>
             </p>

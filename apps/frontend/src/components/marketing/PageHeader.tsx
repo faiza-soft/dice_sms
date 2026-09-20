@@ -14,11 +14,20 @@ interface PageHeaderProps {
   image?: string;
 }
 
+// Deliberately permanently dark in both light and dark theme — a
+// photographic hero band (image + dark scrim + white text + neon glow),
+// same treatment every other page's fixed-dark showcase element gets
+// (SiteFooter, AuthShell's left brand panel). Doesn't participate in the
+// light/dark/system toggle rollout; the content below it does.
 export function PageHeader({ eyebrow, title, subtitle, children, align = 'left', image }: PageHeaderProps) {
   const centered = align === 'center';
 
   return (
-    <section className="relative isolate overflow-hidden px-6 pb-16 pt-20 sm:pt-24">
+    // bg-slate-950 unconditional (no dark:) — self-paints its own dark
+    // backdrop even without an `image` (see LegalPage's usage), instead of
+    // relying on the parent page still being dark, which stops being true
+    // once a caller's own body content is converted to a light default.
+    <section className="relative isolate overflow-hidden bg-slate-950 px-6 pb-16 pt-20 sm:pt-24">
       {image && (
         <>
           <div

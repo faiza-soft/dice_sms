@@ -48,8 +48,8 @@ export default async function FeaturesPage() {
         subtitle="Each capability below exists to make one thing true: renting a number should be fast, cheap, and risk-free."
         image={SITE_IMAGES.network}
       />
-      <section className="px-6 pb-16">
-        <div className="mx-auto max-w-4xl divide-y divide-white/10">
+      <section className="min-h-screen bg-white px-6 pb-16 dark:bg-slate-950">
+        <div className="mx-auto max-w-4xl divide-y divide-slate-200 dark:divide-white/10">
           {features.map((f, i) => {
             const flip = i % 2 === 1;
             const Icon = ICON_MAP[f.icon] ?? ShieldIcon;
@@ -60,17 +60,17 @@ export default async function FeaturesPage() {
                 >
                   <span
                     aria-hidden="true"
-                    className="select-none text-6xl font-bold text-white/10 sm:text-7xl"
+                    className="select-none text-6xl font-bold text-slate-100 sm:text-7xl dark:text-white/10"
                   >
                     {String(i + 1).padStart(2, '0')}
                   </span>
                   <div className={`flex flex-1 items-start gap-4 ${flip ? 'sm:flex-row-reverse' : ''}`}>
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-400">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-400">
                       <Icon width={22} height={22} />
                     </span>
                     <div>
-                      <h2 className="text-xl font-semibold text-white">{f.title}</h2>
-                      <p className="mt-1.5 max-w-lg text-slate-400">{f.body}</p>
+                      <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{f.title}</h2>
+                      <p className="mt-1.5 max-w-lg text-slate-500 dark:text-slate-400">{f.body}</p>
                     </div>
                   </div>
                 </div>
@@ -78,7 +78,7 @@ export default async function FeaturesPage() {
             );
           })}
           {features.length === 0 && (
-            <p className="py-10 text-center text-sm text-slate-500">No features listed yet.</p>
+            <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">No features listed yet.</p>
           )}
         </div>
         <Reveal delayMs={features.length * 50} className="mt-14 text-center">

@@ -58,33 +58,33 @@ export default async function AboutPage() {
       />
 
       {/* ================= LEDE ================= */}
-      <section className="border-t border-white/10 bg-white/[0.03] px-6 py-24">
+      <section className="min-h-screen border-t border-slate-100 bg-slate-50 px-6 py-24 dark:border-slate-800 dark:bg-slate-900/40">
         <Reveal className="mx-auto max-w-2xl text-center">
           <div
-            className="text-2xl font-medium leading-snug text-slate-200 sm:text-3xl [&_a]:text-cyan-400 [&_a]:underline [&_p]:mt-4 first:[&_*]:mt-0"
+            className="text-2xl font-medium leading-snug text-slate-700 sm:text-3xl [&_a]:text-cyan-600 [&_a]:underline [&_p]:mt-4 first:[&_*]:mt-0 dark:text-slate-200 dark:[&_a]:text-cyan-400"
             dangerouslySetInnerHTML={{ __html: html }}
           />
         </Reveal>
       </section>
 
       {/* ================= WHAT WE BUILD AROUND ================= */}
-      <section className="px-6 py-28">
+      <section className="bg-white px-6 py-28 dark:bg-slate-950">
         <div className="mx-auto max-w-5xl">
           <Reveal className="text-center">
-            <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400">Principles</span>
-            <h2 className="mx-auto mt-3 max-w-md text-3xl font-semibold leading-tight text-white sm:text-4xl">
+            <span className="text-xs font-semibold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">Principles</span>
+            <h2 className="mx-auto mt-3 max-w-md text-3xl font-semibold leading-tight text-slate-900 sm:text-4xl dark:text-white">
               What we build around.
             </h2>
           </Reveal>
           <div className="mt-14 grid gap-6 md:grid-cols-3">
             {VALUES.map((v, i) => (
               <Reveal key={v.title} delayMs={i * 100} variant="scale">
-                <div className="flex h-full flex-col rounded-2xl border border-white/10 bg-white/5 p-6 shadow-sm transition-shadow hover:shadow-lg hover:shadow-cyan-500/5">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-400">
+                <div className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-lg hover:shadow-cyan-500/5 dark:border-white/10 dark:bg-white/5">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-400">
                     <v.icon width={20} height={20} />
                   </span>
-                  <h3 className="mt-4 text-lg font-semibold text-white">{v.title}</h3>
-                  <p className="mt-2 text-sm text-slate-400">{v.body}</p>
+                  <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-white">{v.title}</h3>
+                  <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{v.body}</p>
                 </div>
               </Reveal>
             ))}
@@ -93,15 +93,15 @@ export default async function AboutPage() {
       </section>
 
       {/* ================= BY THE NUMBERS ================= */}
-      <section className="border-t border-white/10 bg-white/[0.03] px-6 py-20">
+      <section className="border-t border-slate-100 bg-slate-50 px-6 py-20 dark:border-slate-800 dark:bg-slate-900/40">
         <Reveal className="mx-auto max-w-4xl">
-          <div className="grid grid-cols-2 divide-x divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/10 sm:grid-cols-4 sm:divide-y-0">
+          <div className="grid grid-cols-2 divide-x divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 sm:grid-cols-4 sm:divide-y-0 dark:divide-white/10 dark:border-white/10">
             {stats.map((s) => (
               <div key={s.label} className="flex flex-col items-center justify-center gap-1 px-4 py-8 text-center">
                 <span className="bg-gradient-to-r from-cyan-400 to-violet-400 bg-clip-text text-3xl font-bold text-transparent sm:text-4xl">
                   {s.value}
                 </span>
-                <span className="text-xs font-medium uppercase tracking-wide text-slate-500">{s.label}</span>
+                <span className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{s.label}</span>
               </div>
             ))}
           </div>
@@ -109,29 +109,29 @@ export default async function AboutPage() {
       </section>
 
       {/* ================= SMALL TEAM ================= */}
-      <section className="px-6 py-28">
+      <section className="bg-white px-6 py-28 dark:bg-slate-950">
         <div className="mx-auto grid max-w-5xl items-center gap-12 md:grid-cols-2">
           <Reveal variant="scale">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={SITE_IMAGES.smallTeam}
               alt=""
-              className="aspect-[4/3] w-full rounded-2xl border border-white/10 object-cover shadow-xl shadow-black/30"
+              className="aspect-[4/3] w-full rounded-2xl border border-slate-200 object-cover shadow-xl shadow-black/30 dark:border-white/10"
             />
           </Reveal>
           <Reveal className="text-center md:text-left">
-            <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400">Behind it</span>
-            <h2 className="mt-3 text-3xl font-semibold leading-tight text-white sm:text-4xl">
+            <span className="text-xs font-semibold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">Behind it</span>
+            <h2 className="mt-3 text-3xl font-semibold leading-tight text-slate-900 sm:text-4xl dark:text-white">
               A small team, not a ticket queue.
             </h2>
-            <p className="mt-5 text-slate-400">
+            <p className="mt-5 text-slate-500 dark:text-slate-400">
               DiceSMS is built and run by a small team — no chatbot standing between you and an answer, no message
               that disappears into a queue. If something&apos;s broken, unclear, or just missing, write to us and a
               real person reads it.
             </p>
             <Link
               href="/contact"
-              className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-cyan-400 hover:text-cyan-300"
+              className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-cyan-600 hover:text-cyan-700 dark:text-cyan-400 dark:hover:text-cyan-300"
             >
               Get in touch →
             </Link>
@@ -140,14 +140,14 @@ export default async function AboutPage() {
       </section>
 
       {/* ================= FINAL CTA ================= */}
-      <section className="relative overflow-hidden px-6 py-28 text-center">
+      <section className="relative overflow-hidden bg-white px-6 py-28 text-center dark:bg-slate-950">
         <div
           aria-hidden="true"
           className="absolute inset-x-0 top-1/2 -z-10 mx-auto h-72 w-full max-w-3xl -translate-y-1/2 rounded-full bg-gradient-to-br from-cyan-500/20 via-violet-500/15 to-transparent blur-3xl"
         />
         <Reveal variant="scale">
-          <h2 className="text-3xl font-semibold text-white sm:text-4xl">Questions before you start?</h2>
-          <p className="mx-auto mt-3 max-w-md text-slate-400">
+          <h2 className="text-3xl font-semibold text-slate-900 sm:text-4xl dark:text-white">Questions before you start?</h2>
+          <p className="mx-auto mt-3 max-w-md text-slate-500 dark:text-slate-400">
             Read the FAQ, or reach out directly — we&apos;re a small team and read everything that comes in.
           </p>
           <div className="mt-7 flex flex-wrap justify-center gap-4">
@@ -159,7 +159,7 @@ export default async function AboutPage() {
             </MagneticButton>
             <Link
               href="/faq"
-              className="rounded-lg border border-white/10 bg-white/5 px-6 py-3 font-medium text-slate-300 hover:bg-white/10"
+              className="rounded-lg border border-slate-200 bg-white px-6 py-3 font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
             >
               Read the FAQ
             </Link>

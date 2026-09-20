@@ -69,40 +69,40 @@ export function LoginForm() {
     <>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="login-email" className="mb-1 block text-sm font-medium text-slate-300">Email Address</label>
+          <label htmlFor="login-email" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Email Address</label>
           <div className="relative">
-            <MailIcon width={16} height={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <MailIcon width={16} height={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
             <input
               id="login-email"
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-white/10 bg-white/5 py-2.5 pl-10 pr-3 text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+              className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 dark:border-white/10 dark:bg-white/5 dark:text-slate-100"
             />
           </div>
         </div>
         <div>
           <div className="mb-1 flex items-center justify-between">
-            <label htmlFor="login-password" className="text-sm font-medium text-slate-300">Password</label>
-            <Link href="/forgot-password" className="text-xs font-medium text-cyan-400 hover:underline">
+            <label htmlFor="login-password" className="text-sm font-medium text-slate-700 dark:text-slate-300">Password</label>
+            <Link href="/forgot-password" className="text-xs font-medium text-cyan-600 hover:underline dark:text-cyan-400">
               Forgot password?
             </Link>
           </div>
           <div className="relative">
-            <LockIcon width={16} height={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <LockIcon width={16} height={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
             <input
               id="login-password"
               type={showPassword ? 'text' : 'password'}
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-white/10 bg-white/5 py-2.5 pl-10 pr-10 text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+              className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-10 pr-10 text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 dark:border-white/10 dark:bg-white/5 dark:text-slate-100"
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
-              className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-300"
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
               tabIndex={-1}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
@@ -110,7 +110,7 @@ export function LoginForm() {
             </button>
           </div>
         </div>
-        {error && <p className="text-sm text-rose-400">{error}</p>}
+        {error && <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
         <button
           type="submit"
           disabled={loading}
@@ -123,17 +123,17 @@ export function LoginForm() {
 
       {HAS_GOOGLE_AUTH && (
         <>
-          <div className="my-5 flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-slate-500">
-            <div className="h-px flex-1 bg-white/10" />
+          <div className="my-5 flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
+            <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
             Or continue with
-            <div className="h-px flex-1 bg-white/10" />
+            <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
           </div>
           <GoogleSignInButton />
         </>
       )}
 
-      <p className="mt-6 text-center text-sm text-slate-400">
-        Don&apos;t have an account? <Link href="/signup" className="font-medium text-cyan-400 hover:underline">Sign up</Link>
+      <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
+        Don&apos;t have an account? <Link href="/signup" className="font-medium text-cyan-600 hover:underline dark:text-cyan-400">Sign up</Link>
       </p>
     </>
   );

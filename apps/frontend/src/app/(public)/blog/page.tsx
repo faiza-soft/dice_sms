@@ -26,17 +26,17 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
   const pagePosts = posts.slice((page - 1) * POSTS_PER_PAGE, page * POSTS_PER_PAGE);
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="min-h-screen bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <section className="px-6 pb-16 pt-16 text-center sm:pt-20">
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">SMS Verification Resources &amp; Guides</h1>
-        <p className="mx-auto mt-3 max-w-xl text-slate-500">
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-slate-100">SMS Verification Resources &amp; Guides</h1>
+        <p className="mx-auto mt-3 max-w-xl text-slate-500 dark:text-slate-400">
           Learn how to receive OTP codes with non-VoIP numbers, stay private online, and get the most out of DiceSMS.
         </p>
       </section>
 
       {posts.length === 0 && (
         <section className="px-6 pb-24">
-          <p className="mx-auto max-w-3xl text-center text-sm text-slate-500">No posts published yet.</p>
+          <p className="mx-auto max-w-3xl text-center text-sm text-slate-500 dark:text-slate-400">No posts published yet.</p>
         </section>
       )}
 
@@ -47,9 +47,9 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
               <Reveal key={post.id} delayMs={i * 60}>
                 <Link
                   href={`/blog/${post.slug}`}
-                  className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md"
+                  className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md dark:border-slate-700 dark:bg-slate-900"
                 >
-                  <div className="aspect-[16/10] overflow-hidden bg-slate-100">
+                  <div className="aspect-[16/10] overflow-hidden bg-slate-100 dark:bg-slate-800">
                     {post.coverImageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -58,13 +58,13 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     ) : (
-                      <div className="h-full w-full bg-gradient-to-br from-indigo-100 via-violet-50 to-transparent" />
+                      <div className="h-full w-full bg-gradient-to-br from-indigo-100 via-violet-50 to-transparent dark:from-indigo-500/10 dark:via-violet-500/10 dark:to-transparent" />
                     )}
                   </div>
                   <div className="flex flex-1 flex-col p-5">
-                    <h3 className="text-lg font-semibold leading-snug text-slate-900">{post.title}</h3>
-                    <p className="mt-1.5 line-clamp-3 flex-1 text-sm text-slate-500">{post.excerpt}</p>
-                    <span className="mt-4 inline-flex w-fit items-center gap-1.5 text-sm font-medium text-indigo-600">
+                    <h3 className="text-lg font-semibold leading-snug text-slate-900 dark:text-white">{post.title}</h3>
+                    <p className="mt-1.5 line-clamp-3 flex-1 text-sm text-slate-500 dark:text-slate-400">{post.excerpt}</p>
+                    <span className="mt-4 inline-flex w-fit items-center gap-1.5 text-sm font-medium text-indigo-600 dark:text-indigo-400">
                       Read More <ArrowRightIcon width={14} height={14} />
                     </span>
                   </div>
@@ -81,8 +81,8 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
             <Link
               href={page > 1 ? `/blog?page=${page - 1}` : '#'}
               aria-disabled={page <= 1}
-              className={`flex items-center gap-1 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium ${
-                page <= 1 ? 'pointer-events-none text-slate-300' : 'text-slate-600 hover:bg-slate-50'
+              className={`flex items-center gap-1 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium dark:border-slate-700 ${
+                page <= 1 ? 'pointer-events-none text-slate-300 dark:text-slate-700' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800'
               }`}
             >
               <ChevronLeftIcon width={14} height={14} /> Prev
@@ -94,7 +94,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
                   key={n}
                   href={`/blog?page=${n}`}
                   className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm font-medium ${
-                    n === page ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50'
+                    n === page ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800'
                   }`}
                 >
                   {n}
@@ -104,8 +104,8 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
             <Link
               href={page < totalPages ? `/blog?page=${page + 1}` : '#'}
               aria-disabled={page >= totalPages}
-              className={`flex items-center gap-1 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium ${
-                page >= totalPages ? 'pointer-events-none text-slate-300' : 'text-slate-600 hover:bg-slate-50'
+              className={`flex items-center gap-1 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium dark:border-slate-700 ${
+                page >= totalPages ? 'pointer-events-none text-slate-300 dark:text-slate-700' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800'
               }`}
             >
               Next <ChevronRightIcon width={14} height={14} />

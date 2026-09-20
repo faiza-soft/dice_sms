@@ -100,23 +100,23 @@ export function SignupForm() {
     <>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="signup-email" className="mb-1 block text-sm font-medium text-slate-300">Email Address</label>
+          <label htmlFor="signup-email" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Email Address</label>
           <div className="relative">
-            <MailIcon width={16} height={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <MailIcon width={16} height={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
             <input
               id="signup-email"
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-white/10 bg-white/5 py-2.5 pl-10 pr-3 text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+              className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 dark:border-white/10 dark:bg-white/5 dark:text-slate-100"
             />
           </div>
         </div>
         <div>
-          <label htmlFor="signup-password" className="mb-1 block text-sm font-medium text-slate-300">Password</label>
+          <label htmlFor="signup-password" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Password</label>
           <div className="relative">
-            <LockIcon width={16} height={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <LockIcon width={16} height={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
             <input
               id="signup-password"
               type={showPassword ? 'text' : 'password'}
@@ -124,12 +124,12 @@ export function SignupForm() {
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-white/10 bg-white/5 py-2.5 pl-10 pr-10 text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+              className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-10 pr-10 text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 dark:border-white/10 dark:bg-white/5 dark:text-slate-100"
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
-              className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-300"
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
               tabIndex={-1}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
@@ -138,11 +138,11 @@ export function SignupForm() {
           </div>
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-300">
-            Referral Code <span className="font-normal text-slate-500">(optional)</span>
+          <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+            Referral Code <span className="font-normal text-slate-400 dark:text-slate-500">(optional)</span>
           </label>
           <div className="relative">
-            <UsersIcon width={16} height={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <UsersIcon width={16} height={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
             <input
               type="text"
               value={referralCode}
@@ -153,21 +153,21 @@ export function SignupForm() {
               onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
               placeholder="e.g. A3F92B7C"
               maxLength={16}
-              className="w-full rounded-lg border border-white/10 bg-white/5 py-2.5 pl-10 pr-10 font-mono uppercase tracking-wider text-slate-100 placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+              className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-10 pr-10 font-mono uppercase tracking-wider text-slate-900 placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 dark:border-white/10 dark:bg-white/5 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
             {codeStatus === 'valid' && (
-              <CheckIcon width={16} height={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-400" />
+              <CheckIcon width={16} height={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-500 dark:text-emerald-400" />
             )}
           </div>
-          {codeStatus === 'checking' && <p className="mt-1 text-xs text-slate-500">Checking code…</p>}
-          {codeStatus === 'valid' && <p className="mt-1 text-xs text-emerald-400">Referral code applied.</p>}
+          {codeStatus === 'checking' && <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">Checking code…</p>}
+          {codeStatus === 'valid' && <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400">Referral code applied.</p>}
           {codeStatus === 'invalid' && (
-            <p className="mt-1 text-xs text-amber-400">
+            <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
               We don&apos;t recognise that code — you can still sign up without it.
             </p>
           )}
         </div>
-        <label className="flex items-start gap-2 text-sm text-slate-400">
+        <label className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-400">
           <input
             type="checkbox"
             checked={agreed}
@@ -176,7 +176,7 @@ export function SignupForm() {
           />
           I&apos;m 13+ and agree to the Terms &amp; Privacy Policy
         </label>
-        {error && <p className="text-sm text-rose-400">{error}</p>}
+        {error && <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
         <button
           type="submit"
           disabled={loading}
@@ -189,17 +189,17 @@ export function SignupForm() {
 
       {HAS_GOOGLE_AUTH && (
         <>
-          <div className="my-5 flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-slate-500">
-            <div className="h-px flex-1 bg-white/10" />
+          <div className="my-5 flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
+            <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
             Or continue with
-            <div className="h-px flex-1 bg-white/10" />
+            <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
           </div>
           <GoogleSignInButton referralCode={referralCode.trim() || undefined} />
         </>
       )}
 
-      <p className="mt-6 text-center text-sm text-slate-400">
-        Already have an account? <Link href="/login" className="font-medium text-cyan-400 hover:underline">Log in</Link>
+      <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
+        Already have an account? <Link href="/login" className="font-medium text-cyan-600 hover:underline dark:text-cyan-400">Log in</Link>
       </p>
     </>
   );

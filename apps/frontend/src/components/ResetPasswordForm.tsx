@@ -47,9 +47,9 @@ export function ResetPasswordForm() {
 
   if (!token) {
     return (
-      <p className="text-sm text-rose-400">
+      <p className="text-sm text-rose-600 dark:text-rose-400">
         This reset link is missing its token — use the link from your email, or request a new one from{' '}
-        <a href="/forgot-password" className="underline text-cyan-400">
+        <a href="/forgot-password" className="underline text-cyan-600 dark:text-cyan-400">
           Forgot password
         </a>
         .
@@ -60,7 +60,7 @@ export function ResetPasswordForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="block text-sm mb-1 text-slate-400">New password</label>
+        <label className="block text-sm mb-1 text-slate-600 dark:text-slate-400">New password</label>
         <div className="relative">
           <input
             type={showPassword ? 'text' : 'password'}
@@ -68,12 +68,12 @@ export function ResetPasswordForm() {
             minLength={6}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 pr-10 text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 pr-10 text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 dark:border-white/10 dark:bg-white/5 dark:text-slate-100"
           />
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-300"
+            className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
             tabIndex={-1}
             aria-label={showPassword ? 'Hide password' : 'Show password'}
           >
@@ -82,17 +82,17 @@ export function ResetPasswordForm() {
         </div>
       </div>
       <div>
-        <label className="block text-sm mb-1 text-slate-400">Confirm password</label>
+        <label className="block text-sm mb-1 text-slate-600 dark:text-slate-400">Confirm password</label>
         <input
           type={showPassword ? 'text' : 'password'}
           required
           minLength={6}
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
-          className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 dark:border-white/10 dark:bg-white/5 dark:text-slate-100"
         />
       </div>
-      {error && <p className="text-rose-400 text-sm">{error}</p>}
+      {error && <p className="text-rose-600 dark:text-rose-400 text-sm">{error}</p>}
       <button
         type="submit"
         disabled={loading}

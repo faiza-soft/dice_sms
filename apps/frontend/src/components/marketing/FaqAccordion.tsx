@@ -16,7 +16,7 @@ export function FaqAccordion({ items, dark = false }: { items: FaqItem[]; dark?:
       className={
         dark
           ? 'divide-y divide-white/10 rounded-2xl border border-white/10 bg-slate-900/60 shadow-sm backdrop-blur-sm'
-          : 'divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white shadow-sm'
+          : 'divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-900'
       }
     >
       {items.map((item, i) => {
@@ -31,11 +31,11 @@ export function FaqAccordion({ items, dark = false }: { items: FaqItem[]; dark?:
                 dark ? 'focus-visible:ring-cyan-400/40' : 'focus-visible:ring-indigo-500/40'
               }`}
             >
-              <span className={`font-medium ${dark ? 'text-slate-100' : 'text-slate-900'}`}>{item.q}</span>
+              <span className={`font-medium ${dark ? 'text-slate-100' : 'text-slate-900 dark:text-slate-100'}`}>{item.q}</span>
               <ChevronDownIcon
                 width={18}
                 height={18}
-                className={`shrink-0 transition-transform duration-300 ${dark ? 'text-slate-500' : 'text-slate-400'} ${open ? 'rotate-180' : ''}`}
+                className={`shrink-0 transition-transform duration-300 ${dark ? 'text-slate-500' : 'text-slate-400 dark:text-slate-500'} ${open ? 'rotate-180' : ''}`}
               />
             </button>
             <div
@@ -44,7 +44,7 @@ export function FaqAccordion({ items, dark = false }: { items: FaqItem[]; dark?:
               }`}
             >
               <div className="overflow-hidden">
-                <p className={`px-5 pb-4 text-sm ${dark ? 'text-slate-400' : 'text-slate-500'}`}>{item.a}</p>
+                <p className={`px-5 pb-4 text-sm ${dark ? 'text-slate-400' : 'text-slate-500 dark:text-slate-400'}`}>{item.a}</p>
               </div>
             </div>
           </div>

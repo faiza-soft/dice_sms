@@ -129,12 +129,12 @@ export function VerifyEmailPanel() {
   }
 
   if (phase === 'verifying-link') {
-    return <p className="text-sm text-slate-400">Verifying your email…</p>;
+    return <p className="text-sm text-slate-500 dark:text-slate-400">Verifying your email…</p>;
   }
 
   if (phase === 'verified') {
     return (
-      <p className="flex items-center gap-2 text-sm text-emerald-400">
+      <p className="flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400">
         <CheckIcon width={16} height={16} /> Email verified — taking you to your dashboard…
       </p>
     );
@@ -142,16 +142,16 @@ export function VerifyEmailPanel() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/5 p-4">
-        <MailIcon width={18} height={18} className="mt-0.5 shrink-0 text-cyan-400" />
-        <p className="text-sm text-slate-300">
-          We sent a 6-digit code to {email ? <span className="font-medium text-white">{email}</span> : 'your email'}.
+      <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/5">
+        <MailIcon width={18} height={18} className="mt-0.5 shrink-0 text-cyan-600 dark:text-cyan-400" />
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          We sent a 6-digit code to {email ? <span className="font-medium text-slate-900 dark:text-white">{email}</span> : 'your email'}.
           Enter it below, or click the link in the same email — either one finishes the job.
         </p>
       </div>
 
       <form onSubmit={handleSubmitCode} className="space-y-3">
-        <label htmlFor="verification-code" className="block text-sm font-medium text-slate-300">
+        <label htmlFor="verification-code" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
           Verification code
         </label>
         <input
@@ -163,9 +163,9 @@ export function VerifyEmailPanel() {
           value={code}
           onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
           placeholder="123456"
-          className="w-full rounded-lg border border-white/10 bg-white/5 py-3 text-center font-mono text-2xl tracking-[0.5em] text-slate-100 placeholder:tracking-[0.3em] placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+          className="w-full rounded-lg border border-slate-200 bg-white py-3 text-center font-mono text-2xl tracking-[0.5em] text-slate-900 placeholder:tracking-[0.3em] placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 dark:border-white/10 dark:bg-white/5 dark:text-slate-100 dark:placeholder:text-slate-600"
         />
-        {error && <p className="text-sm text-rose-400">{error}</p>}
+        {error && <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
         <button
           type="submit"
           disabled={submitting || code.length !== 6}
@@ -175,13 +175,13 @@ export function VerifyEmailPanel() {
         </button>
       </form>
 
-      <p className="text-center text-sm text-slate-400">
+      <p className="text-center text-sm text-slate-500 dark:text-slate-400">
         Didn&apos;t get it?{' '}
         <button
           type="button"
           onClick={handleResend}
           disabled={resendState !== 'idle'}
-          className="font-medium text-cyan-400 hover:underline disabled:no-underline disabled:opacity-60"
+          className="font-medium text-cyan-600 hover:underline disabled:no-underline disabled:opacity-60 dark:text-cyan-400"
         >
           {resendState === 'sending' ? 'Sending…' : resendState === 'sent' ? 'Email sent' : 'Send it again'}
         </button>

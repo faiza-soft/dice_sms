@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Logo } from './marketing/Logo';
 import { ShieldIcon, LayersIcon, WalletIcon } from './icons';
 import { SITE_IMAGES } from '@/lib/siteImages';
+import { ThemeToggle } from './ThemeToggle';
 
 const TRUST_CARDS = [
   { icon: ShieldIcon, title: 'No Code, No Charge', body: 'Balance is only ever debited the instant a real verification code lands.' },
@@ -32,9 +33,19 @@ export function AuthShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950 p-4 sm:p-8">
-      <div className="flex w-full max-w-6xl overflow-hidden rounded-3xl border border-white/10 shadow-2xl shadow-black/40">
-      {/* ================= LEFT: brand panel ================= */}
+    <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4 dark:bg-slate-950 sm:p-8">
+      <div className="relative flex w-full max-w-6xl overflow-hidden rounded-3xl border border-slate-200 shadow-2xl shadow-black/10 dark:border-white/10 dark:shadow-black/40">
+      {/* Sits above both panels regardless of viewport width — the left
+          brand panel is hidden below lg, so anchoring to this shared outer
+          card (not either panel) keeps it visible on every screen size. */}
+      <div className="absolute right-4 top-4 z-20">
+        <ThemeToggle />
+      </div>
+      {/* ================= LEFT: brand panel =================
+          Deliberately permanently dark in both themes — a photographic,
+          heavily-branded showcase panel, same treatment as PageHeader's
+          image-backed hero band (see that file's comment). Only the RIGHT
+          form panel below responds to the toggle. */}
       <div className="relative hidden w-[420px] shrink-0 flex-col overflow-hidden bg-slate-950 p-10 lg:flex xl:w-[460px]">
         <div
           aria-hidden="true"
@@ -101,23 +112,25 @@ export function AuthShell({
       </div>
 
       {/* ================= RIGHT: form panel ================= */}
-      <div className="flex flex-1 items-center justify-center border-l border-white/10 bg-slate-900 px-6 py-14">
+      <div className="flex flex-1 items-center justify-center border-l border-slate-200 bg-white px-6 py-14 dark:border-white/10 dark:bg-slate-900">
         <div className="w-full max-w-sm">
           {/* Below lg the brand panel above is hidden entirely, so this is
               the only way back to the marketing site on mobile/tablet. */}
-          <Link href="/" className="mb-6 flex items-center gap-2.5 font-semibold text-white lg:hidden">
+          <Link href="/" className="mb-6 flex items-center gap-2.5 font-semibold text-slate-900 lg:hidden dark:text-white">
             <Logo size={28} />
             <span className="text-sm">DiceSMS</span>
           </Link>
 
-          <h2 className="text-2xl font-bold text-white">{title}</h2>
-          <p className="mt-1.5 text-sm text-slate-400">{subtitle}</p>
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{title}</h2>
+          <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
 
-          <div className="mt-6 flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 p-1">
+          <div className="mt-6 flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-white/10 dark:bg-white/5">
             <Link
               href="/login"
               className={`flex-1 rounded-lg py-2 text-center text-sm font-medium transition-colors ${
-                mode === 'login' ? 'bg-gradient-to-r from-cyan-500 to-violet-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
+                mode === 'login'
+                  ? 'bg-gradient-to-r from-cyan-500 to-violet-600 text-white shadow-sm'
+                  : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               Sign In
@@ -125,7 +138,9 @@ export function AuthShell({
             <Link
               href="/signup"
               className={`flex-1 rounded-lg py-2 text-center text-sm font-medium transition-colors ${
-                mode === 'signup' ? 'bg-gradient-to-r from-cyan-500 to-violet-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
+                mode === 'signup'
+                  ? 'bg-gradient-to-r from-cyan-500 to-violet-600 text-white shadow-sm'
+                  : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               Create Account
