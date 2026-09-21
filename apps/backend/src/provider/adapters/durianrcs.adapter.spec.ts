@@ -6,9 +6,9 @@ jest.mock('axios');
 /**
  * Covers the highest-risk logic in this adapter: the composite
  * "pid:phoneNumber" providerActivationId split in getStatus/cancel,
- * getMsg's 404-vs-200 waiting/received mapping (getStatus calls getMsg
- * directly rather than Durian's own getStatus endpoint — see the class
- * docstring), and credential resolution.
+ * getMsg's waiting (908/407) / received (200) / terminal mapping (getStatus
+ * calls getMsg directly rather than Durian's own getStatus endpoint — see
+ * the class docstring), and credential resolution.
  *
  * Credentials: prisma.providerAccount.findUnique resolves null (no
  * DB-configured credential) so tests exercise the DURIANRCS_NAME /
@@ -25,7 +25,7 @@ describe('DurianRcsAdapter', () => {
       get: jest.fn().mockImplementation((key: string, fallback?: string) => {
         if (key === 'DURIANRCS_NAME') return 'testuser';
         if (key === 'DURIANRCS_API_KEY') return 'testkey';
-        if (key === 'DURIANRCS_COUNTRY_CODE') return '1';
+        if (key === 'DURIANRCS_COUNTRY_CODE') return 'us';
         return fallback ?? '';
       }),
     } as any;
@@ -81,11 +81,13 @@ describe('DurianRcsAdapter', () => {
         params: {
           name: 'testuser',
           ApiKey: 'testkey',
-          cuy: '1',
+          cuy: 'us',
           pid: '1',
-          isblack: 0,
+          num: 1,
+          noblack: 0,
           serial: '2',
           secret_key: 'null',
+          vip: 'null',
         },
       });
     });
@@ -107,7 +109,7 @@ describe('DurianRcsAdapter', () => {
     it('throws on a non-200 code', async () => {
       httpGet.mockResolvedValue({
         data: {
-          code: 407,
+          code: 403,
           msg: 'Insufficient credits balance, please recharge to continue',
           data: '',
         },
@@ -123,41 +125,43 @@ describe('DurianRcsAdapter', () => {
       });
       await adapter.getNumber('acc-1', {
         providerServiceCode: '1',
-        countryCode: '84',
+        countryCode: 'th',
       });
       expect(httpGet).toHaveBeenCalledWith('/getMobile', {
-        params: expect.objectContaining({ cuy: '84' }),
+        params: expect.objectContaining({ cuy: 'th' }),
       });
     });
   });
 
   describe('getCountryList', () => {
-    it("maps getCountryNumber's {count, cuy} entries to ProviderCountryEntry, naming known cuy values from CALLING_CODES", async () => {
+    it("maps getCountryPhoneNum's {cuy: count} object to ProviderCountryEntry, naming each two-letter cuy", async () => {
       httpGet.mockResolvedValue({
         data: {
           code: 200,
           msg: 'Success',
-          data: [
-            { count: 1500, cuy: '1' },
-            { count: 320, cuy: '84' },
-          ],
+          data: { us: 144, th: 311 },
         },
       });
       await expect(adapter.getCountryList('acc-1', '1')).resolves.toEqual([
-        { code: '1', name: 'US/CA', availableCount: 1500 },
-        { code: '84', name: 'Vietnam', availableCount: 320 },
+        { code: 'us', name: 'United States', availableCount: 144 },
+        { code: 'th', name: 'Thailand', availableCount: 311 },
       ]);
-      expect(httpGet).toHaveBeenCalledWith('/getCountryNumber', {
-        params: { name: 'testuser', ApiKey: 'testkey', pid: '1' },
+      expect(httpGet).toHaveBeenCalledWith('/getCountryPhoneNum', {
+        params: {
+          name: 'testuser',
+          ApiKey: 'testkey',
+          pid: '1',
+          vip: 'null',
+        },
       });
     });
 
-    it('falls back to a plain "Country <cuy>" label for a cuy not in CALLING_CODES', async () => {
+    it('drops countries with zero stock', async () => {
       httpGet.mockResolvedValue({
-        data: { code: 200, msg: 'Success', data: [{ count: 5, cuy: '999' }] },
+        data: { code: 200, msg: 'Success', data: { us: 144, hr: 0 } },
       });
       await expect(adapter.getCountryList('acc-1', '1')).resolves.toEqual([
-        { code: '999', name: 'Country 999', availableCount: 5 },
+        { code: 'us', name: 'United States', availableCount: 144 },
       ]);
     });
 
@@ -170,9 +174,13 @@ describe('DurianRcsAdapter', () => {
   });
 
   describe('getStatus', () => {
-    it('maps getMsg code:404 to waiting', async () => {
+    it('maps getMsg code:908 (SMS not found, try again later) to waiting', async () => {
       httpGet.mockResolvedValue({
-        data: { code: 404, msg: 'SMS not ready, try again later', data: '' },
+        data: {
+          code: 908,
+          msg: 'SMS not found. Please try again later',
+          data: '',
+        },
       });
       await expect(
         adapter.getStatus('acc-1', '1:+5517384170'),
@@ -188,6 +196,34 @@ describe('DurianRcsAdapter', () => {
           pn: '+5517384170',
           serial: '2',
         },
+      });
+    });
+
+    it('maps getMsg code:407 (refresh and retry) to waiting', async () => {
+      httpGet.mockResolvedValue({
+        data: {
+          code: 407,
+          msg: 'Access to all SMS, API requests refresh and retry',
+          data: '',
+        },
+      });
+      await expect(
+        adapter.getStatus('acc-1', '1:+5517384170'),
+      ).resolves.toEqual({
+        status: 'waiting',
+        code: null,
+      });
+    });
+
+    it('maps getMsg code:405 (failed to receive SMS) to cancelled, not waiting', async () => {
+      httpGet.mockResolvedValue({
+        data: { code: 405, msg: 'Failed to receive SMS', data: '' },
+      });
+      await expect(
+        adapter.getStatus('acc-1', '1:+5517384170'),
+      ).resolves.toEqual({
+        status: 'cancelled',
+        code: null,
       });
     });
 
@@ -216,7 +252,7 @@ describe('DurianRcsAdapter', () => {
     });
 
     it('splits the composite id into pid and pn correctly', async () => {
-      httpGet.mockResolvedValue({ data: { code: 404, msg: '', data: '' } });
+      httpGet.mockResolvedValue({ data: { code: 908, msg: '', data: '' } });
       await adapter.getStatus('acc-1', '42:+15550001234');
       expect(httpGet).toHaveBeenCalledWith('/getMsg', {
         params: expect.objectContaining({ pid: '42', pn: '+15550001234' }),
@@ -247,6 +283,10 @@ describe('DurianRcsAdapter', () => {
         adapter.cancel('acc-1', '1:+5517384170'),
       ).resolves.toBeUndefined();
     });
+  });
+
+  it("polls no faster than Durian's documented once-per-15-seconds", () => {
+    expect(adapter.pollIntervalMs).toBe(15_000);
   });
 
   describe('resolveCredentials (via isCatalogLive)', () => {

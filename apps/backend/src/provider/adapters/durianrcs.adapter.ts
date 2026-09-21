@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AxiosInstance } from 'axios';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CALLING_CODES } from '../../rentals/calling-codes';
 import {
   ProviderAdapter,
   ProviderCountryEntry,
@@ -12,12 +11,13 @@ import {
 } from '../interfaces/provider-adapter.interface';
 import { BaseHttpProviderAdapter } from './base-http-provider.adapter';
 
-const CALLING_CODE_NAMES = new Map(CALLING_CODES);
+/** getMsg codes meaning "no SMS yet, keep polling": 908 (SMS not found, try again later) and 407 (refresh and retry). */
+const GET_MSG_WAITING_CODES = [908, 407];
 
 /**
- * Durian RCS adapter (api.durianrcs.com) — wholesale SMS-verification
- * numbers. Reference: postman/durianrcs-api.postman_collection.json
- * (transcribed from the provider's own API doc pages).
+ * Durian RCS adapter (api.durianrcs.com/out/ext_api) — wholesale
+ * SMS-verification numbers. Reference: the provider's own API doc page
+ * ("Interface document version: v2.0").
  *
  * Two deliberate departures from a plain 1:1 translation, both scoped to
  * this adapter only:
@@ -31,21 +31,27 @@ const CALLING_CODE_NAMES = new Map(CALLING_CODES);
  *     one number per getNumber() call, so there's nothing to persist.
  *
  * `getStatus()` calls Durian's `getMsg` endpoint directly rather than its
- * separate `getStatus` endpoint: getMsg's own code:404 ("SMS not ready")
- * doubles as the waiting signal, and code:200 carries the actual code in
- * `data` — Durian's dedicated getStatus endpoint reports "received" but
- * returns an empty data field, which would need a second call to getMsg
- * anyway to get the code itself.
+ * separate `getStatus` endpoint: getMsg's code:200 carries the actual code
+ * in `data`, while Durian's dedicated getStatus endpoint reports "received"
+ * but returns an empty data field, which would need a second call to getMsg
+ * anyway to get the code itself. getMsg's "no SMS yet" signals are 908 and
+ * 407 (GET_MSG_WAITING_CODES); every other non-200 code (405 "failed to
+ * receive SMS", blocked account, invalid pid/number) is terminal.
+ *
+ * `pollIntervalMs` is 15s: Durian's doc says to call getMsg once every 15
+ * seconds, and its error list includes 409 "request frequency too high" —
+ * the global 3s default would risk throttling against this provider.
  *
  * Deliberately NOT implemented: addBlack/getBlack (blacklist) have no
- * matching slot in ProviderAdapter; getServiceCatalog/isCatalogLive are
- * skipped because Durian's only stock endpoint (getCountryNumber) reports
- * per-project country/stock breakdown, not a cross-service catalog like
- * Tell A Bot's list_services — wiring it in as a catalog would misrepresent
- * what it returns, so the admin catalog picker falls back to demo data for
- * this provider instead, same as any adapter without live catalog support.
- * getCountryNumber IS wired in below as getCountryList(), which is exactly
- * the per-project country/stock shape it actually returns.
+ * matching slot in ProviderAdapter; getMobileCode (getMobile plus the
+ * number's country code) and Durian's own getStatus endpoint add nothing
+ * this adapter needs; getServiceCatalog/isCatalogLive are skipped because
+ * Durian's only stock endpoint (getCountryPhoneNum) reports a country →
+ * count breakdown, not a cross-service catalog like Tell A Bot's
+ * list_services — wiring it in as a catalog would misrepresent what it
+ * returns, so the admin catalog picker falls back to demo data for this
+ * provider instead, same as any adapter without live catalog support.
+ * getCountryPhoneNum IS wired in below as getCountryList().
  *
  * getBalanceCents() assumes getUserInfo's `score` field is a decimal-dollar
  * balance (converted the same way every other adapter's balance figure is)
@@ -54,10 +60,12 @@ const CALLING_CODE_NAMES = new Map(CALLING_CODES);
  * never an adapter-reported balance, so a wrong assumption here can't cause
  * a billing error, only a wrong number displayed.
  *
- * DURIANRCS_COUNTRY_CODE (the `cuy` value Durian RCS expects for US
- * numbers) isn't known from the source doc — left blank by default, which
- * surfaces as Durian's own "403 Incorrect country code" error rather than
- * silently guessing a value.
+ * `cuy` is Durian's two-letter lowercase country code ("us", "th", "in" —
+ * NOT a calling code; confirmed from a live getCountryPhoneNum response).
+ * DURIANRCS_COUNTRY_CODE should be "us" for US numbers. Left blank by
+ * default (no silent guess), but note Durian's doc says `cuy` is optional
+ * and "by default all countries" — a blank value means Durian may hand back
+ * a number from any country, so set it before enabling this provider.
  */
 @Injectable()
 export class DurianRcsAdapter
@@ -65,11 +73,12 @@ export class DurianRcsAdapter
   implements ProviderAdapter
 {
   readonly name = 'durian-rcs';
+  readonly pollIntervalMs = 15_000;
   private readonly http: AxiosInstance;
 
   constructor(config: ConfigService, prisma: PrismaService) {
     super(config, prisma);
-    this.http = this.createHttpClient('https://api.durianrcs.com/oss/get_api');
+    this.http = this.createHttpClient('https://api.durianrcs.com/out/ext_api');
   }
 
   /**
@@ -121,9 +130,11 @@ export class DurianRcsAdapter
         ApiKey: auth.apiKey,
         cuy: params.countryCode ?? this.countryCode(),
         pid: params.providerServiceCode,
-        isblack: 0,
+        num: 1,
+        noblack: 0,
         serial: '2',
         secret_key: 'null',
+        vip: 'null',
       },
     });
 
@@ -161,14 +172,14 @@ export class DurianRcsAdapter
       },
     });
 
-    if (data.code === 404) {
-      // "SMS not ready, try again later" — the normal waiting state.
+    if (GET_MSG_WAITING_CODES.includes(data.code)) {
+      // The normal waiting state — the SMS just hasn't arrived yet.
       return { status: 'waiting', code: null };
     }
 
     if (data.code !== 200) {
-      // e.g. account blocked, invalid project ID — treat as resolved/gone
-      // rather than stuck waiting forever.
+      // e.g. 405 (failed to receive SMS), account blocked, invalid project
+      // ID — treat as resolved/gone rather than stuck waiting forever.
       return { status: 'cancelled', code: null };
     }
 
@@ -177,31 +188,36 @@ export class DurianRcsAdapter
   }
 
   /**
-   * getCountryNumber — real per-project stock broken down by country (the
-   * `cuy` values here are the same calling-code-style values getMobile's
-   * `cuy` param expects). Names come from this codebase's own CALLING_CODES
-   * table (rentals/calling-codes.ts) rather than a second hand-maintained
-   * list; a cuy not in that table falls back to a plain "Country <cuy>"
-   * label rather than guessing.
+   * getCountryPhoneNum — real stock broken down by country, returned as an
+   * object keyed by `cuy` (`{"us": 144, "th": 311, ...}`), the same
+   * two-letter codes getMobile's `cuy` param expects. Names come from the
+   * runtime's own region-name data (Intl.DisplayNames) rather than a
+   * hand-maintained list. Zero-stock countries are dropped — nothing to rent.
    */
   async getCountryList(
     accountId: string,
     providerServiceCode: string,
   ): Promise<ProviderCountryEntry[]> {
     const auth = await this.resolveCredentials(accountId);
-    const { data } = await this.http.get('/getCountryNumber', {
+    const { data } = await this.http.get('/getCountryPhoneNum', {
       params: {
         name: auth.name,
         ApiKey: auth.apiKey,
         pid: providerServiceCode,
+        vip: 'null',
       },
     });
-    if (data.code !== 200 || !Array.isArray(data.data)) return [];
-    return data.data.map((entry: { count: number; cuy: string }) => ({
-      code: entry.cuy,
-      name: CALLING_CODE_NAMES.get(entry.cuy) ?? `Country ${entry.cuy}`,
-      availableCount: entry.count,
-    }));
+    if (data.code !== 200 || !data.data || typeof data.data !== 'object') {
+      return [];
+    }
+    const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
+    return Object.entries(data.data as Record<string, number>)
+      .filter(([, count]) => count > 0)
+      .map(([cuy, count]) => ({
+        code: cuy,
+        name: regionNames.of(cuy.toUpperCase()) ?? cuy.toUpperCase(),
+        availableCount: count,
+      }));
   }
 
   async cancel(accountId: string, providerActivationId: string): Promise<void> {
