@@ -69,7 +69,14 @@ export class AdminServicesService {
             },
           },
         },
-        orderBy: { createdAt: 'desc' },
+        // The Sep-21 bulk import inserted ~985 services in one transaction,
+        // all sharing the exact same createdAt millisecond — with no
+        // tiebreaker, Postgres falls back to physical row order for those
+        // ties, and an UPDATE (e.g. toggling isActive) rewrites a new row
+        // version that lands at the end of storage, making the just-toggled
+        // service visibly jump to the last page. `name` breaks the tie
+        // deterministically so the list order stays stable across edits.
+        orderBy: [{ createdAt: 'desc' }, { name: 'asc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
