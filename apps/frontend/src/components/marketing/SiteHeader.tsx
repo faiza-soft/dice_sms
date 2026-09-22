@@ -116,7 +116,12 @@ export function SiteHeader() {
           className={`flex items-center gap-2.5 font-semibold tracking-tight ${isLightPage ? 'text-slate-900 dark:text-white' : 'text-white'}`}
         >
           <Logo size={44} />
-          <span className="text-lg">DiceSMS</span>
+          <span className="flex flex-col leading-tight">
+            <span className="text-xl font-bold uppercase tracking-wide">DiceSMS</span>
+            <span className={`text-[11px] font-normal normal-case tracking-normal ${isLightPage ? 'text-slate-400 dark:text-slate-500' : 'text-slate-400'}`}>
+              Virtual Number Hub
+            </span>
+          </span>
         </Link>
         <nav className={`hidden items-center gap-5 text-sm md:flex ${isLightPage ? 'text-slate-500 dark:text-slate-400' : 'text-slate-400'}`}>
           {navLinks.map((link) => (

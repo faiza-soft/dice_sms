@@ -12,6 +12,7 @@ import {
   HistoryIcon,
   LayersIcon,
   LockIcon,
+  MailIcon,
   MessageSquareIcon,
   SettingsIcon,
   ShieldIcon,
@@ -57,6 +58,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: '/admin/cms', label: 'Announcement Banner', icon: FileIcon, exact: true },
       { href: '/admin/cms/faq', label: 'FAQ', icon: MessageSquareIcon },
+      { href: '/admin/cms/contact', label: 'Contact Messages', icon: MailIcon },
       { href: '/admin/cms/features', label: 'Features', icon: LayersIcon },
       { href: '/admin/cms/pages', label: 'Pages', icon: CodeIcon },
       { href: '/admin/cms/blog', label: 'Blog', icon: HistoryIcon },
@@ -107,7 +109,7 @@ export function AdminSidebar() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-mark.png" alt="" width={36} height={36} className="shrink-0 object-contain" />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold leading-tight text-white">DiceSMS</p>
+              <p className="text-sm font-bold uppercase leading-tight tracking-wide text-white">DiceSMS</p>
               <p className="text-[11px] leading-tight text-slate-500">Admin</p>
             </div>
           </Link>
