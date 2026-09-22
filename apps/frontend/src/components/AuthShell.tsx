@@ -66,7 +66,7 @@ export function AuthShell({
           <Logo size={36} />
           <div>
             <span className="block text-lg font-bold uppercase leading-tight tracking-wide">Dice SMS</span>
-            <span className="block text-[14px] font-normal leading-tight text-slate-500">Virtual Number Hub</span>
+            <span className="block text-[14px] font-normal leading-tight tracking-[2px] text-slate-500">Virtual Number Hub</span>
           </div>
         </Link>
 

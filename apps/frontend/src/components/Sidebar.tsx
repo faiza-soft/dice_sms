@@ -95,7 +95,7 @@ export function Sidebar() {
             <img src="/logo-mark.png" alt="" width={36} height={36} className="shrink-0 object-contain" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold uppercase leading-tight tracking-wide text-white">Dice SMS</p>
-              <p className="text-[13px] leading-tight text-slate-500">Virtual Number Hub</p>
+              <p className="text-[13px] leading-tight tracking-[2px] text-slate-500">Virtual Number Hub</p>
             </div>
           </Link>
           <button
