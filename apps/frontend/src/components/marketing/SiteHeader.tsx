@@ -117,7 +117,7 @@ export function SiteHeader() {
         >
           <Logo size={44} />
           <span className="flex flex-col leading-tight">
-            <span className="text-xl font-bold uppercase tracking-wide">DiceSMS</span>
+            <span className="text-xl font-bold uppercase tracking-wide">Dice SMS</span>
             <span className={`text-[11px] font-normal normal-case tracking-normal ${isLightPage ? 'text-slate-400 dark:text-slate-500' : 'text-slate-400'}`}>
               Virtual Number Hub
             </span>

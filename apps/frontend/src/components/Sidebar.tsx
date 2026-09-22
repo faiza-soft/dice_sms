@@ -94,7 +94,7 @@ export function Sidebar() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-mark.png" alt="" width={36} height={36} className="shrink-0 object-contain" />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold uppercase leading-tight tracking-wide text-white">DiceSMS</p>
+              <p className="text-sm font-bold uppercase leading-tight tracking-wide text-white">Dice SMS</p>
               <p className="text-[11px] leading-tight text-slate-500">Virtual Number Hub</p>
             </div>
           </Link>

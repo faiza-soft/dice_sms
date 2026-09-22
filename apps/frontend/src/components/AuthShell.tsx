@@ -65,7 +65,7 @@ export function AuthShell({
         <Link href="/" className="relative z-10 flex items-center gap-2.5 font-semibold text-white">
           <Logo size={36} />
           <div>
-            <span className="block text-lg font-bold uppercase leading-tight tracking-wide">DiceSMS</span>
+            <span className="block text-lg font-bold uppercase leading-tight tracking-wide">Dice SMS</span>
             <span className="block text-xs font-normal leading-tight text-slate-500">Virtual Number Hub</span>
           </div>
         </Link>
@@ -118,7 +118,7 @@ export function AuthShell({
               the only way back to the marketing site on mobile/tablet. */}
           <Link href="/" className="mb-6 flex items-center gap-2.5 font-semibold text-slate-900 lg:hidden dark:text-white">
             <Logo size={28} />
-            <span className="text-sm font-bold uppercase tracking-wide">DiceSMS</span>
+            <span className="text-sm font-bold uppercase tracking-wide">Dice SMS</span>
           </Link>
 
           <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{title}</h2>
