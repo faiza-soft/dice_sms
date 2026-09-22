@@ -448,6 +448,24 @@ model PendingDeposit {
   @@map("pending_deposits")
 }
 
+/// One row per public Contact page submission. `adminReply`/`repliedAt`/
+/// `repliedByAdminId` stay null until an admin actually sends a reply
+/// (AdminContactService.reply()) — that's also what "New" vs "Replied"
+/// means in the admin list, there's no separate status enum to drift out
+/// of sync with whether a reply was actually sent.
+model ContactMessage {
+  id               String    @id @default(uuid())
+  email            String
+  message          String
+  adminReply       String?
+  repliedAt        DateTime?
+  repliedByAdminId String?
+  createdAt        DateTime  @default(now())
+
+  @@index([createdAt])
+  @@map("contact_messages")
+}
+
 model FaqItem {
   id        String   @id @default(uuid())
   category  String
