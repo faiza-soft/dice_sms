@@ -67,6 +67,18 @@ export interface ProviderAdapter {
    *  (e.g. Tell A Bot recommends at least 15000ms). */
   readonly pollIntervalMs?: number;
   /**
+   * False for a provider whose own numbers can't stay assigned to one
+   * customer across days (e.g. Durian RCS releases a number automatically
+   * 5 minutes after it's issued, per its own API docs) — long-term rentals
+   * rely on the provider holding the number, not just DiceSMS's own daily
+   * billing. Defaults to true when unset, so every provider written before
+   * this flag existed (Tell A Bot, Getatext, SMS-Man, mock) keeps behaving
+   * exactly as before. RentalsService.reserveNumber() skips a candidate for
+   * an isLtr request when this is explicitly false, rather than silently
+   * fulfilling a "long-term" rental from a provider that can't sustain it.
+   */
+  readonly supportsLongTerm?: boolean;
+  /**
    * Every method below takes `accountId` (a ProviderAccount.id) first —
    * since ProviderAccount.providerName is no longer unique (an admin can
    * add several accounts for the same coded provider, e.g. two Tell A Bot

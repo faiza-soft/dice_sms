@@ -178,6 +178,18 @@ export class RentalsService {
       if (!mapping) continue;
       mappingFound = true;
 
+      if (dto.isLtr && candidate.adapter.supportsLongTerm === false) {
+        // This provider is mapped to the service but can't sustain a
+        // long-term rental (see ProviderAdapter.supportsLongTerm) — skip it
+        // without ever calling getNumber(), same as "not mapped" from this
+        // request's point of view, rather than silently fulfilling an LTR
+        // order from a provider that will release the number in minutes.
+        failures.push(
+          `${candidate.adapter.name}: does not support long-term rentals`,
+        );
+        continue;
+      }
+
       try {
         rented = await candidate.adapter.getNumber(candidate.account.id, {
           providerServiceCode: mapping.providerServiceCode,

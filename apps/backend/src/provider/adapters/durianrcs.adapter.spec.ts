@@ -134,7 +134,7 @@ describe('DurianRcsAdapter', () => {
   });
 
   describe('getCountryList', () => {
-    it("maps getCountryPhoneNum's {cuy: count} object to ProviderCountryEntry, naming each two-letter cuy", async () => {
+    it("maps getCountryPhoneNum's us entry to a ProviderCountryEntry and drops every other country", async () => {
       httpGet.mockResolvedValue({
         data: {
           code: 200,
@@ -144,7 +144,6 @@ describe('DurianRcsAdapter', () => {
       });
       await expect(adapter.getCountryList('acc-1', '1')).resolves.toEqual([
         { code: 'us', name: 'United States', availableCount: 144 },
-        { code: 'th', name: 'Thailand', availableCount: 311 },
       ]);
       expect(httpGet).toHaveBeenCalledWith('/getCountryPhoneNum', {
         params: {
@@ -154,6 +153,13 @@ describe('DurianRcsAdapter', () => {
           vip: 'null',
         },
       });
+    });
+
+    it('drops a non-us country even when it has real stock', async () => {
+      httpGet.mockResolvedValue({
+        data: { code: 200, msg: 'Success', data: { th: 311, in: 1257 } },
+      });
+      await expect(adapter.getCountryList('acc-1', '1')).resolves.toEqual([]);
     });
 
     it('drops countries with zero stock', async () => {
@@ -287,6 +293,10 @@ describe('DurianRcsAdapter', () => {
 
   it("polls no faster than Durian's documented once-per-15-seconds", () => {
     expect(adapter.pollIntervalMs).toBe(15_000);
+  });
+
+  it('does not support long-term rentals — numbers release automatically after 5 minutes', () => {
+    expect(adapter.supportsLongTerm).toBe(false);
   });
 
   describe('resolveCredentials (via isCatalogLive)', () => {

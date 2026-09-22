@@ -66,6 +66,17 @@ const GET_MSG_WAITING_CODES = [908, 407];
  * default (no silent guess), but note Durian's doc says `cuy` is optional
  * and "by default all countries" — a blank value means Durian may hand back
  * a number from any country, so set it before enabling this provider.
+ *
+ * `supportsLongTerm` is false: Durian's own doc says a number is released
+ * automatically 5 minutes after it's issued, so it can never stay assigned
+ * to one customer across days the way an LTR rental needs.
+ *
+ * `getCountryList()` deliberately narrows Durian's real response (100+
+ * countries with stock) down to just "us" — every other DiceSMS provider is
+ * US-numbers-only, and the catalog imported from Durian's dashboard was
+ * priced per service with no per-country breakdown, so exposing the other
+ * countries here would let a customer pick a country the imported price was
+ * never actually quoted for.
  */
 @Injectable()
 export class DurianRcsAdapter
@@ -74,6 +85,7 @@ export class DurianRcsAdapter
 {
   readonly name = 'durian-rcs';
   readonly pollIntervalMs = 15_000;
+  readonly supportsLongTerm = false;
   private readonly http: AxiosInstance;
 
   constructor(config: ConfigService, prisma: PrismaService) {
@@ -211,8 +223,9 @@ export class DurianRcsAdapter
       return [];
     }
     const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
+    // Narrowed to "us" only — see the class docstring.
     return Object.entries(data.data as Record<string, number>)
-      .filter(([, count]) => count > 0)
+      .filter(([cuy, count]) => cuy === 'us' && count > 0)
       .map(([cuy, count]) => ({
         code: cuy,
         name: regionNames.of(cuy.toUpperCase()) ?? cuy.toUpperCase(),

@@ -196,6 +196,55 @@ describe('RentalsService', () => {
       );
     });
 
+    it('skips a mapped provider that does not support long-term rentals, without ever calling its getNumber()', async () => {
+      const durianAdapter = {
+        name: 'durian-rcs',
+        supportsLongTerm: false,
+        getNumber: jest.fn(),
+        cancel: jest.fn(),
+      };
+      const durianAccount = {
+        id: 'provider-durian',
+        providerName: 'durian-rcs',
+      };
+      providerRouter.getAvailable.mockResolvedValue([
+        { adapter: durianAdapter, account: durianAccount },
+        { adapter, account: providerAccount },
+      ]);
+      const ltrService = { ...service_, ltrDailyPriceCents: 20 };
+      prisma.service.findUnique.mockResolvedValue(ltrService);
+      prisma.user.findUniqueOrThrow.mockResolvedValue(user);
+      prisma.user.updateMany = jest.fn().mockResolvedValue({ count: 1 });
+      prisma.transaction = { create: jest.fn() };
+      prisma.rental.count.mockResolvedValue(0);
+      prisma.providerServiceMap.findUnique.mockResolvedValue(mapping);
+      prisma.rental.create.mockResolvedValue({
+        id: 'rental-1',
+        phoneNumber: '15550001111',
+        costCents: 20,
+        status: 'WAITING',
+        expiresAt: new Date(),
+        service: { name: 'Craigslist' },
+        smsCodes: [],
+      });
+
+      const result = await service.create('user-1', {
+        serviceCode: 'craigslist',
+        isLtr: true,
+      });
+
+      expect(result).toMatchObject({ id: 'rental-1' });
+      expect(durianAdapter.getNumber).not.toHaveBeenCalled();
+      expect(adapter.getNumber).toHaveBeenCalled();
+      expect(prisma.rental.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            providerAccountId: providerAccount.id,
+          }),
+        }),
+      );
+    });
+
     it('rejects when every active provider fails', async () => {
       adapter.getNumber.mockRejectedValue(new Error('out of numbers'));
       prisma.service.findUnique.mockResolvedValue(service_);
