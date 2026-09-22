@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SearchIcon } from '../icons';
 import { ServiceAvatar } from './ServiceAvatar';
+import { TablePagination } from '@/components/TablePagination';
 import { formatPrice } from '@/lib/format';
 import { RentNumberModal } from '@/components/dashboard/RentNumberModal';
 
@@ -75,8 +76,6 @@ export function PricingPageGrid({ services, initialQuery = '' }: { services: Ser
   }
   const clampedPage = Math.min(page, totalPages);
   const pageItems = filtered.slice((clampedPage - 1) * PAGE_SIZE, clampedPage * PAGE_SIZE);
-  const rangeStart = filtered.length === 0 ? 0 : (clampedPage - 1) * PAGE_SIZE + 1;
-  const rangeEnd = Math.min(clampedPage * PAGE_SIZE, filtered.length);
 
   return (
     <div>
@@ -148,39 +147,14 @@ export function PricingPageGrid({ services, initialQuery = '' }: { services: Ser
       </div>
 
       {filtered.length > 0 && (
-        <div className="mt-8 flex flex-col items-center justify-between gap-3 sm:flex-row">
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Showing {rangeStart}–{rangeEnd} of {filtered.length} results
-          </p>
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={clampedPage === 1}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800"
-            >
-              Previous
-            </button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
-              <button
-                key={n}
-                onClick={() => setPage(n)}
-                className={`h-8 w-8 rounded-lg text-sm font-medium transition-colors ${
-                  n === clampedPage
-                    ? 'bg-indigo-600 text-white'
-                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800'
-                }`}
-              >
-                {n}
-              </button>
-            ))}
-            <button
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={clampedPage === totalPages}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800"
-            >
-              Next
-            </button>
-          </div>
+        <div className="mt-8">
+          <TablePagination
+            page={clampedPage}
+            pageCount={totalPages}
+            totalItems={filtered.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+          />
         </div>
       )}
 
