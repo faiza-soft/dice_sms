@@ -103,12 +103,14 @@ export function AdminSidebar() {
         }`}
       >
         <div className="mb-6 flex items-center gap-2 px-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-mark.png" alt="" width={36} height={36} className="shrink-0 object-contain" />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold leading-tight text-white">DiceSMS</p>
-            <p className="text-[11px] leading-tight text-slate-500">Admin</p>
-          </div>
+          <Link href="/admin" className="flex min-w-0 flex-1 items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo-mark.png" alt="" width={36} height={36} className="shrink-0 object-contain" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold leading-tight text-white">DiceSMS</p>
+              <p className="text-[11px] leading-tight text-slate-500">Admin</p>
+            </div>
+          </Link>
           <button
             type="button"
             onClick={closeSidebar}
