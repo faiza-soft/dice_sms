@@ -77,13 +77,10 @@ services:
       # to restarting the container after backend edits until a cheaper fix
       # (e.g. a longer poll interval, or scoping which paths are watched) is
       # tried.
-      # connection_limit=20 explicitly, not Prisma's own num_cpus*2+1 default
-      # — the rental-polling (concurrency 20) and webhook-delivery
-      # (concurrency 10) BullMQ workers alone can want ~30 DB connections at
-      # once; leaving it auto-detected risks a small, host-CPU-dependent
-      # pool becoming the next bottleneck. Postgres 16's own default
-      # max_connections=100 has plenty of headroom above this.
-      DATABASE_URL: postgresql://dicesms:odosms_dev_password@postgres:5432/dicesms?connection_limit=20
+      # Read from .env (DATABASE_URL) rather than hardcoded here — this repo
+      # no longer runs its own local Postgres; every environment (including
+      # local dev) points at the shared remote server. See .env.example.
+      DATABASE_URL: ${DATABASE_URL}
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
       REDIS_URL: redis://redis:6379
       JWT_SECRET: dev-secret-change-me
