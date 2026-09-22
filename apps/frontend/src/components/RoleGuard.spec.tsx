@@ -6,9 +6,10 @@ jest.mock('next/navigation', () => ({
   useRouter: () => ({ replace: mockReplace }),
 }));
 
-const mockToastInfo = jest.fn();
-jest.mock('sonner', () => ({
-  toast: { info: (...args: unknown[]) => mockToastInfo(...args) },
+const mockToast = jest.fn();
+jest.mock('react-hot-toast', () => ({
+  __esModule: true,
+  default: (...args: unknown[]) => mockToast(...args),
 }));
 
 /**
@@ -23,7 +24,7 @@ describe('RoleGuard', () => {
 
   beforeEach(() => {
     mockReplace.mockClear();
-    mockToastInfo.mockClear();
+    mockToast.mockClear();
     fetchMock = jest.fn();
     (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
   });
@@ -69,7 +70,7 @@ describe('RoleGuard', () => {
       </RoleGuard>,
     );
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/dashboard'));
-    expect(mockToastInfo).toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalled();
     expect(screen.queryByText('Admin page content')).not.toBeInTheDocument(); // swapped for the spinner
   });
 

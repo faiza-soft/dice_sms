@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
+import toast from 'react-hot-toast';
 
 type Area = 'admin' | 'client';
 
@@ -30,7 +30,9 @@ export function RoleGuard({ area, children }: { area: Area; children: React.Reac
         const actualArea: Area = data?.role === 'admin' || data?.role === 'staff' ? 'admin' : 'client';
         if (actualArea !== area) {
           setRedirecting(true);
-          toast.info(`Redirecting you to your ${actualArea} dashboard…`);
+          // react-hot-toast has no toast.info() — a plain toast with an
+          // explicit icon is its closest equivalent.
+          toast(`Redirecting you to your ${actualArea} dashboard…`, { icon: 'ℹ️' });
           router.replace(actualArea === 'admin' ? '/admin' : '/dashboard');
         }
       })

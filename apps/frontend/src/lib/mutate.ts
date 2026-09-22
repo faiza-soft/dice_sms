@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import toast from 'react-hot-toast';
 import { toErrorMessage } from './errorMessage';
 
 /**
@@ -8,14 +8,14 @@ import { toErrorMessage } from './errorMessage';
  * showed no error and the caller's refetch just re-rendered the unchanged
  * data — the admin saw "nothing happened" with no explanation
  * (docs/CODE_REVIEW.md M-6). This throws on a non-ok response or a network
- * failure, after surfacing the failure via the existing sonner toast, so
+ * failure, after surfacing the failure via the existing toast, so
  * callers can `catch` it to skip their post-mutation refetch instead of
  * masking the failure as a no-op.
  *
  * `toastMessages` is optional — pass it for actions the admin explicitly
  * triggered and is waiting on (Add/Save forms in particular) to show a
- * loading toast that morphs into success/error via sonner's toast id
- * update, instead of a silent success. Left unset, behavior is unchanged:
+ * loading toast that morphs into success/error via react-hot-toast's toast
+ * id update, instead of a silent success. Left unset, behavior is unchanged:
  * silent on success, an error toast only on failure — the right choice for
  * background/list-row actions (toggle, delete) that already have their own
  * visual feedback (the row updating).
