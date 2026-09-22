@@ -10,12 +10,14 @@ name: odosms-prod
 #     `node` user, HEALTHCHECK baked in), not the `.dev` ones
 #   - no source bind-mounts — the image carries the built code
 #   - Redis / RabbitMQ are NOT published to the host — only the two app
-#     services (backend, frontend) and Postgres (for direct external admin
-#     access, e.g. pgAdmin — on 5433, not 5432, to avoid clashing with an
-#     unrelated Postgres already bound to 5432 on the same host) are
-#     reachable from outside the compose network
+#     services (backend, frontend) are reachable from outside the compose
+#     network
+#   - Postgres is NOT run here — every environment (dev and prod alike)
+#     points DATABASE_URL at one shared external Postgres server instead
+#     (2026-09-22). Set DATABASE_URL in Coolify's env UI (or .env for a
+#     bare-server deploy); there's no local default to fall back to.
 #
-# Secrets: the 5 below (POSTGRES/REDIS/RABBITMQ passwords, JWT_SECRET,
+# Secrets: the 4 below (REDIS/RABBITMQ passwords, JWT_SECRET,
 # CREDENTIALS_ENCRYPTION_KEY) use Coolify's own "magic variable" convention
 # ($SERVICE_PASSWORD_64_<NAME>) — Coolify generates a real random value for
 # each on first deploy and stores it as that resource's own environment
@@ -24,34 +26,17 @@ name: odosms-prod
 #   Deploying WITHOUT Coolify (plain `docker compose` on a bare server)?
 #   Coolify's preprocessing doesn't run, so these tokens are never
 #   substituted — replace every `$SERVICE_PASSWORD_64_...` below with a
-#   real `${POSTGRES_PASSWORD:?...}`-style required variable (see the
-#   previous version of this file in git history) or export the
-#   SERVICE_PASSWORD_64_* names yourself.
+#   real `${VAR:?...}`-style required variable (see the previous version of
+#   this file in git history) or export the SERVICE_PASSWORD_64_* names
+#   yourself.
 #
-# CORS_ORIGIN / ADMIN_EMAILS / NEXT_PUBLIC_API_URL are still set by hand
+# CORS_ORIGIN / ADMIN_EMAILS / NEXT_PUBLIC_API_URL / DATABASE_URL are still set by hand
 # (via `${VAR:?message}`, so compose refuses to start with a clear error if
 # one is missing) — a real domain and a real admin email can't be
 # auto-generated. Copy .env.prod.example to .env, or set these in Coolify's
 # env UI, before deploying.
 
 services:
-  postgres:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-dicesms}
-      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_64_POSTGRES}
-      POSTGRES_DB: ${POSTGRES_DB:-dicesms}
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dicesms}"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-    ports:
-      - "${POSTGRES_PORT:-5433}:5432"
-
   redis:
     image: redis:7-alpine
     restart: unless-stopped
@@ -84,21 +69,19 @@ services:
       dockerfile: apps/backend/Dockerfile
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
       redis:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      # connection_limit=20 explicitly, not Prisma's own num_cpus*2+1 default
-      # — the rental-polling (concurrency 20) and webhook-delivery
-      # (concurrency 10) BullMQ workers alone can want ~30 DB connections at
-      # once; leaving it auto-detected risks a small, host-CPU-dependent
-      # pool becoming the next bottleneck. Postgres 16's own default
-      # max_connections=100 has plenty of headroom above this.
-      DATABASE_URL: postgresql://${POSTGRES_USER:-dicesms}:${SERVICE_PASSWORD_64_POSTGRES}@postgres:5432/${POSTGRES_DB:-dicesms}?connection_limit=20
+      # No local default — must be set in Coolify's env UI (or .env for a
+      # bare-server deploy) to the shared external Postgres server's
+      # connection string. connection_limit=20 explicitly, not Prisma's own
+      # num_cpus*2+1 default — the rental-polling (concurrency 20) and
+      # webhook-delivery (concurrency 10) BullMQ workers alone can want ~30
+      # DB connections at once.
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set (the shared Postgres server's connection string)}
       REDIS_URL: redis://:${SERVICE_PASSWORD_64_REDIS}@redis:6379
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-odosms}:${SERVICE_PASSWORD_64_RABBITMQ}@rabbitmq:5672
       PORT: 3000
@@ -158,6 +141,5 @@ services:
       - "${FRONTEND_PORT:-3001}:3001"
 
 volumes:
-  postgres_data:
   redis_data:
   rabbitmq_data:
