@@ -89,6 +89,27 @@ describe('AdminSettingsClient — revoke admin confirmation', () => {
   });
 });
 
+/**
+ * ADR-007 regression coverage — the actual bug: handleSaveGeneral was
+ * try{...}finally{...} with no catch — a network failure saving the site
+ * name/support email/surcharge setting was silent.
+ */
+describe('AdminSettingsClient — General tab network failure', () => {
+  it('shows a network-failure message instead of an unhandled rejection', async () => {
+    mockUseCurrentRole.mockReturnValue('admin');
+    (global as unknown as { fetch: jest.Mock }).fetch = jest
+      .fn()
+      .mockRejectedValue(new Error('network down'));
+
+    render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" />);
+    await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+    expect(
+      await screen.findByText('Could not reach the server. Please try again.'),
+    ).toBeInTheDocument();
+  });
+});
+
 /** ADR-006 regression coverage — Issue #9: this page had no role gating at all. */
 describe('AdminSettingsClient — staff vs admin UI gating', () => {
   beforeEach(() => {

@@ -79,16 +79,27 @@ export class EmailVerificationService {
       throw new UnauthorizedException('That code is incorrect or has expired');
     }
 
-    await this.prisma.$transaction([
-      this.prisma.user.update({
+    await this.prisma.$transaction(async (tx) => {
+      // Conditional on the WHERE clause, not a separate read-then-write —
+      // the find above and this update aren't atomic together, so two
+      // concurrent requests with the same still-valid code could otherwise
+      // both pass the check above before either update committed. Same
+      // idiom as password-reset.service.ts's resetPassword() and
+      // two-factor.service.ts's consumeTwoFactorCode() (ADR-007).
+      const claimed = await tx.emailVerificationToken.updateMany({
+        where: { id: record.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      if (claimed.count === 0) {
+        throw new UnauthorizedException(
+          'That code is incorrect or has expired',
+        );
+      }
+      await tx.user.update({
         where: { id: userId },
         data: { emailVerifiedAt: new Date() },
-      }),
-      this.prisma.emailVerificationToken.update({
-        where: { id: record.id },
-        data: { usedAt: new Date() },
-      }),
-    ]);
+      });
+    });
 
     return { message: 'Email verified.' };
   }
@@ -124,16 +135,25 @@ export class EmailVerificationService {
       );
     }
 
-    await this.prisma.$transaction([
-      this.prisma.user.update({
+    await this.prisma.$transaction(async (tx) => {
+      // Same claim idiom as verifyEmailByCode() above (ADR-007) — two
+      // concurrent requests with the same still-valid link (an old
+      // bookmark clicked twice in different tabs, say) could otherwise
+      // both pass the check above before either update committed.
+      const claimed = await tx.emailVerificationToken.updateMany({
+        where: { id: record.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      if (claimed.count === 0) {
+        throw new UnauthorizedException(
+          'This verification link is invalid or has expired',
+        );
+      }
+      await tx.user.update({
         where: { id: record.userId },
         data: { emailVerifiedAt: new Date() },
-      }),
-      this.prisma.emailVerificationToken.update({
-        where: { id: record.id },
-        data: { usedAt: new Date() },
-      }),
-    ]);
+      });
+    });
 
     return { message: 'Email verified.' };
   }

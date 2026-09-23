@@ -23,6 +23,7 @@ export function ApiKeySidebarCard() {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [confirmRegen, setConfirmRegen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     fetch('/api/me', { cache: 'no-store' })
@@ -33,13 +34,19 @@ export function ApiKeySidebarCard() {
 
   async function handleGenerate() {
     setBusy(true);
+    setError(null);
     try {
       const res = await fetch('/api/me/api-key', { method: 'POST' });
-      if (res.ok) {
-        const data = await res.json();
-        setNewKey(data.apiKey);
-        setMe({ hasApiKey: true });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.message ?? 'Could not generate a key. Please try again.');
+        return;
       }
+      const data = await res.json();
+      setNewKey(data.apiKey);
+      setMe({ hasApiKey: true });
+    } catch {
+      setError('Could not reach the server. Please try again.');
     } finally {
       setBusy(false);
       setConfirmRegen(false);
@@ -63,6 +70,8 @@ export function ApiKeySidebarCard() {
           <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">ACTIVE</span>
         )}
       </div>
+
+      {error && <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">{error}</p>}
 
       {me === undefined && <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">Checking your account…</p>}
 

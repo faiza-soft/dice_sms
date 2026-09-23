@@ -6,6 +6,7 @@ import { SearchIcon } from '../icons';
 import { ServiceAvatar } from './ServiceAvatar';
 import { TablePagination } from '@/components/TablePagination';
 import { formatPrice } from '@/lib/format';
+import { filterServices, getServiceCategories } from '@/lib/serviceFilter';
 import { RentNumberModal } from '@/components/dashboard/RentNumberModal';
 
 interface ServiceOption {
@@ -50,19 +51,12 @@ export function PricingPageGrid({ services, initialQuery = '' }: { services: Ser
     router.push(`/login?redirect=${encodeURIComponent(`/dashboard?service=${code}`)}`);
   }
 
-  const categories = useMemo(() => {
-    const set = new Set(services.map((s) => s.category));
-    return Array.from(set).sort();
-  }, [services]);
+  const categories = useMemo(() => getServiceCategories(services), [services]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return services.filter((s) => {
-      const matchesQuery = !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q);
-      const matchesCategory = !category || s.category === category;
-      return matchesQuery && matchesCategory;
-    });
-  }, [services, search, category]);
+  const filtered = useMemo(
+    () => filterServices(services, search, category),
+    [services, search, category],
+  );
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   // Reset to page 1 whenever the filtered set changes shape (a new search/category

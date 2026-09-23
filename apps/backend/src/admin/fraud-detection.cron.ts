@@ -134,19 +134,29 @@ export class FraudDetectionCron {
       else byIp.set(ip, [user]);
     }
 
+    // Batched, not one findFirst per suspect — the DB's own unique
+    // constraint (see createFraudFlagIfNew's P2002 handling below) is what
+    // actually guarantees no duplicate flag, so this is purely a
+    // query-count optimization, safe to batch.
+    const allSuspectIds = Array.from(byIp.values())
+      .filter((group) => group.length >= 2)
+      .flatMap((group) => group.slice(1).map((u) => u.id));
+    const existingFlags = await this.prisma.fraudFlag.findMany({
+      where: {
+        userId: { in: allSuspectIds },
+        type: 'SHARED_SIGNUP_IP',
+        status: 'OPEN',
+      },
+      select: { userId: true },
+    });
+    const alreadyFlagged = new Set(existingFlags.map((f) => f.userId));
+
     for (const [ip, group] of byIp) {
       if (group.length < 2) continue;
       const [, ...suspects] = group; // skip the earliest-created account in the group
 
       for (const suspect of suspects) {
-        const existing = await this.prisma.fraudFlag.findFirst({
-          where: {
-            userId: suspect.id,
-            type: 'SHARED_SIGNUP_IP',
-            status: 'OPEN',
-          },
-        });
-        if (existing) continue;
+        if (alreadyFlagged.has(suspect.id)) continue;
 
         const otherEmails = group
           .filter((u) => u.id !== suspect.id)
@@ -174,13 +184,21 @@ export class FraudDetectionCron {
       _count: { _all: true },
     });
 
-    for (const g of grouped) {
-      if (g._count._all < RENTAL_VELOCITY_THRESHOLD) continue;
+    const candidates = grouped.filter(
+      (g) => g._count._all >= RENTAL_VELOCITY_THRESHOLD,
+    );
+    const existingFlags = await this.prisma.fraudFlag.findMany({
+      where: {
+        userId: { in: candidates.map((g) => g.userId) },
+        type: 'RENTAL_VELOCITY',
+        status: 'OPEN',
+      },
+      select: { userId: true },
+    });
+    const alreadyFlagged = new Set(existingFlags.map((f) => f.userId));
 
-      const existing = await this.prisma.fraudFlag.findFirst({
-        where: { userId: g.userId, type: 'RENTAL_VELOCITY', status: 'OPEN' },
-      });
-      if (existing) continue;
+    for (const g of candidates) {
+      if (alreadyFlagged.has(g.userId)) continue;
 
       const user = await this.prisma.user.findUnique({
         where: { id: g.userId },
@@ -218,17 +236,21 @@ export class FraudDetectionCron {
       _count: { _all: true },
     });
 
-    for (const g of grouped) {
-      if (g._count._all < REFERRAL_VELOCITY_THRESHOLD) continue;
+    const candidates = grouped.filter(
+      (g) => g._count._all >= REFERRAL_VELOCITY_THRESHOLD,
+    );
+    const existingFlags = await this.prisma.fraudFlag.findMany({
+      where: {
+        userId: { in: candidates.map((g) => g.referrerId) },
+        type: 'REFERRAL_VELOCITY',
+        status: 'OPEN',
+      },
+      select: { userId: true },
+    });
+    const alreadyFlagged = new Set(existingFlags.map((f) => f.userId));
 
-      const existing = await this.prisma.fraudFlag.findFirst({
-        where: {
-          userId: g.referrerId,
-          type: 'REFERRAL_VELOCITY',
-          status: 'OPEN',
-        },
-      });
-      if (existing) continue;
+    for (const g of candidates) {
+      if (alreadyFlagged.has(g.referrerId)) continue;
 
       const user = await this.prisma.user.findUnique({
         where: { id: g.referrerId },

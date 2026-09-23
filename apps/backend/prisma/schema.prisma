@@ -152,6 +152,10 @@ model User {
   /// query — previously a full-table sort/scan on every hourly tick and
   /// every unfiltered admin page load.
   @@index([createdAt])
+  /// profile.service.ts's me() (backs GET /auth/me, hit on essentially
+  /// every authenticated page load) counts users by referredById — was a
+  /// full table scan on every call.
+  @@index([referredById])
   @@map("users")
 }
 
@@ -221,6 +225,10 @@ model ProviderServiceMap {
   providerCostCents   Int
 
   @@unique([serviceId, providerAccountId])
+  /// admin-providers.service.ts's deleteMany({ where: { providerAccountId } })
+  /// (removing a provider account) can't use the unique above — its leftmost
+  /// column is serviceId, not providerAccountId.
+  @@index([providerAccountId])
   @@map("provider_service_map")
 }
 
@@ -574,6 +582,12 @@ model TwoFactorCode {
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
+  /// Wrong guesses against this exact code — once it hits
+  /// MAX_TWO_FACTOR_ATTEMPTS (two-factor.service.ts), the code is excluded
+  /// from further matching, forcing a resend. Bounds brute force per issued
+  /// code, independent of the per-IP @Throttle on the controller, which a
+  /// distributed attacker can spread across many source IPs.
+  failedAttempts Int @default(0)
 
   /// Looked up by userId on every 2FA login attempt — the highest-churn
   /// query against this table.

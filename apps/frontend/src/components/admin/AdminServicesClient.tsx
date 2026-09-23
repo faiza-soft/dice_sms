@@ -99,10 +99,16 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
     // Every configured provider, not just currently-active ones — browsing
     // a provider's catalog to prep a service for it is independent of
     // whether that provider is live-routing traffic right now.
-    const res = await fetch('/api/admin/providers?limit=50', { cache: 'no-store' });
-    if (res.ok) {
-      const data: { items: ActiveProvider[] } = await res.json();
-      setProviders(data.items);
+    try {
+      const res = await fetch('/api/admin/providers?limit=50', { cache: 'no-store' });
+      if (res.ok) {
+        const data: { items: ActiveProvider[] } = await res.json();
+        setProviders(data.items);
+      } else {
+        setError('Could not load providers. Please try again.');
+      }
+    } catch {
+      setError('Could not reach the server. Please try again.');
     }
   }
 

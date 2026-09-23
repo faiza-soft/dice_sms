@@ -132,22 +132,41 @@ export class AdminPaymentsService {
     if (!rental) throw new NotFoundException('Rental not found');
     if (rental.refundedAt)
       throw new BadRequestException('This rental has already been refunded');
-    if (rental.status !== 'RECEIVED') {
+    // ADR-007: LTR rentals never reach RECEIVED (rental-polling.processor.ts
+    // deliberately never claims it for them — they stay WAITING for life,
+    // billed daily by LtrBillingCron instead), which made every LTR charge
+    // structurally unrefundable through this, the only refund tool in the
+    // app. A short-term WAITING rental (never charged — "no code, no
+    // charge") is still correctly rejected below by the "nothing to
+    // refund" check once no RENTAL_CHARGE rows are found for it.
+    const refundable =
+      rental.status === 'RECEIVED' ||
+      (rental.isLtr && rental.status === 'WAITING');
+    if (!refundable) {
       throw new BadRequestException(
-        'Only a rental that was actually charged (status RECEIVED) can be refunded',
+        'Only a rental that was actually charged (status RECEIVED, or an active long-term rental) can be refunded',
       );
     }
 
-    const charge = await this.prisma.transaction.findFirst({
+    // ADR-007: sums every RENTAL_CHARGE this rental ever accrued, not just
+    // one — a rental can have several (rentals.service.ts's resend() stacks
+    // another on top of the original, and an LTR rental accrues one per
+    // billed day). refundedAt is a single per-rental gate, so refunding
+    // only one charge and then setting it permanently blocked ever
+    // refunding the rest.
+    const charges = await this.prisma.transaction.findMany({
       where: { type: 'RENTAL_CHARGE', rentalId },
     });
-    if (!charge) {
+    if (charges.length === 0) {
       throw new BadRequestException(
         'No charge was ever recorded for this rental — nothing to refund',
       );
     }
 
-    const refundCents = Math.abs(charge.amountCents);
+    const refundCents = charges.reduce(
+      (sum, c) => sum + Math.abs(c.amountCents),
+      0,
+    );
 
     const result = await this.prisma.$transaction(async (tx) => {
       // Conditional on the WHERE clause, not a separate read-then-write —
@@ -175,7 +194,10 @@ export class AdminPaymentsService {
           amountCents: refundCents,
           balanceAfterCents: user.balanceCents,
           rentalId: rental.id,
-          meta: { rentalId: rental.id, originalTransactionId: charge.id },
+          meta: {
+            rentalId: rental.id,
+            originalTransactionIds: charges.map((c) => c.id),
+          },
         },
       });
       // Durable audit (ADR-005): written as an outbox event in this SAME

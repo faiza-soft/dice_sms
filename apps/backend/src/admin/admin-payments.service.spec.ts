@@ -19,7 +19,7 @@ describe('AdminPaymentsService', () => {
         findUnique: jest.fn(),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
-      transaction: { findFirst: jest.fn(), create: jest.fn() },
+      transaction: { findMany: jest.fn(), create: jest.fn() },
       user: { update: jest.fn() },
       $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) =>
         cb(prisma),
@@ -52,7 +52,7 @@ describe('AdminPaymentsService', () => {
       );
     });
 
-    it('refuses to refund a rental that was never actually charged (still WAITING/CANCELLED/EXPIRED)', async () => {
+    it('refuses to refund a rental that was never actually charged (still CANCELLED/EXPIRED)', async () => {
       prisma.rental.findUnique.mockResolvedValue({
         id: 'rental-1',
         status: 'CANCELLED',
@@ -63,16 +63,58 @@ describe('AdminPaymentsService', () => {
       );
     });
 
+    it('refuses to refund a non-LTR rental still WAITING — "no code, no charge" means there is nothing to refund yet', async () => {
+      prisma.rental.findUnique.mockResolvedValue({
+        id: 'rental-1',
+        status: 'WAITING',
+        isLtr: false,
+        refundedAt: null,
+      });
+      await expect(service.refundRental('admin-1', 'rental-1')).rejects.toThrow(
+        'Only a rental that was actually charged (status RECEIVED, or an active long-term rental) can be refunded',
+      );
+      expect(prisma.transaction.findMany).not.toHaveBeenCalled();
+    });
+
     it('refuses when RECEIVED but somehow no RENTAL_CHARGE transaction was ever recorded', async () => {
       prisma.rental.findUnique.mockResolvedValue({
         id: 'rental-1',
         status: 'RECEIVED',
         refundedAt: null,
       });
-      prisma.transaction.findFirst.mockResolvedValue(null);
+      prisma.transaction.findMany.mockResolvedValue([]);
       await expect(service.refundRental('admin-1', 'rental-1')).rejects.toThrow(
         'No charge was ever recorded for this rental — nothing to refund',
       );
+    });
+
+    /**
+     * ADR-007 regression coverage — the actual bug: rental-polling.processor.ts
+     * deliberately never claims RECEIVED for an LTR rental (they stay
+     * WAITING for life, billed daily by LtrBillingCron), so every LTR
+     * charge was structurally unrefundable through this, the only refund
+     * tool in the app.
+     */
+    it('allows refunding an LTR rental that is still WAITING (its normal, permanent state)', async () => {
+      prisma.rental.findUnique.mockResolvedValue({
+        id: 'rental-1',
+        userId: 'user-1',
+        status: 'WAITING',
+        isLtr: true,
+        refundedAt: null,
+      });
+      prisma.transaction.findMany.mockResolvedValue([
+        { id: 'tx-1', amountCents: -100 },
+      ]);
+      prisma.user.update.mockResolvedValue({ id: 'user-1', balanceCents: 100 });
+      prisma.transaction.create.mockResolvedValue({
+        id: 'refund-1',
+        amountCents: 100,
+      });
+
+      const result = await service.refundRental('admin-1', 'rental-1');
+
+      expect(result).toEqual({ id: 'refund-1', amountCents: 100 });
     });
 
     it('credits the exact charged amount, ledgers RENTAL_REFUND, marks refundedAt, and audit-logs', async () => {
@@ -82,10 +124,9 @@ describe('AdminPaymentsService', () => {
         status: 'RECEIVED',
         refundedAt: null,
       });
-      prisma.transaction.findFirst.mockResolvedValue({
-        id: 'tx-1',
-        amountCents: -75,
-      }); // charges are stored negative
+      prisma.transaction.findMany.mockResolvedValue([
+        { id: 'tx-1', amountCents: -75 },
+      ]); // charges are stored negative
       prisma.user.update.mockResolvedValue({ id: 'user-1', balanceCents: 175 });
       prisma.transaction.create.mockResolvedValue({
         id: 'refund-1',
@@ -105,7 +146,7 @@ describe('AdminPaymentsService', () => {
           amountCents: 75,
           balanceAfterCents: 175,
           rentalId: 'rental-1',
-          meta: { rentalId: 'rental-1', originalTransactionId: 'tx-1' },
+          meta: { rentalId: 'rental-1', originalTransactionIds: ['tx-1'] },
         },
       });
       expect(prisma.rental.updateMany).toHaveBeenCalledWith({
@@ -130,6 +171,50 @@ describe('AdminPaymentsService', () => {
     });
 
     /**
+     * ADR-007 regression coverage — the actual bug: only ever refunded one
+     * arbitrary RENTAL_CHARGE row (findFirst, no orderBy), then the single
+     * refundedAt gate permanently blocked refunding the rest. A rental can
+     * have several — rentals.service.ts's resend() stacks another charge
+     * onto the same rentalId.
+     */
+    it('sums every RENTAL_CHARGE the rental accrued, not just one', async () => {
+      prisma.rental.findUnique.mockResolvedValue({
+        id: 'rental-1',
+        userId: 'user-1',
+        status: 'RECEIVED',
+        refundedAt: null,
+      });
+      prisma.transaction.findMany.mockResolvedValue([
+        { id: 'tx-1', amountCents: -75 },
+        { id: 'tx-2', amountCents: -40 }, // e.g. a paid resend() stacked on top
+      ]);
+      prisma.user.update.mockResolvedValue({ id: 'user-1', balanceCents: 215 });
+      prisma.transaction.create.mockResolvedValue({
+        id: 'refund-1',
+        amountCents: 115,
+      });
+
+      const result = await service.refundRental('admin-1', 'rental-1');
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { balanceCents: { increment: 115 } },
+      });
+      expect(prisma.transaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            amountCents: 115,
+            meta: {
+              rentalId: 'rental-1',
+              originalTransactionIds: ['tx-1', 'tx-2'],
+            },
+          }),
+        }),
+      );
+      expect(result).toEqual({ id: 'refund-1', amountCents: 115 });
+    });
+
+    /**
      * ADR-005 regression coverage — the actual bug fixed here: previously,
      * `audit.log()` ran AFTER `$transaction` had already resolved/committed,
      * so a failure there propagated as an uncaught exception on an
@@ -147,10 +232,9 @@ describe('AdminPaymentsService', () => {
         status: 'RECEIVED',
         refundedAt: null,
       });
-      prisma.transaction.findFirst.mockResolvedValue({
-        id: 'tx-1',
-        amountCents: -75,
-      });
+      prisma.transaction.findMany.mockResolvedValue([
+        { id: 'tx-1', amountCents: -75 },
+      ]);
       prisma.user.update.mockResolvedValue({ id: 'user-1', balanceCents: 175 });
       audit.logDurable.mockRejectedValue(new Error('db blip mid-transaction'));
 
@@ -172,10 +256,9 @@ describe('AdminPaymentsService', () => {
         status: 'RECEIVED',
         refundedAt: null,
       });
-      prisma.transaction.findFirst.mockResolvedValue({
-        id: 'tx-1',
-        amountCents: -75,
-      });
+      prisma.transaction.findMany.mockResolvedValue([
+        { id: 'tx-1', amountCents: -75 },
+      ]);
       // Simulates losing the race: the conditional updateMany matches zero
       // rows because the other concurrent call's transaction already
       // committed refundedAt first.

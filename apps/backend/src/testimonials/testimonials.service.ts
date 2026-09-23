@@ -9,6 +9,9 @@ export class TestimonialsService {
     return this.prisma.testimonial.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: 'asc' },
+      // Defense-in-depth — this is a small, admin-curated table today, but
+      // this public, unpaginated endpoint had no ceiling at all.
+      take: 500,
     });
   }
 }

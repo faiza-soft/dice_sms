@@ -38,6 +38,35 @@ describe('ApiKeyGuard', () => {
     ).rejects.toThrow('BAD_KEY');
   });
 
+  it('rejects with BAD_KEY (not an unhandled 500) when api_key is empty', async () => {
+    await expect(
+      guard.canActivate(contextWithQuery({ api_key: '' })),
+    ).rejects.toThrow('BAD_KEY');
+    expect(authService.findByApiKey).not.toHaveBeenCalled();
+  });
+
+  /**
+   * ADR-007 regression coverage — the actual bug: Express parses a repeated
+   * query param (?api_key=a&api_key=b) as a string[], which previously
+   * reached hashApiKey()'s crypto.createHash().update() unchanged — that
+   * throws a TypeError on a non-string, producing an unhandled 500 instead
+   * of a clean 401. Same for a nested-object form (?api_key[x]=y), which
+   * Express parses as a plain object.
+   */
+  it('rejects with BAD_KEY (not a crash) when api_key is a duplicated/array query param', async () => {
+    await expect(
+      guard.canActivate(contextWithQuery({ api_key: ['a', 'b'] })),
+    ).rejects.toThrow('BAD_KEY');
+    expect(authService.findByApiKey).not.toHaveBeenCalled();
+  });
+
+  it('rejects with BAD_KEY (not a crash) when api_key is a malformed nested-object query param', async () => {
+    await expect(
+      guard.canActivate(contextWithQuery({ api_key: { x: 'y' } })),
+    ).rejects.toThrow('BAD_KEY');
+    expect(authService.findByApiKey).not.toHaveBeenCalled();
+  });
+
   it('rejects with BANNED for a valid key belonging to a banned account', async () => {
     authService.findByApiKey.mockResolvedValue({
       id: 'user-1',

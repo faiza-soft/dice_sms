@@ -236,6 +236,29 @@ export class RentalsService {
     usedProviderAccountId: string;
   }> {
     const candidates = await this.providerRouter.getAvailable();
+    // One batched query instead of one findUnique per candidate (ADR-007)
+    // — candidates.length is small (the configured provider accounts, not
+    // an unbounded table) and this whole loop runs synchronously within a
+    // single request, so a single point-in-time snapshot here is no less
+    // fresh than N sequential reads would have been; it's strictly more
+    // consistent (all candidates checked against the same instant) and
+    // saves N-1 round-trips. Iteration order/selection logic below is
+    // completely unchanged — only how the mapping is looked up.
+    const mappings =
+      candidates.length > 0
+        ? await this.prisma.providerServiceMap.findMany({
+            where: {
+              serviceId: service.id,
+              providerAccountId: {
+                in: candidates.map((c) => c.account.id),
+              },
+            },
+          })
+        : [];
+    const mappingByAccountId = new Map(
+      mappings.map((m) => [m.providerAccountId, m]),
+    );
+
     let mappingFound = false;
     let rented: RentedNumber | undefined;
     let usedAdapter: ProviderAdapter | undefined;
@@ -243,14 +266,7 @@ export class RentalsService {
     const failures: string[] = [];
 
     for (const candidate of candidates) {
-      const mapping = await this.prisma.providerServiceMap.findUnique({
-        where: {
-          serviceId_providerAccountId: {
-            serviceId: service.id,
-            providerAccountId: candidate.account.id,
-          },
-        },
-      });
+      const mapping = mappingByAccountId.get(candidate.account.id);
       if (!mapping) continue;
       mappingFound = true;
 
@@ -577,8 +593,17 @@ export class RentalsService {
     );
     await adapter.cancel(rental.providerAccountId, rental.providerActivationId);
 
-    await this.prisma.rental.update({
-      where: { id: rental.id },
+    // ADR-007: claim the WAITING→CANCELLED transition instead of an
+    // unconditional write — closes the race between the read at the top of
+    // this function and here. If RentalPollingProcessor already claimed
+    // this rental as RECEIVED (code arrived, charged) while adapter.cancel()
+    // above was in flight, this must NOT silently overwrite that back to
+    // CANCELLED: doing so both hides a real charge from the user and blocks
+    // admin-payments.service.ts's refundRental() (which only refunds a
+    // RECEIVED rental). A lost claim isn't an error from the caller's
+    // perspective — the rental resolved one way or another either way.
+    await this.prisma.rental.updateMany({
+      where: { id: rental.id, status: 'WAITING' },
       data: { status: 'CANCELLED' },
     });
 
@@ -665,6 +690,39 @@ export class RentalsService {
     );
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      // ADR-007: claim the WAITING/RECEIVED→WAITING transition FIRST,
+      // before charging anything — two concurrent resend() calls (a
+      // double-click, a flaky client retry) previously could both pass the
+      // outer status/expiry read above, both debit the balance, and both
+      // charge for what the user experiences as a single click, because
+      // nothing claimed the rental's own state transition the way every
+      // other charge site in this codebase does.
+      //
+      // Keyed on the EXACT expiresAt read above, not a fresh `{ gt: now }`
+      // check — this is load-bearing, confirmed by a live concurrent-request
+      // test that caught it: `status IN ('WAITING','RECEIVED')` alone is not
+      // exclusive when the starting status is already 'WAITING', because
+      // writing status: 'WAITING' back over an already-'WAITING' row is a
+      // no-op the second transaction's WHERE clause still matches. The exact
+      // stale-expiresAt compare-and-swap (same idiom as
+      // ltr-billing.cron.ts's own claim) is what actually provides
+      // exclusivity: the first transaction to commit changes expiresAt to a
+      // new value, so the second transaction's WHERE (still matching the
+      // now-stale value it read) matches zero rows.
+      const claimed = await tx.rental.updateMany({
+        where: {
+          id: rental.id,
+          status: { in: ['WAITING', 'RECEIVED'] },
+          expiresAt: rental.expiresAt,
+        },
+        data: { status: 'WAITING', expiresAt },
+      });
+      if (claimed.count === 0) {
+        throw new BadRequestException(
+          'This rental is no longer active — rent a new number instead.',
+        );
+      }
+
       // Same conditional-updateMany claim idiom as the original rental
       // charge — never let this push the balance negative.
       const debited = await tx.user.updateMany({
@@ -708,9 +766,8 @@ export class RentalsService {
         );
       }
 
-      return tx.rental.update({
+      return tx.rental.findUniqueOrThrow({
         where: { id: rental.id },
-        data: { status: 'WAITING', expiresAt },
         include: { service: true, smsCodes: true },
       });
     });

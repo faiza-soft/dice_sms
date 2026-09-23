@@ -23,9 +23,16 @@ import { applyReferralCommission } from './referral-commission';
  * daily billing cycle and keeps this on the same simple @Cron pattern as
  * the rest of the codebase instead of needing per-rental delayed jobs.
  */
+// Caps how many due rentals one tick processes — without this, a large
+// backlog (e.g. after downtime) could keep a single hourly tick running
+// past the next one's start. Same shape as OutboxDispatcherCron's
+// BATCH_SIZE + `running` overlap guard below.
+const BATCH_SIZE = 200;
+
 @Injectable()
 export class LtrBillingCron {
   private readonly logger = new Logger(LtrBillingCron.name);
+  private running = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -34,25 +41,36 @@ export class LtrBillingCron {
 
   @Cron(CronExpression.EVERY_HOUR)
   async renewDueRentals(): Promise<void> {
-    const due = await this.prisma.rental.findMany({
-      where: { isLtr: true, status: 'WAITING', expiresAt: { lte: new Date() } },
-      include: { service: true, providerAccount: true },
-    });
+    if (this.running) return;
+    this.running = true;
+    try {
+      const due = await this.prisma.rental.findMany({
+        where: {
+          isLtr: true,
+          status: 'WAITING',
+          expiresAt: { lte: new Date() },
+        },
+        include: { service: true, providerAccount: true },
+        take: BATCH_SIZE,
+      });
 
-    for (const rental of due) {
-      try {
-        await this.processRental(rental);
-      } catch (err) {
-        // One rental's failure must not stop the rest of this batch from
-        // being billed — previously an uncaught error here (e.g. from
-        // applyReferralCommission) would throw out of this for loop
-        // entirely, silently skipping every other due rental for the whole
-        // hour. expiresAt is still in the past, so it's picked up again on
-        // the next tick regardless.
-        this.logger.error(
-          `LTR billing failed for rental ${rental.id}, will retry next hour: ${err instanceof Error ? err.message : String(err)}`,
-        );
+      for (const rental of due) {
+        try {
+          await this.processRental(rental);
+        } catch (err) {
+          // One rental's failure must not stop the rest of this batch from
+          // being billed — previously an uncaught error here (e.g. from
+          // applyReferralCommission) would throw out of this for loop
+          // entirely, silently skipping every other due rental for the whole
+          // hour. expiresAt is still in the past, so it's picked up again on
+          // the next tick regardless.
+          this.logger.error(
+            `LTR billing failed for rental ${rental.id}, will retry next hour: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
       }
+    } finally {
+      this.running = false;
     }
   }
 
@@ -128,13 +146,26 @@ export class LtrBillingCron {
           },
         },
       });
-      await applyReferralCommission(
-        tx,
-        user,
-        rental.id,
-        rental.costCents,
-        this.logger,
-      );
+      try {
+        await applyReferralCommission(
+          tx,
+          user,
+          rental.id,
+          rental.costCents,
+          this.logger,
+        );
+      } catch (err) {
+        // Must not roll back the renewal that already stands — same
+        // guarantee as rentals.service.ts's resend() and
+        // rental-polling.processor.ts's own referral-commission try/catch.
+        // Previously unguarded here: a throw would roll back this whole
+        // transaction, including the expiresAt claim above, so the same
+        // rental would be picked up again next hour, fail identically, and
+        // repeat forever — never billed again, never expired.
+        this.logger.error(
+          `Referral commission crediting failed for LTR renewal on rental ${rental.id} — the renewal still stands: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
       await tx.notification.create({
         data: {
           userId: rental.userId,
@@ -168,9 +199,13 @@ export class LtrBillingCron {
 
     // autoRenew is off (from the start, or turned off mid-cycle), or the
     // renewal above failed for insufficient balance — either way this
-    // rental's paid-for time is up.
-    await this.prisma.rental.update({
-      where: { id: rental.id },
+    // rental's paid-for time is up. Claimed (status: 'WAITING' guard)
+    // rather than an unconditional write — closes the narrow window where
+    // the user cancels via rentals.service.ts's cancel() in between the
+    // transaction above committing and this write running, which would
+    // otherwise silently overwrite CANCELLED back to EXPIRED.
+    await this.prisma.rental.updateMany({
+      where: { id: rental.id, status: 'WAITING' },
       data: { status: 'EXPIRED' },
     });
     await this.prisma.notification.create({

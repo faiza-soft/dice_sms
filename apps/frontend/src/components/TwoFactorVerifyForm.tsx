@@ -43,7 +43,7 @@ export function TwoFactorVerifyForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pendingToken, code }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.message ?? 'Invalid two-factor code');
         return;
@@ -72,7 +72,7 @@ export function TwoFactorVerifyForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pendingToken }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.message ?? 'Could not send another code just yet — try again in a minute.');
         setResendState('idle');

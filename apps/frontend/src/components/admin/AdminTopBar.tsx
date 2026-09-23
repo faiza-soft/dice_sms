@@ -31,8 +31,13 @@ export function AdminTopBar() {
   }, []);
 
   async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    router.push('/login');
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // best-effort — still leave the page even if the network call failed
+    } finally {
+      router.push('/login');
+    }
   }
 
   return (

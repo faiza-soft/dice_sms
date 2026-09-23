@@ -77,8 +77,10 @@ export function AdminSettingsClient({
           shortTermResendSurchargePercent: Number(resendSurchargePercent),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       setGeneralStatus(res.ok ? 'Saved.' : (data.message ?? 'Could not save.'));
+    } catch {
+      setGeneralStatus('Could not reach the server. Please try again.');
     } finally {
       setSavingGeneral(false);
     }

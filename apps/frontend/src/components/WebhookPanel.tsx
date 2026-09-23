@@ -39,7 +39,7 @@ export function WebhookPanel({ initial }: { initial: WebhookState }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: urlInput.trim() }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(toErrorMessage(data.message, 'Could not save that URL.'));
         return;
@@ -47,6 +47,8 @@ export function WebhookPanel({ initial }: { initial: WebhookState }) {
       setSecret(data.secret);
       setHasWebhook(true);
       setIsActive(true);
+    } catch {
+      setError('Could not reach the server. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -57,13 +59,15 @@ export function WebhookPanel({ initial }: { initial: WebhookState }) {
     setError(null);
     try {
       const res = await fetch('/api/webhooks/regenerate-secret', { method: 'POST' });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(toErrorMessage(data.message, 'Could not regenerate the secret.'));
         return;
       }
       setSecret(data.secret);
       setCopied(false);
+    } catch {
+      setError('Could not reach the server. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -97,7 +101,12 @@ export function WebhookPanel({ initial }: { initial: WebhookState }) {
         setUrlInput('');
         setSecret(null);
         setTestResult(null);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(toErrorMessage(data.message, 'Could not remove the webhook.'));
       }
+    } catch {
+      setError('Could not reach the server. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -108,8 +117,10 @@ export function WebhookPanel({ initial }: { initial: WebhookState }) {
     setTestResult(null);
     try {
       const res = await fetch('/api/webhooks/test', { method: 'POST' });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       setTestResult(res.ok ? data : { ok: false, error: toErrorMessage(data.message, 'Test failed.') });
+    } catch {
+      setTestResult({ ok: false, error: 'Could not reach the server. Please try again.' });
     } finally {
       setBusy(false);
     }

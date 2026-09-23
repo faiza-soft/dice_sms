@@ -17,12 +17,14 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
     setLoading(true);
     try {
       const res = await fetch('/api/auth/2fa/setup', { method: 'POST' });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(toErrorMessage(data.message, 'Could not send a verification code.'));
         return;
       }
       setStep('setup');
+    } catch {
+      setError('Could not reach the server. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -38,7 +40,7 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(toErrorMessage(data.message, 'That code is incorrect or has expired.'));
         return;
@@ -46,6 +48,8 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
       setEnabled(true);
       setStep('idle');
       setCode('');
+    } catch {
+      setError('Could not reach the server. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -61,7 +65,7 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(toErrorMessage(data.message, 'Incorrect password.'));
         return;
@@ -69,6 +73,8 @@ export function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) 
       setEnabled(false);
       setStep('idle');
       setPassword('');
+    } catch {
+      setError('Could not reach the server. Please try again.');
     } finally {
       setLoading(false);
     }

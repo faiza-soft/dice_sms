@@ -41,8 +41,10 @@ export function AdminPagesClient({ initialPages }: { initialPages: StaticPage[] 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(current),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       setStatus(res.ok ? 'Saved.' : (data.message ?? 'Could not save.'));
+    } catch {
+      setStatus('Could not reach the server. Please try again.');
     } finally {
       setSaving(false);
     }

@@ -14,6 +14,9 @@ export class BlogService {
     const posts = await this.prisma.blogPost.findMany({
       where: { isPublished: true },
       orderBy: { publishedAt: 'desc' },
+      // Defense-in-depth — this is a small, admin-curated table today, but
+      // this public, unpaginated endpoint had no ceiling at all.
+      take: 500,
       select: {
         id: true,
         slug: true,

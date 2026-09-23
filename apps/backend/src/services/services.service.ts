@@ -31,6 +31,9 @@ export class ServicesService {
     const services = await this.prisma.service.findMany({
       where: { isActive: true },
       orderBy: { name: 'asc' },
+      // Defense-in-depth — this is an admin-curated table today, but this
+      // public, unpaginated endpoint had no ceiling at all.
+      take: 500,
     });
     return services.map((s) => ({
       code: s.code,
@@ -123,16 +126,24 @@ export class ServicesService {
       .getAvailable()
       .catch(() => [] as ProviderCandidate[]);
 
+    // Batched, not one findUnique per candidate in the loop — same shape
+    // as the already-fixed reserveNumber() N+1 (rentals.service.ts).
+    const mappings =
+      candidates.length > 0
+        ? await this.prisma.providerServiceMap.findMany({
+            where: {
+              serviceId: service.id,
+              providerAccountId: { in: candidates.map((c) => c.account.id) },
+            },
+          })
+        : [];
+    const mappingByAccountId = new Map(
+      mappings.map((m) => [m.providerAccountId, m]),
+    );
+
     for (const candidate of candidates) {
       if (typeof candidate.adapter.getCountryList !== 'function') continue;
-      const mapping = await this.prisma.providerServiceMap.findUnique({
-        where: {
-          serviceId_providerAccountId: {
-            serviceId: service.id,
-            providerAccountId: candidate.account.id,
-          },
-        },
-      });
+      const mapping = mappingByAccountId.get(candidate.account.id);
       if (!mapping) continue;
 
       try {

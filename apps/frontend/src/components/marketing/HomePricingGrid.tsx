@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon } from '../icons';
 import { ServiceAvatar } from './ServiceAvatar';
 import { formatPrice } from '@/lib/format';
+import { filterServices, getServiceCategories } from '@/lib/serviceFilter';
 
 interface ServiceOption {
   code: string;
@@ -53,19 +54,12 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
     scrollerRef.current?.scrollBy({ left: dir * 220, behavior: 'smooth' });
   };
 
-  const categories = useMemo(() => {
-    const set = new Set(services.map((s) => s.category));
-    return Array.from(set).sort();
-  }, [services]);
+  const categories = useMemo(() => getServiceCategories(services), [services]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return services.filter((s) => {
-      const matchesQuery = !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q);
-      const matchesCategory = !category || s.category === category;
-      return matchesQuery && matchesCategory;
-    });
-  }, [services, search, category]);
+  const filtered = useMemo(
+    () => filterServices(services, search, category),
+    [services, search, category],
+  );
 
   // A single 4x4 preview grid, no scrollbar — the full catalog lives on /pricing.
   const preview = filtered.slice(0, 16);

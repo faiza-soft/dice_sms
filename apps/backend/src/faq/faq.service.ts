@@ -9,6 +9,9 @@ export class FaqService {
     return this.prisma.faqItem.findMany({
       where: { isActive: true },
       orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }],
+      // Defense-in-depth — this is a small, admin-curated table today, but
+      // this public, unpaginated endpoint had no ceiling at all.
+      take: 500,
     });
   }
 }

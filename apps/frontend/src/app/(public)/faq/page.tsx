@@ -35,7 +35,7 @@ export default async function FaqPage() {
           {categories.map((cat, i) => (
             <Reveal key={cat.name} delayMs={i * 60}>
               <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-cyan-600 dark:text-cyan-400">{cat.name}</h2>
-              <FaqAccordion items={cat.items} dark />
+              <FaqAccordion items={cat.items} />
             </Reveal>
           ))}
           {categories.length === 0 && (

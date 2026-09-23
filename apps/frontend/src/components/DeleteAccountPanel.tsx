@@ -20,13 +20,19 @@ export function DeleteAccountPanel() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.message ?? 'Incorrect password.');
         return;
       }
-      await fetch('/api/auth/logout', { method: 'POST' });
+      try {
+        await fetch('/api/auth/logout', { method: 'POST' });
+      } catch {
+        // best-effort — the account is already deleted, still leave the page
+      }
       router.push('/login');
+    } catch {
+      setError('Could not reach the server. Please try again.');
     } finally {
       setLoading(false);
     }

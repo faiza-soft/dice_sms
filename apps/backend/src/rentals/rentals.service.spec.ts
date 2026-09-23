@@ -34,15 +34,40 @@ describe('RentalsService', () => {
   beforeEach(() => {
     prisma = {
       service: { findUnique: jest.fn() },
-      user: { findUniqueOrThrow: jest.fn() },
+      user: { findUniqueOrThrow: jest.fn(), updateMany: jest.fn() },
       rental: {
         count: jest.fn(),
         create: jest.fn(),
         findMany: jest.fn(),
         findFirst: jest.fn(),
+        findUniqueOrThrow: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
       },
-      providerServiceMap: { findUnique: jest.fn() },
+      siteSetting: {
+        upsert: jest.fn().mockResolvedValue({
+          id: 'singleton',
+          shortTermResendSurchargePercent: 60,
+        }),
+      },
+      transaction: { create: jest.fn() },
+      // ADR-007: reserveNumber() now batches this into one findMany() keyed
+      // by providerAccountId instead of one findUnique() per candidate —
+      // this default dynamically returns a mapping row for every requested
+      // account id, matching the old per-call findUnique(mapping) default
+      // every existing test here relied on; the one "no mapping" test
+      // overrides it to [] explicitly.
+      providerServiceMap: {
+        findMany: jest.fn(
+          ({ where }: { where: { providerAccountId: { in: string[] } } }) =>
+            Promise.resolve(
+              where.providerAccountId.in.map((providerAccountId: string) => ({
+                ...mapping,
+                providerAccountId,
+              })),
+            ),
+        ),
+      },
       outboxEvent: {
         create: jest.fn().mockResolvedValue({ id: 'outbox-1' }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -150,7 +175,6 @@ describe('RentalsService', () => {
         ...user,
         rentalLimit: 2,
       });
-      prisma.providerServiceMap.findUnique.mockResolvedValue(mapping);
       prisma.rental.count.mockResolvedValue(2);
 
       await expect(
@@ -168,7 +192,7 @@ describe('RentalsService', () => {
       prisma.service.findUnique.mockResolvedValue(service_);
       prisma.user.findUniqueOrThrow.mockResolvedValue(user);
       prisma.rental.count.mockResolvedValue(0);
-      prisma.providerServiceMap.findUnique.mockResolvedValue(null);
+      prisma.providerServiceMap.findMany.mockResolvedValue([]);
 
       await expect(
         service.create('user-1', { serviceCode: 'craigslist' }),
@@ -194,7 +218,6 @@ describe('RentalsService', () => {
       prisma.service.findUnique.mockResolvedValue(service_);
       prisma.user.findUniqueOrThrow.mockResolvedValue(user);
       prisma.rental.count.mockResolvedValue(0);
-      prisma.providerServiceMap.findUnique.mockResolvedValue(mapping);
       prisma.rental.create.mockResolvedValue({
         id: 'rental-1',
         phoneNumber: '15550001111',
@@ -242,7 +265,6 @@ describe('RentalsService', () => {
       prisma.user.updateMany = jest.fn().mockResolvedValue({ count: 1 });
       prisma.transaction = { create: jest.fn() };
       prisma.rental.count.mockResolvedValue(0);
-      prisma.providerServiceMap.findUnique.mockResolvedValue(mapping);
       prisma.rental.create.mockResolvedValue({
         id: 'rental-1',
         phoneNumber: '15550001111',
@@ -275,7 +297,6 @@ describe('RentalsService', () => {
       prisma.service.findUnique.mockResolvedValue(service_);
       prisma.user.findUniqueOrThrow.mockResolvedValue(user);
       prisma.rental.count.mockResolvedValue(0);
-      prisma.providerServiceMap.findUnique.mockResolvedValue(mapping);
 
       await expect(
         service.create('user-1', { serviceCode: 'craigslist' }),
@@ -292,7 +313,6 @@ describe('RentalsService', () => {
       prisma.service.findUnique.mockResolvedValue(service_);
       prisma.user.findUniqueOrThrow.mockResolvedValue(user);
       prisma.rental.count.mockResolvedValue(0);
-      prisma.providerServiceMap.findUnique.mockResolvedValue(mapping);
       prisma.rental.create.mockResolvedValue({
         id: 'rental-1',
         phoneNumber: '15550001111',
@@ -342,7 +362,6 @@ describe('RentalsService', () => {
         prisma.service.findUnique.mockResolvedValue(service_);
         prisma.user.findUniqueOrThrow.mockResolvedValue(user);
         prisma.rental.count.mockResolvedValue(0);
-        prisma.providerServiceMap.findUnique.mockResolvedValue(mapping);
         prisma.rental.create.mockResolvedValue({
           id: 'rental-1',
           phoneNumber: '15550001111',
@@ -437,7 +456,7 @@ describe('RentalsService', () => {
       await expect(service.cancel('user-1', 'rental-1')).rejects.toThrow(
         new BadRequestException('ACCESS_READY'),
       );
-      expect(prisma.rental.update).not.toHaveBeenCalled();
+      expect(prisma.rental.updateMany).not.toHaveBeenCalled();
     });
 
     it('cancels a WAITING rental at the provider that actually fulfilled it — no charge', async () => {
@@ -448,16 +467,183 @@ describe('RentalsService', () => {
         providerAccountId: providerAccount.id,
         providerAccount,
       });
+      prisma.rental.updateMany.mockResolvedValue({ count: 1 });
 
       const result = await service.cancel('user-1', 'rental-1');
 
       expect(result).toEqual({ success: true });
       expect(providerRouter.getByProviderName).toHaveBeenCalledWith('mock');
       expect(adapter.cancel).toHaveBeenCalledWith(providerAccount.id, 'act-1');
-      expect(prisma.rental.update).toHaveBeenCalledWith({
-        where: { id: 'rental-1' },
+      expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rental-1', status: 'WAITING' },
         data: { status: 'CANCELLED' },
       });
+    });
+
+    /**
+     * ADR-007 regression coverage — the actual bug: the final write here
+     * used to be an unconditional prisma.rental.update(), which would
+     * silently overwrite a rental RentalPollingProcessor had already
+     * claimed as RECEIVED (code arrived, charged) while adapter.cancel()
+     * above was in flight — hiding a real charge and blocking
+     * admin-payments.service.ts's refundRental().
+     */
+    it('still resolves { success: true } without throwing when the rental resolved (e.g. RECEIVED) while the provider cancel call was in flight', async () => {
+      prisma.rental.findFirst.mockResolvedValue({
+        id: 'rental-1',
+        status: 'WAITING',
+        providerActivationId: 'act-1',
+        providerAccountId: providerAccount.id,
+        providerAccount,
+      });
+      prisma.rental.updateMany.mockResolvedValue({ count: 0 });
+
+      const result = await service.cancel('user-1', 'rental-1');
+
+      expect(result).toEqual({ success: true });
+      expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rental-1', status: 'WAITING' },
+        data: { status: 'CANCELLED' },
+      });
+    });
+  });
+
+  describe('resend', () => {
+    const rentalFixture = {
+      id: 'rental-1',
+      userId: 'user-1',
+      status: 'WAITING',
+      isLtr: false,
+      expiresAt: new Date(Date.now() + 60_000),
+      costCents: 10,
+      phoneNumber: '15550001111',
+      autoRenew: false,
+      createdAt: new Date(),
+      service: {
+        id: 'svc-1',
+        name: 'Craigslist',
+        code: 'craigslist',
+        multipleSms: true,
+        rentMinutes: 7,
+      },
+    };
+
+    it('throws NotFoundException for a rental that does not belong to this user', async () => {
+      prisma.rental.findFirst.mockResolvedValue(null);
+      await expect(service.resend('user-1', 'rental-x')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('rejects an LTR rental — resend is short-term only', async () => {
+      prisma.rental.findFirst.mockResolvedValue({
+        ...rentalFixture,
+        isLtr: true,
+      });
+      await expect(service.resend('user-1', 'rental-1')).rejects.toThrow(
+        'Long-term rentals renew automatically each day at the same price — this is only for short-term rentals.',
+      );
+    });
+
+    it('rejects a service that does not support requesting another code', async () => {
+      prisma.rental.findFirst.mockResolvedValue({
+        ...rentalFixture,
+        service: { ...rentalFixture.service, multipleSms: false },
+      });
+      await expect(service.resend('user-1', 'rental-1')).rejects.toThrow(
+        'This service does not support requesting another code.',
+      );
+    });
+
+    it('rejects an expired rental', async () => {
+      prisma.rental.findFirst.mockResolvedValue({
+        ...rentalFixture,
+        expiresAt: new Date(Date.now() - 1000),
+      });
+      await expect(service.resend('user-1', 'rental-1')).rejects.toThrow(
+        'This rental is no longer active — rent a new number instead.',
+      );
+    });
+
+    it('rejects a rental that is neither WAITING nor RECEIVED', async () => {
+      prisma.rental.findFirst.mockResolvedValue({
+        ...rentalFixture,
+        status: 'CANCELLED',
+      });
+      await expect(service.resend('user-1', 'rental-1')).rejects.toThrow(
+        'This rental is no longer active — rent a new number instead.',
+      );
+    });
+
+    /**
+     * ADR-007 regression coverage — the actual bug: resend() charged before
+     * claiming the rental's own state transition, so two concurrent resends
+     * for the same rental could both pass the checks above and both charge.
+     */
+    it('rejects the second of two concurrent resends (lost the state-transition claim) without touching the balance', async () => {
+      prisma.rental.findFirst.mockResolvedValue(rentalFixture);
+      prisma.rental.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.resend('user-1', 'rental-1')).rejects.toThrow(
+        'This rental is no longer active — rent a new number instead.',
+      );
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+      expect(prisma.transaction.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects when the balance cannot cover the surcharge, after already claiming (and rolling back) the transition', async () => {
+      prisma.rental.findFirst.mockResolvedValue(rentalFixture);
+      prisma.rental.updateMany.mockResolvedValue({ count: 1 });
+      prisma.user.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.resend('user-1', 'rental-1')).rejects.toThrow(
+        'Not enough balance for another code.',
+      );
+      expect(prisma.transaction.create).not.toHaveBeenCalled();
+    });
+
+    it('claims the transition, charges the surcharge, and re-enqueues polling on success', async () => {
+      prisma.rental.findFirst.mockResolvedValue(rentalFixture);
+      prisma.rental.updateMany.mockResolvedValue({ count: 1 });
+      prisma.user.updateMany.mockResolvedValue({ count: 1 });
+      prisma.user.findUniqueOrThrow.mockResolvedValue({
+        id: 'user-1',
+        balanceCents: 984,
+      });
+      prisma.rental.findUniqueOrThrow.mockResolvedValue({
+        ...rentalFixture,
+        smsCodes: [],
+      });
+
+      const result = await service.resend('user-1', 'rental-1');
+
+      expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'rental-1',
+          status: { in: ['WAITING', 'RECEIVED'] },
+          expiresAt: rentalFixture.expiresAt,
+        },
+        data: { status: 'WAITING', expiresAt: expect.any(Date) },
+      });
+      // costCents 10 * (100 + 60% surcharge) / 100 = 16
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: 'user-1', balanceCents: { gte: 16 } },
+        data: { balanceCents: { decrement: 16 } },
+      });
+      expect(prisma.transaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            type: 'RENTAL_CHARGE',
+            amountCents: -16,
+          }),
+        }),
+      );
+      expect(pollingQueue.add).toHaveBeenCalledWith(
+        'poll',
+        { rentalId: 'rental-1' },
+        expect.objectContaining({ delay: expect.any(Number) }),
+      );
+      expect(result).toMatchObject({ id: 'rental-1', chargeCents: 16 });
     });
   });
 });

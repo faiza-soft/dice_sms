@@ -79,6 +79,10 @@ export class ProviderRouterService {
     const accounts = await this.prisma.providerAccount.findMany({
       where: { isActive: true },
       orderBy: { createdAt: 'desc' },
+      // Defense-in-depth — this is an admin-curated table today (a handful
+      // of accounts by design), but this hot per-rental-attempt query had
+      // no ceiling at all.
+      take: 500,
     });
 
     const resolved = accounts

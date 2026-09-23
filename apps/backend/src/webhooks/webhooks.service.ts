@@ -145,11 +145,27 @@ export class WebhooksService {
     if (!webhook) return null;
     return {
       url: webhook.url,
-      secret: decryptSecret(
-        webhook.signingSecretEncrypted,
-        resolveCredentialsEncryptionKey(this.config),
-      ),
+      secret: this.resolveSecret(webhook.signingSecretEncrypted),
     };
+  }
+
+  /**
+   * Migration 20260912121745 renamed secretHash -> signingSecretEncrypted
+   * without re-encrypting existing rows (see that migration's own comment)
+   * — any webhook created before it and never re-saved since (no PUT
+   * /webhooks/me, no regenerate) still holds its raw secret under the new
+   * column name, which decryptSecret() throws on (it expects the
+   * iv.tag.ciphertext shape, not a bare value). generateSecret() below
+   * produces `whsec_<hex>`, which never contains a '.', so "does this split
+   * into exactly 3 non-empty parts" reliably tells a modern encrypted value
+   * apart from a legacy raw one — no data migration or production write
+   * needed, this is a pure read-time compatibility fallback.
+   */
+  private resolveSecret(stored: string): string {
+    const looksEncrypted = stored.split('.').length === 3;
+    return looksEncrypted
+      ? decryptSecret(stored, resolveCredentialsEncryptionKey(this.config))
+      : stored;
   }
 }
 

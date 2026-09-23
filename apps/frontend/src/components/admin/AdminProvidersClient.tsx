@@ -88,7 +88,8 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
   useEffect(() => {
     fetch('/api/admin/providers/available-names', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : []))
-      .then(setAvailableNames);
+      .then(setAvailableNames)
+      .catch(() => setAvailableNames([]));
   }, []);
 
   function openCreate() {

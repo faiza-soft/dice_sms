@@ -27,7 +27,7 @@ describe('FraudDetectionCron', () => {
       rental: { groupBy: jest.fn().mockResolvedValue([]) },
       referral: { groupBy: jest.fn().mockResolvedValue([]) },
       fraudFlag: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn(),
       },
     };
@@ -126,11 +126,50 @@ describe('FraudDetectionCron', () => {
           createdAt: new Date(2026, 0, 2),
         },
       ]);
-      prisma.fraudFlag.findFirst.mockResolvedValue({ id: 'existing-flag' });
+      prisma.fraudFlag.findMany.mockResolvedValue([{ userId: 'u2' }]);
 
       await cron.detect();
 
       expect(prisma.fraudFlag.create).not.toHaveBeenCalled();
+    });
+
+    /**
+     * ADR-007 regression coverage — the actual bug: one findFirst per
+     * suspect inside the loop. Now one batched findMany before it.
+     */
+    it('batches the existing-flag check into one findMany instead of one findFirst per candidate', async () => {
+      prisma.user.findMany.mockResolvedValue([
+        {
+          id: 'u1',
+          email: 'a@x.com',
+          signupIp: '1.1.1.1',
+          createdAt: new Date(2026, 0, 1),
+        },
+        {
+          id: 'u2',
+          email: 'b@x.com',
+          signupIp: '1.1.1.1',
+          createdAt: new Date(2026, 0, 2),
+        },
+        {
+          id: 'u3',
+          email: 'c@x.com',
+          signupIp: '1.1.1.1',
+          createdAt: new Date(2026, 0, 3),
+        },
+      ]);
+
+      await cron.detect();
+
+      expect(prisma.fraudFlag.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            userId: { in: ['u2', 'u3'] },
+            type: 'SHARED_SIGNUP_IP',
+            status: 'OPEN',
+          }),
+        }),
+      );
     });
   });
 

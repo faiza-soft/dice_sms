@@ -14,6 +14,14 @@ import * as argon2 from 'argon2';
 // 24-hour email-verification link/code.
 const TWO_FACTOR_CODE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
+// Bounds brute force per issued code — the controller's @Throttle is
+// per-IP, which a distributed attacker (spreading guesses across many
+// source IPs) can stay under while still covering a meaningful fraction of
+// the 6-digit space within the 10-minute TTL. This is independent of that:
+// once a code hits this many wrong guesses, consumeTwoFactorCode() excludes
+// it from matching entirely, forcing a resend for a fresh code/counter.
+const MAX_TWO_FACTOR_ATTEMPTS = 5;
+
 @Injectable()
 export class TwoFactorService {
   constructor(
@@ -83,10 +91,27 @@ export class TwoFactorService {
     // with this hash" a stale code would keep working right up until its
     // own 10-minute expiry, even after a newer one superseded it.
     const record = await this.prisma.twoFactorCode.findFirst({
-      where: { userId, usedAt: null, expiresAt: { gt: new Date() } },
+      where: {
+        userId,
+        usedAt: null,
+        expiresAt: { gt: new Date() },
+        failedAttempts: { lt: MAX_TWO_FACTOR_ATTEMPTS },
+      },
       orderBy: { createdAt: 'desc' },
     });
-    if (!record || record.codeHash !== hashApiKey(code.trim())) return false;
+    if (!record) return false;
+    if (record.codeHash !== hashApiKey(code.trim())) {
+      // Count this guess against the code even though it was wrong —
+      // bounds brute force to MAX_TWO_FACTOR_ATTEMPTS guesses per issued
+      // code. Fire-and-forget-shaped but awaited: no claim/race concern
+      // here since losing a concurrent increment just under-counts by one,
+      // which only makes the bound slightly more permissive, never less.
+      await this.prisma.twoFactorCode.updateMany({
+        where: { id: record.id, usedAt: null },
+        data: { failedAttempts: { increment: 1 } },
+      });
+      return false;
+    }
     // Conditional on the WHERE clause, not a separate read-then-write — the
     // find above and this update aren't atomic together, so two concurrent
     // verify attempts with the same valid code could otherwise both pass

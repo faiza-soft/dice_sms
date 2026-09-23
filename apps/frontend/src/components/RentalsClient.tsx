@@ -123,6 +123,9 @@ export function RentalsClient({
         }
         setHistory(data);
       })
+      .catch(() => {
+        // transient network error — keep whatever was last on screen
+      })
       .finally(() => {
         if (!opts.silent && requestIdRef.current === requestId) setLoading(false);
       });

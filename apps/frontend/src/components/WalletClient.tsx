@@ -89,13 +89,17 @@ export function WalletClient({
 
   /** Re-pulls balance + the aggregate stat-card/tab-count numbers — called after a deposit completes or a transfer is sent. */
   async function refreshSummary() {
-    const res = await fetch('/api/wallet', { cache: 'no-store' });
-    if (!res.ok) return;
-    const data: WalletData = await res.json();
-    useWalletStore.getState().hydrate(data);
-    setTotalDepositedCents(data.totalDepositedCents);
-    setTotalSpentCents(data.totalSpentCents);
-    setCounts(data.transactionCounts);
+    try {
+      const res = await fetch('/api/wallet', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data: WalletData = await res.json();
+      useWalletStore.getState().hydrate(data);
+      setTotalDepositedCents(data.totalDepositedCents);
+      setTotalSpentCents(data.totalSpentCents);
+      setCounts(data.transactionCounts);
+    } catch {
+      // transient network error — keep whatever was last on screen
+    }
   }
 
   const [addFundsOpen, setAddFundsOpen] = useState(false);
@@ -129,6 +133,8 @@ export function WalletClient({
         if (requestIdRef.current !== requestId) return;
         setHistory(data);
       }
+    } catch {
+      // transient network error — keep whatever was last on screen
     } finally {
       if (requestIdRef.current === requestId) setHistoryLoading(false);
     }

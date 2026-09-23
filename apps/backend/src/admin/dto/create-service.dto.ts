@@ -4,24 +4,35 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 
+// Postgres' own Int column ceiling — beyond this, a value that still passes
+// @IsInt() (JS represents it exactly) overflows the *Cents column at insert
+// time as an unhandled 500 instead of a clean validation error.
+const POSTGRES_INT_MAX = 2_147_483_647;
+
 export class CreateServiceDto {
   @IsString()
+  @MaxLength(200)
   name!: string;
 
   @IsString()
+  @MaxLength(200)
   code!: string;
 
   @IsInt()
   @IsPositive()
+  @Max(POSTGRES_INT_MAX)
   basePriceCents!: number;
 
   /** Daily price for long-term rental — unset (or 0) means this service doesn't offer LTR. */
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(POSTGRES_INT_MAX)
   ltrDailyPriceCents?: number;
 
   @IsOptional()
@@ -34,10 +45,12 @@ export class CreateServiceDto {
 
   /** Provider's native code for this service — required to map to a working ProviderServiceMap row. */
   @IsString()
+  @MaxLength(200)
   providerServiceCode!: string;
 
   @IsInt()
   @IsPositive()
+  @Max(POSTGRES_INT_MAX)
   providerCostCents!: number;
 
   /** Which ProviderAccount to map this service to — the one the admin actually browsed/picked in the catalog picker. Falls back to the current highest-priority active provider when omitted (e.g. the manual-entry path, which never browsed a specific provider's catalog). */

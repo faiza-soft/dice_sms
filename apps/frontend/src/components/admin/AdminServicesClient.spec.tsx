@@ -89,6 +89,29 @@ describe('AdminServicesClient — delete confirmation', () => {
 });
 
 /**
+ * ADR-007 regression coverage — the actual bug: openCreate()'s providers
+ * fetch had no try/catch at all — a network failure left the "Add Service"
+ * modal's provider dropdown permanently empty with no explanation.
+ */
+describe('AdminServicesClient — Add Service network failure', () => {
+  it('shows an error in the modal instead of a silently empty provider dropdown', async () => {
+    mockUseCurrentRole.mockReturnValue('admin');
+    (global as unknown as { fetch: jest.Mock }).fetch = jest
+      .fn()
+      .mockRejectedValue(new Error('network down'));
+
+    render(
+      <AdminServicesClient initialData={{ items: [service], total: 1, page: 1, limit: 20, pageCount: 1 }} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /add service/i }));
+
+    expect(
+      await screen.findByText('Could not reach the server. Please try again.'),
+    ).toBeInTheDocument();
+  });
+});
+
+/**
  * ADR-006 regression coverage — Issue #9: mutation controls were shown
  * unconditionally regardless of role, unlike AdminUsersClient/
  * AdminPaymentsClient's established canMutate = role !== 'staff' pattern.

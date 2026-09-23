@@ -8,17 +8,23 @@ export function ApiKeyPanel({ initialHasKey }: { initialHasKey: boolean }) {
   const [hasKey, setHasKey] = useState(initialHasKey);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleRegenerate() {
     setLoading(true);
     setCopied(false);
+    setError(null);
     try {
       const res = await fetch('/api/me/api-key', { method: 'POST' });
-      const data = await res.json();
-      if (res.ok) {
-        setApiKey(data.apiKey);
-        setHasKey(true);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.message ?? 'Could not generate a key. Please try again.');
+        return;
       }
+      setApiKey(data.apiKey);
+      setHasKey(true);
+    } catch {
+      setError('Could not reach the server. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -56,13 +62,17 @@ export function ApiKeyPanel({ initialHasKey }: { initialHasKey: boolean }) {
           <CopyIcon width={13} height={13} /> {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
-      <p className="mt-1.5 text-xs text-slate-400 dark:text-slate-500">
-        {apiKey
-          ? 'Shown once — copy it now, it can’t be viewed again after you leave this page.'
-          : hasKey
-            ? 'A key exists but is hidden for security — regenerate to get a new one and see it.'
-            : 'Regenerate to create your first key.'}
-      </p>
+      {error ? (
+        <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{error}</p>
+      ) : (
+        <p className="mt-1.5 text-xs text-slate-400 dark:text-slate-500">
+          {apiKey
+            ? 'Shown once — copy it now, it can’t be viewed again after you leave this page.'
+            : hasKey
+              ? 'A key exists but is hidden for security — regenerate to get a new one and see it.'
+              : 'Regenerate to create your first key.'}
+        </p>
+      )}
     </div>
   );
 }

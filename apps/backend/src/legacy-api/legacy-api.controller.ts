@@ -8,6 +8,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import type { User } from '@prisma/client';
 import { CurrentApiUser } from '../auth/decorators/current-api-user.decorator';
 import { ApiKeyGuard } from '../auth/guards/api-key.guard';
@@ -38,6 +39,12 @@ export class LegacyApiController {
     private readonly servicesService: ServicesService,
   ) {}
 
+  // Tighter than the app-wide 120/min ThrottlerGuard default — getNumber
+  // creates/charges a rental and setStatus can cancel one, both reachable
+  // through this single dispatch method via `action`, so this endpoint had
+  // no rate limit more specific than every other route in the app despite
+  // gating a real spend/cancel action.
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Get()
   @Header('Content-Type', 'text/plain')
   async handle(

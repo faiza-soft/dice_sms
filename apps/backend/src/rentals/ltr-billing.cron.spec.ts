@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { LtrBillingCron } from './ltr-billing.cron';
 
 /**
@@ -88,11 +89,37 @@ describe('LtrBillingCron', () => {
     await cron.renewDueRentals();
 
     expect(prisma.transaction.create).not.toHaveBeenCalled();
-    expect(prisma.rental.update).toHaveBeenCalledWith({
-      where: { id: 'rental-1' },
+    expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+      where: { id: 'rental-1', status: 'WAITING' },
       data: { status: 'EXPIRED' },
     });
     expect(adapter.cancel).toHaveBeenCalledWith('acc-1', 'act-1');
+  });
+
+  /**
+   * ADR-007 regression coverage — the actual bug: this final write used to
+   * be an unconditional prisma.rental.update(), which could silently
+   * overwrite a rental the user cancelled (via rentals.service.ts's
+   * cancel()) in the window between the transaction above committing and
+   * this write running.
+   */
+  it('does not overwrite a rental the user cancelled in the meantime (lost the WAITING claim)', async () => {
+    prisma.rental.findMany.mockResolvedValue([ltrRental({ autoRenew: false })]);
+    prisma.rental.findUniqueOrThrow.mockResolvedValue({ autoRenew: false });
+    prisma.rental.updateMany.mockImplementation(
+      ({ data }: { data: Record<string, unknown> }) =>
+        // The expiresAt-revert claim inside the transaction still succeeds
+        // (unrelated row state); only the final EXPIRED write is the one
+        // that lost its claim here, simulating a cancel() landing first.
+        Promise.resolve({ count: 'status' in data ? 0 : 1 }),
+    );
+
+    await expect(cron.renewDueRentals()).resolves.toBeUndefined();
+
+    expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+      where: { id: 'rental-1', status: 'WAITING' },
+      data: { status: 'EXPIRED' },
+    });
   });
 
   it('re-reads autoRenew fresh inside the transaction instead of trusting the outer batch snapshot — a user turning it off after the hourly fetch is not billed', async () => {
@@ -112,10 +139,88 @@ describe('LtrBillingCron', () => {
       data: { expiresAt: expect.any(Date) },
     });
     // ...and the rental lapses, same as if autoRenew had been off from the start.
-    expect(prisma.rental.update).toHaveBeenCalledWith({
-      where: { id: 'rental-1' },
+    expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+      where: { id: 'rental-1', status: 'WAITING' },
       data: { status: 'EXPIRED' },
     });
+  });
+
+  /**
+   * ADR-007 regression coverage — the actual bug: applyReferralCommission
+   * was unguarded here (unlike resend()/rental-polling.processor.ts's own
+   * calls), so a throw rolled back the whole transaction — including the
+   * expiresAt claim and the charge that had already succeeded moments
+   * earlier — leaving expiresAt in the past and the same rental retried
+   * (and re-failing) identically every hour, forever.
+   */
+  it('logs and keeps the renewal standing instead of letting it roll back and retry forever when applyReferralCommission fails', async () => {
+    const errorSpy = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    prisma.rental.findMany.mockResolvedValue([ltrRental()]);
+    prisma.user.findUniqueOrThrow.mockResolvedValue({
+      id: 'user-1',
+      balanceCents: 800,
+      referredById: 'referrer-1',
+    });
+    prisma.referral.findUnique.mockRejectedValue(new Error('db hiccup'));
+
+    await cron.renewDueRentals();
+
+    // Logged from the new inner try/catch, proving it's actually in place...
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Referral commission crediting failed for LTR renewal',
+      ),
+    );
+    // ...and never bubbled out to the outer "will retry next hour" handler,
+    // which would otherwise re-attempt (and re-fail identically) forever.
+    expect(errorSpy).not.toHaveBeenCalledWith(
+      expect.stringContaining('will retry next hour'),
+    );
+    // The renewal itself (claim + charge) already committed before the
+    // referral-commission call — it must still stand.
+    expect(prisma.transaction.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ type: 'RENTAL_CHARGE' }),
+      }),
+    );
+    expect(prisma.rental.update).not.toHaveBeenCalled(); // not expired — the renewal succeeded
+
+    errorSpy.mockRestore();
+  });
+
+  /**
+   * ADR-007 regression coverage — the actual bug: no `take` at all on the
+   * due-rentals query, unlike OutboxDispatcherCron's own BATCH_SIZE — a
+   * large backlog (e.g. after downtime) could keep one hourly tick running
+   * past the next one's start.
+   */
+  it('caps the due-rentals query with a take limit', async () => {
+    await cron.renewDueRentals();
+
+    expect(prisma.rental.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: expect.any(Number) }),
+    );
+  });
+
+  it('skips a tick that overlaps with one already in progress', async () => {
+    let resolveFirstFindMany!: (v: unknown[]) => void;
+    prisma.rental.findMany.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveFirstFindMany = resolve;
+      }),
+    );
+
+    const firstTick = cron.renewDueRentals();
+    const secondTick = cron.renewDueRentals(); // fires while the first is still mid-flight
+
+    resolveFirstFindMany([]);
+    await Promise.all([firstTick, secondTick]);
+
+    // Only the first tick's own findMany call happened — the second bailed
+    // out immediately via the `running` guard instead of firing its own.
+    expect(prisma.rental.findMany).toHaveBeenCalledTimes(1);
   });
 
   it("one rental's failure doesn't stop the rest of the batch from being processed", async () => {

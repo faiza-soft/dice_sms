@@ -26,12 +26,14 @@ export function AdminCmsClient({ initialBanner }: { initialBanner: Banner }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message, isEnabled }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setStatus(data.message ?? 'Could not save the banner.');
         return;
       }
       setStatus('Saved.');
+    } catch {
+      setStatus('Could not reach the server. Please try again.');
     } finally {
       setSaving(false);
     }

@@ -33,6 +33,8 @@ export function AdminActivityChart({ initialTrend }: { initialTrend: TrendData }
     try {
       const res = await fetch(`/api/admin/overview/trend?days=${days}`, { cache: 'no-store' });
       if (res.ok) setTrend(await res.json());
+    } catch {
+      // transient network error — keep whatever was last on screen
     } finally {
       setLoading(false);
     }

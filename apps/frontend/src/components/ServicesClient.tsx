@@ -99,6 +99,9 @@ export function ServicesClient({
       .then((data: PaginatedServices | null) => {
         if (data && requestIdRef.current === requestId) setHistory(data);
       })
+      .catch(() => {
+        // transient network error — keep whatever was last on screen
+      })
       .finally(() => {
         if (requestIdRef.current === requestId) setLoading(false);
       });
@@ -157,13 +160,15 @@ export function ServicesClient({
           ...(findTab(tab).isLtr && { isLtr: true }),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setErrors((e) => ({ ...e, [service.code]: data.message ?? 'Could not rent a number right now.' }));
         return;
       }
       useRentalsStore.getState().refresh();
       router.push('/rentals');
+    } catch {
+      setErrors((e) => ({ ...e, [service.code]: 'Could not reach the server. Please try again.' }));
     } finally {
       setRentingCode(null);
     }
