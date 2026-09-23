@@ -63,3 +63,16 @@ Route-group folders `(public)`, `(client)`, `(admin)` do **not** appear in the U
 **Decision:** `apps/backend/src/provider` defines a single `ProviderAdapter` interface (`getNumber`, `getStatus`, `cancel`, `getPrices`) implemented separately per supplier (`SmsManAdapter`, `FiveSimAdapter`, `GrizzlySmsAdapter`). A `ProviderRouterService` selects and fails over between them at runtime. This ships in the initial backend build (see `PROJECT_PLAN.md` Phase 1/2), not as a later hardening pass — a single-provider MVP that only gets abstraction "later" is treated as a launch-blocking gap, because the entire premise of entering this market is that the previous incumbents didn't have it.
 
 **Consequence:** Every new provider integration is a new adapter class behind the existing interface — never a special case threaded through the rental/wallet business logic.
+
+---
+
+## ADR-004 — Provider capability flags (`supportsLongTerm`) instead of per-provider special-casing
+
+**Date:** 2026-09-22
+**Status:** Accepted
+
+**Context:** The Durian RCS adapter (`apps/backend/src/provider/adapters/durianrcs.adapter.ts`) sources numbers that Durian's own API releases automatically 5 minutes after issuance — it can fulfill a one-time rental but can never stay assigned to one customer across days the way a long-term rental (`Rental.isLtr`) needs. Before this change, nothing in `ProviderAdapter` or `RentalsService.reserveNumber()` distinguished "this provider can do LTR" from "this provider can rent a number at all" — an LTR request could route to Durian RCS and silently fail to actually hold the number for the billing period.
+
+**Decision:** `ProviderAdapter` (`apps/backend/src/provider/interfaces/provider-adapter.interface.ts`) gained an optional `supportsLongTerm?: boolean` capability flag, defaulting to `true` when unset so every adapter written before this flag existed (Tell A Bot, Getatext, SMS-Man, mock) keeps behaving exactly as before. `RentalsService.reserveNumber()` now skips a candidate provider when `dto.isLtr && candidate.adapter.supportsLongTerm === false`. `DurianRcsAdapter` sets `supportsLongTerm = false`. Its `getCountryList()` was also narrowed to US only (`cuy === 'us'`), rather than the 100+ countries Durian's real `getCountryPhoneNum` response reports — the catalog imported from Durian's dashboard was priced per service with no per-country breakdown, so exposing other countries would let a customer pick one the imported price was never actually quoted for. Separately, the adapter's base API path, its SMS waiting-vs-terminal status code handling, and its `getMobile`/`getCountryList` request parameters were corrected to match Durian's real v2.0 API (previously had bugs causing failed/incorrect calls).
+
+**Consequence:** An optional capability flag on `ProviderAdapter`, defaulting to the pre-existing behavior and checked by the router/service layer, is the template for any future provider-specific constraint — consistent with ADR-003's rule that a new provider is a new adapter behind the existing interface, never a special case threaded through business logic.

@@ -116,6 +116,21 @@ Every feature below is verified against the actual backend service/controller an
 **APIs:** `admin/blog`, `admin/cms/faq`, `admin/cms/features`, `admin/cms/pages`, `admin/cms` (banner) — all `AdminOnly()`.
 **Frontend screens:** `/admin/cms/*`; public-facing at `/blog`, `/faq`, `/features`, `/about`, `/terms`, `/privacy-policy`.
 
+## Contact Messages
+
+**Purpose:** Let a site visitor reach support, and let an admin/staff reply without leaving the platform.
+**Actors:** Guest (submits), Admin (replies).
+**Preconditions:** None to submit.
+**Inputs:** `email`, `message` (public submission, max 5000 chars); `reply` text (admin).
+**Process:** The public Contact form (`ContactForm.tsx`) posts to `POST /contact`, which creates a `ContactMessage` row — no `mailto:` link involved anymore. An admin reviews the queue at `/admin/cms/contact` (`AdminContactMessagesClient.tsx`) and replies via `POST /admin/contact-messages/:id/reply`, which sends a real email through `MailService` (Postmark, falling back to Gmail) **before** the row is updated with `adminReply`/`repliedAt`/`repliedByAdminId` — a failed send is never recorded as a successful reply.
+**Business rules:** "New" vs "Replied" status is derived from `repliedAt IS NULL`/`IS NOT NULL` — there's no separate status enum to drift out of sync with whether a reply was actually sent.
+**DB entities:** `ContactMessage`.
+**APIs:** `POST /contact` (public, throttled to 5 requests/60s), `GET /admin/contact-messages` (paginated, searchable, filterable by New/Replied), `POST /admin/contact-messages/:id/reply`.
+**Frontend screens:** Public Contact page (`ContactForm.tsx`); `/admin/cms/contact` (new "Contact Messages" admin sidebar entry).
+**Success behavior:** Public submit returns `{ ok: true }`; admin reply sends the email and returns the updated row.
+**Error behavior:** A mail-send failure throws before the row is touched, so the message stays "New" rather than silently being marked replied.
+**Permissions:** `POST /contact` is public (no auth); both admin endpoints are `AdminOnly()`.
+
 ---
 
 ## Legacy API (sms-activate/DaisySMS-compatible)

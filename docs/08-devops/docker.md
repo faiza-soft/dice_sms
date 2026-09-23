@@ -4,23 +4,24 @@
 
 | Service | Image / Build | Port(s) | Depends on |
 |---|---|---|---|
-| `postgres` | `postgres:16-alpine` | `5434:5432` (host:container) | — |
 | `rabbitmq` | `rabbitmq:3.13-management-alpine` | `5672` (AMQP), `15672` (management UI) | — |
 | `redis` | `redis:7-alpine` | `6380:6379` | — |
-| `backend` | `apps/backend/Dockerfile.dev` | `3000:3000` | postgres, rabbitmq, redis (all healthy) |
+| `backend` | `apps/backend/Dockerfile.dev` | `3000:3000` | rabbitmq, redis (all healthy) |
 | `frontend` | `apps/frontend/Dockerfile.dev` | `3001:3001` | backend |
 
-Host-side ports for Postgres/Redis are deliberately shifted (5434, 6380) to avoid colliding with a native install or another project's containers on the same machine — inter-container traffic still uses the standard ports (`postgres:5432`, `redis:6379`) over the Docker network regardless.
+**No `postgres` service runs here (as of 2026-09-22).** `docker-compose.yml` and `docker-compose.prod.yml` both had their local `postgres` service, its volume, and `depends_on: postgres` entries removed — the `backend` service instead reads `DATABASE_URL` from `.env`, pointing at one shared external Postgres server (see [`../04-database/database-overview.md`](../04-database/database-overview.md)).
+
+Host-side port for Redis is deliberately shifted (6380) to avoid colliding with a native install or another project's containers on the same machine — inter-container traffic still uses the standard port (`redis:6379`) over the Docker network regardless.
 
 ## Health Checks
 
-Postgres, RabbitMQ, and Redis each have a `healthcheck` (`pg_isready`, `rabbitmq-diagnostics ping`, `redis-cli ping`); `backend` uses `depends_on: condition: service_healthy` against them, so it waits for real readiness, not just container start.
+RabbitMQ and Redis each have a `healthcheck` (`rabbitmq-diagnostics ping`, `redis-cli ping`); `backend` uses `depends_on: condition: service_healthy` against them, so it waits for real readiness, not just container start.
 
 ## Volumes
 
 | Volume | Purpose |
 |---|---|
-| `postgres_data`, `rabbitmq_data`, `redis_data` | Persisted state across restarts |
+| `rabbitmq_data`, `redis_data` | Persisted state across restarts |
 | `backend_node_modules`, `frontend_node_modules` | Named volumes for `node_modules` — keeps the host bind-mount from shadowing the container's own installed dependencies |
 
 Source code for each app is bind-mounted (`./apps/backend:/app/apps/backend`, etc.) in dev — live-editing on the host is reflected in the running container immediately.

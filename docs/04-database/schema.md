@@ -193,6 +193,21 @@ Automated fraud/risk signals for admin review at `/admin/fraud` (`FraudDetection
 | createdAt / updatedAt | datetime | |
 | — | index (status, createdAt) | covers `PendingDepositExpiryCron`'s exact where clause |
 
+## `contact_messages`
+
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| email | string | |
+| message | string | |
+| adminReply | string? | |
+| repliedAt | datetime? | |
+| repliedByAdminId | string? | |
+| createdAt | datetime | |
+| — | index (createdAt) | |
+
+"New" vs "Replied" (the admin queue's status filter) is derived from `repliedAt IS NULL`/`IS NOT NULL` — no separate status enum to drift out of sync with whether a reply was actually sent (`AdminContactService.findAll`/`.reply`).
+
 ## `faq_items` / `features`
 
 Both: `id`, a content column or two (`category`/`question`/`answer` for FAQ; `icon`/`title`/`body` for Features), `sortOrder` (default 0), `isActive` (default true), `createdAt`/`updatedAt`.

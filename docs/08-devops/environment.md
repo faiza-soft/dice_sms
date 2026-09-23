@@ -6,7 +6,7 @@ Actual variable names, sourced from what the code reads (`process.env.*`) — cr
 
 | Variable | Required | Purpose | Example |
 |---|---|---|---|
-| `DATABASE_URL` | Yes | PostgreSQL connection string | `postgresql://dicesms:<REDACTED>@postgres:5432/dicesms` |
+| `DATABASE_URL` | Yes | PostgreSQL connection string — no environment runs its own local Postgres container (as of 2026-09-22); every environment (dev and prod) points at one shared external Postgres server, via two separate databases (`dicesms` for production, `dicesms_local` for local dev). `docker-compose.prod.yml` requires this via `${DATABASE_URL:?...}` and fails to start if unset. | `postgresql://user:<REDACTED>@<shared-host>:5432/dicesms?connection_limit=20` |
 | `RABBITMQ_URL` | Yes | Domain event broker | `amqp://guest:guest@rabbitmq:5672` |
 | `REDIS_URL` | Yes | BullMQ job storage | `redis://redis:6379` |
 | `JWT_SECRET` | Yes | Session signing key — **must match the frontend exactly** | `<REDACTED>` (generate with `openssl rand -hex 32`) |

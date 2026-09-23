@@ -29,7 +29,7 @@
 
 ## Admin Components (`components/admin/`)
 
-One `Admin*Client.tsx` per module (`AdminUsersClient`, `AdminServicesClient`, `AdminProvidersClient`, `AdminPaymentsClient`, `AdminReferralsClient`, `AdminSuggestionsClient`, `AdminAuditLogClient`, `AdminBlogClient`, `AdminFaqClient`, `AdminFeaturesClient`, `AdminPagesClient`, `AdminCmsClient`, `AdminSettingsClient`), plus `AdminSidebar`, `AdminTopBar`, `AdminEmptyState` (used by the still-empty Fraud &amp; Risk page), and `RichTextEditor` (Tiptap-based, used by the blog editor).
+One `Admin*Client.tsx` per module (`AdminUsersClient`, `AdminServicesClient`, `AdminProvidersClient`, `AdminPaymentsClient`, `AdminReferralsClient`, `AdminSuggestionsClient`, `AdminAuditLogClient`, `AdminBlogClient`, `AdminFaqClient`, `AdminFeaturesClient`, `AdminPagesClient`, `AdminCmsClient`, `AdminSettingsClient`, `AdminContactMessagesClient` — view/reply for `/admin/cms/contact`), plus `AdminSidebar` (now has a "Contact Messages" nav item pointing at `/admin/cms/contact`), `AdminTopBar`, `AdminEmptyState` (used by the still-empty Fraud &amp; Risk page), and `RichTextEditor` (Tiptap-based, used by the blog editor).
 
 ## Marketing Components (`components/marketing/`)
 

@@ -11,7 +11,7 @@
 | Blog | `/blog`, `/blog/[slug]` | CMS-driven post list + individual post |
 | FAQ | `/faq` | Category-based accordion |
 | About | `/about` | Mission/vision |
-| Contact | `/contact` | Support email, contact form |
+| Contact | `/contact` | Contact form — `ContactForm.tsx` now POSTs to `/api/contact` (proxied to the backend's `POST /contact`), with a real success/error state, instead of opening a `mailto:` link |
 | Status | `/status` | Live health check against the core API |
 | Suggest a Service | `/suggest-service` | Public suggestion form |
 | Referral Program | `/referral` | Commission/cap/window explainer + CTA |
@@ -35,7 +35,7 @@
 | Referrals | `/referrals` | Own link, program terms, earnings | `ReferralsClient` |
 | Profile | `/profile` | Account info, password, 2FA setup, API key, danger zone | `TwoFactorPanel`, `ApiKeyPanel`, `DeleteAccountPanel` |
 
-## Admin Dashboard (`(admin)`) — 15 pages, `role: admin` or `staff`
+## Admin Dashboard (`(admin)`) — 16 pages, `role: admin` or `staff`
 
 | Page | Route | Access | Purpose |
 |---|---|---|---|
@@ -51,6 +51,7 @@
 | Features | `/admin/cms/features` | Admin | Feature card CRUD |
 | Pages | `/admin/cms/pages` | Admin | Static page content editing |
 | Blog | `/admin/cms/blog` | Admin | Rich-text editor, cover image, publish toggle |
+| Contact Messages | `/admin/cms/contact` | Admin | View submitted contact-form messages, reply by real email; reply marks the message "Replied" |
 | Fraud &amp; Risk | `/admin/fraud` | Admin | **Empty — Phase 2, not built** |
 | Audit Log | `/admin/audit-log` | Staff view / Admin | Sensitive-action history |
 | Settings | `/admin/settings` | Admin | Site settings, admin management |

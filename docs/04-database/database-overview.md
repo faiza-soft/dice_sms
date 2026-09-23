@@ -1,6 +1,7 @@
 # Database Overview
 
-- **Engine:** PostgreSQL 16 (`postgres:16-alpine` in local Docker; production version **Requires confirmation**).
+- **Engine:** PostgreSQL (version **Requires confirmation** — no longer pinned by a local `postgres:16-alpine` container; see Hosting below).
+- **Hosting (as of 2026-09-22):** No environment runs its own local Postgres container — `docker-compose.yml` (dev) and `docker-compose.prod.yml` both had their `postgres` service, its volume, and `depends_on: postgres` entries removed. Every environment connects to one shared external Postgres server via `DATABASE_URL` (read from the gitignored `.env`; `docker-compose.prod.yml` requires it via `${DATABASE_URL:?DATABASE_URL must be set ...}` and refuses to start without it). That server hosts two separate databases: `dicesms` (production) and `dicesms_local` (local development — a template copy of `dicesms` taken at migration time, diverging independently since).
 - **Access:** Exclusively through Prisma ORM (`@prisma/client` `^5.22.0`) — no raw SQL string concatenation exists anywhere in the codebase, so classic SQL injection is structurally not possible in the current code.
 - **Schema source of truth:** `apps/backend/prisma/schema.prisma`.
 - **Tables:** 21 models, mapped with explicit `@@map(...)` to `snake_case` table names.

@@ -54,6 +54,7 @@ Full auth mechanics: [`authentication.md`](authentication.md).
 | GET | `/features` | Active feature cards |
 | GET | `/pages/:slug` | One static page's content |
 | POST | `/suggestions` | Public "suggest a service" submission |
+| POST | `/contact` | Public Contact form submission (throttled 5 req/60s) |
 | GET | `/health` | Basic liveness check |
 
 ## Admin — Overview / Users / Payments / Referrals / Audit Log
@@ -81,7 +82,7 @@ Full auth mechanics: [`authentication.md`](authentication.md).
 | GET | `/admin/suggestions` | Admin | Public suggestions queue |
 | PATCH | `/admin/suggestions/:id` | Admin | Approve/reject |
 
-## Admin — CMS (Blog / FAQ / Features / Pages / Banner)
+## Admin — CMS (Blog / FAQ / Features / Pages / Banner / Contact)
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
@@ -95,6 +96,8 @@ Full auth mechanics: [`authentication.md`](authentication.md).
 | PUT | `/admin/cms/pages/:slug` | Admin | Update a static page's content |
 | GET | `/admin/cms/banner` | Admin | Current banner state |
 | PUT | `/admin/cms/banner` | Admin | Update the site-wide banner |
+| GET | `/admin/contact-messages` | Admin | Paginated, searchable contact-message queue; filterable by New/Replied |
+| POST | `/admin/contact-messages/:id/reply` | Admin | Send a real reply email (`MailService`), then mark the message Replied |
 
 ## Admin — Settings
 

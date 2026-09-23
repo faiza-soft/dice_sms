@@ -1,6 +1,6 @@
 # DiceSMS — Documentation Index
 
-Complete, code-verified documentation for DiceSMS — a virtual phone-number rental marketplace. Every claim in this document set was checked directly against the running codebase (routes, DTOs, guards, schema, env vars, tests, Dockerfiles) as of **Aug 29, 2026**, on branch `infra/mahbub`. Where something couldn't be confirmed, it's marked **Not implemented**, **Not found in repository**, or **Requires confirmation** rather than assumed.
+Complete, code-verified documentation for DiceSMS — a virtual phone-number rental marketplace. Every claim in this document set was checked directly against the running codebase (routes, DTOs, guards, schema, env vars, tests, Dockerfiles) as of **Sep 22, 2026**, on branch `infra/mahbub`. Where something couldn't be confirmed, it's marked **Not implemented**, **Not found in repository**, or **Requires confirmation** rather than assumed.
 
 > **Relationship to the older `docs/` files** (`MASTER_PLAN.md`, `srs/`, `COMPLETE_SOFTWARE_DOCUMENTATION.md`, etc.): those were written earlier in the project and have drifted from the current codebase in several places (see [`12-reference/faq.md`](12-reference/faq.md)). This numbered document set supersedes them as the source of truth going forward; the older files are left in place for historical reference, not deleted.
 

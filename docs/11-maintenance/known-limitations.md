@@ -54,6 +54,21 @@ The deposit path (`WalletService.handleDepositWebhook` + `MerchantGatewayGateway
 - **Refund-after-credit isn't reconciled** — a `refunded` webhook arriving after a deposit was already credited maps to `FAILED` but does not claw back the balance (noted in `merchant-gateway.gateway.ts`).
 - The Add Funds modal shows "0% Fee" / "Processing Fee: $0.00"; the upstream processor (CoinGate, via our gateway) does take a fee.
 
+## Several Admin Panel Delete/Revoke Actions Have No Confirmation Dialog
+
+**Limitation:** Delete/revoke actions on the Services, Blog, FAQ, and Features admin pages, and revoking another admin's access on the Settings page, fire immediately with no confirmation dialog — unlike the Providers page, which does confirm before deleting. Found in a 2026-09-22 line-by-line code review.
+**Impact:** A misclick deletes content or revokes another admin's access with no confirmation step to catch it.
+
+## Deleting the Last Item on a Paginated Admin List's Last Page Leaves an Empty Page
+
+**Limitation:** Deleting the last remaining item on the last page of any paginated admin list — including the Rentals and Active Rentals views — doesn't step the view back to the previous page; the page is left showing zero rows instead. Found in a 2026-09-22 line-by-line code review.
+**Impact:** Looks like the list failed to load, until the admin manually changes page.
+
+## Staff-Role Admins See Interactive Buttons on Pages They Can't Mutate
+
+**Limitation:** Staff-role admin accounts can reach the Services, Providers, Fraud, all Content management, and Settings admin pages directly by URL, and see fully-interactive Add/Edit/Delete buttons there. The backend correctly rejects the mutation, but the buttons aren't hidden for staff the way they are on the Users and Payments pages. Found in a 2026-09-22 line-by-line code review.
+**Impact:** A staff user can attempt an action that then silently fails (backend rejection with no explanatory UI), rather than never seeing the option in the first place.
+
 ## Platform Not Yet Deployed to Production
 
 **Limitation:** All verification has happened in a local Docker environment.

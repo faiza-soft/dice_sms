@@ -63,6 +63,8 @@ interface ProviderAdapter { getNumber(), getStatus(), cancel(), getPrices() }
 
 Three implementations exist: `MockProviderAdapter` (dev/test, no real API calls), `SmsManAdapter` (primary, real API), `TellabotAdapter` (secondary, has its own unit test). `ProviderRouterService` selects an adapter from active `ProviderAccount` rows ordered by `priority` — this is the layer a new provider (e.g. one of the ones only mentioned in older planning docs, not coded) would be added behind, without touching rental/wallet business logic.
 
+`ProviderAdapter` also carries optional capability flags rather than hard-coding per-provider behavior into the router/service layer — e.g. `supportsLongTerm?: boolean` (default `true` when unset, so adapters written before the flag existed keep their prior behavior). `RentalsService.reserveNumber()` skips a candidate provider when `dto.isLtr && candidate.adapter.supportsLongTerm === false`; the Durian RCS adapter (`apps/backend/src/provider/adapters/durianrcs.adapter.ts`) sets `supportsLongTerm = false`, since Durian's own numbers auto-release 5 minutes after issuance and can't stay assigned to one customer across days. See `docs/ARCHITECTURE_DECISIONS.md` ADR-004.
+
 ## Legacy API Layer
 
 `LegacyApiController` (`GET /stubs/handler_api.php`) is a thin translation layer — it owns no business logic of its own, only maps sms-activate-style `action=` query parameters onto `RentalsService`/`ServicesService` calls and formats their result as the expected plain-text response. See [`../02-business/features.md#legacy-api`](../02-business/features.md#legacy-api-sms-activatedaisysms-compatible) for the full action list.
