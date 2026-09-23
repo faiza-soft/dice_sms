@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { setSessionCookie } from '@/lib/session';
 import { backendFetchRaw, readJsonBody } from '@/lib/serverApi';
 import { getClientIp } from '@/lib/clientIp';
+import { internalProxySecretHeader } from '@/lib/internalProxyAuth';
 
 export async function POST(request: NextRequest) {
   const body = await readJsonBody(request);
@@ -18,7 +19,9 @@ export async function POST(request: NextRequest) {
   try {
     backendRes = await backendFetchRaw('/auth/google', {
       method: 'POST',
-      headers: clientIp ? { 'X-Client-IP': clientIp } : {},
+      headers: clientIp
+        ? { 'X-Client-IP': clientIp, ...internalProxySecretHeader() }
+        : {},
       body: JSON.stringify(body),
     });
   } catch {

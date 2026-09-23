@@ -17,8 +17,9 @@ name: odosms-prod
 #     (2026-09-22). Set DATABASE_URL in Coolify's env UI (or .env for a
 #     bare-server deploy); there's no local default to fall back to.
 #
-# Secrets: the 4 below (REDIS/RABBITMQ passwords, JWT_SECRET,
-# CREDENTIALS_ENCRYPTION_KEY) use Coolify's own "magic variable" convention
+# Secrets: the 5 below (REDIS/RABBITMQ passwords, JWT_SECRET,
+# CREDENTIALS_ENCRYPTION_KEY, INTERNAL_PROXY_SECRET) use Coolify's own
+# "magic variable" convention
 # ($SERVICE_PASSWORD_64_<NAME>) — Coolify generates a real random value for
 # each on first deploy and stores it as that resource's own environment
 # variable (visible after in Coolify's Environment Variables tab), so
@@ -91,6 +92,11 @@ services:
       # characters, which a generated 64-char value satisfies.
       JWT_SECRET: ${SERVICE_PASSWORD_64_JWT}
       CREDENTIALS_ENCRYPTION_KEY: ${SERVICE_PASSWORD_64_ENCRYPTIONKEY}
+      # Proves a request carrying X-Client-IP (signup, google login) really
+      # came from the frontend's own proxy, not a caller hitting this
+      # backend directly and spoofing that header to dodge the
+      # self-referral fraud check — see auth.controller.ts.
+      INTERNAL_PROXY_SECRET: ${SERVICE_PASSWORD_64_INTERNALPROXY}
       CORS_ORIGIN: ${CORS_ORIGIN:?CORS_ORIGIN must be set (the public frontend origin)}
       ADMIN_EMAILS: ${ADMIN_EMAILS:?ADMIN_EMAILS must be set}
       PROVIDER_MODE: ${PROVIDER_MODE:-mock}
@@ -135,6 +141,9 @@ services:
       NODE_ENV: production
       CORE_API_URL: http://backend:3000
       JWT_SECRET: ${SERVICE_PASSWORD_64_JWT}
+      # Same shared value as the backend's own INTERNAL_PROXY_SECRET above —
+      # see auth.controller.ts.
+      INTERNAL_PROXY_SECRET: ${SERVICE_PASSWORD_64_INTERNALPROXY}
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
       NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     ports:

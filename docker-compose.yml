@@ -64,6 +64,11 @@ services:
       # Encrypts real provider (SMS-Man/Tell A Bot) credentials an admin
       # enters via the Providers page — see common/crypto/secret-cipher.ts.
       CREDENTIALS_ENCRYPTION_KEY: dev-credentials-key-change-me
+      # Proves a request carrying X-Client-IP (signup, google login) really
+      # came from the frontend's own proxy, not a caller hitting this
+      # backend directly and spoofing that header to dodge the
+      # self-referral fraud check — see auth.controller.ts.
+      INTERNAL_PROXY_SECRET: dev-internal-secret-change-me
       PORT: 3000
       PROVIDER_MODE: mock
       ADMIN_EMAILS: admin@odosms.local
@@ -135,6 +140,9 @@ services:
       # — resolved on the Docker network, so the service name works here.
       CORE_API_URL: http://backend:3000
       JWT_SECRET: dev-secret-change-me
+      # Same shared value as the backend's own INTERNAL_PROXY_SECRET above —
+      # see auth.controller.ts.
+      INTERNAL_PROXY_SECRET: dev-internal-secret-change-me
       # Public by design (it's an OAuth client ID, meant to ship to the
       # browser) — must match the backend's GOOGLE_CLIENT_ID above.
       NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

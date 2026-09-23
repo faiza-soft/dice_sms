@@ -16,7 +16,10 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { ApiTags } from '@nestjs/swagger';
+import { ConfigService } from '@nestjs/config';
+import { timingSafeEqual } from 'crypto';
 import { ApiKeyService } from './api-key.service';
+import { resolveInternalProxySecret } from './internal-proxy-secret';
 import { EmailVerificationService } from './email-verification.service';
 import { PasswordResetService } from './password-reset.service';
 import { ProfileService } from './profile.service';
@@ -52,15 +55,49 @@ export class AuthController {
     private readonly emailVerification: EmailVerificationService,
     private readonly apiKey: ApiKeyService,
     private readonly profile: ProfileService,
+    private readonly config: ConfigService,
   ) {}
+
+  /**
+   * X-Client-IP is only trustworthy when it came from this app's own
+   * Next.js proxy, which sends X-Internal-Proxy-Secret alongside it — a
+   * caller hitting this backend directly (it's reachable on its own port,
+   * not solely through the frontend) could otherwise set an arbitrary
+   * X-Client-IP to dodge SessionService.resolveReferral()'s self-referral
+   * check. A missing/mismatched secret means "treat as unknown", the same
+   * as a direct-against-the-API dev call already does — not a hard
+   * rejection of the signup/login itself.
+   */
+  private resolveTrustedClientIp(
+    clientIp: string | undefined,
+    proxySecret: string | undefined,
+  ): string | undefined {
+    if (!clientIp || !proxySecret) return undefined;
+    const expected = Buffer.from(resolveInternalProxySecret(this.config));
+    const actual = Buffer.from(proxySecret);
+    if (
+      expected.length !== actual.length ||
+      !timingSafeEqual(expected, actual)
+    ) {
+      return undefined;
+    }
+    return clientIp;
+  }
 
   // Tighter than the app-wide 120/min default (docs/12-reference/roadmap.md
   // called this endpoint group out specifically) — mass account creation
   // is otherwise cheap at 120/min per IP.
   @Post('signup')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  signup(@Body() dto: SignupDto, @Headers('x-client-ip') clientIp?: string) {
-    return this.session.signup(dto, clientIp);
+  signup(
+    @Body() dto: SignupDto,
+    @Headers('x-client-ip') clientIp?: string,
+    @Headers('x-internal-proxy-secret') proxySecret?: string,
+  ) {
+    return this.session.signup(
+      dto,
+      this.resolveTrustedClientIp(clientIp, proxySecret),
+    );
   }
 
   // Standard brute-force-login mitigation — 120/min per IP was cheap
@@ -92,16 +129,20 @@ export class AuthController {
     return this.twoFactor.resendTwoFactorLoginCode(dto.pendingToken);
   }
 
-  // Same X-Client-IP as signup, and for the same reason — this endpoint
-  // creates accounts too, so the self-referral check needs the real client
-  // IP rather than the Next.js proxy's.
+  // Same X-Client-IP + X-Internal-Proxy-Secret as signup, and for the same
+  // reason — this endpoint creates accounts too, so the self-referral check
+  // needs the real, trusted client IP rather than the Next.js proxy's.
   @Post('google')
   @HttpCode(HttpStatus.OK)
   googleLogin(
     @Body() dto: GoogleLoginDto,
     @Headers('x-client-ip') clientIp?: string,
+    @Headers('x-internal-proxy-secret') proxySecret?: string,
   ) {
-    return this.session.loginWithGoogle(dto, clientIp);
+    return this.session.loginWithGoogle(
+      dto,
+      this.resolveTrustedClientIp(clientIp, proxySecret),
+    );
   }
 
   // Public and unauthenticated by necessity — it runs while someone is
