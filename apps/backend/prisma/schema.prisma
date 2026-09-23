@@ -270,6 +270,14 @@ model SmsCode {
   fullText   String?
   receivedAt DateTime @default(now())
 
+  /// DB-level idempotency for LTR polling (docs/ARCHITECTURE_DECISIONS.md
+  /// ADR-005): the provider adapters expose no message/SMS id in
+  /// ProviderStatusResult, so (rentalId, code) is the strongest dedup key
+  /// actually available — a provider that keeps echoing an already-recorded
+  /// code on repeat polls no longer produces duplicate rows. Verified empty
+  /// on both dicesms and dicesms_local before adding (2026-09-23) — no
+  /// backfill/cleanup migration needed.
+  @@unique([rentalId, code])
   /// Hit on every rental fetch (toDto's include: { smsCodes: true }) — the busiest unindexed FK in the schema before this.
   @@index([rentalId])
   @@map("sms_codes")
@@ -611,15 +619,15 @@ model AnnouncementBanner {
 
 /// General site settings — same fixed-PK singleton pattern as AnnouncementBanner.
 model SiteSetting {
-  id           String   @id @default("singleton")
-  siteName     String   @default("DiceSMS")
-  supportEmail String   @default("")
+  id                              String   @id @default("singleton")
+  siteName                        String   @default("DiceSMS")
+  supportEmail                    String   @default("")
   /// Extra percentage charged when a customer requests another code on an
   /// already-active short-term rental (Service.multipleSms only) — e.g. 60
   /// means 160% of the rental's original costCents. Never applies to LTR,
   /// which keeps renewing at its plain daily price (RentalsService.resend).
-  shortTermResendSurchargePercent Int @default(60)
-  updatedAt    DateTime @updatedAt
+  shortTermResendSurchargePercent Int      @default(60)
+  updatedAt                       DateTime @updatedAt
 
   @@map("site_settings")
 }

@@ -27,7 +27,23 @@ export function RoleGuard({ area, children }: { area: Area; children: React.Reac
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled) return;
-        const actualArea: Area = data?.role === 'admin' || data?.role === 'staff' ? 'admin' : 'client';
+        // ADR-005: a non-ok/network-failed /api/me used to fall straight
+        // through to the 'client' branch below (data?.role on null is
+        // undefined, matching neither 'admin' nor 'staff') — silently
+        // treating "couldn't confirm who this is" the same as "confirmed
+        // normal logged-in client," rendering the page regardless. proxy.ts
+        // is still the real authorization boundary and should already have
+        // redirected an unauthenticated visitor away from any protected
+        // route before this ever mounts (see its own top comment) — but a
+        // session that expires mid-visit, or a genuine network failure,
+        // reaches here with no server-side redirect involved. Send those to
+        // /login explicitly instead of guessing "client".
+        if (!data) {
+          setRedirecting(true);
+          router.replace('/login');
+          return;
+        }
+        const actualArea: Area = data.role === 'admin' || data.role === 'staff' ? 'admin' : 'client';
         if (actualArea !== area) {
           setRedirecting(true);
           // react-hot-toast has no toast.info() — a plain toast with an
@@ -37,8 +53,11 @@ export function RoleGuard({ area, children }: { area: Area; children: React.Reac
         }
       })
       .catch(() => {
-        // /api/me failing is not this component's problem to solve —
-        // proxy.ts is the real authorization boundary, this is only UX.
+        if (cancelled) return;
+        // A network-level failure (not just a non-ok response) gets the
+        // same treatment as above, for the same reason.
+        setRedirecting(true);
+        router.replace('/login');
       });
 
     return () => {

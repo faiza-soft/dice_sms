@@ -76,12 +76,49 @@ function isTrustedOrigin(request: NextRequest): boolean {
   return false;
 }
 
+// Secure-by-default (ADR-005): previously this was an allow-list
+// (isClientRoute) that a page had to be manually added to in order to be
+// protected — /esim was added to the app without ever being added here, so
+// it was reachable with no session at all. Now the only routes exempt from
+// requiring a session are the ones explicitly listed below; every current
+// and future page route is protected unless it's added here on purpose.
+// Exact matches only, except where noted — a path is public if it equals
+// one of these, or starts with one of PUBLIC_ROUTE_PREFIXES.
+const PUBLIC_ROUTES = new Set([
+  '/',
+  '/about',
+  '/api', // the public API-docs PAGE (apps/frontend/src/app/(public)/api) —
+  // distinct from isApiRoute below, which matches '/api/*' (one level
+  // deeper): Next.js proxy/route handlers, not this page.
+  '/contact',
+  '/faq',
+  '/features',
+  '/forgot-password',
+  '/login',
+  '/pricing',
+  '/privacy-policy',
+  '/reset-password',
+  '/signup',
+  '/status',
+  '/terms',
+]);
+// Prefix-matched because these have dynamic sub-paths: '/blog/[slug]',
+// '/login/verify', a referral share link at '/referral/:code'.
+const PUBLIC_ROUTE_PREFIXES = ['/blog/', '/login/', '/referral'];
+
+function isPublicRoute(pathname: string): boolean {
+  if (PUBLIC_ROUTES.has(pathname)) return true;
+  return PUBLIC_ROUTE_PREFIXES.some(
+    (p) => pathname === p || pathname.startsWith(p),
+  );
+}
+
 /**
  * Single frontend, three access tiers, guarded here instead of via separate
  * deployable apps:
- *  - /                (public)  no auth required
- *  - /dashboard, /wallet, /rentals, ...  (client)  any logged-in user
- *  - /admin/*          (admin)   role === 'admin' only
+ *  - PUBLIC_ROUTES above                  no auth required
+ *  - every other page route (client)      any logged-in user
+ *  - /admin/*                    (admin)  role === 'admin'/'staff' only
  *
  * Route groups `(public)`, `(client)`, `(admin)` in src/app only affect file
  * organization/layouts — they do not appear in the URL and do not enforce
@@ -105,12 +142,18 @@ export async function proxy(request: NextRequest) {
   // not the API's primary authorization boundary.
   const isAdminApiRoute = pathname.startsWith('/api/admin');
   const isAdminRoute = isAdminApiRoute || pathname.startsWith('/admin');
-  const isClientRoute = ['/dashboard', '/wallet', '/rentals', '/history', '/stats', '/payments', '/referrals', '/news', '/services', '/profile'].some(
-    (p) => pathname === p || pathname.startsWith(`${p}/`),
-  );
   const isVerifyEmailRoute = pathname === '/verify-email';
+  // Deliberately excludes isApiRoute: non-admin '/api/**' routes keep their
+  // existing behavior (CSRF-checked above, session enforcement left to the
+  // backend's own guards, per the comment on isAdminApiRoute) — this flag
+  // is specifically about PAGE routes, which is where the /esim gap was.
+  const isProtectedPageRoute =
+    !isApiRoute &&
+    !isAdminRoute &&
+    !isVerifyEmailRoute &&
+    !isPublicRoute(pathname);
 
-  if (!isAdminRoute && !isClientRoute && !isVerifyEmailRoute) {
+  if (!isAdminRoute && !isProtectedPageRoute && !isVerifyEmailRoute) {
     return NextResponse.next();
   }
 
@@ -162,7 +205,7 @@ export async function proxy(request: NextRequest) {
   //
   // `undefined` (rather than false) means the session predates this claim;
   // those are let through and pick the check up on their next refresh.
-  if (isClientRoute && !isAdminArea && session.emailVerified === false) {
+  if (isProtectedPageRoute && !isAdminArea && session.emailVerified === false) {
     const verifyUrl = new URL('/verify-email', request.url);
     const response = NextResponse.redirect(verifyUrl);
     if (refreshedToken) {
@@ -176,7 +219,7 @@ export async function proxy(request: NextRequest) {
     response = isAdminApiRoute
       ? NextResponse.json({ message: 'Forbidden' }, { status: 403 })
       : NextResponse.redirect(new URL('/dashboard', request.url));
-  } else if (isClientRoute && isAdminArea) {
+  } else if (isProtectedPageRoute && isAdminArea) {
     // Symmetric to the block above: admin/staff have no reason to be in
     // the client area — send them back to /admin instead of letting them
     // sit on a dashboard meant for regular users.
@@ -192,19 +235,13 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    '/dashboard/:path*',
-    '/wallet/:path*',
-    '/payments/:path*',
-    '/rentals/:path*',
-    '/history/:path*',
-    '/stats/:path*',
-    '/referrals/:path*',
-    '/news/:path*',
-    '/services/:path*',
-    '/profile/:path*',
-    '/admin/:path*',
-    '/verify-email',
-    '/api/:path*',
-  ],
+  // Secure-by-default (ADR-005): previously an enumerated allow-list of page
+  // paths — Next.js's proxy/middleware only even RUNS for a matched path, so
+  // /esim being absent here meant the function above never executed for it
+  // at all, regardless of isClientRoute. Now it runs for every request
+  // except static assets (anything under _next/static or _next/image, and
+  // any path ending in a file extension — covers favicon.ico, robots.txt,
+  // sitemap.xml, images, fonts, etc.) and isPublicRoute()/isProtectedPageRoute
+  // above decide what happens for each one.
+  matcher: ['/((?!_next/static|_next/image|.*\\..*).*)'],
 };

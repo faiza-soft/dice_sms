@@ -45,13 +45,18 @@ export class RentalsService {
    *  - reserveNumber(): the failover loop — the only stage that spends a
    *    real, billable number from a real provider.
    *  - persistRentalTx(): the Serializable transaction that atomically
-   *    re-checks the concurrent-rental limit and inserts the row (and, for
-   *    LTR, charges day 1 upfront).
-   *  - enqueuePolling(): schedules the first status check.
+   *    re-checks the concurrent-rental limit, inserts the row, writes the
+   *    'rental.poll.enqueue' outbox event durably alongside it, and (for
+   *    LTR) charges day 1 upfront.
+   *  - enqueuePolling(): a best-effort, low-latency fast path that tries to
+   *    schedule the first status check immediately — its failure is not
+   *    fatal (ADR-005): the outbox row from persistRentalTx() already
+   *    guarantees OutboxDispatcherCron will enqueue it within 5s regardless.
    * The outer try/catch stays here rather than moving into
    * persistRentalTx(), since releasing the reserved number back to the
    * provider on failure needs `rented`/`usedAdapter` from the reservation
-   * stage regardless of which later stage actually failed.
+   * stage regardless of which later stage actually failed. enqueuePolling()
+   * no longer participates in this catch — see its own inner try/catch.
    */
   async create(userId: string, dto: CreateRentalDto) {
     const { service, unitCostCents, user } = await this.resolveServiceAndUser(
@@ -70,7 +75,7 @@ export class RentalsService {
       // Serializable transaction. So: reserve the number first (above),
       // then validate+insert atomically here, and release the number back
       // to the provider below if the reservation loses.
-      const rental = await this.persistRentalTx({
+      const { rental, outboxEventId } = await this.persistRentalTx({
         dto,
         service,
         unitCostCents,
@@ -78,16 +83,74 @@ export class RentalsService {
         user,
         rented,
         usedProviderAccountId,
+        usedAdapter,
       });
 
-      await this.enqueuePolling(rental, dto, usedAdapter);
+      // Best-effort fast path, not a correctness requirement: the outbox
+      // row committed above already guarantees this rental WILL get polled
+      // — OutboxDispatcherCron picks up any row still unpublished on its
+      // next tick (within 5s) and enqueues it itself. This direct call just
+      // avoids that up-to-5s latency on the common case. A failure here
+      // (Redis down/slow) is logged and swallowed, never thrown — there is
+      // nothing to compensate: the rental and, for LTR, the balance charge
+      // are already durably committed and will still be polled.
+      //
+      // FAST_PATH_TIMEOUT_MS matters more than it looks (found via a live
+      // Redis-outage simulation, not the mocked unit tests, which can't
+      // catch this): when Redis is merely slow, ioredis's own command
+      // retry rejects in due course, but when it's fully unreachable
+      // (connection hangs rather than being actively refused — exactly
+      // what a stopped/network-partitioned Redis looks like), ioredis's
+      // default enableOfflineQueue + retryStrategy queues the command and
+      // keeps retrying indefinitely rather than rejecting — the raw
+      // enqueuePolling() call above once hung past two minutes in that
+      // exact scenario. Without this race, the entire rental-creation
+      // request — the very thing the outbox pattern exists to keep
+      // unblocked during a Redis outage — would hang right along with it.
+      const FAST_PATH_TIMEOUT_MS = 2_000;
+      try {
+        const enqueued = this.enqueuePolling(rental, dto, usedAdapter);
+        await Promise.race([
+          enqueued,
+          new Promise((_, reject) =>
+            setTimeout(
+              () => reject(new Error('fast-path enqueue timed out')),
+              FAST_PATH_TIMEOUT_MS,
+            ),
+          ),
+        ]);
+        // Prevents an unhandled-rejection warning if the abandoned attempt
+        // eventually settles (resolves late once Redis recovers, or
+        // rejects for some other reason) after we've already moved on —
+        // its outcome no longer matters either way once the race is lost.
+        enqueued.catch(() => {});
+        // Claim the outbox row so OutboxDispatcherCron doesn't also enqueue
+        // it — same conditional-updateMany idiom the dispatcher itself uses
+        // to claim a row before acting on it. If this claim loses (count
+        // === 0), the dispatcher already claimed and enqueued it first;
+        // BullMQ's own jobId-based dedup (poll_${rental.id}) makes a
+        // near-simultaneous double-add from both sides a safe no-op too,
+        // as long as the first job hasn't already completed+been removed
+        // by the time the second .add() call runs.
+        await this.prisma.outboxEvent.updateMany({
+          where: { id: outboxEventId, publishedAt: null },
+          data: { publishedAt: new Date() },
+        });
+      } catch (enqueueErr) {
+        this.logger.warn(
+          `Fast-path poll enqueue failed for rental ${rental.id} — the outbox dispatcher will retry within 5s: ${enqueueErr instanceof Error ? enqueueErr.message : String(enqueueErr)}`,
+        );
+      }
 
       return this.toDto(rental);
     } catch (err) {
-      // Either the limit check failed, or Postgres itself aborted the
-      // transaction for a serialization conflict (two concurrent creates
-      // racing the same count) — either way a real number is already
-      // allocated from the provider, so release it before erroring out.
+      // Only persistRentalTx() can throw into this catch now — the
+      // fast-path enqueue above has its own try/catch and never rethrows
+      // (ADR-005). So: either the limit check failed, insufficient balance
+      // (LTR), or Postgres itself aborted the transaction for a
+      // serialization conflict (two concurrent creates racing the same
+      // count) — either way a real number is already allocated from the
+      // provider, so release it before erroring out.
       await usedAdapter
         .cancel(usedProviderAccountId, rented.providerActivationId)
         .catch((cancelErr) => {
@@ -240,6 +303,7 @@ export class RentalsService {
     user: User;
     rented: RentedNumber;
     usedProviderAccountId: string;
+    usedAdapter: ProviderAdapter;
   }) {
     const {
       dto,
@@ -249,6 +313,7 @@ export class RentalsService {
       user,
       rented,
       usedProviderAccountId,
+      usedAdapter,
     } = params;
 
     // LTR runs on its own daily billing cycle (LtrBillingCron), independent
@@ -288,6 +353,28 @@ export class RentalsService {
             expiresAt,
           },
           include: { service: true, smsCodes: true },
+        });
+
+        // Transactional outbox (docs/CODE_REVIEW.md L-6, extended by
+        // ADR-005): written in the SAME transaction as the Rental row (and,
+        // for LTR, the balance debit below) so the two are durable
+        // together. Previously enqueuePolling() ran only after this
+        // transaction had already committed, with no compensation if the
+        // BullMQ .add() call itself failed (Redis down/slow) — an LTR
+        // rental could get charged and then never polled. Now the intent
+        // to poll is committed atomically with the rental; create()'s
+        // fast-path enqueue below is just a low-latency optimization, and
+        // OutboxDispatcherCron is the actual durability guarantee.
+        const outboxEvent = await tx.outboxEvent.create({
+          data: {
+            routingKey: 'rental.poll.enqueue',
+            payload: {
+              rentalId: created.id,
+              delayMs: dto.isLtr
+                ? LTR_POLL_INTERVAL_MS
+                : (usedAdapter.pollIntervalMs ?? POLL_INTERVAL_MS),
+            },
+          },
         });
 
         if (dto.isLtr) {
@@ -333,7 +420,7 @@ export class RentalsService {
           );
         }
 
-        return created;
+        return { rental: created, outboxEventId: outboxEvent.id };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
@@ -348,6 +435,12 @@ export class RentalsService {
       'poll',
       { rentalId: rental.id },
       {
+        // Deterministic per rental (ADR-005) — a redundant add() with the
+        // same jobId while the job is still in Redis (not yet completed and
+        // removed) is a safe no-op rather than a second concurrent job, the
+        // secondary defense behind the outbox claim in create() for the
+        // fast-path/dispatcher race.
+        jobId: `poll_${rental.id}`,
         delay: dto.isLtr
           ? LTR_POLL_INTERVAL_MS
           : (usedAdapter.pollIntervalMs ?? POLL_INTERVAL_MS),
@@ -612,7 +705,12 @@ export class RentalsService {
     await this.pollingQueue.add(
       'poll',
       { rentalId: rental.id },
-      { delay: POLL_INTERVAL_MS, removeOnComplete: true, removeOnFail: true },
+      {
+        jobId: `poll_${rental.id}`,
+        delay: POLL_INTERVAL_MS,
+        removeOnComplete: true,
+        removeOnFail: true,
+      },
     );
 
     return { ...this.toDto(updated), chargeCents };

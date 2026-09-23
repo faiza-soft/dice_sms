@@ -8,10 +8,18 @@ import { OutboxDispatcherCron } from './outbox-dispatcher.cron';
  * (docs/AUDIT_FINDINGS_2026-09-13.md #1.6): rows are claimed via a
  * conditional updateMany *before* publishing, not stamped afterward, so two
  * backend replicas racing the same tick can't both publish the same row.
+ *
+ * ADR-005 extended dispatchOne() to branch on routingKey — the RabbitMQ
+ * tests below (using the default 'sms.received' key) cover the shared
+ * claim/revert/batch machinery; the routingKey-specific tests further down
+ * cover 'rental.poll.enqueue' (BullMQ) and 'admin.audit.log' (durable
+ * AdminAuditLog write) taking the same claim/revert path via a different
+ * sink.
  */
 describe('OutboxDispatcherCron', () => {
   let prisma: any;
   let events: any;
+  let pollingQueue: any;
   let cron: OutboxDispatcherCron;
 
   function row(overrides: Record<string, unknown> = {}) {
@@ -32,9 +40,13 @@ describe('OutboxDispatcherCron', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         update: jest.fn(),
       },
+      adminAuditLog: {
+        create: jest.fn().mockResolvedValue({}),
+      },
     };
     events = { publish: jest.fn().mockResolvedValue(true) };
-    cron = new OutboxDispatcherCron(prisma, events);
+    pollingQueue = { add: jest.fn().mockResolvedValue({}) };
+    cron = new OutboxDispatcherCron(prisma, events, pollingQueue);
   });
 
   it('does nothing when there are no unpublished rows', async () => {
@@ -115,5 +127,98 @@ describe('OutboxDispatcherCron', () => {
     await Promise.all([first, second]);
 
     expect(prisma.outboxEvent.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  describe("routingKey: 'rental.poll.enqueue' (ADR-005)", () => {
+    function pollRow(overrides: Record<string, unknown> = {}) {
+      return row({
+        routingKey: 'rental.poll.enqueue',
+        payload: { rentalId: 'rental-1', delayMs: 3000 },
+        ...overrides,
+      });
+    }
+
+    it('enqueues a BullMQ poll job with a deterministic jobId instead of calling events.publish', async () => {
+      prisma.outboxEvent.findMany.mockResolvedValue([pollRow()]);
+
+      await cron.dispatch();
+
+      expect(pollingQueue.add).toHaveBeenCalledWith(
+        'poll',
+        { rentalId: 'rental-1' },
+        {
+          jobId: 'poll_rental-1',
+          delay: 3000,
+          removeOnComplete: true,
+          removeOnFail: true,
+        },
+      );
+      expect(events.publish).not.toHaveBeenCalled();
+      expect(prisma.outboxEvent.update).not.toHaveBeenCalled(); // no revert — succeeded
+    });
+
+    it("is a safe no-op when the fast-path enqueue in RentalsService already claimed the row (BullMQ's own jobId dedup covers a near-simultaneous double-add)", async () => {
+      prisma.outboxEvent.findMany.mockResolvedValue([pollRow()]);
+      prisma.outboxEvent.updateMany.mockResolvedValue({ count: 0 }); // already claimed
+
+      await cron.dispatch();
+
+      expect(pollingQueue.add).not.toHaveBeenCalled();
+    });
+
+    it('reverts the claim and stops the batch if Redis is down', async () => {
+      prisma.outboxEvent.findMany.mockResolvedValue([pollRow()]);
+      pollingQueue.add.mockRejectedValue(new Error('redis unavailable'));
+
+      await cron.dispatch();
+
+      expect(prisma.outboxEvent.update).toHaveBeenCalledWith({
+        where: { id: 'outbox-1' },
+        data: { publishedAt: null },
+      });
+    });
+  });
+
+  describe("routingKey: 'admin.audit.log' (ADR-005)", () => {
+    function auditRow(overrides: Record<string, unknown> = {}) {
+      return row({
+        routingKey: 'admin.audit.log',
+        payload: {
+          adminId: 'admin-1',
+          action: 'payments.refundRental',
+          target: 'rental-1',
+          meta: { refundCents: 500 },
+        },
+        ...overrides,
+      });
+    }
+
+    it('writes the real AdminAuditLog row instead of calling events.publish', async () => {
+      prisma.outboxEvent.findMany.mockResolvedValue([auditRow()]);
+
+      await cron.dispatch();
+
+      expect(prisma.adminAuditLog.create).toHaveBeenCalledWith({
+        data: {
+          adminId: 'admin-1',
+          action: 'payments.refundRental',
+          target: 'rental-1',
+          meta: { refundCents: 500 },
+        },
+      });
+      expect(events.publish).not.toHaveBeenCalled();
+    });
+
+    it('reverts the claim and stops the batch when the AdminAuditLog insert itself fails, instead of losing the row', async () => {
+      prisma.outboxEvent.findMany.mockResolvedValue([auditRow()]);
+      prisma.adminAuditLog.create.mockRejectedValue(new Error('db blip'));
+
+      await cron.dispatch();
+
+      expect(prisma.outboxEvent.update).toHaveBeenCalledWith({
+        where: { id: 'outbox-1' },
+        data: { publishedAt: null },
+      });
+    });
   });
 });

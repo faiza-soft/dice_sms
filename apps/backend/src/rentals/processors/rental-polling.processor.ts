@@ -116,6 +116,7 @@ export class RentalPollingProcessor extends WorkerHost {
         'poll',
         { rentalId: rental.id },
         {
+          jobId: `poll_${rental.id}`,
           delay: adapter.pollIntervalMs ?? POLL_INTERVAL_MS,
           removeOnComplete: true,
           removeOnFail: true,
@@ -131,13 +132,27 @@ export class RentalPollingProcessor extends WorkerHost {
         // daily by LtrBillingCron, not per code); just record it and keep
         // polling at the slower LTR cadence.
         await this.prisma.$transaction(async (tx) => {
-          await tx.smsCode.create({
-            data: {
-              rentalId: rental.id,
-              code: result.code!,
-              fullText: result.fullText,
-            },
+          // DB-level idempotency (ADR-005): createMany + skipDuplicates
+          // against SmsCode's new @@unique([rentalId, code]) instead of a
+          // plain create() — an LTR rental keeps polling the same provider
+          // activation for days, and a provider that echoes an
+          // already-recorded code on a later poll (rather than reporting
+          // "waiting" until a genuinely new one arrives) no longer produces
+          // a duplicate row. insertedCount === 0 means this exact code was
+          // already recorded for this rental — skip the outbox notification
+          // too, so a downstream "SMS received" alert doesn't fire twice
+          // for the same code.
+          const { count: insertedCount } = await tx.smsCode.createMany({
+            data: [
+              {
+                rentalId: rental.id,
+                code: result.code!,
+                fullText: result.fullText,
+              },
+            ],
+            skipDuplicates: true,
           });
+          if (insertedCount === 0) return;
           // Outbox (docs/CODE_REVIEW.md L-6): written in the same
           // transaction as the code so a RabbitMQ outage never loses the
           // event — OutboxDispatcherCron publishes it and stamps
@@ -158,6 +173,7 @@ export class RentalPollingProcessor extends WorkerHost {
           'poll',
           { rentalId: rental.id },
           {
+            jobId: `poll_${rental.id}`,
             delay: LTR_POLL_INTERVAL_MS,
             removeOnComplete: true,
             removeOnFail: true,
@@ -274,6 +290,7 @@ export class RentalPollingProcessor extends WorkerHost {
           'poll',
           { rentalId: rental.id },
           {
+            jobId: `poll_${rental.id}`,
             delay: Math.max(0, rental.expiresAt.getTime() - Date.now()),
             removeOnComplete: true,
             removeOnFail: true,
@@ -300,6 +317,7 @@ export class RentalPollingProcessor extends WorkerHost {
       'poll',
       { rentalId: rental.id },
       {
+        jobId: `poll_${rental.id}`,
         delay: rental.isLtr
           ? LTR_POLL_INTERVAL_MS
           : (adapter.pollIntervalMs ?? POLL_INTERVAL_MS),

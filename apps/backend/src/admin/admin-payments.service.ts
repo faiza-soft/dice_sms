@@ -178,12 +178,27 @@ export class AdminPaymentsService {
           meta: { rentalId: rental.id, originalTransactionId: charge.id },
         },
       });
+      // Durable audit (ADR-005): written as an outbox event in this SAME
+      // transaction as the refund itself, instead of a direct
+      // AdminAuditLog insert after commit — a transient failure writing
+      // the audit trail can no longer turn an already-completed refund
+      // into an apparent 500 to the admin (the bug this replaced: the
+      // refund transaction above was always correct/idempotent thanks to
+      // the refundedAt claim, but a failed post-commit `audit.log()` call
+      // still surfaced as a request failure, tempting a confusing retry).
+      // OutboxDispatcherCron creates the real AdminAuditLog row afterward.
+      await this.audit.logDurable(
+        tx,
+        adminId,
+        'payments.refundRental',
+        rentalId,
+        {
+          refundCents,
+        },
+      );
       return refund;
     });
 
-    await this.audit.log(adminId, 'payments.refundRental', rentalId, {
-      refundCents,
-    });
     return result;
   }
 }

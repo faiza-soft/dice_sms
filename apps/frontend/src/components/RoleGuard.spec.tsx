@@ -84,15 +84,36 @@ describe('RoleGuard', () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/admin'));
   });
 
-  it('does not crash and keeps showing children when the role check itself fails', async () => {
+  /**
+   * ADR-005 regression coverage — the actual /esim bug: a non-ok /api/me
+   * response used to fall through data?.role === undefined, which matched
+   * neither 'admin' nor 'staff', silently landing on the 'client' branch —
+   * treating "couldn't confirm who this is" as "confirmed normal client"
+   * and rendering the page regardless. proxy.ts is still the real
+   * authorization boundary and should already have redirected an
+   * unauthenticated visitor away from a protected route before this ever
+   * mounts, but this component must not compound a gap there (or a
+   * mid-visit session expiry) by guessing "client" instead.
+   */
+  it('redirects to /login instead of rendering content when /api/me returns a non-ok response', async () => {
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({}) });
+    render(
+      <RoleGuard area="client">
+        <p>Client page content</p>
+      </RoleGuard>,
+    );
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/login'));
+    expect(screen.queryByText('Client page content')).not.toBeInTheDocument();
+  });
+
+  it('redirects to /login instead of keeping children visible when the role check itself fails over the network', async () => {
     fetchMock.mockRejectedValue(new Error('network error'));
     render(
       <RoleGuard area="admin">
         <p>Admin page content</p>
       </RoleGuard>,
     );
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(screen.getByText('Admin page content')).toBeInTheDocument();
-    expect(mockReplace).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/login'));
+    expect(screen.queryByText('Admin page content')).not.toBeInTheDocument();
   });
 });

@@ -34,7 +34,10 @@ describe('RentalPollingProcessor', () => {
         update: jest.fn(),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
-      smsCode: { create: jest.fn() },
+      smsCode: {
+        create: jest.fn(),
+        createMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       outboxEvent: { create: jest.fn() },
       user: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -336,25 +339,74 @@ describe('RentalPollingProcessor', () => {
     });
   });
 
-  it('records the code but never charges or debits for an LTR rental, and re-polls at the slower LTR cadence', async () => {
-    prisma.rental.findUnique.mockResolvedValue({ ...baseRental, isLtr: true });
-    adapter.getStatus.mockResolvedValue({ status: 'received', code: '999999' });
+  describe('LTR code received', () => {
+    it('records the code but never charges or debits, and re-polls at the slower LTR cadence', async () => {
+      prisma.rental.findUnique.mockResolvedValue({
+        ...baseRental,
+        isLtr: true,
+      });
+      adapter.getStatus.mockResolvedValue({
+        status: 'received',
+        code: '999999',
+      });
 
-    await processor.process(job());
+      await processor.process(job());
 
-    expect(prisma.smsCode.create).toHaveBeenCalled();
-    expect(prisma.user.updateMany).not.toHaveBeenCalled();
-    expect(prisma.transaction.create).not.toHaveBeenCalled();
-    expect(prisma.outboxEvent.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ routingKey: 'sms.received' }),
-      }),
-    );
-    expect(pollingQueue.add).toHaveBeenCalledWith(
-      'poll',
-      { rentalId: 'rental-1' },
-      expect.objectContaining({ delay: 5 * 60_000 }),
-    );
+      expect(prisma.smsCode.createMany).toHaveBeenCalledWith({
+        data: [{ rentalId: 'rental-1', code: '999999', fullText: undefined }],
+        skipDuplicates: true,
+      });
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+      expect(prisma.transaction.create).not.toHaveBeenCalled();
+      expect(prisma.outboxEvent.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ routingKey: 'sms.received' }),
+        }),
+      );
+      expect(pollingQueue.add).toHaveBeenCalledWith(
+        'poll',
+        { rentalId: 'rental-1' },
+        expect.objectContaining({
+          delay: 5 * 60_000,
+          jobId: 'poll_rental-1',
+        }),
+      );
+    });
+
+    /**
+     * ADR-005 regression coverage — the actual bug: an LTR rental polls the
+     * same provider activation for days, and (unlike the non-LTR branch's
+     * status-claim guard) nothing previously stopped a provider that
+     * re-reports an already-delivered code from producing a duplicate
+     * SmsCode row on every subsequent poll. SmsCode's new
+     * @@unique([rentalId, code]) plus createMany({ skipDuplicates: true })
+     * closes this — insertedCount === 0 means this exact code was already
+     * recorded, so the outbox notification must not fire a second time
+     * either, while polling itself continues uninterrupted.
+     */
+    it('does not write a duplicate outbox notification when the provider echoes an already-recorded code', async () => {
+      prisma.rental.findUnique.mockResolvedValue({
+        ...baseRental,
+        isLtr: true,
+      });
+      adapter.getStatus.mockResolvedValue({
+        status: 'received',
+        code: '999999',
+      });
+      prisma.smsCode.createMany.mockResolvedValue({ count: 0 }); // skipped as a duplicate
+
+      await processor.process(job());
+
+      expect(prisma.smsCode.createMany).toHaveBeenCalled();
+      expect(prisma.outboxEvent.create).not.toHaveBeenCalled();
+      // Still keeps polling at the LTR cadence regardless — a duplicate
+      // code isn't an error, just nothing new to report.
+      expect(pollingQueue.add).toHaveBeenCalledWith(
+        'poll',
+        { rentalId: 'rental-1' },
+        expect.objectContaining({ delay: 5 * 60_000 }),
+      );
+    });
   });
 
   it('marks the rental CANCELLED when the provider reports it cancelled', async () => {

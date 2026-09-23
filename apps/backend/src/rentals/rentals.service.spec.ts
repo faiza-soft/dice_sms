@@ -43,6 +43,10 @@ describe('RentalsService', () => {
         update: jest.fn(),
       },
       providerServiceMap: { findUnique: jest.fn() },
+      outboxEvent: {
+        create: jest.fn().mockResolvedValue({ id: 'outbox-1' }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       $transaction: jest.fn(
         async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma),
       ),
@@ -297,8 +301,97 @@ describe('RentalsService', () => {
       expect(pollingQueue.add).toHaveBeenCalledWith(
         'poll',
         { rentalId: 'rental-1' },
-        expect.objectContaining({ delay: 3000 }),
+        expect.objectContaining({ delay: 3000, jobId: 'poll_rental-1' }),
       );
+    });
+
+    /**
+     * ADR-005 regression coverage: previously, a failed enqueuePolling()
+     * call (Redis down/slow) after persistRentalTx() had already committed
+     * left the rental permanently orphaned AND rolled back nothing —
+     * create() would throw and its catch block would cancel the just-
+     * reserved provider number, even though the Rental row (and, for LTR,
+     * the balance charge) had already committed and could never actually
+     * be un-committed by that cancel call. The fix: the outbox row written
+     * inside persistRentalTx() is the real durability guarantee, so a
+     * fast-path enqueue failure must be swallowed, not thrown.
+     */
+    describe('the fast-path poll enqueue (ADR-005)', () => {
+      beforeEach(() => {
+        prisma.service.findUnique.mockResolvedValue(service_);
+        prisma.user.findUniqueOrThrow.mockResolvedValue(user);
+        prisma.rental.count.mockResolvedValue(0);
+        prisma.providerServiceMap.findUnique.mockResolvedValue(mapping);
+        prisma.rental.create.mockResolvedValue({
+          id: 'rental-1',
+          phoneNumber: '15550001111',
+          costCents: 10,
+          status: 'WAITING',
+          expiresAt: new Date(),
+          service: { name: 'Craigslist' },
+          smsCodes: [],
+        });
+      });
+
+      it('writes the rental.poll.enqueue outbox event inside the same transaction as the rental row', async () => {
+        await service.create('user-1', { serviceCode: 'craigslist' });
+
+        expect(prisma.outboxEvent.create).toHaveBeenCalledWith({
+          data: {
+            routingKey: 'rental.poll.enqueue',
+            payload: { rentalId: 'rental-1', delayMs: 3000 },
+          },
+        });
+      });
+
+      it('claims (publishes) the outbox row itself once the fast-path enqueue succeeds, so the dispatcher skips it', async () => {
+        await service.create('user-1', { serviceCode: 'craigslist' });
+
+        expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith({
+          where: { id: 'outbox-1', publishedAt: null },
+          data: { publishedAt: expect.any(Date) },
+        });
+      });
+
+      it('does NOT throw, does NOT cancel the provider number, and still returns the rental when the fast-path enqueue fails — the outbox already guarantees delivery', async () => {
+        pollingQueue.add.mockRejectedValueOnce(new Error('redis unavailable'));
+
+        const result = await service.create('user-1', {
+          serviceCode: 'craigslist',
+        });
+
+        expect(result).toMatchObject({ id: 'rental-1', status: 'WAITING' });
+        expect(adapter.cancel).not.toHaveBeenCalled();
+        // Never got to claim the row since the enqueue itself failed —
+        // it's left unpublished for OutboxDispatcherCron to pick up.
+        expect(prisma.outboxEvent.updateMany).not.toHaveBeenCalled();
+      });
+
+      /**
+       * Found via a live Redis-outage simulation, not this mocked suite —
+       * a fully unreachable (not just erroring) Redis leaves ioredis's
+       * command promise neither resolved nor rejected for a long time
+       * (its offline queue + retry strategy keeps trying), which would
+       * hang the entire rental-creation request indefinitely without this
+       * timeout race. Real regression coverage: pollingQueue.add() here
+       * never settles at all, exactly like the live hang.
+       */
+      it('does not hang the request when the fast-path enqueue never settles (Redis unreachable, not just erroring) — times out and still returns the rental', async () => {
+        jest.useFakeTimers();
+        pollingQueue.add.mockReturnValue(new Promise(() => {})); // never settles
+
+        const resultPromise = service.create('user-1', {
+          serviceCode: 'craigslist',
+        });
+        await jest.advanceTimersByTimeAsync(2_000); // past FAST_PATH_TIMEOUT_MS
+        const result = await resultPromise;
+
+        expect(result).toMatchObject({ id: 'rental-1', status: 'WAITING' });
+        expect(adapter.cancel).not.toHaveBeenCalled();
+        expect(prisma.outboxEvent.updateMany).not.toHaveBeenCalled();
+
+        jest.useRealTimers();
+      });
     });
   });
 
