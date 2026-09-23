@@ -112,11 +112,14 @@ export class RentalPollingProcessor extends WorkerHost {
       this.logger.warn(
         `Provider status check failed for rental ${rental.id}, retrying next cycle: ${err instanceof Error ? err.message : String(err)}`,
       );
+      // No jobId here (ADR-005 correction) — see the note on the
+      // "still waiting" re-enqueue below for why reusing one across a
+      // job's own self-scheduled next cycle is actively wrong, not just
+      // unnecessary.
       await this.pollingQueue.add(
         'poll',
         { rentalId: rental.id },
         {
-          jobId: `poll_${rental.id}`,
           delay: adapter.pollIntervalMs ?? POLL_INTERVAL_MS,
           removeOnComplete: true,
           removeOnFail: true,
@@ -173,7 +176,6 @@ export class RentalPollingProcessor extends WorkerHost {
           'poll',
           { rentalId: rental.id },
           {
-            jobId: `poll_${rental.id}`,
             delay: LTR_POLL_INTERVAL_MS,
             removeOnComplete: true,
             removeOnFail: true,
@@ -290,7 +292,6 @@ export class RentalPollingProcessor extends WorkerHost {
           'poll',
           { rentalId: rental.id },
           {
-            jobId: `poll_${rental.id}`,
             delay: Math.max(0, rental.expiresAt.getTime() - Date.now()),
             removeOnComplete: true,
             removeOnFail: true,
@@ -313,11 +314,26 @@ export class RentalPollingProcessor extends WorkerHost {
     // own minimum interval (defaults to ~3 seconds; some providers, e.g.
     // Tell A Bot, require a longer minimum — see adapter.pollIntervalMs).
     // LTR rentals use their own, much slower cadence regardless.
+    //
+    // Deliberately NO jobId here (a real bug found live, not by the mocked
+    // unit suite, and corrected — ADR-005): this call runs from inside the
+    // CURRENTLY-EXECUTING job's own process(), re-scheduling the NEXT poll
+    // cycle before BullMQ has necessarily finished marking the current job
+    // completed+removed. If this reused the same deterministic
+    // `poll_${rentalId}` id every cycle, BullMQ's own dedup (a jobId whose
+    // Redis key still exists is treated as "already scheduled," not
+    // re-added — see addDelayedJob-6.lua) could silently swallow this
+    // re-enqueue as a duplicate of the job that's still finishing, killing
+    // the entire polling chain after one cycle with no error anywhere. A
+    // deterministic jobId only belongs on the ONE initial enqueue that
+    // legitimately races two independent writers (RentalsService's
+    // fast path vs. OutboxDispatcherCron) for the SAME first job — every
+    // self-rescheduling call like this one needs a fresh, BullMQ-generated
+    // id every time, exactly like before ADR-005.
     await this.pollingQueue.add(
       'poll',
       { rentalId: rental.id },
       {
-        jobId: `poll_${rental.id}`,
         delay: rental.isLtr
           ? LTR_POLL_INTERVAL_MS
           : (adapter.pollIntervalMs ?? POLL_INTERVAL_MS),

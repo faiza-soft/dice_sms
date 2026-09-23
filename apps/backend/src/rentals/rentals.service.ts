@@ -702,11 +702,14 @@ export class RentalsService {
       });
     });
 
+    // No jobId (ADR-005 correction, see rental-polling.processor.ts's
+    // "still waiting" branch for the full reasoning) — this doesn't race
+    // any other writer for the same job, so a deterministic id would only
+    // add the self-collision risk found live, for no benefit.
     await this.pollingQueue.add(
       'poll',
       { rentalId: rental.id },
       {
-        jobId: `poll_${rental.id}`,
         delay: POLL_INTERVAL_MS,
         removeOnComplete: true,
         removeOnFail: true,

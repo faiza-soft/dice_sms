@@ -363,14 +363,18 @@ describe('RentalPollingProcessor', () => {
           data: expect.objectContaining({ routingKey: 'sms.received' }),
         }),
       );
-      expect(pollingQueue.add).toHaveBeenCalledWith(
-        'poll',
-        { rentalId: 'rental-1' },
-        expect.objectContaining({
-          delay: 5 * 60_000,
-          jobId: 'poll_rental-1',
-        }),
-      );
+      const [, , opts] = pollingQueue.add.mock.calls[0];
+      expect(opts).toMatchObject({ delay: 5 * 60_000 });
+      // ADR-005 regression coverage — found live, not by this mocked
+      // suite: a deterministic jobId here would collide with itself (this
+      // re-enqueue runs from inside the CURRENTLY-EXECUTING job's own
+      // process(), before BullMQ necessarily finishes marking that job
+      // completed+removed) and get silently swallowed as "already
+      // scheduled," permanently killing the polling chain after one
+      // cycle. Only the one initial enqueue that races two independent
+      // writers (RentalsService's fast path vs. the outbox dispatcher)
+      // may use one.
+      expect(opts.jobId).toBeUndefined();
     });
 
     /**
