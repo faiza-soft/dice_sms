@@ -79,9 +79,15 @@ export class LegacyApiController {
         serviceCode: query.service,
         areaCode: query.areas,
         carrier: query.carriers,
-        maxPriceCents: query.max_price
-          ? Math.round(Number(query.max_price) * 100)
-          : undefined,
+        // query.max_price is already a validated finite positive number by
+        // this point (LegacyApiQueryDto's @IsNumber() @IsPositive()) — a
+        // truthy check here would be wrong anyway (0 is falsy but already
+        // rejected upstream), so this is an explicit presence check, not a
+        // value check.
+        maxPriceCents:
+          query.max_price !== undefined
+            ? Math.round(query.max_price * 100)
+            : undefined,
       });
       return `ACCESS_NUMBER:${rental.id}:${rental.phoneNumber}`;
     } catch (err) {

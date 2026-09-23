@@ -193,8 +193,21 @@ export class RentalsService {
       ? service.ltrDailyPriceCents!
       : service.basePriceCents;
 
-    if (dto.maxPriceCents !== undefined && unitCostCents > dto.maxPriceCents) {
-      throw new RentalError(RentalErrorCode.MAX_PRICE_EXCEEDED);
+    // Defense in depth (docs/ARCHITECTURE_DECISIONS.md ADR-006): CreateRentalDto
+    // itself already validates maxPriceCents (@IsInt() @IsPositive()) whenever
+    // a caller goes through Nest's ValidationPipe, but LegacyApiController
+    // previously built this object by hand, bypassing that pipe entirely — a
+    // non-finite value (NaN/Infinity) would make `unitCostCents > dto.maxPriceCents`
+    // always false, silently disabling the cap instead of rejecting the
+    // request. That bypass is now fixed at its source, but this comparison
+    // must never trust an internal/future caller to have validated first.
+    if (dto.maxPriceCents !== undefined) {
+      if (!Number.isFinite(dto.maxPriceCents)) {
+        throw new RentalError(RentalErrorCode.MAX_PRICE_EXCEEDED);
+      }
+      if (unitCostCents > dto.maxPriceCents) {
+        throw new RentalError(RentalErrorCode.MAX_PRICE_EXCEEDED);
+      }
     }
 
     const user = await this.prisma.user.findUniqueOrThrow({

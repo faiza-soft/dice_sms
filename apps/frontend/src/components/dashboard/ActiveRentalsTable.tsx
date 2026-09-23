@@ -56,10 +56,21 @@ export function ActiveRentalsTable({
     const s = overrides.search ?? search;
     if (s) params.set('search', s);
     if (!opts.silent) setLoading(true);
+    const effectivePage = overrides.page ?? page;
     return fetch(`/api/rentals/history?${params.toString()}`, { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: Paginated<Rental> | null) => {
-        if (data && requestIdRef.current === requestId) setHistory(data);
+        if (!data || requestIdRef.current !== requestId) return;
+        // ADR-006: same "empty page past the end" correction as
+        // RentalsClient/usePaginatedList — step back a page instead of
+        // showing an empty table when the last active rental on this page
+        // was just cancelled. setPage triggers the effect below to
+        // refetch at the corrected page.
+        if (data.items.length === 0 && effectivePage > 1) {
+          setPage(effectivePage - 1);
+          return;
+        }
+        setHistory(data);
       })
       .finally(() => {
         if (!opts.silent && requestIdRef.current === requestId) setLoading(false);

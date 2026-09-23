@@ -6,6 +6,7 @@ import { TablePagination } from '../TablePagination';
 import { SearchInput } from '../SearchInput';
 import { LoadingOverlay } from '../LoadingOverlay';
 import { DashboardPageHeader } from '../DashboardPageHeader';
+import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { mutate } from '@/lib/mutate';
 import { Paginated } from '@/lib/pagination';
@@ -37,6 +38,8 @@ const STATUS_STYLES: Record<FraudFlag['status'], string> = {
  * duplicating it here.
  */
 export function AdminFraudClient({ initialData }: { initialData: Paginated<FraudFlag> }) {
+  const role = useCurrentRole();
+  const canMutate = role !== 'staff';
   const {
     items: flags,
     total,
@@ -124,7 +127,7 @@ export function AdminFraudClient({ initialData }: { initialData: Paginated<Fraud
                       >
                         Review in Users
                       </Link>
-                      {f.status === 'OPEN' && (
+                      {f.status === 'OPEN' && canMutate && (
                         <button
                           onClick={() => dismiss(f.id)}
                           title="Dismiss"

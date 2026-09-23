@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { AdminEmptyState } from './AdminEmptyState';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { BellIcon, ShieldIcon } from '@/components/icons';
+import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { mutate } from '@/lib/mutate';
 
 interface Admin {
@@ -43,6 +45,8 @@ export function AdminSettingsClient({
   initialSettings: Settings;
   currentAdminId: string | null;
 }) {
+  const role = useCurrentRole();
+  const canMutate = role !== 'staff';
   const [section, setSection] = useState('general');
 
   const [siteName, setSiteName] = useState(initialSettings.siteName);
@@ -57,6 +61,7 @@ export function AdminSettingsClient({
   const [grantEmail, setGrantEmail] = useState('');
   const [granting, setGranting] = useState(false);
   const [adminError, setAdminError] = useState<string | null>(null);
+  const [confirmRevoke, setConfirmRevoke] = useState<Admin | null>(null);
 
   async function handleSaveGeneral(e: React.FormEvent) {
     e.preventDefault();
@@ -104,14 +109,18 @@ export function AdminSettingsClient({
   }
 
   async function handleRevoke(id: string) {
+    setConfirmRevoke(null);
     setAdminError(null);
-    const res = await fetch(`/api/admin/settings/admins/${id}`, { method: 'DELETE' });
-    const data = await res.json();
-    if (!res.ok) {
-      setAdminError(data.message ?? 'Could not remove admin access.');
-      return;
+    try {
+      const res = await mutate(
+        `/api/admin/settings/admins/${id}`,
+        { method: 'DELETE' },
+        { loading: 'Removing admin access…', success: 'Admin access removed.' },
+      );
+      setAdmins(await res.json());
+    } catch (err) {
+      setAdminError(err instanceof Error ? err.message : 'Could not remove admin access.');
     }
-    setAdmins(data);
   }
 
   return (
@@ -173,13 +182,17 @@ export function AdminSettingsClient({
                 </p>
               </div>
               {generalStatus && <p className="text-sm text-slate-600 dark:text-slate-400">{generalStatus}</p>}
-              <button
-                type="submit"
-                disabled={savingGeneral}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
-              >
-                {savingGeneral ? 'Saving…' : 'Save'}
-              </button>
+              {canMutate ? (
+                <button
+                  type="submit"
+                  disabled={savingGeneral}
+                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                >
+                  {savingGeneral ? 'Saving…' : 'Save'}
+                </button>
+              ) : (
+                <p className="text-xs text-slate-400 dark:text-slate-500">View only</p>
+              )}
             </form>
           </div>
         )}
@@ -195,36 +208,40 @@ export function AdminSettingsClient({
               {admins.map((admin) => (
                 <div key={admin.id} className="flex items-center justify-between py-2.5 text-sm">
                   <span className="text-slate-900 dark:text-slate-100">{admin.email}</span>
-                  <button
-                    onClick={() => handleRevoke(admin.id)}
-                    disabled={admin.id === currentAdminId}
-                    className="text-xs font-medium text-slate-400 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-500 dark:hover:text-rose-400"
-                    title={admin.id === currentAdminId ? "You can't remove your own admin access" : undefined}
-                  >
-                    Remove
-                  </button>
+                  {canMutate && (
+                    <button
+                      onClick={() => setConfirmRevoke(admin)}
+                      disabled={admin.id === currentAdminId}
+                      className="text-xs font-medium text-slate-400 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-500 dark:hover:text-rose-400"
+                      title={admin.id === currentAdminId ? "You can't remove your own admin access" : undefined}
+                    >
+                      Remove
+                    </button>
+                  )}
                 </div>
               ))}
               {admins.length === 0 && <p className="py-3 text-sm text-slate-400 dark:text-slate-500">No admins yet.</p>}
             </div>
 
-            <form onSubmit={handleGrant} className="mt-4 flex items-center gap-2">
-              <input
-                type="email"
-                required
-                value={grantEmail}
-                onChange={(e) => setGrantEmail(e.target.value)}
-                placeholder="existing-user@example.com"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-              <button
-                type="submit"
-                disabled={granting}
-                className="shrink-0 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
-              >
-                {granting ? 'Granting…' : 'Grant admin'}
-              </button>
-            </form>
+            {canMutate && (
+              <form onSubmit={handleGrant} className="mt-4 flex items-center gap-2">
+                <input
+                  type="email"
+                  required
+                  value={grantEmail}
+                  onChange={(e) => setGrantEmail(e.target.value)}
+                  placeholder="existing-user@example.com"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+                <button
+                  type="submit"
+                  disabled={granting}
+                  className="shrink-0 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                >
+                  {granting ? 'Granting…' : 'Grant admin'}
+                </button>
+              </form>
+            )}
             {adminError && <p className="mt-2 text-sm text-rose-600">{adminError}</p>}
             <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
               They must already have a DiceSMS account — this promotes an existing user, it doesn&apos;t send an invite email.
@@ -248,6 +265,23 @@ export function AdminSettingsClient({
           />
         )}
       </div>
+
+      {confirmRevoke && (
+        <ConfirmDialog
+          title="Revoke admin access?"
+          message={
+            <>
+              This will remove administrative access from{' '}
+              <span className="font-medium">{confirmRevoke.email}</span>. They will keep their regular account
+              but will no longer be able to sign in to the admin panel.
+            </>
+          }
+          confirmLabel="Yes, revoke access"
+          danger
+          onConfirm={() => handleRevoke(confirmRevoke.id)}
+          onCancel={() => setConfirmRevoke(null)}
+        />
+      )}
     </div>
   );
 }

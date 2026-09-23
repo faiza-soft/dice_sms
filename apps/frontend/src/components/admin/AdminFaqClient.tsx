@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
 import { SearchInput } from '@/components/SearchInput';
@@ -8,6 +9,7 @@ import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { PlusIcon, TrashIcon } from '@/components/icons';
+import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { mutate } from '@/lib/mutate';
 import { Paginated } from '@/lib/pagination';
@@ -24,6 +26,8 @@ interface FaqItem {
 const EMPTY_FORM = { category: '', question: '', answer: '' };
 
 export function AdminFaqClient({ initialData }: { initialData: Paginated<FaqItem> }) {
+  const role = useCurrentRole();
+  const canMutate = role !== 'staff';
   const {
     items,
     total,
@@ -42,6 +46,7 @@ export function AdminFaqClient({ initialData }: { initialData: Paginated<FaqItem
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<FaqItem | null>(null);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -85,6 +90,7 @@ export function AdminFaqClient({ initialData }: { initialData: Paginated<FaqItem
   }
 
   async function handleDelete(item: FaqItem) {
+    setConfirmDelete(null);
     try {
       await mutate(
         `/api/admin/faq/${item.id}`,
@@ -103,16 +109,18 @@ export function AdminFaqClient({ initialData }: { initialData: Paginated<FaqItem
         title="FAQ"
         subtitle="Manage the questions and answers shown on the public FAQ page."
         action={
-          <button
-            onClick={() => {
-              setForm(EMPTY_FORM);
-              setError(null);
-              setModalOpen(true);
-            }}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
-          >
-            <PlusIcon width={16} height={16} /> Add FAQ Item
-          </button>
+          canMutate && (
+            <button
+              onClick={() => {
+                setForm(EMPTY_FORM);
+                setError(null);
+                setModalOpen(true);
+              }}
+              className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+            >
+              <PlusIcon width={16} height={16} /> Add FAQ Item
+            </button>
+          )
         }
       />
 
@@ -150,6 +158,7 @@ export function AdminFaqClient({ initialData }: { initialData: Paginated<FaqItem
                     </span>
                   </td>
                   <td className="py-2 text-right whitespace-nowrap">
+                    {canMutate ? (
                     <span className="inline-flex items-center gap-2">
                       <ToggleSwitch
                         checked={item.isActive}
@@ -157,7 +166,7 @@ export function AdminFaqClient({ initialData }: { initialData: Paginated<FaqItem
                         label={item.isActive ? 'Disable' : 'Enable'}
                       />
                       <button
-                        onClick={() => handleDelete(item)}
+                        onClick={() => setConfirmDelete(item)}
                         title="Delete"
                         aria-label="Delete"
                         className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-rose-400"
@@ -165,6 +174,9 @@ export function AdminFaqClient({ initialData }: { initialData: Paginated<FaqItem
                         <TrashIcon width={15} height={15} />
                       </button>
                     </span>
+                    ) : (
+                      <span className="text-xs text-slate-400 dark:text-slate-500">View only</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -216,6 +228,21 @@ export function AdminFaqClient({ initialData }: { initialData: Paginated<FaqItem
             {error && <p className="text-sm text-rose-600">{error}</p>}
           </form>
         </Modal>
+      )}
+
+      {confirmDelete && (
+        <ConfirmDialog
+          title="Delete FAQ item?"
+          message={
+            <>
+              Delete <span className="font-medium">{confirmDelete.question}</span>? This action cannot be undone.
+            </>
+          }
+          confirmLabel="Yes, delete"
+          danger
+          onConfirm={() => handleDelete(confirmDelete)}
+          onCancel={() => setConfirmDelete(null)}
+        />
       )}
     </div>
   );

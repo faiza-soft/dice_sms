@@ -103,10 +103,25 @@ export function RentalsClient({
       country: overrides.country ?? country,
     });
     if (!opts.silent) setLoading(true);
+    const effectivePage = overrides.page ?? page;
     return fetch(`/api/rentals/history?${query.toString()}`, { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: PaginatedRentals | null) => {
-        if (data && requestIdRef.current === requestId) setHistory(data);
+        if (!data || requestIdRef.current !== requestId) return;
+        // ADR-006: the page we're on came back empty (e.g. the last active
+        // rental on it was just cancelled) but earlier pages still have
+        // something — step back one page instead of leaving the table
+        // stuck showing nothing. setPage + syncUrl trigger the effect
+        // below to refetch at the corrected page, same mechanism a normal
+        // pagination click uses; if that page is also empty the check
+        // runs again on its own response, terminating at page 1.
+        if (data.items.length === 0 && effectivePage > 1) {
+          const correctedPage = effectivePage - 1;
+          setPage(correctedPage);
+          syncUrl({ page: correctedPage });
+          return;
+        }
+        setHistory(data);
       })
       .finally(() => {
         if (!opts.silent && requestIdRef.current === requestId) setLoading(false);

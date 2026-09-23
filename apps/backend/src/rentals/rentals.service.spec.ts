@@ -111,6 +111,27 @@ describe('RentalsService', () => {
       ).rejects.toThrow(new RentalError(RentalErrorCode.MAX_PRICE_EXCEEDED));
     });
 
+    /**
+     * ADR-006 defense-in-depth: CreateRentalDto's own @IsInt()/@IsPositive()
+     * decorators only run for callers that go through Nest's ValidationPipe
+     * — a caller that builds this object by hand (as legacy-api.controller.ts
+     * used to, before its own fix) could still pass a non-finite value.
+     * unitCostCents > NaN/Infinity comparisons must never silently pass.
+     */
+    it.each([NaN, Infinity, -Infinity])(
+      'rejects a non-finite maxPriceCents (%s) instead of silently disabling the cap',
+      async (nonFiniteValue) => {
+        prisma.service.findUnique.mockResolvedValue(service_);
+
+        await expect(
+          service.create('user-1', {
+            serviceCode: 'craigslist',
+            maxPriceCents: nonFiniteValue,
+          }),
+        ).rejects.toThrow(new RentalError(RentalErrorCode.MAX_PRICE_EXCEEDED));
+      },
+    );
+
     it('rejects when the user cannot afford the service', async () => {
       prisma.service.findUnique.mockResolvedValue(service_);
       prisma.user.findUniqueOrThrow.mockResolvedValue({

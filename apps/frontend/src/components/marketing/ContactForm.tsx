@@ -1,12 +1,30 @@
 'use client';
 
 import { useState } from 'react';
+import { toErrorMessage } from '@/lib/errorMessage';
+
+/**
+ * 400/422 bodies carry Nest ValidationPipe's own field-level messages,
+ * written to be shown to whoever filled in the form — real backend text is
+ * safe and useful there. 429/5xx bodies don't: a 429's `message` is Nest's
+ * own ThrottlerException string ("ThrottlerException: Too Many Requests"),
+ * and a 500's could be anything up to a raw internal error — neither is
+ * "intended for end users", so those two always get a fixed, friendly
+ * message regardless of what the backend actually sent.
+ */
+async function extractContactError(res: Response): Promise<string> {
+  if (res.status === 429) return 'Too many requests. Please try again in a minute.';
+  if (res.status >= 500) return "We couldn't send your message right now. Please try again.";
+  const data = await res.json().catch(() => null);
+  return toErrorMessage(data?.message, 'Please check your email and message and try again.');
+}
 
 /** Email + Message only (no Name field) — matches the reference contact-page design. Submits to our own backend (POST /contact), so every message lands in the admin panel's Contact Messages inbox for a real reply. */
 export function ContactForm() {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [errorMessage, setErrorMessage] = useState('');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -17,10 +35,15 @@ export function ContactForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, message }),
       });
-      if (!res.ok) throw new Error('Request failed');
+      if (!res.ok) {
+        setErrorMessage(await extractContactError(res));
+        setStatus('error');
+        return;
+      }
       setStatus('sent');
       setMessage('');
     } catch {
+      setErrorMessage('Could not reach the server. Please try again.');
       setStatus('error');
     }
   }
@@ -56,7 +79,7 @@ export function ContactForm() {
         />
       </div>
       {status === 'error' && (
-        <p className="text-sm text-rose-600 dark:text-rose-400">Could not send your message. Please try again.</p>
+        <p className="text-sm text-rose-600 dark:text-rose-400">{errorMessage}</p>
       )}
       <button
         type="submit"

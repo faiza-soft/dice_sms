@@ -10,6 +10,7 @@ import { Modal } from '../Modal';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { TooltipProvider } from '../Tooltip';
 import { CheckIcon, EditIcon, PlusIcon, RefreshIcon, TrashIcon, XIcon } from '../icons';
+import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { formatPrice } from '@/lib/format';
 import { mutate } from '@/lib/mutate';
@@ -56,6 +57,8 @@ function providerDisplayName(p: AdminProvider): string {
 }
 
 export function AdminProvidersClient({ initialData }: { initialData: Paginated<AdminProvider> }) {
+  const role = useCurrentRole();
+  const canMutate = role !== 'staff';
   const {
     items: providers,
     total,
@@ -253,12 +256,14 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
           title="Providers"
           subtitle="Wholesale SMS provider accounts and their live health."
           action={
-            <button
-              onClick={openCreate}
-              className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
-            >
-              <PlusIcon width={16} height={16} /> Add Provider
-            </button>
+            canMutate && (
+              <button
+                onClick={openCreate}
+                className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+              >
+                <PlusIcon width={16} height={16} /> Add Provider
+              </button>
+            )
           }
         />
 
@@ -322,47 +327,51 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
                       </span>
                     </td>
                     <td className="py-2 text-right whitespace-nowrap">
-                      <span className="inline-flex items-center gap-2">
-                        <ToggleSwitch
-                          checked={p.isActive}
-                          onChange={() => setConfirmToggle(p)}
-                          label={p.isActive ? 'Deactivate' : 'Activate'}
-                        />
-                        <button
-                          onClick={() => openEdit(p)}
-                          title="Edit"
-                          aria-label="Edit"
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
-                        >
-                          <EditIcon width={15} height={15} />
-                        </button>
-                        <button
-                          onClick={() => setConfirmDelete(p)}
-                          title="Delete"
-                          aria-label="Delete"
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-rose-400"
-                        >
-                          <TrashIcon width={15} height={15} />
-                        </button>
-                        {/* CheckIcon (what this used before) doubles as the Health
-                            badge's own "Verified" glyph a few columns over — same
-                            icon for "click to check" and "already checked" read as
-                            the same thing. RefreshIcon reads as the recheck action
-                            it actually is, and spins while the real API call runs. */}
-                        <button
-                          onClick={() => handleVerify(p)}
-                          disabled={verifyingId === p.id}
-                          title="Verify — real API call, updates Health and Live balance"
-                          aria-label="Verify health"
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-600 disabled:opacity-50 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-emerald-400"
-                        >
-                          <RefreshIcon
-                            width={15}
-                            height={15}
-                            className={verifyingId === p.id ? 'animate-spin' : undefined}
+                      {canMutate ? (
+                        <span className="inline-flex items-center gap-2">
+                          <ToggleSwitch
+                            checked={p.isActive}
+                            onChange={() => setConfirmToggle(p)}
+                            label={p.isActive ? 'Deactivate' : 'Activate'}
                           />
-                        </button>
-                      </span>
+                          <button
+                            onClick={() => openEdit(p)}
+                            title="Edit"
+                            aria-label="Edit"
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+                          >
+                            <EditIcon width={15} height={15} />
+                          </button>
+                          <button
+                            onClick={() => setConfirmDelete(p)}
+                            title="Delete"
+                            aria-label="Delete"
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-rose-400"
+                          >
+                            <TrashIcon width={15} height={15} />
+                          </button>
+                          {/* CheckIcon (what this used before) doubles as the Health
+                              badge's own "Verified" glyph a few columns over — same
+                              icon for "click to check" and "already checked" read as
+                              the same thing. RefreshIcon reads as the recheck action
+                              it actually is, and spins while the real API call runs. */}
+                          <button
+                            onClick={() => handleVerify(p)}
+                            disabled={verifyingId === p.id}
+                            title="Verify — real API call, updates Health and Live balance"
+                            aria-label="Verify health"
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-600 disabled:opacity-50 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-emerald-400"
+                          >
+                            <RefreshIcon
+                              width={15}
+                              height={15}
+                              className={verifyingId === p.id ? 'animate-spin' : undefined}
+                            />
+                          </button>
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-400 dark:text-slate-500">View only</span>
+                      )}
                     </td>
                   </tr>
                 ))}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
 import { SearchInput } from '@/components/SearchInput';
@@ -9,6 +10,7 @@ import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { RichTextEditor } from './RichTextEditor';
+import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { mutate } from '@/lib/mutate';
 import { Paginated } from '@/lib/pagination';
@@ -39,6 +41,8 @@ const EMPTY_FORM = {
 };
 
 export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPost> }) {
+  const role = useCurrentRole();
+  const canMutate = role !== 'staff';
   const {
     items: posts,
     total,
@@ -59,6 +63,7 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<BlogPost | null>(null);
 
   function openCreate() {
     setEditingId(null);
@@ -114,6 +119,7 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
   }
 
   async function handleDelete(post: BlogPost) {
+    setConfirmDelete(null);
     try {
       await mutate(
         `/api/admin/blog/${post.id}`,
@@ -152,12 +158,14 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
         title="Blog"
         subtitle="Manage posts shown on the public blog and the in-app News page."
         action={
-          <button
-            onClick={openCreate}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
-          >
-            <PlusIcon width={16} height={16} /> Add Post
-          </button>
+          canMutate && (
+            <button
+              onClick={openCreate}
+              className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+            >
+              <PlusIcon width={16} height={16} /> Add Post
+            </button>
+          )
         }
       />
 
@@ -195,29 +203,33 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
                     </span>
                   </td>
                   <td className="py-2 text-right whitespace-nowrap">
-                    <span className="inline-flex items-center gap-2">
-                      <ToggleSwitch
-                        checked={post.isPublished}
-                        onChange={() => togglePublished(post)}
-                        label={post.isPublished ? 'Deactivate' : 'Activate'}
-                      />
-                      <button
-                        onClick={() => openEdit(post)}
-                        title="Edit"
-                        aria-label="Edit"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
-                      >
-                        <EditIcon width={15} height={15} />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(post)}
-                        title="Delete"
-                        aria-label="Delete"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-rose-400"
-                      >
-                        <TrashIcon width={15} height={15} />
-                      </button>
-                    </span>
+                    {canMutate ? (
+                      <span className="inline-flex items-center gap-2">
+                        <ToggleSwitch
+                          checked={post.isPublished}
+                          onChange={() => togglePublished(post)}
+                          label={post.isPublished ? 'Deactivate' : 'Activate'}
+                        />
+                        <button
+                          onClick={() => openEdit(post)}
+                          title="Edit"
+                          aria-label="Edit"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+                        >
+                          <EditIcon width={15} height={15} />
+                        </button>
+                        <button
+                          onClick={() => setConfirmDelete(post)}
+                          title="Delete"
+                          aria-label="Delete"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-rose-400"
+                        >
+                          <TrashIcon width={15} height={15} />
+                        </button>
+                      </span>
+                    ) : (
+                      <span className="text-xs text-slate-400 dark:text-slate-500">View only</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -306,6 +318,21 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
             </button>
           </form>
         </Modal>
+      )}
+
+      {confirmDelete && (
+        <ConfirmDialog
+          title="Delete blog post?"
+          message={
+            <>
+              Delete <span className="font-medium">{confirmDelete.title}</span>? This action cannot be undone.
+            </>
+          }
+          confirmLabel="Yes, delete"
+          danger
+          onConfirm={() => handleDelete(confirmDelete)}
+          onCancel={() => setConfirmDelete(null)}
+        />
       )}
     </div>
   );

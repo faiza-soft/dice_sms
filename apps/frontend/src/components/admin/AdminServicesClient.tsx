@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Select from 'react-select';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
 import { SearchInput } from '@/components/SearchInput';
@@ -9,6 +10,7 @@ import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
+import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { formatPrice } from '@/lib/format';
 import { mutate } from '@/lib/mutate';
@@ -42,6 +44,8 @@ interface CatalogEntry {
 const EMPTY_FORM = { name: '', code: '', basePriceCents: '', ltrDailyPriceCents: '', providerServiceCode: '', providerCostCents: '' };
 
 export function AdminServicesClient({ initialData }: { initialData: Paginated<AdminService> }) {
+  const role = useCurrentRole();
+  const canMutate = role !== 'staff';
   const {
     items: services,
     total,
@@ -62,6 +66,7 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<AdminService | null>(null);
 
   // ============= Provider → catalog picker (create mode only) =============
   // Pick a provider first, then a real service from that provider's own
@@ -222,6 +227,7 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
   // error message explains that and points at Disable instead — mutate()'s
   // own error toast surfaces it as-is, no separate inline copy needed.
   async function handleDelete(service: AdminService) {
+    setConfirmDelete(null);
     try {
       await mutate(
         `/api/admin/services/${service.id}`,
@@ -261,12 +267,14 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
         title="Services & Pricing"
         subtitle="Manage every service DiceSMS resells, its retail price, and provider mapping."
         action={
-          <button
-            onClick={openCreate}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
-          >
-            <PlusIcon width={16} height={16} /> Add Service
-          </button>
+          canMutate && (
+            <button
+              onClick={openCreate}
+              className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+            >
+              <PlusIcon width={16} height={16} /> Add Service
+            </button>
+          )
         }
       />
 
@@ -320,29 +328,33 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
                     </span>
                   </td>
                   <td className="py-2 text-right whitespace-nowrap">
-                    <span className="inline-flex items-center gap-2">
-                      <ToggleSwitch
-                        checked={s.isActive}
-                        onChange={() => toggleActive(s)}
-                        label={s.isActive ? 'Disable' : 'Enable'}
-                      />
-                      <button
-                        onClick={() => openEdit(s)}
-                        title="Edit"
-                        aria-label="Edit"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
-                      >
-                        <EditIcon width={15} height={15} />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(s)}
-                        title="Delete"
-                        aria-label="Delete"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-rose-400"
-                      >
-                        <TrashIcon width={15} height={15} />
-                      </button>
-                    </span>
+                    {canMutate ? (
+                      <span className="inline-flex items-center gap-2">
+                        <ToggleSwitch
+                          checked={s.isActive}
+                          onChange={() => toggleActive(s)}
+                          label={s.isActive ? 'Disable' : 'Enable'}
+                        />
+                        <button
+                          onClick={() => openEdit(s)}
+                          title="Edit"
+                          aria-label="Edit"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+                        >
+                          <EditIcon width={15} height={15} />
+                        </button>
+                        <button
+                          onClick={() => setConfirmDelete(s)}
+                          title="Delete"
+                          aria-label="Delete"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-rose-400"
+                        >
+                          <TrashIcon width={15} height={15} />
+                        </button>
+                      </span>
+                    ) : (
+                      <span className="text-xs text-slate-400 dark:text-slate-500">View only</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -576,6 +588,21 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
             {error && <p className="text-sm text-rose-600">{error}</p>}
           </form>
         </Modal>
+      )}
+
+      {confirmDelete && (
+        <ConfirmDialog
+          title="Delete service?"
+          message={
+            <>
+              Delete <span className="font-medium">{confirmDelete.name}</span>? This action cannot be undone.
+            </>
+          }
+          confirmLabel="Yes, delete"
+          danger
+          onConfirm={() => handleDelete(confirmDelete)}
+          onCancel={() => setConfirmDelete(null)}
+        />
       )}
     </div>
   );

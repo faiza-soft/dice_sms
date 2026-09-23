@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Modal } from '@/components/Modal';
 import { TablePagination } from '@/components/TablePagination';
 import { SearchInput } from '@/components/SearchInput';
@@ -8,6 +9,7 @@ import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
+import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { mutate } from '@/lib/mutate';
 import { Paginated } from '@/lib/pagination';
@@ -36,6 +38,8 @@ interface Feature {
 const EMPTY_FORM = { icon: ICON_OPTIONS[0], title: '', body: '' };
 
 export function AdminFeaturesClient({ initialData }: { initialData: Paginated<Feature> }) {
+  const role = useCurrentRole();
+  const canMutate = role !== 'staff';
   const {
     items,
     total,
@@ -56,6 +60,7 @@ export function AdminFeaturesClient({ initialData }: { initialData: Paginated<Fe
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<Feature | null>(null);
 
   function openCreate() {
     setEditingId(null);
@@ -117,6 +122,7 @@ export function AdminFeaturesClient({ initialData }: { initialData: Paginated<Fe
   }
 
   async function handleDelete(item: Feature) {
+    setConfirmDelete(null);
     try {
       await mutate(
         `/api/admin/features/${item.id}`,
@@ -135,12 +141,14 @@ export function AdminFeaturesClient({ initialData }: { initialData: Paginated<Fe
         title="Features"
         subtitle="Manage the feature list shown on the public Features page."
         action={
-          <button
-            onClick={openCreate}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
-          >
-            <PlusIcon width={16} height={16} /> Add Feature
-          </button>
+          canMutate && (
+            <button
+              onClick={openCreate}
+              className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+            >
+              <PlusIcon width={16} height={16} /> Add Feature
+            </button>
+          )
         }
       />
 
@@ -178,29 +186,33 @@ export function AdminFeaturesClient({ initialData }: { initialData: Paginated<Fe
                     </span>
                   </td>
                   <td className="py-2 text-right whitespace-nowrap">
-                    <span className="inline-flex items-center gap-2">
-                      <ToggleSwitch
-                        checked={item.isActive}
-                        onChange={() => toggleActive(item)}
-                        label={item.isActive ? 'Disable' : 'Enable'}
-                      />
-                      <button
-                        onClick={() => openEdit(item)}
-                        title="Edit"
-                        aria-label="Edit"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
-                      >
-                        <EditIcon width={15} height={15} />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(item)}
-                        title="Delete"
-                        aria-label="Delete"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-rose-400"
-                      >
-                        <TrashIcon width={15} height={15} />
-                      </button>
-                    </span>
+                    {canMutate ? (
+                      <span className="inline-flex items-center gap-2">
+                        <ToggleSwitch
+                          checked={item.isActive}
+                          onChange={() => toggleActive(item)}
+                          label={item.isActive ? 'Disable' : 'Enable'}
+                        />
+                        <button
+                          onClick={() => openEdit(item)}
+                          title="Edit"
+                          aria-label="Edit"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+                        >
+                          <EditIcon width={15} height={15} />
+                        </button>
+                        <button
+                          onClick={() => setConfirmDelete(item)}
+                          title="Delete"
+                          aria-label="Delete"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-rose-400"
+                        >
+                          <TrashIcon width={15} height={15} />
+                        </button>
+                      </span>
+                    ) : (
+                      <span className="text-xs text-slate-400 dark:text-slate-500">View only</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -260,6 +272,21 @@ export function AdminFeaturesClient({ initialData }: { initialData: Paginated<Fe
             </button>
           </form>
         </Modal>
+      )}
+
+      {confirmDelete && (
+        <ConfirmDialog
+          title="Delete feature?"
+          message={
+            <>
+              Delete <span className="font-medium">{confirmDelete.title}</span>? This action cannot be undone.
+            </>
+          }
+          confirmLabel="Yes, delete"
+          danger
+          onConfirm={() => handleDelete(confirmDelete)}
+          onCancel={() => setConfirmDelete(null)}
+        />
       )}
     </div>
   );

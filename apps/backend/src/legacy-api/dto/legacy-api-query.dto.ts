@@ -1,4 +1,11 @@
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 /**
  * Query shape for the sms-activate-compatible surface (LegacyApiController).
@@ -38,10 +45,24 @@ export class LegacyApiQueryDto {
   @MaxLength(64)
   carriers?: string;
 
+  /**
+   * Dollars (e.g. "2.50"), mirroring CreateRentalDto.maxPriceCents' own
+   * @IsInt() @IsPositive() contract one layer up — unlike the rest of this
+   * DTO's fields (bound only for type/length, business semantics left to
+   * the controller), this one IS validated for real: getNumber() converts
+   * it straight into a financial spending cap, and previously did so via a
+   * bare Number(str) with no numeric check, so a non-numeric value (e.g.
+   * "abc") silently became NaN — and unitCostCents > NaN is always false,
+   * disabling the cap instead of rejecting the request. @IsNumber()
+   * rejects NaN/Infinity by default (allowNaN/allowInfinity both default
+   * false); @IsPositive() rejects 0 and negatives, matching
+   * maxPriceCents' own rule that a non-positive cap makes no sense.
+   */
   @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  max_price?: string;
+  @Type(() => Number)
+  @IsNumber()
+  @IsPositive()
+  max_price?: number;
 
   @IsOptional()
   @IsString()

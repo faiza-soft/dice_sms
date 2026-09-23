@@ -26,14 +26,33 @@ describe('RolesGuard', () => {
     return new RolesGuard(reflector);
   }
 
-  it('allows the request through when the route has no @Roles(...) at all', () => {
+  /**
+   * ADR-006 regression coverage — the actual bug: this guard used to
+   * `return true` when a route had RolesGuard applied but no (or empty)
+   * @Roles(...) metadata, meaning any authenticated user (or, combined
+   * with a missing auth check elsewhere, potentially anyone) could reach
+   * it. Deny-by-default now — missing role metadata on a RolesGuard route
+   * is treated as a misconfiguration, not "no restriction intended".
+   */
+  it('denies (does not accidentally grant elevated access) when the route has no @Roles(...) at all', () => {
     const guard = guardRequiring(undefined);
-    expect(guard.canActivate(contextWithUser({ role: 'user' }))).toBe(true);
+    expect(() => guard.canActivate(contextWithUser({ role: 'user' }))).toThrow(
+      ForbiddenException,
+    );
   });
 
-  it('allows the request through when @Roles([]) is empty', () => {
+  it('denies when @Roles([]) is empty', () => {
     const guard = guardRequiring([]);
-    expect(guard.canActivate(contextWithUser({ role: 'user' }))).toBe(true);
+    expect(() => guard.canActivate(contextWithUser({ role: 'user' }))).toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it('denies even when no user is on the request at all and no roles are declared — never falls through to "allowed"', () => {
+    const guard = guardRequiring(undefined);
+    expect(() => guard.canActivate(contextWithUser(undefined))).toThrow(
+      ForbiddenException,
+    );
   });
 
   it('allows a matching role through', () => {
@@ -53,5 +72,40 @@ describe('RolesGuard', () => {
     expect(() => guard.canActivate(contextWithUser(undefined))).toThrow(
       ForbiddenException,
     );
+  });
+
+  // Explicit role-matrix coverage per route-required-roles, matching the
+  // real AdminOnly()/StaffOrAdmin() shapes used throughout the codebase.
+  describe('role matrix', () => {
+    it('admin → allowed on an admin-only route', () => {
+      const guard = guardRequiring(['admin']);
+      expect(guard.canActivate(contextWithUser({ role: 'admin' }))).toBe(true);
+    });
+
+    it('staff → denied on an admin-only route', () => {
+      const guard = guardRequiring(['admin']);
+      expect(() =>
+        guard.canActivate(contextWithUser({ role: 'staff' })),
+      ).toThrow(ForbiddenException);
+    });
+
+    it('staff → allowed on a staff-or-admin route', () => {
+      const guard = guardRequiring(['staff', 'admin']);
+      expect(guard.canActivate(contextWithUser({ role: 'staff' }))).toBe(true);
+    });
+
+    it('client (plain user) → denied on a staff-or-admin route', () => {
+      const guard = guardRequiring(['staff', 'admin']);
+      expect(() =>
+        guard.canActivate(contextWithUser({ role: 'user' })),
+      ).toThrow(ForbiddenException);
+    });
+
+    it('client (plain user) → denied on an admin-only route', () => {
+      const guard = guardRequiring(['admin']);
+      expect(() =>
+        guard.canActivate(contextWithUser({ role: 'user' })),
+      ).toThrow(ForbiddenException);
+    });
   });
 });

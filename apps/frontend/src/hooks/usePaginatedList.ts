@@ -63,6 +63,19 @@ export function usePaginatedList<T>(
       if (res.ok) {
         const data: Paginated<T> = await res.json();
         if (requestIdRef.current !== requestId) return;
+        // ADR-006: the page we're sitting on came back empty (e.g. the last
+        // item on it was just deleted, or a search/filter narrowed the
+        // result set out from under us) but earlier pages still have
+        // something — step back one page instead of leaving the visible
+        // list stuck on an empty page. setPage triggers fetchList's own
+        // effect to refetch at the corrected page; if THAT page is also
+        // empty (every item on the tail end was deleted at once), the same
+        // check runs again and steps back further, terminating at page 1
+        // (which never re-triggers this, so it can't loop past there).
+        if (data.items.length === 0 && page > 1) {
+          setPage(page - 1);
+          return;
+        }
         setItems(data.items);
         setTotal(data.total);
         setPageCount(data.pageCount);
