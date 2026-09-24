@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@nest-lab/throttler-storage-redis": "^1.2.0",
-    "@nestjs/bullmq": "^11.0.5",
+    "@nestjs/bullmq": "^12.0.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.0.1",
@@ -38,18 +38,18 @@
     "@nestjs/swagger": "^11.4.7",
     "@nestjs/throttler": "^6.5.0",
     "@prisma/client": "^5.22.0",
-    "@sentry/node": "^8.55.2",
+    "@sentry/node": "^11.0.0",
     "amqp-connection-manager": "^4.1.14",
-    "amqplib": "^0.10.4",
+    "amqplib": "^2.0.1",
     "argon2": "^0.41.1",
     "axios": "^1.7.7",
-    "bullmq": "^5.28.0",
+    "bullmq": "^6.3.8",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
     "cloudinary": "^2.11.0",
     "google-auth-library": "^10.9.1",
     "helmet": "^8.0.0",
-    "ioredis": "^5.4.1",
+    "ioredis": "^6.0.0",
     "multer": "^2.3.0",
     "nodemailer": "^9.0.5",
     "passport": "^0.7.0",
@@ -67,7 +67,6 @@
     "@nestjs/cli": "^11.0.0",
     "@nestjs/schematics": "^11.0.0",
     "@nestjs/testing": "^11.0.1",
-    "@types/amqplib": "^0.10.5",
     "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",
     "@types/multer": "^2.2.0",
@@ -97,7 +96,7 @@
       "^.+\\.(t|j)s$": "ts-jest"
     },
     "transformIgnorePatterns": [
-      "node_modules/(?!@nestjs/schedule)"
+      "node_modules/(?!@nestjs/schedule|@nestjs/bullmq|@nestjs/bull-shared)"
     ],
     "collectCoverageFrom": [
       "**/*.(t|j)s"

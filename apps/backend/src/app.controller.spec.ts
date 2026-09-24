@@ -17,7 +17,11 @@ describe('AppController', () => {
   beforeEach(() => {
     prisma = { $queryRaw: jest.fn().mockResolvedValue([{ '?column?': 1 }]) };
     events = { isConnected: jest.fn().mockReturnValue(true) };
-    pollingQueue = { client: Promise.resolve({ status: 'ready' }) };
+    // BullMQ v6 moved the raw Redis client off Queue onto its pluggable
+    // backend — see app.controller.ts's checkRedis().
+    pollingQueue = {
+      getBackend: jest.fn().mockReturnValue({ client: Promise.resolve({ status: 'ready' }) }),
+    };
     controller = new AppController(prisma, events, pollingQueue);
   });
 
@@ -39,7 +43,7 @@ describe('AppController', () => {
     });
 
     it('throws ServiceUnavailableException when redis is unreachable', async () => {
-      pollingQueue.client = Promise.resolve({ status: 'wait' });
+      pollingQueue.getBackend.mockReturnValue({ client: Promise.resolve({ status: 'wait' }) });
       controller = new AppController(prisma, events, pollingQueue);
 
       await expect(controller.health()).rejects.toThrow(ServiceUnavailableException);

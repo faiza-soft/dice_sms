@@ -19,7 +19,7 @@
     "@tiptap/react": "^3.30.5",
     "@tiptap/starter-kit": "^3.30.5",
     "isomorphic-dompurify": "3.19.0",
-    "jose": "^5.9.6",
+    "jose": "^6.2.12",
     "next": "^16.3.4",
     "react": "19.2.8",
     "react-dom": "19.2.8",

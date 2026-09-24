@@ -66,7 +66,10 @@ export class AppController {
 
   private async checkRedis(): Promise<boolean> {
     try {
-      const client = await this.pollingQueue.client;
+      // BullMQ v6 moved the raw Redis client off Queue itself and onto its
+      // pluggable backend (v6 added non-Redis backends, e.g. Postgres) — the
+      // former `queue.client` is now `queue.getBackend().client`.
+      const client = await this.pollingQueue.getBackend().client;
       // BullMQ's IRedisClient abstraction documents `status` as the
       // authoritative live connection state ('ready'/'wait'/'end' at
       // minimum) — cheaper than a round-trip command, and works across
