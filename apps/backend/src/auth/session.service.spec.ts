@@ -292,6 +292,61 @@ describe('SessionService', () => {
     });
   });
 
+  describe('changePassword', () => {
+    it('rejects an incorrect current password without touching the account', async () => {
+      const hash = await argon2.hash('correct-password');
+      prisma.user.findUniqueOrThrow.mockResolvedValue({
+        id: 'user-1',
+        email: 'a@example.com',
+        passwordHash: hash,
+      });
+
+      await expect(
+        service.changePassword('user-1', {
+          currentPassword: 'wrong',
+          newPassword: 'new-password-123',
+        }),
+      ).rejects.toThrow('Current password is incorrect');
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('updates the password hash, bumps tokenVersion (invalidating other sessions), and re-issues a fresh session', async () => {
+      const hash = await argon2.hash('correct-password');
+      prisma.user.findUniqueOrThrow.mockResolvedValue({
+        id: 'user-1',
+        email: 'a@example.com',
+        passwordHash: hash,
+        role: 'user',
+      });
+      prisma.user.update.mockResolvedValue({
+        id: 'user-1',
+        email: 'a@example.com',
+        role: 'user',
+        tokenVersion: 1,
+        emailVerifiedAt: null,
+      });
+
+      const result = await service.changePassword('user-1', {
+        currentPassword: 'correct-password',
+        newPassword: 'new-password-123',
+      });
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: {
+          passwordHash: expect.any(String),
+          tokenVersion: { increment: 1 },
+        },
+      });
+      expect(result.accessToken).toBe('signed.jwt.token');
+      expect(result.user).toEqual({
+        id: 'user-1',
+        email: 'a@example.com',
+        role: 'user',
+      });
+    });
+  });
+
   describe('loginWithGoogle', () => {
     it('rejects when GOOGLE_CLIENT_ID is unset, without ever calling verifyIdToken', async () => {
       delete process.env.GOOGLE_CLIENT_ID;

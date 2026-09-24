@@ -18,6 +18,7 @@ export enum RentalErrorCode {
   NO_PROVIDER_MAPPING = 'NO_PROVIDER_MAPPING',
   NO_NUMBERS_AVAILABLE = 'NO_NUMBERS_AVAILABLE',
   TOO_MANY_ACTIVE_RENTALS = 'TOO_MANY_ACTIVE_RENTALS',
+  ADMIN_CANNOT_RENT = 'ADMIN_CANNOT_RENT',
 }
 
 export class RentalError extends DomainException<RentalErrorCode> {

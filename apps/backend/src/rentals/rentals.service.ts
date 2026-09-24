@@ -213,6 +213,12 @@ export class RentalsService {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
+    // Admin/staff accounts are operational, not customers — they don't carry
+    // a real balance and shouldn't be able to spend a real provider number
+    // (or hide test rentals inside otherwise-customer-only metrics/limits).
+    if (user.role === 'admin' || user.role === 'staff') {
+      throw new RentalError(RentalErrorCode.ADMIN_CANNOT_RENT);
+    }
     if (user.balanceCents < unitCostCents) {
       throw new RentalError(RentalErrorCode.NOT_ENOUGH_BALANCE);
     }

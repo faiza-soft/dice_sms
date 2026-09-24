@@ -1,6 +1,5 @@
 import { backendFetch } from '@/lib/serverApi';
 import { AdminSettingsClient } from '@/components/admin/AdminSettingsClient';
-import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 
 export default async function AdminSettingsPage() {
   const [settingsRes, meRes] = await Promise.all([backendFetch('/admin/settings'), backendFetch('/auth/me')]);
@@ -9,10 +8,7 @@ export default async function AdminSettingsPage() {
     : { siteName: 'DiceSMS', supportEmail: '', shortTermResendSurchargePercent: 60, admins: [] };
   const me = meRes.ok ? await meRes.json() : null;
 
-  return (
-    <div>
-      <DashboardPageHeader title="Settings" subtitle="Platform-wide configuration and admin access." />
-      <AdminSettingsClient initialSettings={settings} currentAdminId={me?.id ?? null} />
-    </div>
-  );
+  // The page's own title header is rendered inside AdminSettingsClient
+  // itself (not here) — the Add Admin button lives in that header row.
+  return <AdminSettingsClient initialSettings={settings} currentAdminId={me?.id ?? null} />;
 }

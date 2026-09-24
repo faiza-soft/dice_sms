@@ -12,6 +12,7 @@ import type { User } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailVerificationService } from './email-verification.service';
 import { TwoFactorService } from './two-factor.service';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
 import { GoogleLoginDto } from './dto/google-login.dto';
 import { LoginDto } from './dto/login.dto';
@@ -314,5 +315,33 @@ export class SessionService {
       },
     });
     return { success: true };
+  }
+
+  /**
+   * Self-service, from the account settings page — distinct from
+   * forgotPassword/resetPassword's token-based flow (that one's for a
+   * locked-out user with no session at all; this one's for someone who's
+   * already logged in and just wants to change it).
+   */
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+    const currentValid = await argon2.verify(
+      user.passwordHash,
+      dto.currentPassword,
+    );
+    if (!currentValid) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+    const passwordHash = await argon2.hash(dto.newPassword);
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash, tokenVersion: { increment: 1 } }, // same "changing the password invalidates other sessions" policy as resetPassword
+    });
+    // Re-issue a fresh token bound to the new tokenVersion — otherwise the
+    // caller's own just-used token is immediately stale and they're logged
+    // out by the very request that changed their password.
+    return issueSession(this.jwt, updated, roleOf(updated));
   }
 }

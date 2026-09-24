@@ -28,6 +28,7 @@ import { TwoFactorService } from './two-factor.service';
 import type { JwtPayload } from './jwt-payload';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { ListQueryDto } from '../common/dto/list-query.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
 import { DisableTwoFactorDto } from './dto/disable-two-factor.dto';
 import { EnableTwoFactorDto } from './dto/enable-two-factor.dto';
@@ -292,6 +293,19 @@ export class AuthController {
     @Body() dto: UpdateTransfersDto,
   ) {
     return this.profile.setTransfersEnabled(user.sub, dto.enabled);
+  }
+
+  // Same throttle policy as reset-password — defense-in-depth against
+  // current-password guessing, even though this already requires a valid
+  // session token.
+  @Post('change-password')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard)
+  changePassword(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return this.session.changePassword(user.sub, dto);
   }
 
   @Post('delete-account')

@@ -169,6 +169,18 @@ describe('RentalsService', () => {
       ).rejects.toThrow(new RentalError(RentalErrorCode.NOT_ENOUGH_BALANCE));
     });
 
+    it.each(['admin', 'staff'])(
+      'rejects a %s account even when it can otherwise afford the service — admin/staff are operational accounts, not customers',
+      async (role) => {
+        prisma.service.findUnique.mockResolvedValue(service_);
+        prisma.user.findUniqueOrThrow.mockResolvedValue({ ...user, role });
+
+        await expect(
+          service.create('user-1', { serviceCode: 'craigslist' }),
+        ).rejects.toThrow(new RentalError(RentalErrorCode.ADMIN_CANNOT_RENT));
+      },
+    );
+
     it('rejects once the user is at their concurrent-rental limit', async () => {
       prisma.service.findUnique.mockResolvedValue(service_);
       prisma.user.findUniqueOrThrow.mockResolvedValue({

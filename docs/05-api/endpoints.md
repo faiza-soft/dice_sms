@@ -19,6 +19,7 @@ All paths are relative to the backend root. Auth column: **Public** (no guard), 
 | POST | `/auth/2fa/setup` | Session | Generate a TOTP secret + QR URL |
 | POST | `/auth/2fa/enable` | Session | Confirm &amp; turn on 2FA |
 | POST | `/auth/2fa/disable` | Session | Turn off 2FA (requires password) |
+| POST | `/auth/change-password` | Session | Change your own password (requires current password); re-issues a fresh token |
 | POST | `/auth/delete-account` | Session | Soft-delete the account (requires password) |
 
 Full auth mechanics: [`authentication.md`](authentication.md).
@@ -118,7 +119,7 @@ Every mutation returns the caller's full bookmarked-service-code list, so the fr
 |---|---|---|---|
 | GET | `/admin/settings` | Admin | Site settings + admin list |
 | PUT | `/admin/settings/general` | Admin | Site name / support email |
-| POST | `/admin/settings/admins` | Admin | Grant admin |
+| POST | `/admin/settings/admins` | Admin | `{ email }` grants admin to an existing account; `{ email, password }` creates a brand-new, pre-verified admin account directly |
 | DELETE | `/admin/settings/admins/:id` | Admin | Revoke admin |
 
 ## Legacy API (`GET /stubs/handler_api.php`) — API key only

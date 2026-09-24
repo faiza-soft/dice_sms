@@ -1,11 +1,15 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import * as argon2 from 'argon2';
+import { generateReferralCode } from '../auth/auth.helpers';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminAuditService } from './admin-audit.service';
 import { GrantAdminDto } from './dto/grant-admin.dto';
+import { UpdateAdminDto } from './dto/update-admin.dto';
 import { UpdateSiteSettingsDto } from './dto/update-site-settings.dto';
 
 const SINGLETON_ID = 'singleton';
@@ -32,8 +36,11 @@ export class AdminSettingsService {
   }
 
   listAdmins() {
+    // Soft-deleted (deleteAccount) leaves role: 'admin' in place — only
+    // email/isBanned/deletedAt change — so this list would otherwise still
+    // show a deactivated admin's tombstoned "deleted_<id>_<email>" row.
     return this.prisma.user.findMany({
-      where: { role: 'admin' },
+      where: { role: 'admin', deletedAt: null },
       select: ADMIN_SELECT,
       orderBy: { createdAt: 'asc' },
     });
@@ -50,21 +57,100 @@ export class AdminSettingsService {
   }
 
   async grantAdmin(adminId: string, dto: GrantAdminDto) {
-    const user = await this.prisma.user.findUnique({
+    const existing = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
-    if (!user) {
-      throw new NotFoundException(
-        'No account found with that email — they need to sign up first',
+
+    if (!existing) {
+      // No account yet — dto.password creates one directly (skips signup);
+      // omitting it keeps the original 404 (an admin must exist as a real
+      // account before this can promote them).
+      if (!dto.password) {
+        throw new NotFoundException(
+          'No account found with that email — they need to sign up first, or provide a password to create the admin account directly',
+        );
+      }
+      const passwordHash = await argon2.hash(dto.password);
+      const created = await this.prisma.user.create({
+        data: {
+          email: dto.email,
+          passwordHash,
+          referralCode: generateReferralCode(),
+          role: 'admin',
+          // Admin-created accounts skip the usual email-ownership proof —
+          // the admin who typed this email in is already vouching for it.
+          emailVerifiedAt: new Date(),
+        },
+        select: ADMIN_SELECT,
+      });
+      await this.audit.log(adminId, 'settings.admin.create', created.id, {
+        email: created.email,
+      });
+      return created;
+    }
+
+    if (dto.password) {
+      throw new ConflictException(
+        'An account with this email already exists — omit the password to grant admin to the existing account instead',
       );
     }
+
     const updated = await this.prisma.user.update({
-      where: { id: user.id },
+      where: { id: existing.id },
       data: { role: 'admin' },
       select: ADMIN_SELECT,
     });
-    await this.audit.log(adminId, 'settings.admin.grant', user.id, {
-      email: user.email,
+    await this.audit.log(adminId, 'settings.admin.grant', existing.id, {
+      email: existing.email,
+    });
+    return updated;
+  }
+
+  async updateAdmin(
+    adminId: string,
+    targetUserId: string,
+    dto: UpdateAdminDto,
+  ) {
+    if (!dto.email && !dto.password) {
+      throw new BadRequestException(
+        'Nothing to update — provide email and/or password',
+      );
+    }
+    const target = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+    });
+    // Scoped to the admin team surface, not a general "edit any user" tool —
+    // this only ever touches rows that are already admins.
+    if (!target || target.role !== 'admin') {
+      throw new NotFoundException('Admin not found');
+    }
+
+    if (dto.email && dto.email !== target.email) {
+      const conflict = await this.prisma.user.findUnique({
+        where: { email: dto.email },
+      });
+      if (conflict && conflict.id !== targetUserId) {
+        throw new ConflictException('Another account already uses that email');
+      }
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: targetUserId },
+      data: {
+        ...(dto.email && { email: dto.email }),
+        ...(dto.password && {
+          passwordHash: await argon2.hash(dto.password),
+          // A password reset invalidates that admin's existing sessions —
+          // same policy as SessionService.changePassword/resetPassword.
+          tokenVersion: { increment: 1 },
+        }),
+      },
+      select: ADMIN_SELECT,
+    });
+    await this.audit.log(adminId, 'settings.admin.update', targetUserId, {
+      email: updated.email,
+      emailChanged: !!dto.email,
+      passwordChanged: !!dto.password,
     });
     return updated;
   }

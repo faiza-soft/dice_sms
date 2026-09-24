@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AdminSettingsClient } from './AdminSettingsClient';
 
@@ -49,7 +49,6 @@ describe('AdminSettingsClient — revoke admin confirmation', () => {
 
   it('does not call DELETE when Remove is clicked — shows a confirmation first', async () => {
     renderSettings();
-    await userEvent.click(screen.getByText('Admin Team'));
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
 
@@ -62,7 +61,6 @@ describe('AdminSettingsClient — revoke admin confirmation', () => {
 
   it('Cancel closes the dialog without revoking', async () => {
     renderSettings();
-    await userEvent.click(screen.getByText('Admin Team'));
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
@@ -73,7 +71,6 @@ describe('AdminSettingsClient — revoke admin confirmation', () => {
 
   it('Confirm revokes exactly once', async () => {
     renderSettings();
-    await userEvent.click(screen.getByText('Admin Team'));
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Yes, revoke access' }));
@@ -118,21 +115,118 @@ describe('AdminSettingsClient — staff vs admin UI gating', () => {
       .mockResolvedValue({ ok: true, json: async () => ({}) });
   });
 
-  it('admin sees the Remove button and the Grant-admin form', async () => {
+  it('admin sees the Remove/Edit buttons and the Add Admin button', async () => {
     mockUseCurrentRole.mockReturnValue('admin');
     render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" />);
-    await userEvent.click(screen.getByText('Admin Team'));
 
     expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /grant admin/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /add admin/i })).toBeInTheDocument();
   });
 
-  it('staff sees neither the Remove button nor the Grant-admin form', async () => {
+  it('staff sees no mutation controls at all', async () => {
     mockUseCurrentRole.mockReturnValue('staff');
     render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" />);
-    await userEvent.click(screen.getByText('Admin Team'));
 
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /grant admin/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /add admin/i })).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Covers the Add Admin / Edit Admin modals added alongside
+ * POST/PATCH /admin/settings/admins — both the happy path and an inline
+ * error shown inside the modal (not lost behind it) on failure.
+ */
+describe('AdminSettingsClient — Add/Edit admin modals', () => {
+  let fetchMock: jest.Mock;
+
+  beforeEach(() => {
+    mockUseCurrentRole.mockReturnValue('admin');
+  });
+
+  it('Add Admin: submits email+password and adds the new admin to the list', async () => {
+    fetchMock = jest.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/admin/settings/admins' && init?.method === 'POST') {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ id: 'admin-3', email: 'new-admin@example.com', createdAt: new Date().toISOString() }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) });
+    });
+    (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
+
+    render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" />);
+    await userEvent.click(screen.getByRole('button', { name: /add admin/i }));
+
+    await userEvent.type(screen.getByPlaceholderText('admin@example.com'), 'new-admin@example.com');
+    await userEvent.type(screen.getByPlaceholderText(/leave blank to grant/i), 'a-real-password');
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add Admin' }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/admin/settings/admins',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ email: 'new-admin@example.com', password: 'a-real-password' }),
+        }),
+      ),
+    );
+    expect(await screen.findByText('new-admin@example.com')).toBeInTheDocument();
+    // Modal closes on success.
+    expect(screen.queryByPlaceholderText('admin@example.com')).not.toBeInTheDocument();
+  });
+
+  it('Add Admin: shows the backend error inside the modal instead of losing it behind the overlay', async () => {
+    fetchMock = jest.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/admin/settings/admins' && init?.method === 'POST') {
+        return Promise.resolve({ ok: false, json: async () => ({ message: 'Another account already uses that email' }) });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) });
+    });
+    (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
+
+    render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" />);
+    await userEvent.click(screen.getByRole('button', { name: /add admin/i }));
+    await userEvent.type(screen.getByPlaceholderText('admin@example.com'), 'taken@example.com');
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add Admin' }));
+
+    expect(await screen.findByText('Another account already uses that email')).toBeInTheDocument();
+    // Modal stays open on failure.
+    expect(screen.getByPlaceholderText('admin@example.com')).toBeInTheDocument();
+  });
+
+  it('Edit Admin: submits the changed email and updates the list, leaving password untouched when blank', async () => {
+    fetchMock = jest.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/admin/settings/admins/admin-2' && init?.method === 'PATCH') {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ id: 'admin-2', email: 'renamed-admin@example.com', createdAt: otherAdmin.createdAt }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) });
+    });
+    (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
+
+    render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+    const emailInput = screen.getByDisplayValue('other-admin@example.com');
+    await userEvent.clear(emailInput);
+    await userEvent.type(emailInput, 'renamed-admin@example.com');
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/admin/settings/admins/admin-2',
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({ email: 'renamed-admin@example.com' }),
+        }),
+      ),
+    );
+    expect(await screen.findByText('renamed-admin@example.com')).toBeInTheDocument();
   });
 });

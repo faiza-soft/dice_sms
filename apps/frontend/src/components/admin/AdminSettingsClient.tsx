@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { AdminEmptyState } from './AdminEmptyState';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { BellIcon, ShieldIcon } from '@/components/icons';
+import { DashboardPageHeader } from '@/components/DashboardPageHeader';
+import { Modal } from '@/components/Modal';
+import { EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { mutate } from '@/lib/mutate';
 
@@ -20,23 +21,12 @@ interface Settings {
   admins: Admin[];
 }
 
-const SECTIONS = [
-  { key: 'general', label: 'General' },
-  { key: 'admins', label: 'Admin Team' },
-  { key: 'notifications', label: 'Notifications' },
-  { key: 'security', label: 'Security' },
-];
-
 /**
- * Vertical section nav + content panel — the standard settings-page layout
- * (GitHub/Stripe/Vercel etc.), not the horizontal status-tab pills every
- * list page uses — so new sections can be added to the nav instead of
- * growing one long stacked-card page, and the content panel actually uses
- * the available width instead of floating as a narrow centered island.
- * Notifications/Security are real upcoming areas (system email delivery,
- * rate limits, admin 2FA) but aren't built yet, so they show AdminEmptyState
- * like /admin/fraud does, rather than a form with fields that don't
- * actually save anywhere.
+ * Just the two sections that are actually built (General, Admin Team),
+ * stacked on one page — no tab/nav switcher. A tab control earned its keep
+ * when this page also had Notifications/Security placeholders (4 sections);
+ * with only two real ones left, switching between them added a click for
+ * no reason over just showing both.
  */
 export function AdminSettingsClient({
   initialSettings,
@@ -47,7 +37,6 @@ export function AdminSettingsClient({
 }) {
   const role = useCurrentRole();
   const canMutate = role !== 'staff';
-  const [section, setSection] = useState('general');
 
   const [siteName, setSiteName] = useState(initialSettings.siteName);
   const [supportEmail, setSupportEmail] = useState(initialSettings.supportEmail);
@@ -58,10 +47,10 @@ export function AdminSettingsClient({
   const [generalStatus, setGeneralStatus] = useState<string | null>(null);
 
   const [admins, setAdmins] = useState(initialSettings.admins);
-  const [grantEmail, setGrantEmail] = useState('');
-  const [granting, setGranting] = useState(false);
   const [adminError, setAdminError] = useState<string | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<Admin | null>(null);
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [editingAdmin, setEditingAdmin] = useState<Admin | null>(null);
 
   async function handleSaveGeneral(e: React.FormEvent) {
     e.preventDefault();
@@ -86,28 +75,40 @@ export function AdminSettingsClient({
     }
   }
 
-  async function handleGrant(e: React.FormEvent) {
-    e.preventDefault();
-    setAdminError(null);
-    setGranting(true);
-    try {
-      const res = await mutate(
-        '/api/admin/settings/admins',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: grantEmail }),
-        },
-        { loading: 'Granting admin access…', success: 'Admin access granted.' },
-      );
-      const data = await res.json();
-      setAdmins((prev) => [...prev, data]);
-      setGrantEmail('');
-    } catch (err) {
-      setAdminError(err instanceof Error ? err.message : 'Could not grant admin access.');
-    } finally {
-      setGranting(false);
-    }
+  // Both let mutate()'s thrown Error propagate to the modal's own submit
+  // handler, which displays it inline (in the modal, not behind it) and
+  // keeps the modal open on failure — rather than catching it here.
+
+  /** email-only grants an existing account; email+password creates a brand-new, pre-verified admin directly. */
+  async function handleAddAdmin(email: string, password: string) {
+    const res = await mutate(
+      '/api/admin/settings/admins',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(password ? { email, password } : { email }),
+      },
+      { loading: 'Adding admin…', success: 'Admin added.' },
+    );
+    const data = await res.json();
+    setAdmins((prev) => [...prev, data]);
+    setAddModalOpen(false);
+  }
+
+  /** newPassword left empty means "don't change the password", not "clear it" — the backend requires at least one field either way. */
+  async function handleEditAdmin(id: string, email: string, newPassword: string) {
+    const res = await mutate(
+      `/api/admin/settings/admins/${id}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newPassword ? { email, password: newPassword } : { email }),
+      },
+      { loading: 'Saving…', success: 'Admin updated.' },
+    );
+    const data = await res.json();
+    setAdmins((prev) => prev.map((a) => (a.id === id ? data : a)));
+    setEditingAdmin(null);
   }
 
   async function handleRevoke(id: string) {
@@ -126,47 +127,47 @@ export function AdminSettingsClient({
   }
 
   return (
-    <div className="flex items-start gap-6">
-      <nav className="w-52 shrink-0 space-y-1">
-        {SECTIONS.map((s) => (
-          <button
-            key={s.key}
-            onClick={() => setSection(s.key)}
-            className={`w-full rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors ${
-              section === s.key
-                ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-400'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100'
-            }`}
-          >
-            {s.label}
-          </button>
-        ))}
-      </nav>
+    <div>
+      <DashboardPageHeader
+        title="Settings"
+        subtitle="Platform-wide configuration and admin access."
+        action={
+          canMutate ? (
+            <button
+              onClick={() => setAddModalOpen(true)}
+              className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+            >
+              <PlusIcon width={14} height={14} /> Add Admin
+            </button>
+          ) : undefined
+        }
+      />
 
-      <div className="max-w-xl flex-1">
-        {section === 'general' && (
+      <div className="space-y-6">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">General</h2>
             <form onSubmit={handleSaveGeneral} className="mt-4 space-y-4">
-              <div>
-                <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">Site name</label>
-                <input
-                  value={siteName}
-                  onChange={(e) => setSiteName(e.target.value)}
-                  maxLength={100}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                />
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">Site name</label>
+                  <input
+                    value={siteName}
+                    onChange={(e) => setSiteName(e.target.value)}
+                    maxLength={100}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">Support email / contact</label>
+                  <input
+                    value={supportEmail}
+                    onChange={(e) => setSupportEmail(e.target.value)}
+                    maxLength={200}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">Support email / contact</label>
-                <input
-                  value={supportEmail}
-                  onChange={(e) => setSupportEmail(e.target.value)}
-                  maxLength={200}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                />
-              </div>
-              <div>
+              <div className="max-w-sm">
                 <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">
                   Short-term &quot;get another code&quot; surcharge (%)
                 </label>
@@ -197,75 +198,53 @@ export function AdminSettingsClient({
               )}
             </form>
           </div>
-        )}
 
-        {section === 'admins' && (
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Admin team</h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Anyone granted here gets full admin access — same as every other admin (no per-admin permission levels).
-            </p>
-
-            <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
-              {admins.map((admin) => (
-                <div key={admin.id} className="flex items-center justify-between py-2.5 text-sm">
-                  <span className="text-slate-900 dark:text-slate-100">{admin.email}</span>
-                  {canMutate && (
-                    <button
-                      onClick={() => setConfirmRevoke(admin)}
-                      disabled={admin.id === currentAdminId}
-                      className="text-xs font-medium text-slate-400 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-500 dark:hover:text-rose-400"
-                      title={admin.id === currentAdminId ? "You can't remove your own admin access" : undefined}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-              ))}
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Admin Team</h2>
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[420px] text-sm">
+                <thead className="text-left text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                  <tr>
+                    <th className="pb-2 font-medium">Email</th>
+                    <th className="pb-2 text-right font-medium">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {admins.map((admin) => (
+                    <tr key={admin.id} className="border-t border-slate-100 dark:border-slate-800">
+                      <td className="py-2.5 text-slate-900 dark:text-slate-100">{admin.email}</td>
+                      <td className="py-2.5 text-right">
+                        {canMutate && (
+                          <span className="inline-flex items-center gap-3">
+                            <button
+                              onClick={() => setEditingAdmin(admin)}
+                              title="Edit email/password"
+                              aria-label="Edit"
+                              className="text-slate-400 hover:text-indigo-600 dark:text-slate-500 dark:hover:text-indigo-400"
+                            >
+                              <EditIcon width={15} height={15} />
+                            </button>
+                            <button
+                              onClick={() => setConfirmRevoke(admin)}
+                              disabled={admin.id === currentAdminId}
+                              aria-label="Remove"
+                              className="text-slate-400 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-500 dark:hover:text-rose-400"
+                              title={admin.id === currentAdminId ? "You can't remove your own admin access" : 'Remove'}
+                            >
+                              <TrashIcon width={15} height={15} />
+                            </button>
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
               {admins.length === 0 && <p className="py-3 text-sm text-slate-400 dark:text-slate-500">No admins yet.</p>}
             </div>
 
-            {canMutate && (
-              <form onSubmit={handleGrant} className="mt-4 flex items-center gap-2">
-                <input
-                  type="email"
-                  required
-                  value={grantEmail}
-                  onChange={(e) => setGrantEmail(e.target.value)}
-                  placeholder="existing-user@example.com"
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                />
-                <button
-                  type="submit"
-                  disabled={granting}
-                  className="shrink-0 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
-                >
-                  {granting ? 'Granting…' : 'Grant admin'}
-                </button>
-              </form>
-            )}
-            {adminError && <p className="mt-2 text-sm text-rose-600">{adminError}</p>}
-            <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
-              They must already have a DiceSMS account — this promotes an existing user, it doesn&apos;t send an invite email.
-            </p>
+            {adminError && <p className="mt-3 text-sm text-rose-600">{adminError}</p>}
           </div>
-        )}
-
-        {section === 'notifications' && (
-          <AdminEmptyState
-            icon={BellIcon}
-            title="Notification Settings"
-            body="System email delivery and alert thresholds will live here. Right now email falls back to server-log output whenever GMAIL_USER/GMAIL_APP_PASSWORD aren't configured — this section will make that a real, editable setting instead of an env var."
-          />
-        )}
-
-        {section === 'security' && (
-          <AdminEmptyState
-            icon={ShieldIcon}
-            title="Security Settings"
-            body="Rate limits, admin 2FA requirements, and API key policy will live here. The platform's request rate limit (120/min per IP) is currently a fixed value in code — this section will make it a real, editable setting."
-          />
-        )}
       </div>
 
       {confirmRevoke && (
@@ -284,6 +263,173 @@ export function AdminSettingsClient({
           onCancel={() => setConfirmRevoke(null)}
         />
       )}
+
+      {addModalOpen && (
+        <AddAdminModal onClose={() => setAddModalOpen(false)} onSubmit={handleAddAdmin} />
+      )}
+
+      {editingAdmin && (
+        <EditAdminModal
+          admin={editingAdmin}
+          onClose={() => setEditingAdmin(null)}
+          onSubmit={(email, newPassword) => handleEditAdmin(editingAdmin.id, email, newPassword)}
+        />
+      )}
     </div>
+  );
+}
+
+function AddAdminModal({
+  onClose,
+  onSubmit,
+}: {
+  onClose: () => void;
+  onSubmit: (email: string, password: string) => Promise<void>;
+}) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      await onSubmit(email, password);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add admin.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Modal title="Add Admin" subtitle="Grant an existing account admin access, or create a brand-new admin account directly." onClose={onClose}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">Email</label>
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="admin@example.com"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">Password (optional)</label>
+          <input
+            type="password"
+            minLength={6}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Leave blank to grant an existing account"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+            {password
+              ? 'Creates a brand-new admin account with this email/password — pre-verified, ready to log in immediately.'
+              : "Leave blank to promote an existing DiceSMS account instead (they must already have signed up)."}
+          </p>
+        </div>
+        {error && <p className="text-sm text-rose-600">{error}</p>}
+        <div className="flex justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+          >
+            {submitting ? 'Adding…' : 'Add Admin'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function EditAdminModal({
+  admin,
+  onClose,
+  onSubmit,
+}: {
+  admin: Admin;
+  onClose: () => void;
+  onSubmit: (email: string, newPassword: string) => Promise<void>;
+}) {
+  const [email, setEmail] = useState(admin.email);
+  const [newPassword, setNewPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      await onSubmit(email, newPassword);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update admin.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Modal title="Edit Admin" subtitle="Update this admin's email and/or reset their password." onClose={onClose}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">Email</label>
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">New password</label>
+          <input
+            type="password"
+            minLength={6}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="Leave blank to keep the current password"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+          {newPassword && (
+            <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+              This immediately signs {admin.email} out of every existing session.
+            </p>
+          )}
+        </div>
+        {error && <p className="text-sm text-rose-600">{error}</p>}
+        <div className="flex justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+          >
+            {submitting ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
