@@ -460,9 +460,11 @@ describe('RentalsService', () => {
     });
 
     it('cancels a WAITING rental at the provider that actually fulfilled it — no charge', async () => {
+      const expiresAt = new Date(Date.now() + 60_000);
       prisma.rental.findFirst.mockResolvedValue({
         id: 'rental-1',
         status: 'WAITING',
+        expiresAt,
         providerActivationId: 'act-1',
         providerAccountId: providerAccount.id,
         providerAccount,
@@ -475,7 +477,7 @@ describe('RentalsService', () => {
       expect(providerRouter.getByProviderName).toHaveBeenCalledWith('mock');
       expect(adapter.cancel).toHaveBeenCalledWith(providerAccount.id, 'act-1');
       expect(prisma.rental.updateMany).toHaveBeenCalledWith({
-        where: { id: 'rental-1', status: 'WAITING' },
+        where: { id: 'rental-1', status: 'WAITING', expiresAt },
         data: { status: 'CANCELLED' },
       });
     });
@@ -489,9 +491,11 @@ describe('RentalsService', () => {
      * admin-payments.service.ts's refundRental().
      */
     it('still resolves { success: true } without throwing when the rental resolved (e.g. RECEIVED) while the provider cancel call was in flight', async () => {
+      const expiresAt = new Date(Date.now() + 60_000);
       prisma.rental.findFirst.mockResolvedValue({
         id: 'rental-1',
         status: 'WAITING',
+        expiresAt,
         providerActivationId: 'act-1',
         providerAccountId: providerAccount.id,
         providerAccount,
@@ -502,7 +506,43 @@ describe('RentalsService', () => {
 
       expect(result).toEqual({ success: true });
       expect(prisma.rental.updateMany).toHaveBeenCalledWith({
-        where: { id: 'rental-1', status: 'WAITING' },
+        where: { id: 'rental-1', status: 'WAITING', expiresAt },
+        data: { status: 'CANCELLED' },
+      });
+    });
+
+    /**
+     * ADR-008 regression coverage — the actual bug: the claim here used to
+     * guard on status alone. resend() claims WAITING→WAITING (a NEW
+     * expiresAt, same status string) to charge for another code — a
+     * status-only guard still matched after that, silently overwriting the
+     * just-paid-for resend back to CANCELLED. The charge stood, no new code
+     * would ever arrive, and CANCELLED isn't refundable through
+     * admin-payments.service.ts's refundRental() either — an unrecoverable
+     * charge. Keying the claim on the exact expiresAt read at the top of
+     * cancel() closes this: a resend() that already moved it forward makes
+     * this claim fail instead of silently succeeding.
+     */
+    it('does not overwrite a rental that resend() already renewed (moved expiresAt forward) while the provider cancel call was in flight', async () => {
+      const staleExpiresAt = new Date(Date.now() + 60_000);
+      prisma.rental.findFirst.mockResolvedValue({
+        id: 'rental-1',
+        status: 'WAITING',
+        expiresAt: staleExpiresAt,
+        providerActivationId: 'act-1',
+        providerAccountId: providerAccount.id,
+        providerAccount,
+      });
+      // Simulates losing the race: resend() already claimed WAITING→WAITING
+      // with a new expiresAt, so this claim (keyed on the stale value read
+      // above) matches zero rows.
+      prisma.rental.updateMany.mockResolvedValue({ count: 0 });
+
+      const result = await service.cancel('user-1', 'rental-1');
+
+      expect(result).toEqual({ success: true });
+      expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rental-1', status: 'WAITING', expiresAt: staleExpiresAt },
         data: { status: 'CANCELLED' },
       });
     });

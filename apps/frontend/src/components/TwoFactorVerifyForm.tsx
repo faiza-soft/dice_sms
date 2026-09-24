@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { PENDING_2FA_KEY } from './LoginForm';
+import { resolveSafeRedirect } from '@/lib/safeRedirect';
 
 /**
  * Step two of /login → /login/verify. Reads the pendingToken login() handed
@@ -53,8 +54,7 @@ export function TwoFactorVerifyForm() {
       const isAdminArea = data.user?.role === 'admin' || data.user?.role === 'staff';
       const fallback = isAdminArea ? '/admin' : '/dashboard';
       const redirect = searchParams.get('redirect');
-      const redirectAllowed = redirect && (isAdminArea ? redirect.startsWith('/admin') : !redirect.startsWith('/admin'));
-      router.push(redirectAllowed ? redirect : fallback);
+      router.push(resolveSafeRedirect(redirect, isAdminArea, fallback));
     } catch {
       setError('Could not reach the server. Please try again.');
     } finally {

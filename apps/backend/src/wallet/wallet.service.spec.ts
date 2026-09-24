@@ -85,6 +85,36 @@ describe('WalletService', () => {
     });
   });
 
+  describe('createDeposit', () => {
+    it('creates the gateway payment and saves a matching PendingDeposit row', async () => {
+      const payment = { gatewayPaymentId: 'gw-1', payUrl: 'https://pay.example/gw-1' };
+      gateway.createPayment.mockResolvedValue(payment as never);
+      prisma.pendingDeposit.create.mockResolvedValue({ id: 'pd-1' });
+
+      const result = await service.createDeposit('user-1', 5000);
+
+      expect(result).toBe(payment);
+      expect(prisma.pendingDeposit.create).toHaveBeenCalledWith({
+        data: {
+          userId: 'user-1',
+          gatewayPaymentId: 'gw-1',
+          amountCents: 5000,
+        },
+      });
+    });
+
+    it('propagates the error (rather than reporting false success) when the gateway invoice was created but the local row fails to save', async () => {
+      const payment = { gatewayPaymentId: 'gw-2', payUrl: 'https://pay.example/gw-2' };
+      gateway.createPayment.mockResolvedValue(payment as never);
+      const dbError = new Error('connection reset');
+      prisma.pendingDeposit.create.mockRejectedValue(dbError);
+
+      await expect(service.createDeposit('user-1', 5000)).rejects.toThrow(
+        'connection reset',
+      );
+    });
+  });
+
   describe('transfer', () => {
     const fromUser = {
       id: 'user-1',
@@ -253,10 +283,42 @@ describe('WalletService', () => {
 
       await service.handleDepositWebhook('{}', 'sig');
 
-      expect(prisma.pendingDeposit.update).toHaveBeenCalledWith({
-        where: { id: 'dep-1' },
+      expect(prisma.pendingDeposit.updateMany).toHaveBeenCalledWith({
+        where: { id: 'dep-1', status: { not: 'FINISHED' } },
         data: { status: 'CONFIRMING' },
       });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    /**
+     * ADR-008 regression coverage — the actual bug: this write used to be a
+     * plain unconditional update(). A reordered/retried delivery of an
+     * earlier non-finished webhook, processed AFTER a separate delivery had
+     * already finished this deposit, would silently downgrade status back
+     * from FINISHED — reopening the credit path for a genuine redelivery of
+     * the original "finished" event (which gateways send routinely) and
+     * double-crediting the balance.
+     */
+    it('does not downgrade an already-FINISHED deposit when a stale non-finished webhook is processed after the fact', async () => {
+      gateway.parseWebhook.mockReturnValue({
+        gatewayPaymentId: 'payment-1',
+        status: 'confirming',
+        priceAmountCents: 1000,
+      });
+      prisma.pendingDeposit.findUnique.mockResolvedValue({
+        id: 'dep-1',
+        status: 'WAITING', // stale read — another delivery finished it in the meantime
+        userId: 'user-1',
+      });
+      prisma.pendingDeposit.updateMany.mockResolvedValue({ count: 0 });
+
+      await service.handleDepositWebhook('{}', 'sig');
+
+      expect(prisma.pendingDeposit.updateMany).toHaveBeenCalledWith({
+        where: { id: 'dep-1', status: { not: 'FINISHED' } },
+        data: { status: 'CONFIRMING' },
+      });
+      // The claim lost (count: 0) — must not fall through to crediting.
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -396,8 +458,8 @@ describe('WalletService', () => {
 
       await service.handleDepositWebhook('{}', 'sig');
 
-      expect(prisma.pendingDeposit.update).toHaveBeenCalledWith({
-        where: { id: 'dep-1' },
+      expect(prisma.pendingDeposit.updateMany).toHaveBeenCalledWith({
+        where: { id: 'dep-1', status: { not: 'FINISHED' } },
         data: { status: 'EXPIRED' },
       });
       expect(prisma.$transaction).not.toHaveBeenCalled();

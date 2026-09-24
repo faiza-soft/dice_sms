@@ -65,6 +65,23 @@ export function SignupForm() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    // Replaces native HTML5 required/type=email/minLength validation (form
+    // has noValidate below) — the browser's own validation bubble renders
+    // as a plain light popup even in dark mode, jarring against the rest
+    // of this form's carefully themed dark styling. Same styled
+    // inline-error slot the "agree to Terms" check right below already used.
+    if (!email.trim()) {
+      setError('Please enter your email address.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
     if (!agreed) {
       setError('Please agree to the Terms and Privacy Policy to continue.');
       return;
@@ -98,7 +115,7 @@ export function SignupForm() {
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
           <label htmlFor="signup-email" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Email Address</label>
           <div className="relative">
@@ -106,7 +123,6 @@ export function SignupForm() {
             <input
               id="signup-email"
               type="email"
-              required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 dark:border-white/10 dark:bg-white/5 dark:text-slate-100"
@@ -120,8 +136,6 @@ export function SignupForm() {
             <input
               id="signup-password"
               type={showPassword ? 'text' : 'password'}
-              required
-              minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-10 pr-10 text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 dark:border-white/10 dark:bg-white/5 dark:text-slate-100"
@@ -130,7 +144,6 @@ export function SignupForm() {
               type="button"
               onClick={() => setShowPassword((v) => !v)}
               className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
-              tabIndex={-1}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
               <PasswordToggleIcon visible={showPassword} />

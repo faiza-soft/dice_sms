@@ -4,6 +4,7 @@ import Script from 'next/script';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toErrorMessage } from '@/lib/errorMessage';
+import { resolveSafeRedirect } from '@/lib/safeRedirect';
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
@@ -83,8 +84,7 @@ export function GoogleSignInButton({ referralCode }: { referralCode?: string } =
       const isAdminArea = data.user?.role === 'admin' || data.user?.role === 'staff';
       const fallback = isAdminArea ? '/admin' : '/dashboard';
       const redirect = searchParams.get('redirect');
-      const redirectAllowed = redirect && (isAdminArea ? redirect.startsWith('/admin') : !redirect.startsWith('/admin'));
-      router.push(redirectAllowed ? redirect : fallback);
+      router.push(resolveSafeRedirect(redirect, isAdminArea, fallback));
       // Deliberately leaves `submitting` true — a navigation is in flight,
       // so there's nothing left for this button to do until this
       // component unmounts.

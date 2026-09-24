@@ -4,11 +4,13 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  MaxLength,
 } from 'class-validator';
 
 export class CreateRentalDto {
   /** odoSMS's own service code (e.g. "wa" for WhatsApp) — see the services table, not the provider's native code. */
   @IsString()
+  @MaxLength(64)
   serviceCode!: string;
 
   @IsOptional()

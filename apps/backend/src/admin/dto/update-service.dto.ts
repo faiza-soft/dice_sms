@@ -4,27 +4,36 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  Max,
+  MaxLength,
   Min,
 } from 'class-validator';
+
+// Postgres' own Int column ceiling — same as create-service.dto.ts.
+const POSTGRES_INT_MAX = 2_147_483_647;
 
 export class UpdateServiceDto {
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   name?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   code?: string;
 
   @IsOptional()
   @IsInt()
   @IsPositive()
+  @Max(POSTGRES_INT_MAX)
   basePriceCents?: number;
 
   /** Daily price for long-term rental — 0 disables LTR for this service. */
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(POSTGRES_INT_MAX)
   ltrDailyPriceCents?: number;
 
   @IsOptional()

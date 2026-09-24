@@ -32,6 +32,16 @@ Full auth mechanics: [`authentication.md`](authentication.md).
 | GET | `/rentals/history` | `?page&limit&search` | Paginated rental history |
 | POST | `/rentals/:id/cancel` | — | Cancel a `WAITING` rental |
 
+## Bookmarks (`/bookmarks`) — all Session
+
+| Method | Path | Body / Params | Purpose |
+|---|---|---|---|
+| GET | `/bookmarks` | — | This user's bookmarked service codes |
+| POST | `/bookmarks` | `{ serviceCode }` | Bookmark a service |
+| DELETE | `/bookmarks/:serviceCode` | — | Remove a bookmark |
+
+Every mutation returns the caller's full bookmarked-service-code list, so the frontend never needs a separate refetch.
+
 ## Wallet (`/wallet`)
 
 | Method | Path | Auth | Body / Query | Purpose |
@@ -52,6 +62,7 @@ Full auth mechanics: [`authentication.md`](authentication.md).
 | GET | `/blog/:slug` | One published post |
 | GET | `/faq` | Active FAQ items |
 | GET | `/features` | Active feature cards |
+| GET | `/testimonials` | Active testimonials |
 | GET | `/pages/:slug` | One static page's content |
 | POST | `/suggestions` | Public "suggest a service" submission |
 | POST | `/contact` | Public Contact form submission (throttled 5 req/60s) |
@@ -82,7 +93,7 @@ Full auth mechanics: [`authentication.md`](authentication.md).
 | GET | `/admin/suggestions` | Admin | Public suggestions queue |
 | PATCH | `/admin/suggestions/:id` | Admin | Approve/reject |
 
-## Admin — CMS (Blog / FAQ / Features / Pages / Banner / Contact)
+## Admin — CMS (Blog / FAQ / Features / Testimonials / Pages / Banner / Contact)
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
@@ -92,6 +103,8 @@ Full auth mechanics: [`authentication.md`](authentication.md).
 | PATCH / DELETE | `/admin/cms/faq/:id` | Admin | Edit / delete |
 | GET / POST | `/admin/cms/features` | Admin | List / create a feature card |
 | PATCH / DELETE | `/admin/cms/features/:id` | Admin | Edit / delete |
+| GET / POST | `/admin/testimonials` | Admin | List (paginated, `?page&limit&search`) / create a testimonial |
+| PATCH / DELETE | `/admin/testimonials/:id` | Admin | Edit / delete |
 | GET | `/admin/cms/pages` | Admin | List static pages |
 | PUT | `/admin/cms/pages/:slug` | Admin | Update a static page's content |
 | GET | `/admin/cms/banner` | Admin | Current banner state |

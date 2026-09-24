@@ -148,29 +148,9 @@ export class AdminPaymentsService {
       );
     }
 
-    // ADR-007: sums every RENTAL_CHARGE this rental ever accrued, not just
-    // one — a rental can have several (rentals.service.ts's resend() stacks
-    // another on top of the original, and an LTR rental accrues one per
-    // billed day). refundedAt is a single per-rental gate, so refunding
-    // only one charge and then setting it permanently blocked ever
-    // refunding the rest.
-    const charges = await this.prisma.transaction.findMany({
-      where: { type: 'RENTAL_CHARGE', rentalId },
-    });
-    if (charges.length === 0) {
-      throw new BadRequestException(
-        'No charge was ever recorded for this rental — nothing to refund',
-      );
-    }
-
-    const refundCents = charges.reduce(
-      (sum, c) => sum + Math.abs(c.amountCents),
-      0,
-    );
-
     const result = await this.prisma.$transaction(async (tx) => {
       // Conditional on the WHERE clause, not a separate read-then-write —
-      // the refundedAt check above ran outside this transaction, so two
+      // the refundable check above ran outside this transaction, so two
       // concurrent refund calls (a double-click, or two admins) could both
       // pass it before either transaction commits. Claiming refundedAt here
       // first closes that race the same way wallet.service.ts's transfer/
@@ -182,6 +162,31 @@ export class AdminPaymentsService {
       if (claimed.count === 0) {
         throw new BadRequestException('This rental has already been refunded');
       }
+
+      // ADR-007/ADR-008: sums every RENTAL_CHARGE this rental ever accrued,
+      // not just one — a rental can have several (rentals.service.ts's
+      // resend() stacks another on top of the original, and an LTR rental
+      // accrues one per billed day). Read AFTER the refundedAt claim above
+      // (inside the same transaction, using `tx`) rather than before it —
+      // reading first left a window where a charge landing between the read
+      // and the claim would be silently excluded from this refund and then
+      // permanently unrefundable, since refundedAt is a single per-rental
+      // gate. This doesn't fully close that window (a concurrent resend()
+      // charge whose own transaction is still in flight when this one
+      // commits is still missed — same structural limit as the gate
+      // itself), but it does remove the easy, fully-sequential case of it.
+      const charges = await tx.transaction.findMany({
+        where: { type: 'RENTAL_CHARGE', rentalId },
+      });
+      if (charges.length === 0) {
+        throw new BadRequestException(
+          'No charge was ever recorded for this rental — nothing to refund',
+        );
+      }
+      const refundCents = charges.reduce(
+        (sum, c) => sum + Math.abs(c.amountCents),
+        0,
+      );
 
       const user = await tx.user.update({
         where: { id: rental.userId },

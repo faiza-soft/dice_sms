@@ -14,8 +14,8 @@ interface FaqItem {
 const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
 export default async function FaqPage() {
-  const res = await fetch(`${CORE_API_URL}/faq`, { cache: 'no-store' });
-  const items: FaqItem[] = res.ok ? await res.json() : [];
+  const res = await fetch(`${CORE_API_URL}/faq`, { cache: 'no-store' }).catch(() => null);
+  const items: FaqItem[] = res?.ok ? await res.json() : [];
 
   const categories = Array.from(new Set(items.map((i) => i.category))).map((name) => ({
     name,

@@ -27,13 +27,13 @@ export default async function RentalsPage({
   const query = buildHistoryQuery({ tabKey, page, limit, search, country });
 
   const [rentalsRes, historyRes, servicesRes] = await Promise.all([
-    backendFetch('/rentals'),
-    backendFetch(`/rentals/history?${query.toString()}`),
-    fetch(`${CORE_API_URL}/services`, { cache: 'no-store' }),
+    backendFetch('/rentals').catch(() => null),
+    backendFetch(`/rentals/history?${query.toString()}`).catch(() => null),
+    fetch(`${CORE_API_URL}/services`, { cache: 'no-store' }).catch(() => null),
   ]);
-  const rentals: Rental[] = rentalsRes.ok ? await rentalsRes.json() : [];
-  const initialHistory = historyRes.ok ? await historyRes.json() : EMPTY_HISTORY;
-  const services: ServiceOption[] = servicesRes.ok ? await servicesRes.json() : [];
+  const rentals: Rental[] = rentalsRes?.ok ? await rentalsRes.json() : [];
+  const initialHistory = historyRes?.ok ? await historyRes.json() : EMPTY_HISTORY;
+  const services: ServiceOption[] = servicesRes?.ok ? await servicesRes.json() : [];
 
   return (
     <div className="flex h-full flex-col">

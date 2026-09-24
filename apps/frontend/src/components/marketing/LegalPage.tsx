@@ -52,8 +52,8 @@ function formatDate(iso: string): string {
 
 /** Shared shell for Terms & Privacy Policy — same CMS-driven content model, same "On this page" nav + typography treatment. */
 export async function LegalPage({ slug, defaultTitle }: { slug: string; defaultTitle: string }) {
-  const res = await fetch(`${CORE_API_URL}/pages/${slug}`, { cache: 'no-store' });
-  const page: StaticPageResponse = res.ok ? await res.json() : { title: defaultTitle, content: '', updatedAt: null };
+  const res = await fetch(`${CORE_API_URL}/pages/${slug}`, { cache: 'no-store' }).catch(() => null);
+  const page: StaticPageResponse = res?.ok ? await res.json() : { title: defaultTitle, content: '', updatedAt: null };
   const { html: idHtml, headings } = withHeadingAnchors(page.content);
   const html = DOMPurify.sanitize(idHtml);
 

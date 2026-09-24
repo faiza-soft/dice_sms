@@ -3,6 +3,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { SignupDto } from '../auth/dto/signup.dto';
 import { AdjustUserDto } from '../admin/dto/adjust-user.dto';
+import { UpdateServiceDto } from '../admin/dto/update-service.dto';
 import { TransferDto } from '../wallet/dto/transfer.dto';
 
 /**
@@ -63,6 +64,35 @@ describe('DTO bounds', () => {
       });
       const errors = await validate(dto);
       expect(errors.some((e) => e.property === 'amountCents')).toBe(true);
+    });
+  });
+
+  /**
+   * ADR-008 regression coverage — the actual bug: CreateServiceDto's
+   * name/code fields had @MaxLength(200), but UpdateServiceDto's identical
+   * fields had none, despite AdminServicesService.update() passing the DTO
+   * straight to Prisma the same way create() does.
+   */
+  describe('UpdateServiceDto.name/code — @MaxLength (consistency with CreateServiceDto)', () => {
+    it('rejects a name over 200 characters', async () => {
+      const dto = plainToInstance(UpdateServiceDto, { name: 'a'.repeat(201) });
+      const errors = await validate(dto);
+      expect(errors.some((e) => e.property === 'name')).toBe(true);
+    });
+
+    it('rejects a code over 200 characters', async () => {
+      const dto = plainToInstance(UpdateServiceDto, { code: 'a'.repeat(201) });
+      const errors = await validate(dto);
+      expect(errors.some((e) => e.property === 'code')).toBe(true);
+    });
+
+    it('accepts a name/code at the 200-character bound', async () => {
+      const dto = plainToInstance(UpdateServiceDto, {
+        name: 'a'.repeat(200),
+        code: 'b'.repeat(200),
+      });
+      const errors = await validate(dto);
+      expect(errors).toHaveLength(0);
     });
   });
 });

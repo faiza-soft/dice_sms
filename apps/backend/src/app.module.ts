@@ -18,6 +18,7 @@ import { LegacyApiModule } from './legacy-api/legacy-api.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PagesModule } from './pages/pages.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { QueueModule } from './queue/queue.module';
 import { RentalsModule } from './rentals/rentals.module';
 import { SearchModule } from './search/search.module';
 import { ServicesModule } from './services/services.module';
@@ -47,6 +48,10 @@ import { WebhooksModule } from './webhooks/webhooks.module';
     }),
     PrismaModule,
     EventsModule,
+    // Registers the queues AppController's /health check pings for Redis
+    // reachability — reuses the app's own existing BullMQ connection
+    // instead of opening a separate ioredis client just for this.
+    QueueModule,
     AuthModule,
     RentalsModule,
     WalletModule,

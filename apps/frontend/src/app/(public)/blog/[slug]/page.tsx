@@ -8,8 +8,8 @@ const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
 export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const res = await fetch(`${CORE_API_URL}/blog/${slug}`, { cache: 'no-store' });
-  if (!res.ok) notFound();
+  const res = await fetch(`${CORE_API_URL}/blog/${slug}`, { cache: 'no-store' }).catch(() => null);
+  if (!res?.ok) notFound();
 
   const post = await res.json();
   const html = DOMPurify.sanitize(post.content);

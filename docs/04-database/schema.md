@@ -43,6 +43,19 @@ Column-level detail for every table, taken directly from `apps/backend/prisma/sc
 | isActive | bool, default true | |
 | createdAt | datetime | |
 
+## `service_bookmarks`
+
+A user's saved/starred services (`GET/POST/DELETE /bookmarks`) — no content of its own, just the join.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| userId | uuid → `users.id` | |
+| serviceId | uuid → `services.id` | |
+| createdAt | datetime | |
+| — | unique (userId, serviceId) | a service can only be bookmarked once per user |
+| — | index (userId) | |
+
 ## `provider_accounts`
 
 | Column | Type | Notes |
@@ -211,6 +224,20 @@ Automated fraud/risk signals for admin review at `/admin/fraud` (`FraudDetection
 ## `faq_items` / `features`
 
 Both: `id`, a content column or two (`category`/`question`/`answer` for FAQ; `icon`/`title`/`body` for Features), `sortOrder` (default 0), `isActive` (default true), `createdAt`/`updatedAt`.
+
+## `testimonials`
+
+Same admin-curated-marketing-content shape as `faq_items`/`features` above, shown on the marketing pages.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| name | string | |
+| rating | int | 1-5 |
+| quote | string | |
+| sortOrder | int, default 0 | |
+| isActive | bool, default true | |
+| createdAt / updatedAt | datetime | |
 
 ## `static_pages`
 

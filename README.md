@@ -1,6 +1,6 @@
 # odoSMS
 
-SMS/OTP virtual number rental platform — reseller marketplace on top of wholesale SMS providers (SMS-Man primary, 5sim secondary, GrizzlySMS niche fallback).
+SMS/OTP virtual number rental platform — reseller marketplace on top of wholesale SMS providers (SMS-Man, Tell A Bot, Getatext, and Durian RCS adapters, each behind a common provider interface with automatic failover).
 
 ## Apps
 

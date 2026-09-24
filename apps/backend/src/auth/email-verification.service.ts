@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { randomBytes } from 'crypto';
+import { resolveSiteUrl } from '../common/site-url';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { VerifyEmailDto } from './dto/verify-email.dto';
@@ -40,10 +41,7 @@ export class EmailVerificationService {
       },
     });
 
-    const siteUrl = (process.env.CORS_ORIGIN ?? 'http://localhost:3001')
-      .split(',')[0]
-      .trim();
-    const verifyLink = `${siteUrl}/verify-email?token=${rawToken}`;
+    const verifyLink = `${resolveSiteUrl()}/verify-email?token=${rawToken}`;
 
     await this.mail.sendMail(
       email,

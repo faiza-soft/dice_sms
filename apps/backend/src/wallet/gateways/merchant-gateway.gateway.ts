@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
+import { resolveSiteUrl } from '../../common/site-url';
 import {
   CreatePaymentResult,
   PaymentGateway,
@@ -86,14 +87,10 @@ export class MerchantGatewayGateway implements PaymentGateway {
     const amountUsd = Math.round(priceAmountCents) / 100;
     const auth = Buffer.from(`${this.keyId}:${this.secret}`).toString('base64');
     // Without this, the gateway's checkout page has nowhere to send the
-    // customer back to once paid — same siteUrl convention as the reset/
-    // verify-email links in password-reset.service.ts/email-verification.service.ts,
-    // except CORS_ORIGIN can be a
-    // comma-separated allowlist in production, so take just the first origin.
-    const siteUrl = (process.env.CORS_ORIGIN ?? 'http://localhost:3001')
-      .split(',')[0]
-      .trim();
-    const returnUrl = `${siteUrl}/wallet`;
+    // customer back to once paid — same resolveSiteUrl() helper the reset/
+    // verify-email links use in password-reset.service.ts/
+    // email-verification.service.ts.
+    const returnUrl = `${resolveSiteUrl()}/wallet`;
 
     // Network failure, timeout, and "responded but not with JSON" (e.g. an
     // ngrok/proxy/edge error page in front of the real gateway — caught this

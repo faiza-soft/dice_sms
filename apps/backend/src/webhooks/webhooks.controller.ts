@@ -10,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/jwt-payload';
@@ -56,6 +57,7 @@ export class WebhooksController {
 
   /** Fires one real, signed delivery immediately (bypassing the queue) so the UI gets a pass/fail result in this same request. */
   @Post('me/test')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async test(@CurrentUser() user: JwtPayload) {
     const webhook = await this.webhooksService.findMineForDelivery(user.sub);
     if (!webhook) {

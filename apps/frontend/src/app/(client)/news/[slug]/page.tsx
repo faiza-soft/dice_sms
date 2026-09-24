@@ -30,13 +30,13 @@ const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 export default async function NewsDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const [postRes, relatedRes] = await Promise.all([
-    fetch(`${CORE_API_URL}/blog/${slug}`, { cache: 'no-store' }),
-    fetch(`${CORE_API_URL}/blog/${slug}/related`, { cache: 'no-store' }),
+    fetch(`${CORE_API_URL}/blog/${slug}`, { cache: 'no-store' }).catch(() => null),
+    fetch(`${CORE_API_URL}/blog/${slug}/related`, { cache: 'no-store' }).catch(() => null),
   ]);
-  if (!postRes.ok) notFound();
+  if (!postRes?.ok) notFound();
 
   const post: BlogPost = await postRes.json();
-  const related: RelatedPost[] = relatedRes.ok ? await relatedRes.json() : [];
+  const related: RelatedPost[] = relatedRes?.ok ? await relatedRes.json() : [];
   const html = DOMPurify.sanitize(post.content);
   const publishedLabel = post.publishedAt
     ? new Date(post.publishedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })

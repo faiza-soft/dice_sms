@@ -16,10 +16,10 @@ const POSTS_PER_PAGE = 6;
 
 export default async function BlogPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const [res, { page: pageParam }] = await Promise.all([
-    fetch(`${CORE_API_URL}/blog`, { cache: 'no-store' }),
+    fetch(`${CORE_API_URL}/blog`, { cache: 'no-store' }).catch(() => null),
     searchParams,
   ]);
-  const posts: BlogPostSummary[] = res.ok ? await res.json() : [];
+  const posts: BlogPostSummary[] = res?.ok ? await res.json() : [];
 
   const totalPages = Math.max(1, Math.ceil(posts.length / POSTS_PER_PAGE));
   const page = Math.min(totalPages, Math.max(1, Number(pageParam) || 1));

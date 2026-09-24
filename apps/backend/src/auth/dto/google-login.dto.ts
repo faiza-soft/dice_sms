@@ -1,7 +1,10 @@
-import { IsOptional, IsString } from 'class-validator';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class GoogleLoginDto {
   @IsString()
+  // Real Google ID tokens (JWTs) run to a few KB with all their claims —
+  // generous but still bounded against an arbitrarily large payload.
+  @MaxLength(4096)
   idToken!: string;
 
   /**
@@ -11,5 +14,6 @@ export class GoogleLoginDto {
    */
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   referralCode?: string;
 }

@@ -14,10 +14,10 @@ const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
 export default async function PricingPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const [res, { q }] = await Promise.all([
-    fetch(`${CORE_API_URL}/services`, { cache: 'no-store' }),
+    fetch(`${CORE_API_URL}/services`, { cache: 'no-store' }).catch(() => null),
     searchParams,
   ]);
-  const services: ServiceOption[] = res.ok ? await res.json() : [];
+  const services: ServiceOption[] = res?.ok ? await res.json() : [];
 
   return (
     <div className="min-h-screen bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">

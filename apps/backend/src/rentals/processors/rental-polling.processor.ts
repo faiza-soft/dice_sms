@@ -80,8 +80,19 @@ export class RentalPollingProcessor extends WorkerHost {
     // either pushes expiresAt forward (renewed) or flips status away from
     // WAITING (lapsed), at which point the early-return above stops it.
     if (!rental.isLtr && rental.expiresAt.getTime() <= Date.now()) {
-      await this.prisma.rental.update({
-        where: { id: rental.id },
+      // ADR-008: claimed (status: 'WAITING' guard), not an unconditional
+      // write — two overlapping executions of this same poll job (a BullMQ
+      // stall/retry while the original worker is still mid-flight, the same
+      // scenario the RECEIVED claim below already guards against) is a
+      // real, previously-observed case. Without this guard, a retried
+      // execution's own snapshot seeing the rental past expiresAt could
+      // write EXPIRED unconditionally while the original execution (slow
+      // provider call, about to claim RECEIVED) is still in flight — the
+      // original's own claim then matches zero rows and silently drops a
+      // code the provider actually delivered, with no charge and no record
+      // it ever arrived.
+      await this.prisma.rental.updateMany({
+        where: { id: rental.id, status: 'WAITING' },
         data: { status: 'EXPIRED' },
       });
       return;
@@ -303,8 +314,15 @@ export class RentalPollingProcessor extends WorkerHost {
     }
 
     if (result.status === 'cancelled') {
-      await this.prisma.rental.update({
-        where: { id: rental.id },
+      // ADR-008: same claim-guard reasoning as the EXPIRED write above — an
+      // overlapping execution could have already claimed RECEIVED (code
+      // arrived, charged) while this one's provider status check was still
+      // in flight. An unconditional write here would overwrite that back to
+      // CANCELLED, hiding a real charge and taking it out of
+      // admin-payments.service.ts's refundRental() refundable set (which
+      // only refunds RECEIVED or LTR+WAITING).
+      await this.prisma.rental.updateMany({
+        where: { id: rental.id, status: 'WAITING' },
         data: { status: 'CANCELLED' },
       });
       return;

@@ -20,8 +20,8 @@ const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
 /** Same published-posts data as the public /blog page, shown in the logged-in dashboard chrome instead of bouncing out to the marketing site. */
 export default async function NewsPage() {
-  const res = await fetch(`${CORE_API_URL}/blog`, { cache: 'no-store' });
-  const posts: BlogPostSummary[] = res.ok ? await res.json() : [];
+  const res = await fetch(`${CORE_API_URL}/blog`, { cache: 'no-store' }).catch(() => null);
+  const posts: BlogPostSummary[] = res?.ok ? await res.json() : [];
 
   return (
     <div>

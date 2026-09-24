@@ -36,6 +36,15 @@ name: odosms-prod
 # one is missing) — a real domain and a real admin email can't be
 # auto-generated. Copy .env.prod.example to .env, or set these in Coolify's
 # env UI, before deploying.
+#
+# No `mem_limit`/`cpus` here on any service: this file is deployed through
+# Coolify (see above), which sets per-resource CPU/memory limits from its own
+# UI (Resource → Advanced → Limits) rather than from the compose file, and a
+# number hardcoded here would silently stop applying the moment someone
+# changes it in Coolify instead. Deploying WITHOUT Coolify (bare
+# `docker compose`)? There's no limit enforced anywhere in that case — add
+# `deploy.resources.limits` (Compose v2 `docker compose up`, not Swarm) or
+# `mem_limit`/`cpus` per service, sized to the actual host.
 
 services:
   redis:

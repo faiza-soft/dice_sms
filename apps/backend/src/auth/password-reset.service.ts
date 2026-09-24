@@ -1,6 +1,7 @@
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { randomBytes } from 'crypto';
+import { resolveSiteUrl } from '../common/site-url';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
@@ -41,10 +42,7 @@ export class PasswordResetService {
       },
     });
 
-    const siteUrl = (process.env.CORS_ORIGIN ?? 'http://localhost:3001')
-      .split(',')[0]
-      .trim();
-    const resetLink = `${siteUrl}/reset-password?token=${rawToken}`;
+    const resetLink = `${resolveSiteUrl()}/reset-password?token=${rawToken}`;
 
     // Deliberately not awaited-into-failure — a real email send failure
     // shouldn't change the response the caller sees (see the comment above)

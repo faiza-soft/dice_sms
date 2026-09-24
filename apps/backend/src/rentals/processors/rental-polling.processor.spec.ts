@@ -135,11 +135,34 @@ describe('RentalPollingProcessor', () => {
       expiresAt: new Date(Date.now() - 1000),
     });
     await processor.process(job());
-    expect(prisma.rental.update).toHaveBeenCalledWith({
-      where: { id: 'rental-1' },
+    expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+      where: { id: 'rental-1', status: 'WAITING' },
       data: { status: 'EXPIRED' },
     });
     expect(adapter.getStatus).not.toHaveBeenCalled();
+  });
+
+  /**
+   * ADR-008 regression coverage — the actual bug: this write used to be an
+   * unconditional prisma.rental.update(). An overlapping execution (BullMQ
+   * stall/retry while the original worker is still mid-flight on a slow
+   * provider call) could write EXPIRED unconditionally while the original
+   * is about to claim RECEIVED — the original's own claim then matches zero
+   * rows and silently drops a code the provider actually delivered, with no
+   * charge and no record it ever arrived.
+   */
+  it('does not throw when the EXPIRED claim is lost (another execution already moved the rental off WAITING)', async () => {
+    prisma.rental.findUnique.mockResolvedValue({
+      ...baseRental,
+      expiresAt: new Date(Date.now() - 1000),
+    });
+    prisma.rental.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(processor.process(job())).resolves.toBeUndefined();
+    expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+      where: { id: 'rental-1', status: 'WAITING' },
+      data: { status: 'EXPIRED' },
+    });
   });
 
   it('keeps polling an LTR rental past its expiresAt instead of expiring it (LtrBillingCron owns that decision)', async () => {
@@ -419,11 +442,30 @@ describe('RentalPollingProcessor', () => {
 
     await processor.process(job());
 
-    expect(prisma.rental.update).toHaveBeenCalledWith({
-      where: { id: 'rental-1' },
+    expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+      where: { id: 'rental-1', status: 'WAITING' },
       data: { status: 'CANCELLED' },
     });
     expect(prisma.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  /**
+   * ADR-008 regression coverage — the actual bug: this write used to be an
+   * unconditional prisma.rental.update(). An overlapping execution could
+   * have already claimed RECEIVED (code arrived, charged) while this one's
+   * provider status check was still in flight — an unconditional write
+   * would silently overwrite that back to CANCELLED, hiding a real charge.
+   */
+  it('does not throw when the CANCELLED claim is lost (another execution already claimed RECEIVED)', async () => {
+    prisma.rental.findUnique.mockResolvedValue(baseRental);
+    adapter.getStatus.mockResolvedValue({ status: 'cancelled', code: null });
+    prisma.rental.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(processor.process(job())).resolves.toBeUndefined();
+    expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+      where: { id: 'rental-1', status: 'WAITING' },
+      data: { status: 'CANCELLED' },
+    });
   });
 
   it('re-queues at the provider-specific interval when still waiting', async () => {

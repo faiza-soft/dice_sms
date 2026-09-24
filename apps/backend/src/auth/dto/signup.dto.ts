@@ -23,5 +23,6 @@ export class SignupDto {
   /** referral_code of the user who referred this signup, if any (Phase 2). */
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   referralCode?: string;
 }

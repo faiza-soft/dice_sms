@@ -63,6 +63,11 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     await this.connection?.close();
   }
 
+  /** Used by AppController's /health check — true once onModuleInit's connect+createChannel succeeded and stays true until onModuleDestroy. */
+  isConnected(): boolean {
+    return this.channel !== null;
+  }
+
   /**
    * Returns whether the message actually reached the channel — callers that
    * need delivery to survive a dead broker (OutboxDispatcherCron) use this

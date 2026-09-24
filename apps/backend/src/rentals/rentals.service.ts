@@ -593,17 +593,22 @@ export class RentalsService {
     );
     await adapter.cancel(rental.providerAccountId, rental.providerActivationId);
 
-    // ADR-007: claim the WAITING→CANCELLED transition instead of an
-    // unconditional write — closes the race between the read at the top of
-    // this function and here. If RentalPollingProcessor already claimed
-    // this rental as RECEIVED (code arrived, charged) while adapter.cancel()
-    // above was in flight, this must NOT silently overwrite that back to
-    // CANCELLED: doing so both hides a real charge from the user and blocks
-    // admin-payments.service.ts's refundRental() (which only refunds a
-    // RECEIVED rental). A lost claim isn't an error from the caller's
-    // perspective — the rental resolved one way or another either way.
+    // ADR-008: claim the WAITING→CANCELLED transition keyed on the exact
+    // expiresAt read above, not just status — closes a second race a
+    // status-only guard still missed: RentalPollingProcessor claiming
+    // RECEIVED is one competing writer, but resend() is another. resend()
+    // claims WAITING→WAITING (a new expiresAt, same status string) to charge
+    // for another code; a status-only guard here still matches after that,
+    // silently overwriting the just-paid-for resend to CANCELLED — the
+    // charge stands, no new code will ever arrive (the polling processor's
+    // early-return on status !== 'WAITING' stops it), and CANCELLED isn't
+    // refundable through admin-payments.service.ts's refundRental() either.
+    // Keying on expiresAt too means a resend() that already moved it
+    // forward makes this claim fail exactly like the RECEIVED race does —
+    // a lost claim isn't an error from the caller's perspective either way,
+    // the rental resolved one way or another.
     await this.prisma.rental.updateMany({
-      where: { id: rental.id, status: 'WAITING' },
+      where: { id: rental.id, status: 'WAITING', expiresAt: rental.expiresAt },
       data: { status: 'CANCELLED' },
     });
 

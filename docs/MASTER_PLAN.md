@@ -424,9 +424,9 @@ Controller → Service → Prisma — স্তর আলাদা রাখা 
 - পাসওয়ার্ড **argon2** দিয়ে হ্যাশ করা হয় — কখনো plaintext-এ সংরক্ষিত বা লগ হয় না।
 - সেশন JWT (৭ দিনের মেয়াদ), ফ্রন্টএন্ডে একটা **httpOnly, sameSite: lax** কুকি হিসেবে পৌঁছায় — client-side JS-এ কখনো এক্সপোজ হয় না। `secure: true` স্বয়ংক্রিয়ভাবে চালু হয় production-এ।
 - ফ্রন্টএন্ডের `proxy.ts` ও ব্যাকএন্ডের `JwtAuthGuard` — দুটোই স্বাধীনভাবে একই JWT verify করে, একই `JWT_SECRET`-এর বিপরীতে। ফ্রন্টএন্ড চেক শুধু UX-সুবিধা (পেজ রেন্ডার হওয়ার আগেই রিডাইরেক্ট), সিকিউরিটি বাউন্ডারি না। ব্যাকএন্ড প্রতিটা protected রিকোয়েস্টে পুনরায় চেক করে, যাই হোক না কেন।
-- সাইনআপে এখনো ইমেইল ভেরিফিকেশন নাই — যেকোনো ইমেইল স্ট্রিং গ্রহণযোগ্য। বিজনেস মডেলের জন্য একাউন্ট-টেকওভার/স্প্যাম-সাইনআপ ঝুঁকি গুরুত্বপূর্ণ হলে production-এর আগে দরকার।
-- দ্বি-স্তর প্রমাণীকরণ (2FA) নেই — MVP-তে প্রয়োজন নেই, admin একাউন্টে উচ্চতর মান দরকার হলে revisit করতে হবে।
-- `/auth/login`-এ কোনো ব্রুট-ফোর্স-নির্দিষ্ট থ্রটলিং নেই — শুধু গ্লোবাল ১২০ req/min-per-IP লিমিটের সুবিধা পায়, যা টার্গেটেড পাসওয়ার্ড-গেসিং ধীর করার জন্য যথেষ্ট কড়া না। Production-এর আগে `/auth/login`-এ আলাদা কড়া সীমা যোগ করা দরকার।
+- ইমেইল ভেরিফিকেশন সম্পন্ন — সাইনআপের পর একটা লিংক/৬-সংখ্যার কোড (দুটোই একই টোকেন রো-কে নির্দেশ করে) ইমেইলে পাঠানো হয়; ভেরিফাই না করা পর্যন্ত `proxy.ts` ইউজারকে ক্লায়েন্ট এরিয়ায় ঢুকতে দেয় না। দেখুন `EmailVerificationService` + `POST /auth/verify-email[/code|/resend]`।
+- দ্বি-স্তর প্রমাণীকরণ (2FA) সম্পন্ন — ইমেইল-কোড-ভিত্তিক (TOTP/authenticator app না), ব্রুটফোর্স ঠেকাতে প্রতিটা কোডে ৫-বার ভুল চেষ্টার পর lock হয়ে যায়। দেখুন `TwoFactorService` + `POST /auth/2fa/setup|enable|disable|verify-login|resend-login-code`।
+- `/auth/login`-এ ব্রুট-ফোর্স-নির্দিষ্ট থ্রটলিং আছে (`@Throttle` — ১০ req/min-per-IP), গ্লোবাল ১২০ req/min লিমিটের চেয়ে অনেক কড়া। `/auth/signup`, `/auth/2fa/*` সহ প্রতিটা sensitive এন্ডপয়েন্টেই আলাদা tighter থ্রটল আছে।
 
 ## ২.১৩ Security (সম্পূর্ণ) — আংশিক
 
@@ -483,7 +483,7 @@ Controller → Service → Prisma — স্তর আলাদা রাখা 
 
 ## ২.২০ Testing Strategy (সম্পূর্ণ) — আংশিক
 
-**বর্তমান অবস্থা** (আপডেটেড — বিস্তারিত [`TESTING_STRATEGY.md`](TESTING_STRATEGY.md)-এ): আর ০% না। Backend-এ **150 টেস্ট, ১৫টা spec file** — উপরের পাঁচটা priority module (WalletService, RentalsService+RentalPollingProcessor, AuthService+loginWithGoogle, AdminUsersService/AdminServicesService, তিনটা guard) সবই covered, প্লাস AdminPaymentsService.refundRental, WebhookDeliveryService, সব provider adapter, MailService। Frontend-এ **40 টেস্ট, ৭টা spec file** (Jest + Testing Library) — shared component গুলো (Modal, ConfirmDialog, TablePagination, SearchInput, ToggleSwitch, RoleGuard)। প্লাস **১টা real end-to-end test** (Playwright, `apps/frontend/e2e/`) — signup→verify→login→wallet fund→rent→SMS delivery→balance debit, আসল ব্রাউজারে আসল dev stack-এর বিরুদ্ধে (CI-তে wired না, শুধু ম্যানুয়াল/pre-release check, কারণ পুরো docker-compose stack লাগে)। এই E2E টেস্ট বানাতে গিয়েই একটা রিয়েল ফ্রন্টএন্ড বাগ ধরা পড়েছিল ও ফিক্স হয়েছে (Rentals পেজের টেবিল rent করার পর/SMS আসার পর নিজে থেকে refresh হতো না)।
+**বর্তমান অবস্থা** (আপডেটেড ২০২৬-০৯-২৪ — বিস্তারিত [`TESTING_STRATEGY.md`](TESTING_STRATEGY.md)-এ): আর ০% না। Backend-এ **৩৯১ টেস্ট, ৪২টা spec file** — উপরের পাঁচটা priority module (WalletService, RentalsService+RentalPollingProcessor, AuthService+loginWithGoogle, AdminUsersService/AdminServicesService, তিনটা guard) সবই covered, প্লাস AdminPaymentsService.refundRental, WebhookDeliveryService, সব provider adapter, MailService, এবং প্রতিটা টাকা-touching রেস কন্ডিশন (double-charge, double-credit, lost-claim) নিজস্ব named regression test দিয়ে pinned। Frontend-এ **১৬২ টেস্ট, ৩৫টা spec file** (Jest + Testing Library) — shared component গুলো (Modal, ConfirmDialog, TablePagination, SearchInput, ToggleSwitch, RoleGuard) প্লাস LoginForm/SignupForm-সহ অনেক form/panel component। প্লাস **১টা real end-to-end test** (Playwright, `apps/frontend/e2e/`) — signup→verify→login→wallet fund→rent→SMS delivery→balance debit, আসল ব্রাউজারে আসল dev stack-এর বিরুদ্ধে (CI-তে wired না, শুধু ম্যানুয়াল/pre-release check, কারণ পুরো docker-compose stack লাগে)। এই E2E টেস্ট বানাতে গিয়েই একটা রিয়েল ফ্রন্টএন্ড বাগ ধরা পড়েছিল ও ফিক্স হয়েছে (Rentals পেজের টেবিল rent করার পর/SMS আসার পর নিজে থেকে refresh হতো না)।
 
 **Test ধরন**: Unit tests (Jest), Integration/API tests (মূলত mocked Prisma দিয়ে covered, আলাদা রিয়েল টেস্ট-ডাটাবেজ ব্যবহার করা হয়নি), Frontend component tests (Jest + Testing Library, শুরু হয়েছে), End-to-end tests (Playwright, ১টা flow covered)।
 
@@ -562,7 +562,7 @@ Conventional Commits ব্যবহার করা: `feat(admin-dashboard): ad
 
 ## ২.২৩ CI/CD & Deployment Specification (সম্পূর্ণ) — বাকি, শুধু স্পেক আছে
 
-**বর্তমান অবস্থা**: কোনো CI/CD পাইপলাইন নেই। প্রতিটা বিল্ড, টেস্ট রান, ডিপ্লয় এখন পর্যন্ত ম্যানুয়াল (লোকাল মেশিনে `docker compose build/up`, `prisma migrate dev`)। কোনো staging বা production পরিবেশ এখনো নেই — শুধু লোকাল Docker development।
+**বর্তমান অবস্থা** (সংশোধিত — নিচের বাকি এই সেকশন এখনো একটা টার্গেট স্পেক, বাস্তবায়িত হয়নি): PR-check CI বাস্তবেই আছে — `.github/workflows/ci.yml` প্রতিটা push/PR-এ `audit`, `backend`, `frontend` জব চালায় (dependency audit, lint, typecheck, টেস্ট suite)। যা এখনো নেই সেটা হলো **deploy automation** — staging/production-এ deploy এখনো পুরোপুরি ম্যানুয়াল (Coolify-এর নিজস্ব deploy বাটন/webhook দিয়ে, কোনো `.github/workflows/deploy.yml` নেই), এবং কোনো আলাদা staging পরিবেশ এখনো provision করা হয়নি — শুধু local dev ও production।
 
 **Environments**:
 

@@ -27,6 +27,8 @@ export class UpdateTestimonialDto {
 
   @IsOptional()
   @IsInt()
+  @Min(-2_147_483_647)
+  @Max(2_147_483_647)
   sortOrder?: number;
 
   @IsOptional()

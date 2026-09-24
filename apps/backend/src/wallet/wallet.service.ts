@@ -213,13 +213,29 @@ export class WalletService {
       payCurrency,
     );
 
-    await this.prisma.pendingDeposit.create({
-      data: {
-        userId,
-        gatewayPaymentId: payment.gatewayPaymentId,
-        amountCents,
-      },
-    });
+    // There's no distributed transaction spanning the gateway's own HTTP API
+    // and our DB, so a failure here (DB blip, constraint violation) leaves a
+    // real invoice at the gateway with no local row pointing back to this
+    // user — handleDepositWebhook()'s findUnique() will find nothing when
+    // that invoice is eventually paid and silently ignore the webhook
+    // (unknown payment id), permanently losing the credit. Can't prevent
+    // that race from here, but log loudly enough that it's reconcilable by
+    // hand instead of a silent black hole, then let the failure propagate so
+    // the caller sees the request failed rather than a false success.
+    try {
+      await this.prisma.pendingDeposit.create({
+        data: {
+          userId,
+          gatewayPaymentId: payment.gatewayPaymentId,
+          amountCents,
+        },
+      });
+    } catch (err) {
+      this.logger.error(
+        `Orphaned gateway deposit invoice — gateway created payment ${payment.gatewayPaymentId} (order ${orderId}, user ${userId}, ${amountCents} cents) but the local PendingDeposit row failed to save: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      throw err;
+    }
 
     return payment;
   }
@@ -238,8 +254,19 @@ export class WalletService {
     if (deposit.status === 'FINISHED') return; // fast-path skip — the conditional update below is the real guard
 
     if (result.status !== 'finished') {
-      await this.prisma.pendingDeposit.update({
-        where: { id: deposit.id },
+      // ADR-008: guarded the same way the FINISHED-crediting and
+      // large-mismatch-FAILED writes below already are — this was a plain
+      // unconditional update(). A reordered/retried delivery of an earlier
+      // non-terminal webhook (its own read having happened before a
+      // separate, later delivery already finished this deposit) could
+      // otherwise land here AFTER the FINISHED transaction below committed
+      // and silently downgrade status back to e.g. WAITING — reopening the
+      // `status !== 'FINISHED'` claim below for a genuine redelivery of the
+      // original "finished" event, which payment gateways send routinely
+      // for their own reliability guarantee. That would credit the same
+      // real-world payment a second time.
+      await this.prisma.pendingDeposit.updateMany({
+        where: { id: deposit.id, status: { not: 'FINISHED' } },
         data: {
           status:
             GATEWAY_TO_DEPOSIT_STATUS[result.status] ?? DepositStatus.WAITING,

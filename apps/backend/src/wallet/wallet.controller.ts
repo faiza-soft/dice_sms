@@ -42,7 +42,10 @@ export class WalletController {
     return this.walletService.getTransactionHistory(user.sub, query, query.tab);
   }
 
+  // Same rationale as transfer() below — creates a real gateway invoice per
+  // call, so it needs a lower ceiling than ordinary read/write traffic.
   @Post('deposit')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   createDeposit(

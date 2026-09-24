@@ -69,9 +69,13 @@ export class AdminOverviewService {
 
   /**
    * Platform-wide daily revenue + rental count for the Overview trend chart.
-   * Bucketed here (not client-side, unlike the per-user Rentals chart) —
-   * across every user this can be thousands of rows for a 90-day window,
-   * far more than is reasonable to ship to the browser just to sum locally.
+   * Aggregated in Postgres via date_trunc+GROUP BY, not pulled row-by-row
+   * and bucketed in Node — across every user, a 90-day window's raw
+   * transaction/rental rows had no `take` cap at all (this service is the
+   * one hot query in the codebase that hadn't gotten the same
+   * defense-in-depth `take` limit every other unbounded findMany already
+   * has), so a platform with real volume could pull hundreds of thousands
+   * of rows into memory on every admin dashboard load just to sum locally.
    * Anchored in UTC for the same reason the client-side rental chart is:
    * local midnight drifts to the wrong UTC calendar day for viewers ahead
    * of UTC.
@@ -84,15 +88,19 @@ export class AdminOverviewService {
     );
     const startDate = new Date(today.getTime() - (days - 1) * DAY_MS);
 
-    const [charges, rentals] = await Promise.all([
-      this.prisma.transaction.findMany({
-        where: { type: 'RENTAL_CHARGE', createdAt: { gte: startDate } },
-        select: { createdAt: true, amountCents: true },
-      }),
-      this.prisma.rental.findMany({
-        where: { createdAt: { gte: startDate } },
-        select: { createdAt: true },
-      }),
+    const [chargeRows, rentalRows] = await Promise.all([
+      this.prisma.$queryRaw<{ day: Date; revenueCents: bigint }[]>`
+        SELECT date_trunc('day', "createdAt") AS day, SUM(-"amountCents")::bigint AS "revenueCents"
+        FROM "transactions"
+        WHERE "type" = 'RENTAL_CHARGE' AND "createdAt" >= ${startDate}
+        GROUP BY day
+      `,
+      this.prisma.$queryRaw<{ day: Date; rentalCount: bigint }[]>`
+        SELECT date_trunc('day', "createdAt") AS day, COUNT(*)::bigint AS "rentalCount"
+        FROM "rentals"
+        WHERE "createdAt" >= ${startDate}
+        GROUP BY day
+      `,
     ]);
 
     const buckets = Array.from({ length: days }, (_, i) => {
@@ -105,14 +113,13 @@ export class AdminOverviewService {
     });
     const byKey = new Map(buckets.map((b) => [b.date, b]));
 
-    for (const c of charges) {
-      const bucket = byKey.get(c.createdAt.toISOString().slice(0, 10));
-      // RENTAL_CHARGE is stored as a negative amount from the user's perspective — flip the sign for "revenue", same as getStats() above.
-      if (bucket) bucket.revenueCents += -c.amountCents;
+    for (const row of chargeRows) {
+      const bucket = byKey.get(row.day.toISOString().slice(0, 10));
+      if (bucket) bucket.revenueCents = Number(row.revenueCents);
     }
-    for (const r of rentals) {
-      const bucket = byKey.get(r.createdAt.toISOString().slice(0, 10));
-      if (bucket) bucket.rentalCount += 1;
+    for (const row of rentalRows) {
+      const bucket = byKey.get(row.day.toISOString().slice(0, 10));
+      if (bucket) bucket.rentalCount = Number(row.rentalCount);
     }
 
     return { days, points: buckets };

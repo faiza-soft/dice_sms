@@ -37,8 +37,8 @@ interface FeatureItem {
 const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
 export default async function FeaturesPage() {
-  const res = await fetch(`${CORE_API_URL}/features`, { cache: 'no-store' });
-  const features: FeatureItem[] = res.ok ? await res.json() : [];
+  const res = await fetch(`${CORE_API_URL}/features`, { cache: 'no-store' }).catch(() => null);
+  const features: FeatureItem[] = res?.ok ? await res.json() : [];
 
   return (
     <>
