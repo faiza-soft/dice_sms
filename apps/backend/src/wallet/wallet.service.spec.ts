@@ -87,7 +87,10 @@ describe('WalletService', () => {
 
   describe('createDeposit', () => {
     it('creates the gateway payment and saves a matching PendingDeposit row', async () => {
-      const payment = { gatewayPaymentId: 'gw-1', payUrl: 'https://pay.example/gw-1' };
+      const payment = {
+        gatewayPaymentId: 'gw-1',
+        payUrl: 'https://pay.example/gw-1',
+      };
       gateway.createPayment.mockResolvedValue(payment as never);
       prisma.pendingDeposit.create.mockResolvedValue({ id: 'pd-1' });
 
@@ -104,7 +107,10 @@ describe('WalletService', () => {
     });
 
     it('propagates the error (rather than reporting false success) when the gateway invoice was created but the local row fails to save', async () => {
-      const payment = { gatewayPaymentId: 'gw-2', payUrl: 'https://pay.example/gw-2' };
+      const payment = {
+        gatewayPaymentId: 'gw-2',
+        payUrl: 'https://pay.example/gw-2',
+      };
       gateway.createPayment.mockResolvedValue(payment as never);
       const dbError = new Error('connection reset');
       prisma.pendingDeposit.create.mockRejectedValue(dbError);

@@ -49,8 +49,16 @@ describe('ProviderRouterService', () => {
     it('returns every active account paired with its adapter, newest-first as the DB query already orders them', async () => {
       const service = makeService();
       const accounts = [
-        { id: 'a1', providerName: 'sms-man', createdAt: new Date('2026-02-01') },
-        { id: 'a2', providerName: 'tellabot', createdAt: new Date('2026-01-01') },
+        {
+          id: 'a1',
+          providerName: 'sms-man',
+          createdAt: new Date('2026-02-01'),
+        },
+        {
+          id: 'a2',
+          providerName: 'tellabot',
+          createdAt: new Date('2026-01-01'),
+        },
       ];
       prisma.providerAccount.findMany.mockResolvedValue(accounts);
 
@@ -69,13 +77,19 @@ describe('ProviderRouterService', () => {
       const service = makeService();
       const accounts = [
         { id: 'a1', providerName: 'sms-man', createdAt: new Date() },
-        { id: 'a2', providerName: 'some-retired-adapter', createdAt: new Date() },
+        {
+          id: 'a2',
+          providerName: 'some-retired-adapter',
+          createdAt: new Date(),
+        },
       ];
       prisma.providerAccount.findMany.mockResolvedValue(accounts);
 
       const result = await service.getAvailable();
 
-      expect(result).toEqual([{ adapter: smsManAdapter, account: accounts[0] }]);
+      expect(result).toEqual([
+        { adapter: smsManAdapter, account: accounts[0] },
+      ]);
     });
 
     it('falls back to the PROVIDER_MODE adapter when no active account resolves to a known adapter', async () => {
@@ -86,7 +100,9 @@ describe('ProviderRouterService', () => {
 
       const result = await service.getAvailable();
 
-      expect(result).toEqual([{ adapter: smsManAdapter, account: fallbackAccount }]);
+      expect(result).toEqual([
+        { adapter: smsManAdapter, account: fallbackAccount },
+      ]);
       expect(prisma.providerAccount.findFirst).toHaveBeenCalledWith({
         where: { providerName: 'sms-man' },
       });
@@ -100,7 +116,9 @@ describe('ProviderRouterService', () => {
 
       const result = await service.getAvailable();
 
-      expect(result).toEqual([{ adapter: mockAdapter, account: fallbackAccount }]);
+      expect(result).toEqual([
+        { adapter: mockAdapter, account: fallbackAccount },
+      ]);
     });
 
     it('throws NotFoundException when even the fallback ProviderAccount row is missing (fresh/unseeded environment)', async () => {

@@ -20,7 +20,9 @@ describe('AppController', () => {
     // BullMQ v6 moved the raw Redis client off Queue onto its pluggable
     // backend — see app.controller.ts's checkRedis().
     pollingQueue = {
-      getBackend: jest.fn().mockReturnValue({ client: Promise.resolve({ status: 'ready' }) }),
+      getBackend: jest
+        .fn()
+        .mockReturnValue({ client: Promise.resolve({ status: 'ready' }) }),
     };
     controller = new AppController(prisma, events, pollingQueue);
   });
@@ -39,20 +41,28 @@ describe('AppController', () => {
     it('throws ServiceUnavailableException when the database is unreachable', async () => {
       prisma.$queryRaw.mockRejectedValue(new Error('connection refused'));
 
-      await expect(controller.health()).rejects.toThrow(ServiceUnavailableException);
+      await expect(controller.health()).rejects.toThrow(
+        ServiceUnavailableException,
+      );
     });
 
     it('throws ServiceUnavailableException when redis is unreachable', async () => {
-      pollingQueue.getBackend.mockReturnValue({ client: Promise.resolve({ status: 'wait' }) });
+      pollingQueue.getBackend.mockReturnValue({
+        client: Promise.resolve({ status: 'wait' }),
+      });
       controller = new AppController(prisma, events, pollingQueue);
 
-      await expect(controller.health()).rejects.toThrow(ServiceUnavailableException);
+      await expect(controller.health()).rejects.toThrow(
+        ServiceUnavailableException,
+      );
     });
 
     it('throws ServiceUnavailableException when rabbitmq is not connected', async () => {
       events.isConnected.mockReturnValue(false);
 
-      await expect(controller.health()).rejects.toThrow(ServiceUnavailableException);
+      await expect(controller.health()).rejects.toThrow(
+        ServiceUnavailableException,
+      );
     });
 
     it('reports which specific dependency failed in the exception response', async () => {
@@ -66,7 +76,11 @@ describe('AppController', () => {
         const response = (err as ServiceUnavailableException).getResponse() as {
           checks: { database: boolean; redis: boolean; rabbitmq: boolean };
         };
-        expect(response.checks).toEqual({ database: false, redis: true, rabbitmq: true });
+        expect(response.checks).toEqual({
+          database: false,
+          redis: true,
+          rabbitmq: true,
+        });
       }
     });
   });

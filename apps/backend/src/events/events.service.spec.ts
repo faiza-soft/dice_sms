@@ -29,7 +29,9 @@ describe('EventsService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    config = { get: jest.fn().mockReturnValue('amqp://guest:guest@localhost:5672') } as unknown as jest.Mocked<ConfigService>;
+    config = {
+      get: jest.fn().mockReturnValue('amqp://guest:guest@localhost:5672'),
+    } as unknown as jest.Mocked<ConfigService>;
     service = new EventsService(config);
   });
 

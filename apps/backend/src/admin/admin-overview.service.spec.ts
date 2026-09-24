@@ -36,7 +36,11 @@ describe('AdminOverviewService', () => {
     it('maps the aggregated revenue and rental-count rows onto the correct date bucket', async () => {
       const today = new Date();
       const dayKey = new Date(
-        Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()),
+        Date.UTC(
+          today.getUTCFullYear(),
+          today.getUTCMonth(),
+          today.getUTCDate(),
+        ),
       );
       prisma.$queryRaw
         .mockResolvedValueOnce([{ day: dayKey, revenueCents: 5000n }])
@@ -52,9 +56,12 @@ describe('AdminOverviewService', () => {
 
     it('leaves a day with no rows at zero instead of throwing', async () => {
       const result = await service.getTrend(7);
-      expect(result.points.every((p: { revenueCents: number; rentalCount: number }) =>
-        p.revenueCents === 0 && p.rentalCount === 0,
-      )).toBe(true);
+      expect(
+        result.points.every(
+          (p: { revenueCents: number; rentalCount: number }) =>
+            p.revenueCents === 0 && p.rentalCount === 0,
+        ),
+      ).toBe(true);
     });
   });
 });
