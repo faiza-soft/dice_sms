@@ -13,7 +13,6 @@ import { BookmarksModule } from './bookmarks/bookmarks.module';
 import { ContactModule } from './contact/contact.module';
 import { EventsModule } from './events/events.module';
 import { FaqModule } from './faq/faq.module';
-import { FeaturesModule } from './features/features.module';
 import { LegacyApiModule } from './legacy-api/legacy-api.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PagesModule } from './pages/pages.module';
@@ -59,7 +58,6 @@ import { WebhooksModule } from './webhooks/webhooks.module';
     BannerModule,
     BlogModule,
     FaqModule,
-    FeaturesModule,
     TestimonialsModule,
     PagesModule,
     AdminModule,

@@ -4,7 +4,6 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://dicesms.com';
 
 const PUBLIC_ROUTES = [
   '',
-  '/features',
   '/pricing',
   '/api',
   '/contact',

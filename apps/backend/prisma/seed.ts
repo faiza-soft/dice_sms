@@ -140,60 +140,6 @@ async function main() {
       },
   });
 
-  // Public Features page (icon names must match ICON_MAP in
-  // apps/frontend/src/app/(public)/features/page.tsx) — every line here
-  // describes a capability that's actually built, not aspirational copy.
-  const features = [
-    {
-      icon: 'MessageSquareIcon',
-      title: 'Instant SMS/OTP numbers',
-      body: 'Rent a real phone number for WhatsApp, Telegram, Google, and hundreds more — get the code back in seconds.',
-    },
-    {
-      icon: 'ShieldIcon',
-      title: 'Pay only on success',
-      body: "Short-term rentals never charge your balance until the code actually arrives. No code, no charge — automatically.",
-    },
-    {
-      icon: 'HistoryIcon',
-      title: 'Long-Term Rental',
-      body: 'Keep a number active for repeat verifications with daily auto-billing — renew automatically, or turn it off any time.',
-    },
-    {
-      icon: 'WalletIcon',
-      title: 'Crypto wallet & transfers',
-      body: 'Fund your balance with USDT or Bitcoin, and send balance to another DiceSMS account once transfers are enabled.',
-    },
-    {
-      icon: 'TrendingUpIcon',
-      title: 'Referral commission',
-      body: 'Earn 5% on every rental your referrals make for 40 days after they sign up, credited to your wallet instantly.',
-    },
-    {
-      icon: 'CodeIcon',
-      title: 'Public & legacy-compatible API',
-      body: 'Integrate with a documented REST API, or drop in as a sms-activate-compatible endpoint with zero code changes.',
-    },
-    {
-      icon: 'LayersIcon',
-      title: 'Instant webhook delivery',
-      body: 'Register a webhook URL and get an HMAC-signed POST the moment a code arrives — no polling required.',
-    },
-    {
-      icon: 'LockIcon',
-      title: 'Account security',
-      body: 'Two-factor authentication, API key rotation, and per-request session validation keep your account and balance safe.',
-    },
-  ];
-
-  for (const [i, f] of features.entries()) {
-    await prisma.feature.upsert({
-      where: { id: `seed-feature-${i + 1}` },
-      update: { ...f, sortOrder: i, isActive: true },
-      create: { id: `seed-feature-${i + 1}`, ...f, sortOrder: i, isActive: true },
-    });
-  }
-
   // About/Terms/Privacy Policy — real copy (see seed-data/static-pages.ts).
   // AdminPagesService.update() already upserts by slug for this same model;
   // this just means the live site never has to show the "pending review"
@@ -231,7 +177,7 @@ async function main() {
   }
 
   console.log(
-    `Seeded ${services.length} services against provider "${mockProvider.providerName}", ${features.length} features, ${staticPages.length} static pages, and ${blogPosts.length} blog posts.`,
+    `Seeded ${services.length} services against provider "${mockProvider.providerName}", ${staticPages.length} static pages, and ${blogPosts.length} blog posts.`,
   );
 }
 

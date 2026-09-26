@@ -6,14 +6,12 @@
  * component references the same URL instead of retyping it.
  */
 export const SITE_IMAGES = {
-  /** Pricing / FAQ / About page-header backdrop. */
+  /** Pricing / FAQ page-header backdrop. */
   aurora: 'https://res.cloudinary.com/dlridwjhc/image/upload/v1789373383/dicesms/site-images/aurora.jpg',
   /** Homepage hero section backdrop. */
   auroraHero: 'https://res.cloudinary.com/dlridwjhc/image/upload/v1789373385/dicesms/site-images/aurora-hero.jpg',
-  /** API Docs / Referral / Features page-header backdrop. */
+  /** API Docs / Referral page-header backdrop. */
   network: 'https://res.cloudinary.com/dlridwjhc/image/upload/v1789373386/dicesms/site-images/network.jpg',
-  /** Status page-header backdrop. */
-  servers: 'https://res.cloudinary.com/dlridwjhc/image/upload/v1789373387/dicesms/site-images/servers.jpg',
   /** Contact / Blog listing page-header backdrop. */
   starfield: 'https://res.cloudinary.com/dlridwjhc/image/upload/v1789373388/dicesms/site-images/starfield.jpg',
   /** Login/Signup left brand panel backdrop. */

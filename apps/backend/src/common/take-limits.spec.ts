@@ -1,7 +1,6 @@
 import { BlogService } from '../blog/blog.service';
 import { TestimonialsService } from '../testimonials/testimonials.service';
 import { FaqService } from '../faq/faq.service';
-import { FeaturesService } from '../features/features.service';
 import { ServicesService } from '../services/services.service';
 import { ProviderRouterService } from '../provider/provider-router.service';
 
@@ -39,16 +38,6 @@ describe('take limits on previously-unbounded findMany calls', () => {
     } as any;
     await new FaqService(prisma).findAllActive();
     expect(prisma.faqItem.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ take: expect.any(Number) }),
-    );
-  });
-
-  it('FeaturesService.findAllActive() caps its query', async () => {
-    const prisma = {
-      feature: { findMany: jest.fn().mockResolvedValue([]) },
-    } as any;
-    await new FeaturesService(prisma).findAllActive();
-    expect(prisma.feature.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ take: expect.any(Number) }),
     );
   });

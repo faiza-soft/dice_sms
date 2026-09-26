@@ -93,7 +93,6 @@ const PUBLIC_ROUTES = new Set([
   // below, but that prefix doesn't match '/blog' itself (no trailing slash).
   '/contact',
   '/faq',
-  '/features',
   '/forgot-password',
   '/login',
   '/pricing',

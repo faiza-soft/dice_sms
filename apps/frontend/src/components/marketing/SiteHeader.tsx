@@ -9,7 +9,6 @@ import { MenuIcon, XIcon } from '../icons';
 import { ThemeToggle } from '../ThemeToggle';
 
 const NAV_LINKS = [
-  { href: '/features', label: 'Features' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/api', label: 'API' },
   { href: '/blog', label: 'Blog' },
@@ -26,7 +25,6 @@ const LIGHT_PAGES = [
   '/pricing',
   '/api',
   '/blog',
-  '/features',
   '/contact',
   '/faq',
   '/referral',

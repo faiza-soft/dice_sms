@@ -495,19 +495,6 @@ model FaqItem {
   @@map("faq_items")
 }
 
-model Feature {
-  id        String   @id @default(uuid())
-  icon      String
-  title     String
-  body      String
-  sortOrder Int      @default(0)
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@map("features")
-}
-
 /// Real customer testimonials only — added by an admin once an actual
 /// customer leaves one. Never auto-seeded with placeholder/demo entries;
 /// the public homepage section hides itself entirely while this is empty.
