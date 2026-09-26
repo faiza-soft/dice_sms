@@ -49,7 +49,7 @@ export default async function FeaturesPage() {
         image={SITE_IMAGES.network}
       />
       <section className="min-h-screen bg-white px-6 pb-16 dark:bg-slate-950">
-        <div className="mx-auto max-w-4xl divide-y divide-slate-200 dark:divide-white/10">
+        <div className="mx-auto max-w-7xl divide-y divide-slate-200 dark:divide-white/10">
           {features.map((f, i) => {
             const flip = i % 2 === 1;
             const Icon = ICON_MAP[f.icon] ?? ShieldIcon;

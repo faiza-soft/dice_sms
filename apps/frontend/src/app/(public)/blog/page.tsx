@@ -36,7 +36,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
 
       {posts.length === 0 && (
         <section className="px-6 pb-24">
-          <p className="mx-auto max-w-3xl text-center text-sm text-slate-500 dark:text-slate-400">No posts published yet.</p>
+          <p className="mx-auto max-w-7xl text-center text-sm text-slate-500 dark:text-slate-400">No posts published yet.</p>
         </section>
       )}
 

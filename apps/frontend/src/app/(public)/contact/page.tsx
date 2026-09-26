@@ -5,7 +5,7 @@ import { MailIcon, MessageSquareIcon, UsersIcon } from '@/components/icons';
 export default function ContactPage() {
   return (
     <div className="min-h-screen bg-white px-6 py-16 dark:bg-slate-950">
-      <div className="mx-auto max-w-4xl space-y-6">
+      <div className="mx-auto max-w-7xl space-y-6">
         {/* ---- Hero ---- */}
         <Reveal>
           <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">

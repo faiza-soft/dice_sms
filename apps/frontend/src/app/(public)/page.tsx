@@ -4,7 +4,6 @@ import { FaqAccordion } from '@/components/marketing/FaqAccordion';
 import { ScrollParallax } from '@/components/marketing/ScrollParallax';
 import { ServiceAvatar } from '@/components/marketing/ServiceAvatar';
 import { HomePricingGrid } from '@/components/marketing/HomePricingGrid';
-import { WhyTrustRow } from '@/components/marketing/WhyTrustRow';
 import { CustomerTestimonials, type Testimonial } from '@/components/marketing/CustomerTestimonials';
 import { CheckIcon, SearchIcon } from '@/components/icons';
 import { formatPrice } from '@/lib/format';
@@ -148,7 +147,7 @@ export default async function LandingPage() {
       {/* ================= A SAFER WAY (icon strip) ================= */}
       {services.length > 0 && (
         <section className="border-t border-slate-100 px-6 py-16 dark:border-slate-800">
-          <div className="mx-auto max-w-4xl text-center">
+          <div className="mx-auto max-w-7xl text-center">
             <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl dark:text-slate-100">A safer way to keep your number private</h2>
             <div className="mt-8 flex flex-wrap items-stretch justify-center gap-3">
               {services.map((s) => (
@@ -177,7 +176,7 @@ export default async function LandingPage() {
       {/* ================= FLEXIBLE PRICING ================= */}
       {allServices.length > 0 && (
         <section className="border-t border-slate-100 bg-slate-50 px-6 py-16 dark:border-slate-800 dark:bg-slate-900/40">
-          <div className="mx-auto max-w-4xl text-center">
+          <div className="mx-auto max-w-7xl text-center">
             <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl dark:text-slate-100">Flexible Pricing for Your Needs</h2>
             <p className="mt-3 text-slate-500 dark:text-slate-400">
               Real physical SIM numbers provisioned directly on Tier-1 mobile carriers. Guaranteed delivery without
@@ -192,7 +191,7 @@ export default async function LandingPage() {
 
       {/* ================= HOW IT WORKS ================= */}
       <section className="border-t border-slate-100 px-6 py-20 dark:border-slate-800">
-        <div className="mx-auto max-w-4xl text-center">
+        <div className="mx-auto max-w-7xl text-center">
           <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl dark:text-slate-100">How it works</h2>
           <p className="mt-3 text-slate-500 dark:text-slate-400">Three steps from signup to OTP — choose a service, pay, and read your code in the dashboard.</p>
 
@@ -229,24 +228,29 @@ export default async function LandingPage() {
           real, verifiable facts instead of showing an empty section or
           fabricated reviews. */}
       <section className="border-t border-slate-100 bg-slate-50 px-6 py-20 dark:border-slate-800 dark:bg-slate-900/40">
-        <div className="mx-auto max-w-4xl text-center">
+        <div className="mx-auto max-w-7xl text-center">
           <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl dark:text-slate-100">What Our Customers Say</h2>
-          <p className="mt-3 text-slate-500 dark:text-slate-400">Built for developers and privacy-conscious users — nothing here is a promise you have to take on faith.</p>
-
-          {testimonials.length > 0 ? <CustomerTestimonials testimonials={testimonials} /> : <WhyTrustRow />}
+          {testimonials.length > 0 ? (
+            <>
+              <p className="mt-3 text-slate-500 dark:text-slate-400">Built for developers and privacy-conscious users — nothing here is a promise you have to take on faith.</p>
+              <CustomerTestimonials testimonials={testimonials} />
+            </>
+          ) : (
+            <p className="mt-3 text-slate-500 dark:text-slate-400">No customer reviews yet.</p>
+          )}
         </div>
       </section>
 
       {/* ================= FAQ ================= */}
       <section className="border-t border-slate-100 px-6 py-20 dark:border-slate-800">
-        <div className="mx-auto max-w-3xl text-center">
+        <div className="mx-auto max-w-7xl text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-500/20 dark:bg-indigo-500/10 dark:text-indigo-400">
             <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" /> GOT QUESTIONS?
           </span>
           <h2 className="mt-4 text-2xl font-bold text-slate-900 sm:text-3xl dark:text-slate-100">Frequently Asked Questions</h2>
           <p className="mt-3 text-slate-500 dark:text-slate-400">Everything you need to know about Non-VoIP numbers, carrier guarantees, and instant refunds.</p>
         </div>
-        <div className="mx-auto mt-10 max-w-2xl">
+        <div className="mx-auto mt-10 max-w-7xl">
           <FaqAccordion items={faqItems.map((f) => ({ q: f.question, a: f.answer }))} />
         </div>
       </section>

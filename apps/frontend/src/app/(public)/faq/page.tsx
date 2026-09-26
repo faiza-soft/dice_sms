@@ -31,7 +31,7 @@ export default async function FaqPage() {
         image={SITE_IMAGES.aurora}
       />
       <section className="min-h-screen bg-white px-6 pb-24 dark:bg-slate-950">
-        <div className="mx-auto max-w-2xl space-y-10">
+        <div className="mx-auto max-w-7xl space-y-10">
           {categories.map((cat, i) => (
             <Reveal key={cat.name} delayMs={i * 60}>
               <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-cyan-600 dark:text-cyan-400">{cat.name}</h2>

@@ -20,7 +20,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   return (
     <div className="min-h-screen bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <section className="px-6 pb-10 pt-16 text-center sm:pt-20">
-        <div className="mx-auto max-w-2xl">
+        <div className="mx-auto max-w-7xl">
           <Reveal>
             <Link href="/blog" className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
               ‹ Back to blog
@@ -37,7 +37,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
       </section>
 
       <section className="px-6 pb-24">
-        <Reveal className="mx-auto max-w-2xl" variant="scale">
+        <Reveal className="mx-auto max-w-7xl" variant="scale">
           {post.coverImageUrl && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -52,7 +52,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           />
         </Reveal>
 
-        <Reveal className="mx-auto mt-16 max-w-2xl border-t border-slate-200 pt-8 text-center dark:border-slate-700">
+        <Reveal className="mx-auto mt-16 max-w-7xl border-t border-slate-200 pt-8 text-center dark:border-slate-700">
           <p className="text-sm text-slate-500 dark:text-slate-400">Ready to try it yourself?</p>
           <Link
             href="/signup"

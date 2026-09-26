@@ -32,7 +32,7 @@ export default async function StatusPage() {
         image={SITE_IMAGES.servers}
       />
       <section className="min-h-screen bg-white px-6 pb-24 dark:bg-slate-950">
-        <div className="mx-auto max-w-xl">
+        <div className="mx-auto max-w-7xl">
           <Reveal>
             <div
               className={`flex items-center gap-3 rounded-2xl border p-4 shadow-lg shadow-black/5 dark:shadow-black/20 dark:backdrop-blur-sm ${

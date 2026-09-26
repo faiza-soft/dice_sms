@@ -19,7 +19,7 @@ export default function ReferralMarketingPage() {
         image={SITE_IMAGES.network}
       />
       <section className="min-h-screen bg-white px-6 pb-28 dark:bg-slate-950">
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto max-w-7xl">
           <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
             <Reveal variant="scale">
               <div className="flex h-full flex-col justify-center rounded-3xl border border-slate-200 bg-gradient-to-br from-cyan-50 via-white to-violet-50 p-8 dark:border-white/10 dark:from-cyan-500/10 dark:via-white/5 dark:to-violet-500/10">

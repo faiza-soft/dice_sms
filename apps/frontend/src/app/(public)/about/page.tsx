@@ -59,7 +59,7 @@ export default async function AboutPage() {
 
       {/* ================= LEDE ================= */}
       <section className="min-h-screen border-t border-slate-100 bg-slate-50 px-6 py-24 dark:border-slate-800 dark:bg-slate-900/40">
-        <Reveal className="mx-auto max-w-2xl text-center">
+        <Reveal className="mx-auto max-w-7xl text-center">
           <div
             className="text-2xl font-medium leading-snug text-slate-700 sm:text-3xl [&_a]:text-cyan-600 [&_a]:underline [&_p]:mt-4 first:[&_*]:mt-0 dark:text-slate-200 dark:[&_a]:text-cyan-400"
             dangerouslySetInnerHTML={{ __html: html }}
@@ -94,7 +94,7 @@ export default async function AboutPage() {
 
       {/* ================= BY THE NUMBERS ================= */}
       <section className="border-t border-slate-100 bg-slate-50 px-6 py-20 dark:border-slate-800 dark:bg-slate-900/40">
-        <Reveal className="mx-auto max-w-4xl">
+        <Reveal className="mx-auto max-w-7xl">
           <div className="grid grid-cols-2 divide-x divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 sm:grid-cols-4 sm:divide-y-0 dark:divide-white/10 dark:border-white/10">
             {stats.map((s) => (
               <div key={s.label} className="flex flex-col items-center justify-center gap-1 px-4 py-8 text-center">
@@ -145,7 +145,7 @@ export default async function AboutPage() {
           aria-hidden="true"
           className="absolute inset-x-0 top-1/2 -z-10 mx-auto h-72 w-full max-w-3xl -translate-y-1/2 rounded-full bg-gradient-to-br from-cyan-500/20 via-violet-500/15 to-transparent blur-3xl"
         />
-        <Reveal variant="scale">
+        <Reveal variant="scale" className="mx-auto max-w-7xl">
           <h2 className="text-3xl font-semibold text-slate-900 sm:text-4xl dark:text-white">Questions before you start?</h2>
           <p className="mx-auto mt-3 max-w-md text-slate-500 dark:text-slate-400">
             Read the FAQ, or reach out directly — we&apos;re a small team and read everything that comes in.
