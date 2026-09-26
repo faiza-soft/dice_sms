@@ -1,75 +1,40 @@
 'use client';
 
-import { useState } from 'react';
-import { CheckIcon, ChevronDownIcon, MoonIcon, SunIcon } from './icons';
-import { useTheme, type Theme } from './ThemeProvider';
+import { useSyncExternalStore } from 'react';
+import { MoonIcon, SunIcon } from './icons';
+import { useTheme } from './ThemeProvider';
 
-// 'system' stays a valid stored/default Theme value (ThemeProvider still
-// auto-matches the OS theme for anyone who hasn't picked one) — it's just
-// no longer offered as something to explicitly pick here.
-const OPTIONS: { value: Theme; label: string; Icon: typeof SunIcon }[] = [
-  { value: 'light', label: 'Light', Icon: SunIcon },
-  { value: 'dark', label: 'Dark', Icon: MoonIcon },
-];
+function subscribe(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  return () => observer.disconnect();
+}
+
+function getIsDark() {
+  return document.documentElement.classList.contains('dark');
+}
 
 /**
- * A single icon button (showing the active theme's own icon) that opens a
- * dropdown of the three options on click — same open/close + click-outside
- * pattern as the account menus in TopBar/AdminTopBar, rather than the
- * always-visible 3-way segmented control this replaced.
+ * A single icon button that toggles directly between light and dark on
+ * click — no dropdown. Reads the actually-applied `dark` class on <html>
+ * (via useSyncExternalStore, not just the raw `theme` value) so it shows
+ * the right icon even for anyone still on the 'system' default, whose
+ * displayed theme depends on their OS preference rather than an explicit
+ * choice. getServerSnapshot returns false since the server can't know the
+ * class the anti-flash script sets client-side before hydration.
  */
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
-  const [open, setOpen] = useState(false);
-  const ActiveIcon = OPTIONS.find((o) => o.value === theme)?.Icon ?? SunIcon;
+  const { setTheme } = useTheme();
+  const isDark = useSyncExternalStore(subscribe, getIsDark, () => false);
 
   return (
-    <div className="relative shrink-0">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-label="Change theme"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className="flex items-center gap-1 rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
-      >
-        <ActiveIcon width={15} height={15} />
-        <ChevronDownIcon width={12} height={12} />
-      </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-10 cursor-pointer" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 z-20 mt-2 flex gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
-            {OPTIONS.map(({ value, label, Icon }) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => {
-                  setTheme(value);
-                  setOpen(false);
-                }}
-                title={label}
-                aria-label={label}
-                aria-pressed={theme === value}
-                className={`relative flex items-center justify-center rounded-lg p-2 ${
-                  theme === value
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800'
-                }`}
-              >
-                <Icon width={15} height={15} />
-                {theme === value && (
-                  <CheckIcon
-                    width={9}
-                    height={9}
-                    className="absolute -bottom-1 -right-1 rounded-full bg-white text-indigo-600 dark:bg-slate-900"
-                  />
-                )}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
+    <button
+      type="button"
+      onClick={() => setTheme(isDark ? 'light' : 'dark')}
+      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      className="flex shrink-0 items-center justify-center rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+    >
+      {isDark ? <MoonIcon width={15} height={15} /> : <SunIcon width={15} height={15} />}
+    </button>
   );
 }
