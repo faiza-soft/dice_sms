@@ -90,6 +90,8 @@ const PUBLIC_ROUTES = new Set([
   '/api', // the public API-docs PAGE (apps/frontend/src/app/(public)/api) —
   // distinct from isApiRoute below, which matches '/api/*' (one level
   // deeper): Next.js proxy/route handlers, not this page.
+  '/blog', // the index — individual posts are public via the '/blog/' prefix
+  // below, but that prefix doesn't match '/blog' itself (no trailing slash).
   '/contact',
   '/faq',
   '/features',

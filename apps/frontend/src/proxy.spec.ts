@@ -109,6 +109,13 @@ describe('proxy — secure-by-default route protection', () => {
     expect(mockedVerify).not.toHaveBeenCalled();
   });
 
+  it('lets an unauthenticated visitor through to the blog index (exact "/blog", no trailing slash)', async () => {
+    const res = await proxy(req('/blog'));
+
+    expect(res.headers.get('location')).toBeNull();
+    expect(mockedVerify).not.toHaveBeenCalled();
+  });
+
   it('still redirects an unauthenticated request to /admin to /login (unchanged admin-route behavior)', async () => {
     mockedVerify.mockResolvedValue(null);
 
