@@ -86,7 +86,6 @@ function isTrustedOrigin(request: NextRequest): boolean {
 // one of these, or starts with one of PUBLIC_ROUTE_PREFIXES.
 const PUBLIC_ROUTES = new Set([
   '/',
-  '/about',
   '/api', // the public API-docs PAGE (apps/frontend/src/app/(public)/api) —
   // distinct from isApiRoute below, which matches '/api/*' (one level
   // deeper): Next.js proxy/route handlers, not this page.
@@ -101,7 +100,6 @@ const PUBLIC_ROUTES = new Set([
   '/privacy-policy',
   '/reset-password',
   '/signup',
-  '/status',
   '/terms',
 ]);
 // Prefix-matched because these have dynamic sub-paths: '/blog/[slug]',
