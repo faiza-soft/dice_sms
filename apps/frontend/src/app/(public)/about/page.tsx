@@ -69,7 +69,7 @@ export default async function AboutPage() {
 
       {/* ================= WHAT WE BUILD AROUND ================= */}
       <section className="bg-white px-6 py-28 dark:bg-slate-950">
-        <div className="mx-auto max-w-5xl">
+        <div className="mx-auto max-w-7xl">
           <Reveal className="text-center">
             <span className="text-xs font-semibold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">Principles</span>
             <h2 className="mx-auto mt-3 max-w-md text-3xl font-semibold leading-tight text-slate-900 sm:text-4xl dark:text-white">
@@ -110,7 +110,7 @@ export default async function AboutPage() {
 
       {/* ================= SMALL TEAM ================= */}
       <section className="bg-white px-6 py-28 dark:bg-slate-950">
-        <div className="mx-auto grid max-w-5xl items-center gap-12 md:grid-cols-2">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 md:grid-cols-2">
           <Reveal variant="scale">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img

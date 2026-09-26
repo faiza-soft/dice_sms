@@ -40,7 +40,7 @@ export default function ApiDocsPage() {
       </section>
 
       <section className="px-6 pb-24">
-        <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-[240px_1fr]">
+        <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[240px_1fr]">
           {/* ================= SIDEBAR ================= */}
           <div className="hidden lg:block">
             <div className="sticky top-24 space-y-4">

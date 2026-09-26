@@ -42,7 +42,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
 
       {pagePosts.length > 0 && (
         <section className="px-6 pb-16">
-          <div className="mx-auto grid max-w-5xl gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mx-auto grid max-w-7xl gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {pagePosts.map((post, i) => (
               <Reveal key={post.id} delayMs={i * 60}>
                 <Link
@@ -77,7 +77,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
 
       {totalPages > 1 && (
         <section className="px-6 pb-24">
-          <div className="mx-auto flex max-w-5xl items-center justify-center gap-2">
+          <div className="mx-auto flex max-w-7xl items-center justify-center gap-2">
             <Link
               href={page > 1 ? `/blog?page=${page - 1}` : '#'}
               aria-disabled={page <= 1}

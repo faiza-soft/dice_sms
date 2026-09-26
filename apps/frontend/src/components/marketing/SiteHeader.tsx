@@ -110,7 +110,7 @@ export function SiteHeader() {
           : 'border-white/10 bg-slate-950'
       } ${scrolled ? 'py-3 shadow-lg shadow-black/20' : 'py-4'}`}
     >
-      <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4">
+      <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-4">
         <Link
           href="/"
           className={`flex items-center gap-2.5 font-semibold tracking-tight ${isLightPage ? 'text-slate-900 dark:text-white' : 'text-white'}`}
@@ -196,7 +196,7 @@ export function SiteHeader() {
       {/* Mobile nav drawer — plain-flow dropdown under the header, md:hidden. */}
       {menuOpen && (
         <div
-          className={`mx-auto mt-4 flex max-w-6xl flex-col gap-1 border-t pt-4 pb-2 md:hidden ${isLightPage ? 'border-slate-200 dark:border-white/10' : 'border-white/10'}`}
+          className={`mx-auto mt-4 flex max-w-7xl flex-col gap-1 border-t pt-4 pb-2 md:hidden ${isLightPage ? 'border-slate-200 dark:border-white/10' : 'border-white/10'}`}
         >
           {isToggleAware && (
             <div className="mb-2 flex justify-center">

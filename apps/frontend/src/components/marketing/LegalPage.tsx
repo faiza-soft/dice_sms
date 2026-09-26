@@ -65,7 +65,7 @@ export async function LegalPage({ slug, defaultTitle }: { slug: string; defaultT
         subtitle={page.updatedAt ? `Last updated ${formatDate(page.updatedAt)}` : undefined}
       />
       <section className="min-h-screen bg-white px-6 pb-28 dark:bg-slate-950">
-        <div className="mx-auto grid max-w-5xl gap-10 pt-10 lg:grid-cols-[220px_1fr]">
+        <div className="mx-auto grid max-w-7xl gap-10 pt-10 lg:grid-cols-[220px_1fr]">
           {headings.length > 0 && (
             <Reveal className="hidden lg:block">
               <nav className="sticky top-28 self-start">

@@ -16,7 +16,7 @@ export function SiteFooter() {
   if (isLightPage) {
     return (
       <footer className="border-t border-white/10 bg-slate-950 px-4 py-12 text-slate-400 sm:px-6">
-        <div className="mx-auto max-w-5xl">
+        <div className="mx-auto max-w-7xl">
           <div className="grid gap-8 sm:grid-cols-2 md:grid-cols-4">
             <div>
               <Link href="/" className="flex items-center gap-2.5 font-semibold text-white">
@@ -75,7 +75,7 @@ export function SiteFooter() {
 
   return (
     <footer className="border-t border-white/10 bg-slate-950 px-4 py-12 text-slate-400 sm:px-6">
-      <div className="mx-auto max-w-5xl">
+      <div className="mx-auto max-w-7xl">
         <div className="grid gap-8 sm:grid-cols-2 md:grid-cols-4">
           <div>
             <Link href="/" className="flex items-center gap-2.5 font-semibold text-white">

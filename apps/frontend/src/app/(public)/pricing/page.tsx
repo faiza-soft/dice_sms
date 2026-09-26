@@ -32,7 +32,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
           Real per-service prices — no subscriptions, no hidden fees. Pay only when a code actually arrives.
         </p>
 
-        <div className="mx-auto mt-10 max-w-5xl">
+        <div className="mx-auto mt-10 max-w-7xl">
           <PricingPageGrid services={services} initialQuery={q ?? ''} />
         </div>
       </section>

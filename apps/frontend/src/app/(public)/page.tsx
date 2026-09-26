@@ -74,7 +74,7 @@ export default async function LandingPage() {
           />
         </ScrollParallax>
 
-        <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1.1fr_1fr]">
+        <div className="mx-auto grid max-w-7xl items-center gap-14 lg:grid-cols-[1.1fr_1fr]">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-500/20 dark:bg-indigo-500/10 dark:text-indigo-400">
               ☆ DICESMS · 100% REAL PHYSICAL SIMS
@@ -148,7 +148,7 @@ export default async function LandingPage() {
       {/* ================= A SAFER WAY (icon strip) ================= */}
       {services.length > 0 && (
         <section className="border-t border-slate-100 px-6 py-16 dark:border-slate-800">
-          <div className="mx-auto max-w-5xl text-center">
+          <div className="mx-auto max-w-4xl text-center">
             <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl dark:text-slate-100">A safer way to keep your number private</h2>
             <div className="mt-8 flex flex-wrap items-stretch justify-center gap-3">
               {services.map((s) => (
