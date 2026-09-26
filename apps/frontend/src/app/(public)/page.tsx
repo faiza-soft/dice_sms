@@ -17,6 +17,11 @@ interface ServiceOption {
   priceCents: number;
 }
 
+interface FaqItem {
+  question: string;
+  answer: string;
+}
+
 const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
 const CHECKLIST = [
@@ -36,25 +41,15 @@ const HOW_IT_WORKS = [
   { title: 'Receive the OTP', body: 'It lands in your dashboard in seconds. No code, no charge — automatic.' },
 ];
 
-// Same set/order as the reference image's FAQ, minus its one unverifiable
-// item ("Non-VoIP vs standard VoIP numbers" — not a claim we can back).
-const FAQ_PREVIEW = [
-  { q: 'What is the difference between Non-VoIP and standard VoIP numbers?', a: 'VoIP numbers (from providers like Google Voice, TextNow, Skype) are virtual routing lines that many platforms detect and reject during signup. DiceSMS numbers are real, carrier-issued SIMs, so they don\'t get flagged as VoIP.' },
-  { q: 'Do I get charged if I don’t receive a code?', a: 'No — credits are only used if you receive the SMS code. If the rental expires with nothing delivered, your balance is untouched.' },
-  { q: 'How fast will the SMS code arrive?', a: 'Usually seconds. It depends on the destination service and, for live provider accounts, the upstream SMS route — your rental window accounts for this, and you\'re only charged once a code actually lands.' },
-  { q: 'Are numbers reused or shared with other people?', a: 'A number is yours for the length of your rental. Once it\'s released, it can be reassigned — same as any pooled virtual-number service.' },
-  { q: 'Can I automate number purchases via an API?', a: 'Yes — a documented REST API plus an sms-activate-compatible endpoint for existing scripts.' },
-  { q: 'What payment methods do you accept?', a: 'Crypto deposits (USDT or Bitcoin) — generate a deposit address from your Wallet page.' },
-  { q: 'How do I add funds?', a: 'Deposits are crypto-first — generate an address from the Wallet page after signing up and top up in a couple of minutes.' },
-];
-
 export default async function LandingPage() {
-  const [servicesRes, testimonialsRes] = await Promise.all([
+  const [servicesRes, testimonialsRes, faqRes] = await Promise.all([
     fetch(`${CORE_API_URL}/services`, { cache: 'no-store' }).catch(() => null),
     fetch(`${CORE_API_URL}/testimonials`, { cache: 'no-store' }).catch(() => null),
+    fetch(`${CORE_API_URL}/faq`, { cache: 'no-store' }).catch(() => null),
   ]);
   const allServices: ServiceOption[] = servicesRes?.ok ? await servicesRes.json() : [];
   const testimonials: Testimonial[] = testimonialsRes?.ok ? await testimonialsRes.json() : [];
+  const faqItems: FaqItem[] = faqRes?.ok ? await faqRes.json() : [];
   const services = allServices.slice(0, 9);
   const serviceCountLabel = allServices.length > 0 ? `${allServices.length}+` : 'Growing';
   const cheapest = allServices.length > 0 ? Math.min(...allServices.map((s) => s.priceCents)) : null;
@@ -252,7 +247,7 @@ export default async function LandingPage() {
           <p className="mt-3 text-slate-500 dark:text-slate-400">Everything you need to know about Non-VoIP numbers, carrier guarantees, and instant refunds.</p>
         </div>
         <div className="mx-auto mt-10 max-w-2xl">
-          <FaqAccordion items={FAQ_PREVIEW} />
+          <FaqAccordion items={faqItems.map((f) => ({ q: f.question, a: f.answer }))} />
         </div>
       </section>
     </div>
