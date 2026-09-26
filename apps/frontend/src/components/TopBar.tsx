@@ -113,7 +113,7 @@ export function TopBar() {
           </button>
           {menuOpen && (
             <>
-              <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
+              <div className="fixed inset-0 z-10 cursor-pointer" onClick={() => setMenuOpen(false)} />
               <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900">
                 <p className="truncate px-2 py-1.5 text-xs text-slate-500 dark:text-slate-400">{email ?? '—'}</p>
                 {role === 'admin' && (

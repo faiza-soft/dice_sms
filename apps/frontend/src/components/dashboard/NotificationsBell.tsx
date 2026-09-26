@@ -115,7 +115,7 @@ export function NotificationsBell() {
 
       {open && (
         <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div className="fixed inset-0 z-10 cursor-pointer" onClick={() => setOpen(false)} />
           <div className="absolute right-0 z-20 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900">
             <div className="flex items-center justify-between px-2 py-1.5">
               <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Notifications</p>

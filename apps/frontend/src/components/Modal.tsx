@@ -73,7 +73,7 @@ export function Modal({
       // slate-900) never visually separates from its own backdrop. A truly
       // black, more opaque scrim gives the card something to pop forward
       // against, the same way the light backdrop does over a white page.
-      className="fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 p-4 dark:bg-black/70"
+      className="fixed inset-0 z-30 flex cursor-pointer items-center justify-center bg-slate-900/40 p-4 dark:bg-black/70"
       onClick={onClose}
     >
       <div
@@ -86,8 +86,10 @@ export function Modal({
         // dark:border — shadow-xl alone (a black shadow) does nothing
         // against an already-dark backdrop, so the card's edge needs an
         // actual border to read as a distinct surface instead of blurring
-        // into the scrim behind it.
-        className={`flex w-full ${maxWidthClassName} ${maxHeightClassName} flex-col rounded-2xl bg-white p-5 shadow-xl outline-none dark:border dark:border-slate-700 dark:bg-slate-900`}
+        // into the scrim behind it. cursor-default overrides the backdrop's
+        // cursor-pointer, which would otherwise inherit onto every bit of
+        // non-interactive text inside the card.
+        className={`flex w-full ${maxWidthClassName} ${maxHeightClassName} flex-col rounded-2xl bg-white p-5 shadow-xl outline-none dark:border dark:border-slate-700 dark:bg-slate-900 cursor-default`}
       >
         <div className="mb-4 flex shrink-0 items-start justify-between">
           <div>

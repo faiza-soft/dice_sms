@@ -94,7 +94,7 @@ export function AdminSidebar() {
     <>
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-900/60 lg:hidden"
+          className="fixed inset-0 z-40 cursor-pointer bg-slate-900/60 lg:hidden"
           onClick={closeSidebar}
           aria-hidden="true"
         />
