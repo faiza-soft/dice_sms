@@ -6,7 +6,6 @@ import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { CarrierStatus } from '../CarrierStatus';
 import { useUiStore } from '@/stores/uiStore';
 import {
-  CodeIcon,
   DashboardIcon,
   FileIcon,
   HistoryIcon,
@@ -59,7 +58,6 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { href: '/admin/cms', label: 'Announcement Banner', icon: FileIcon, exact: true },
       { href: '/admin/cms/faq', label: 'FAQ', icon: MessageSquareIcon },
       { href: '/admin/cms/contact', label: 'Contact Messages', icon: MailIcon },
-      { href: '/admin/cms/pages', label: 'Pages', icon: CodeIcon },
       { href: '/admin/cms/blog', label: 'Blog', icon: HistoryIcon },
     ],
   },

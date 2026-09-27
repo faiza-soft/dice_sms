@@ -511,17 +511,6 @@ model Testimonial {
   @@map("testimonials")
 }
 
-/// A fixed small set of rows — one per public static page (about, terms,
-/// privacy-policy) — seeded on first read via upsert against `slug`.
-model StaticPage {
-  id        String   @id @default(uuid())
-  slug      String   @unique
-  title     String
-  content   String   @default("")
-  updatedAt DateTime @updatedAt
-
-  @@map("static_pages")
-}
 
 model PasswordResetToken {
   id        String    @id @default(uuid())

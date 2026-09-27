@@ -1,5 +1,4 @@
 import { PrismaClient } from '@prisma/client';
-import { staticPages } from './seed-data/static-pages';
 import { blogPosts } from './seed-data/blog-posts';
 import { servicesExtended } from './seed-data/services-extended';
 
@@ -140,18 +139,6 @@ async function main() {
       },
   });
 
-  // About/Terms/Privacy Policy — real copy (see seed-data/static-pages.ts).
-  // AdminPagesService.update() already upserts by slug for this same model;
-  // this just means the live site never has to show the "pending review"
-  // placeholder if nobody's gone through the admin CMS editor yet.
-  for (const page of staticPages) {
-    await prisma.staticPage.upsert({
-      where: { slug: page.slug },
-      update: { title: page.title, content: page.content },
-      create: page,
-    });
-  }
-
   // One-time cleanup of an early manual-testing artifact (title "Blog 1",
   // slug "dd") — exact-slug match, so this is a no-op once it's gone.
   await prisma.blogPost.deleteMany({ where: { slug: 'dd' } });
@@ -177,7 +164,7 @@ async function main() {
   }
 
   console.log(
-    `Seeded ${services.length} services against provider "${mockProvider.providerName}", ${staticPages.length} static pages, and ${blogPosts.length} blog posts.`,
+    `Seeded ${services.length} services against provider "${mockProvider.providerName}" and ${blogPosts.length} blog posts.`,
   );
 }
 

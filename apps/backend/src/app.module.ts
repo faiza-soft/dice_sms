@@ -15,7 +15,6 @@ import { EventsModule } from './events/events.module';
 import { FaqModule } from './faq/faq.module';
 import { LegacyApiModule } from './legacy-api/legacy-api.module';
 import { NotificationsModule } from './notifications/notifications.module';
-import { PagesModule } from './pages/pages.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { QueueModule } from './queue/queue.module';
 import { RentalsModule } from './rentals/rentals.module';
@@ -59,7 +58,6 @@ import { WebhooksModule } from './webhooks/webhooks.module';
     BlogModule,
     FaqModule,
     TestimonialsModule,
-    PagesModule,
     AdminModule,
     LegacyApiModule,
     WebhooksModule,

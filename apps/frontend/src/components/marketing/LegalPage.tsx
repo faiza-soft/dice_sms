@@ -3,15 +3,6 @@ import { PageHeader } from './PageHeader';
 import { Reveal } from '../Reveal';
 import { ArrowUpCircleIcon } from '../icons';
 
-const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
-
-interface StaticPageResponse {
-  title: string;
-  content: string;
-  /** Absent entirely when the page has no row yet (see pages.service.ts's null fallback), not just null. */
-  updatedAt?: string | null;
-}
-
 interface Heading {
   id: string;
   text: string;
@@ -26,10 +17,10 @@ function slugify(text: string): string {
 }
 
 /**
- * Pulls every <h2> out of the CMS-authored HTML to build a "On this page"
- * table of contents, and stamps a matching id onto each heading so the TOC
- * can link straight to it. Runs on the raw content before sanitizing — `id`
- * is in DOMPurify's default safe-attribute allowlist, so it survives.
+ * Pulls every <h2> out of the page's HTML to build a "On this page" table of
+ * contents, and stamps a matching id onto each heading so the TOC can link
+ * straight to it. Runs on the raw content before sanitizing — `id` is in
+ * DOMPurify's default safe-attribute allowlist, so it survives.
  */
 function withHeadingAnchors(html: string): { html: string; headings: Heading[] } {
   const headings: Heading[] = [];
@@ -46,24 +37,14 @@ function withHeadingAnchors(html: string): { html: string; headings: Heading[] }
   return { html: withIds, headings };
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-}
-
-/** Shared shell for Terms & Privacy Policy — same CMS-driven content model, same "On this page" nav + typography treatment. */
-export async function LegalPage({ slug, defaultTitle }: { slug: string; defaultTitle: string }) {
-  const res = await fetch(`${CORE_API_URL}/pages/${slug}`, { cache: 'no-store' }).catch(() => null);
-  const page: StaticPageResponse = res?.ok ? await res.json() : { title: defaultTitle, content: '', updatedAt: null };
-  const { html: idHtml, headings } = withHeadingAnchors(page.content);
+/** Shared shell for Terms & Privacy Policy — static content (each page passes its own HTML), same "On this page" nav + typography treatment. */
+export function LegalPage({ title, lastUpdated, content }: { title: string; lastUpdated: string; content: string }) {
+  const { html: idHtml, headings } = withHeadingAnchors(content);
   const html = DOMPurify.sanitize(idHtml);
 
   return (
     <>
-      <PageHeader
-        eyebrow="Legal"
-        title={page.title || defaultTitle}
-        subtitle={page.updatedAt ? `Last updated ${formatDate(page.updatedAt)}` : undefined}
-      />
+      <PageHeader eyebrow="Legal" title={title} subtitle={`Last updated ${lastUpdated}`} />
       <section className="min-h-screen bg-white px-6 pb-28 dark:bg-slate-950">
         <div className="mx-auto grid max-w-7xl gap-10 pt-10 lg:grid-cols-[220px_1fr]">
           {headings.length > 0 && (
