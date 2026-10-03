@@ -31,9 +31,11 @@ export class ServicesService {
     const services = await this.prisma.service.findMany({
       where: { isActive: true },
       orderBy: { name: 'asc' },
-      // Defense-in-depth — this is an admin-curated table today, but this
-      // public, unpaginated endpoint had no ceiling at all.
-      take: 500,
+      // Defense-in-depth ceiling, sized above the real catalog (~3,100
+      // active services) so the pricing page and legacy API get every
+      // service. Revisit with server-side search/pagination if the
+      // catalog grows past this.
+      take: 5000,
     });
     return services.map((s) => ({
       code: s.code,
