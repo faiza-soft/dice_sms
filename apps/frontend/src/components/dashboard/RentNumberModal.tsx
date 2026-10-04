@@ -106,7 +106,8 @@ export function RentNumberModal({
   const [term, setTerm] = useState<'short' | 'long'>('short');
   const [longDuration, setLongDuration] = useState(LONG_TERM_DURATIONS[0]);
   const [selectedCodes, setSelectedCodes] = useState<string[]>(
-    initialServiceCode ? [initialServiceCode] : services[0] ? [services[0].code] : [],
+    // Nothing is preselected unless the modal was opened for a specific service.
+    initialServiceCode ? [initialServiceCode] : [],
   );
   const [countries, setCountries] = useState<CountryOption[]>([]);
   const [selectedCountry, setSelectedCountry] = useState('');
@@ -255,7 +256,7 @@ export function RentNumberModal({
     const nextCodes = new Set(nextList.map((s) => s.code));
     setSelectedCodes((prev) => {
       const kept = prev.filter((c) => nextCodes.has(c));
-      return kept.length > 0 ? kept : nextList[0] ? [nextList[0].code] : [];
+      return kept;
     });
   }
 
@@ -424,7 +425,9 @@ export function RentNumberModal({
             options={websiteOptions}
             value={selectedOptions}
             onChange={(opts) => setSelectedCodes((opts as MultiValue<WebsiteOption>).map((o) => o.value))}
-            placeholder="Search and select a service..."
+            placeholder="Select a website or service..."
+            menuPortalTarget={typeof document !== 'undefined' ? document.body : undefined}
+            menuPosition="fixed"
             hideSelectedOptions={false}
             closeMenuOnSelect={false}
             noOptionsMessage={() =>
@@ -447,7 +450,7 @@ export function RentNumberModal({
               // own scroll too, so it can never be the thing that grows
               // the modal either.
               valueContainer: () => 'gap-1 py-0.5 max-h-24 overflow-y-auto',
-              menu: () => 'relative z-10 mt-2 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden dark:border-slate-700 dark:bg-slate-900',
+              menu: () => 'z-[70] mt-2 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden dark:border-slate-700 dark:bg-slate-900',
               menuList: () => 'max-h-60 py-1.5',
               option: ({ isFocused }) => `px-3 py-2.5 cursor-pointer ${isFocused ? 'bg-slate-50 dark:bg-slate-800' : 'bg-white dark:bg-slate-900'}`,
               noOptionsMessage: () => 'px-3 py-6 text-center text-sm text-slate-400 dark:text-slate-500',

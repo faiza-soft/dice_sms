@@ -61,6 +61,8 @@ enum NotificationType {
   REFERRAL_COMMISSION
   LTR_RENEWED
   LTR_EXPIRED
+  SERVICE_PRICE_CHANGED
+  SERVICE_STOCK_CHANGED
 }
 
 enum DepositStatus {
@@ -172,6 +174,10 @@ model Service {
   multipleSms        Boolean  @default(false)
   rentMinutes        Int      @default(7)
   isActive           Boolean  @default(true)
+  /// True only when the system (not an admin) switched this service off because
+  /// no provider had stock. Lets stock recovery re-enable it without touching
+  /// services an admin deliberately deactivated.
+  stockPaused        Boolean  @default(false)
   /// Admin-set brand icon (https URL). Null → ServiceAvatar falls back to its
   /// built-in marks and then a coloured initial.
   iconUrl            String?
@@ -228,6 +234,9 @@ model ProviderServiceMap {
   providerAccount     ProviderAccount @relation(fields: [providerAccountId], references: [id])
   providerServiceCode String
   providerCostCents   Int
+  /// Provider's short-term stock from its catalog; null when the provider
+  /// reports none (e.g. Durian), which the stock rule treats as "available".
+  stockCount          Int?
 
   @@unique([serviceId, providerAccountId])
   /// admin-providers.service.ts's deleteMany({ where: { providerAccountId } })

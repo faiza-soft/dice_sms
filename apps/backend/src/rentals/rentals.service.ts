@@ -264,6 +264,16 @@ export class RentalsService {
     const mappingByAccountId = new Map(
       mappings.map((m) => [m.providerAccountId, m]),
     );
+    // Cheapest provider first: among the providers mapped to this service,
+    // try the lowest providerCostCents first. Stable sort keeps the router's
+    // existing order for ties; unmapped providers are skipped in the loop.
+    const orderedCandidates = [...candidates].sort(
+      (a, b) =>
+        (mappingByAccountId.get(a.account.id)?.providerCostCents ??
+          Number.MAX_SAFE_INTEGER) -
+        (mappingByAccountId.get(b.account.id)?.providerCostCents ??
+          Number.MAX_SAFE_INTEGER),
+    );
 
     let mappingFound = false;
     let rented: RentedNumber | undefined;
@@ -271,7 +281,7 @@ export class RentalsService {
     let usedProviderAccountId: string | undefined;
     const failures: string[] = [];
 
-    for (const candidate of candidates) {
+    for (const candidate of orderedCandidates) {
       const mapping = mappingByAccountId.get(candidate.account.id);
       if (!mapping) continue;
       mappingFound = true;

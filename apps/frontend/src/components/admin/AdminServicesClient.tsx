@@ -32,7 +32,7 @@ interface AdminService {
   iconUrl: string | null;
   displayOrder: number | null;
   isActive: boolean;
-  providerMappings: { providerAccount: ActiveProvider }[];
+  providerMappings: { providerAccount: ActiveProvider; providerCostCents?: number }[];
 }
 
 interface CatalogEntry {
@@ -44,6 +44,69 @@ interface CatalogEntry {
 }
 
 const EMPTY_FORM = { name: '', code: '', basePriceCents: '', ltrDailyPriceCents: '', iconUrl: '', displayOrder: '', providerServiceCode: '', providerCostCents: '' };
+
+/** One provider's cost for a service, editable in place. Saving re-prices the service. */
+function ProviderCostEditor({
+  serviceId,
+  providerAccountId,
+  label,
+  costCents,
+  onSaved,
+}: {
+  serviceId: string;
+  providerAccountId: string;
+  label: string;
+  costCents?: number;
+  onSaved: () => void;
+}) {
+  const [value, setValue] = useState(costCents !== undefined ? (costCents / 100).toFixed(2) : '');
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    const cents = Math.round(Number(value) * 100);
+    if (!Number.isFinite(cents) || cents < 0) return;
+    setSaving(true);
+    try {
+      await mutate(
+        `/api/admin/services/${serviceId}/provider-cost`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ providerAccountId, providerCostCents: cents }),
+        },
+        { loading: 'Saving cost…', success: 'Cost saved.' },
+      );
+      onSaved();
+    } catch {
+      // mutate() already showed the error toast.
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      <span className="min-w-0 truncate">{label}</span>
+      <input
+        type="number"
+        min="0"
+        step="0.01"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        aria-label={`Cost for ${label}`}
+        className="w-20 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-right text-xs dark:border-slate-700 dark:bg-slate-800"
+      />
+      <button
+        type="button"
+        onClick={save}
+        disabled={saving}
+        className="rounded bg-indigo-600 px-2 py-0.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+      >
+        Save
+      </button>
+    </div>
+  );
+}
 
 export function AdminServicesClient({ initialData }: { initialData: Paginated<AdminService> }) {
   const role = useCurrentRole();
@@ -317,9 +380,18 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
                   <td className="py-2 font-mono text-slate-600 dark:text-slate-400">{s.code}</td>
                   <td className="py-2 text-slate-600 dark:text-slate-400">
                     {s.providerMappings.length > 0 ? (
-                      s.providerMappings
-                        .map((m) => (m.providerAccount.label ? `${m.providerAccount.label} (${m.providerAccount.providerName})` : m.providerAccount.providerName))
-                        .join(', ')
+                      <div className="flex flex-col gap-1">
+                        {s.providerMappings.map((m) => (
+                          <ProviderCostEditor
+                            key={m.providerAccount.id}
+                            serviceId={s.id}
+                            providerAccountId={m.providerAccount.id}
+                            label={m.providerAccount.label ? `${m.providerAccount.label} (${m.providerAccount.providerName})` : m.providerAccount.providerName}
+                            costCents={m.providerCostCents}
+                            onSaved={() => fetchList({ silent: true })}
+                          />
+                        ))}
+                      </div>
                     ) : (
                       <span className="text-slate-300 dark:text-slate-600">—</span>
                     )}

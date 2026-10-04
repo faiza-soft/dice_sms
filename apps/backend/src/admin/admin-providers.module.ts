@@ -5,6 +5,8 @@ import { AdminProvidersController } from './admin-providers.controller';
 import { AdminProvidersService } from './admin-providers.service';
 import { AdminServicesController } from './admin-services.controller';
 import { AdminServicesService } from './admin-services.service';
+import { ServicePricingService } from './service-pricing.service';
+import { ProviderCostSyncService } from './provider-cost-sync.service';
 
 /**
  * Wholesale provider accounts and the retail service/pricing catalog
@@ -16,6 +18,11 @@ import { AdminServicesService } from './admin-services.service';
 @Module({
   imports: [AdminAuditModule, ProviderModule],
   controllers: [AdminProvidersController, AdminServicesController],
-  providers: [AdminProvidersService, AdminServicesService],
+  providers: [
+    AdminProvidersService,
+    AdminServicesService,
+    ServicePricingService,
+    ProviderCostSyncService,
+  ],
 })
 export class AdminProvidersModule {}

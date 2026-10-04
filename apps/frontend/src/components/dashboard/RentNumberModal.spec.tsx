@@ -9,11 +9,11 @@ import type { ServiceOption } from '@/lib/dashboardFormat';
  * flagged the whole class of money-handling frontend component as having
  * zero test coverage; this is that coverage for the rent flow.
  *
- * The default selection (services[0]) is used throughout instead of
- * interacting with the react-select multi-select control — exercising
- * handleRent()'s own logic doesn't require picking a different service, and
- * driving react-select's virtualized menu through fireEvent is unrelated,
- * brittle surface area this suite doesn't need.
+ * Most cases open the modal with initialServiceCode="wa" (a pre-selected
+ * service) instead of interacting with the react-select multi-select control —
+ * exercising handleRent()'s own logic doesn't require picking a service, and
+ * driving react-select's menu through fireEvent is unrelated, brittle surface
+ * area this suite doesn't need. The modal starts with nothing selected.
  */
 describe('RentNumberModal', () => {
   const services: ServiceOption[] = [
@@ -40,8 +40,15 @@ describe('RentNumberModal', () => {
   });
 
   function renderModal() {
-    return render(<RentNumberModal services={services} onClose={onClose} />);
+    return render(<RentNumberModal services={services} initialServiceCode="wa" onClose={onClose} />);
   }
+
+  it('starts with no website selected: the button is disabled and the placeholder shows', () => {
+    render(<RentNumberModal services={services} onClose={onClose} />);
+
+    expect(screen.getByRole('button', { name: /Get Number/ })).toBeDisabled();
+    expect(screen.getByText('Select a website or service...')).toBeInTheDocument();
+  });
 
   function mockRentalsPost(handler: (body: unknown) => { ok: boolean; json: () => Promise<unknown> }) {
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {

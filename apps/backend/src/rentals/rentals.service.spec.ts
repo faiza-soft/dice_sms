@@ -256,6 +256,64 @@ describe('RentalsService', () => {
       );
     });
 
+    it('tries the cheapest mapped provider first, regardless of the router order', async () => {
+      const expensiveAdapter = {
+        name: 'tellabot',
+        getNumber: jest.fn(),
+        cancel: jest.fn(),
+      };
+      const expensiveAccount = {
+        id: 'provider-expensive',
+        providerName: 'tellabot',
+      };
+      const cheapAccount = { id: 'provider-cheap', providerName: 'durian-rcs' };
+      const cheapAdapter = {
+        name: 'durian-rcs',
+        getNumber: jest.fn().mockResolvedValue({
+          providerActivationId: 'act-1',
+          phoneNumber: '15550002222',
+          costCents: 0,
+        }),
+        cancel: jest.fn(),
+      };
+      // Router returns the expensive provider first (newest-first order).
+      providerRouter.getAvailable.mockResolvedValue([
+        { adapter: expensiveAdapter, account: expensiveAccount },
+        { adapter: cheapAdapter, account: cheapAccount },
+      ]);
+      prisma.providerServiceMap.findMany.mockResolvedValue([
+        {
+          serviceId: service_.id,
+          providerAccountId: expensiveAccount.id,
+          providerServiceCode: 'x',
+          providerCostCents: 169,
+        },
+        {
+          serviceId: service_.id,
+          providerAccountId: cheapAccount.id,
+          providerServiceCode: 'y',
+          providerCostCents: 22,
+        },
+      ]);
+      prisma.service.findUnique.mockResolvedValue(service_);
+      prisma.user.findUniqueOrThrow.mockResolvedValue(user);
+      prisma.rental.count.mockResolvedValue(0);
+      prisma.rental.create.mockResolvedValue({
+        id: 'rental-1',
+        phoneNumber: '15550002222',
+        costCents: 10,
+        status: 'WAITING',
+        expiresAt: new Date(),
+        service: { name: 'Craigslist' },
+        smsCodes: [],
+      });
+
+      await service.create('user-1', { serviceCode: 'craigslist' });
+
+      expect(cheapAdapter.getNumber).toHaveBeenCalled();
+      expect(expensiveAdapter.getNumber).not.toHaveBeenCalled();
+    });
+
     it('skips a mapped provider that does not support long-term rentals, without ever calling its getNumber()', async () => {
       const durianAdapter = {
         name: 'durian-rcs',

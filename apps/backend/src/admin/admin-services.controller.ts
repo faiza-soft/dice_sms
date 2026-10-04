@@ -16,12 +16,17 @@ import { AdminServicesService } from './admin-services.service';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
+import { SetProviderCostDto } from './dto/set-provider-cost.dto';
+import { ServicePricingService } from './service-pricing.service';
 
 @ApiTags('admin-services')
 @AdminOnly()
 @Controller('admin/services')
 export class AdminServicesController {
-  constructor(private readonly adminServicesService: AdminServicesService) {}
+  constructor(
+    private readonly adminServicesService: AdminServicesService,
+    private readonly servicePricing: ServicePricingService,
+  ) {}
 
   @Get()
   findAll(@Query() query: ListQueryDto) {
@@ -45,5 +50,15 @@ export class AdminServicesController {
   @Delete(':id')
   remove(@CurrentUser() admin: JwtPayload, @Param('id') id: string) {
     return this.adminServicesService.delete(admin.sub, id);
+  }
+
+  /** Sets one provider's cost; the sell price follows (cost + margin). */
+  @Patch(':id/provider-cost')
+  setProviderCost(@Param('id') id: string, @Body() dto: SetProviderCostDto) {
+    return this.servicePricing.setProviderCost(
+      id,
+      dto.providerAccountId,
+      dto.providerCostCents,
+    );
   }
 }

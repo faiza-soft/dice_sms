@@ -1,0 +1,285 @@
+import { ProviderCostSyncService } from './provider-cost-sync.service';
+
+describe('ProviderCostSyncService', () => {
+  let prisma: {
+    providerServiceMap: { findMany: jest.Mock; update: jest.Mock };
+    service: { findUnique: jest.Mock; update: jest.Mock };
+  };
+  let router: { getAvailable: jest.Mock };
+  let pricing: { syncSellPrice: jest.Mock; notifyAdmins: jest.Mock };
+  let svc: ProviderCostSyncService;
+
+  const account = { id: 'acc-1', providerName: 'getatext' };
+
+  beforeEach(() => {
+    prisma = {
+      providerServiceMap: {
+        findMany: jest.fn(),
+        update: jest.fn().mockResolvedValue({}),
+      },
+      service: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 's1',
+          name: 'WhatsApp',
+          isActive: true,
+          stockPaused: false,
+        }),
+        update: jest.fn().mockResolvedValue({}),
+      },
+    };
+    router = { getAvailable: jest.fn() };
+    pricing = {
+      syncSellPrice: jest
+        .fn()
+        .mockResolvedValue({ changed: false, basePriceCents: 20 }),
+      notifyAdmins: jest.fn().mockResolvedValue(undefined),
+    };
+    svc = new ProviderCostSyncService(
+      prisma as never,
+      router as never,
+      pricing as never,
+    );
+  });
+
+  function setup(mappings: unknown[], catalog: unknown[]) {
+    prisma.providerServiceMap.findMany.mockResolvedValue(mappings);
+    router.getAvailable.mockResolvedValue([
+      {
+        account,
+        adapter: { getServiceCatalog: jest.fn().mockResolvedValue(catalog) },
+      },
+    ]);
+  }
+
+  it('updates changed costs and stock, then reprices the affected service', async () => {
+    setup(
+      [
+        {
+          id: 'm1',
+          serviceId: 's1',
+          providerServiceCode: 'wa',
+          providerCostCents: 10,
+          stockCount: 5,
+        },
+      ],
+      [
+        {
+          providerServiceCode: 'wa',
+          shortTermAvailable: 5,
+          wholesaleCostCents: 12,
+        },
+      ],
+    );
+
+    const result = await svc.runOnce();
+
+    expect(prisma.providerServiceMap.update).toHaveBeenCalledWith({
+      where: { id: 'm1' },
+      data: { providerCostCents: 12 },
+    });
+    expect(pricing.syncSellPrice).toHaveBeenCalledWith('s1');
+    expect(result.costsUpdated).toBe(1);
+    expect(result.stockUpdated).toBe(0);
+  });
+
+  it('records a stock change even when the cost is unchanged', async () => {
+    setup(
+      [
+        {
+          id: 'm1',
+          serviceId: 's1',
+          providerServiceCode: 'wa',
+          providerCostCents: 10,
+          stockCount: 5,
+        },
+      ],
+      [
+        {
+          providerServiceCode: 'wa',
+          shortTermAvailable: 0,
+          wholesaleCostCents: 10,
+        },
+      ],
+    );
+
+    const result = await svc.runOnce();
+
+    expect(prisma.providerServiceMap.update).toHaveBeenCalledWith({
+      where: { id: 'm1' },
+      data: { stockCount: 0 },
+    });
+    expect(result.stockUpdated).toBe(1);
+    expect(result.costsUpdated).toBe(0);
+  });
+
+  it('pauses a service when no active provider has stock', async () => {
+    prisma.providerServiceMap.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'm1',
+          serviceId: 's1',
+          providerServiceCode: 'wa',
+          providerCostCents: 10,
+          stockCount: 5,
+        },
+      ])
+      .mockResolvedValueOnce([{ stockCount: 0 }]);
+    router.getAvailable.mockResolvedValue([
+      {
+        account,
+        adapter: {
+          getServiceCatalog: jest.fn().mockResolvedValue([
+            {
+              providerServiceCode: 'wa',
+              shortTermAvailable: 0,
+              wholesaleCostCents: 10,
+            },
+          ]),
+        },
+      },
+    ]);
+
+    const result = await svc.runOnce();
+
+    expect(prisma.service.update).toHaveBeenCalledWith({
+      where: { id: 's1' },
+      data: { isActive: false, stockPaused: true },
+    });
+    expect(pricing.notifyAdmins).toHaveBeenCalledWith(
+      'SERVICE_STOCK_CHANGED',
+      expect.anything(),
+    );
+    expect(result.servicesPaused).toBe(1);
+  });
+
+  it('resumes a paused service once stock returns', async () => {
+    prisma.service.findUnique.mockResolvedValue({
+      id: 's1',
+      name: 'WhatsApp',
+      isActive: false,
+      stockPaused: true,
+    });
+    prisma.providerServiceMap.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'm1',
+          serviceId: 's1',
+          providerServiceCode: 'wa',
+          providerCostCents: 10,
+          stockCount: 0,
+        },
+      ])
+      .mockResolvedValueOnce([{ stockCount: 7 }]);
+    router.getAvailable.mockResolvedValue([
+      {
+        account,
+        adapter: {
+          getServiceCatalog: jest.fn().mockResolvedValue([
+            {
+              providerServiceCode: 'wa',
+              shortTermAvailable: 7,
+              wholesaleCostCents: 10,
+            },
+          ]),
+        },
+      },
+    ]);
+
+    const result = await svc.runOnce();
+
+    expect(prisma.service.update).toHaveBeenCalledWith({
+      where: { id: 's1' },
+      data: { isActive: true, stockPaused: false },
+    });
+    expect(result.servicesResumed).toBe(1);
+  });
+
+  it('never re-enables a service an admin deactivated (stockPaused is false)', async () => {
+    prisma.service.findUnique.mockResolvedValue({
+      id: 's1',
+      name: 'WhatsApp',
+      isActive: false,
+      stockPaused: false,
+    });
+    prisma.providerServiceMap.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'm1',
+          serviceId: 's1',
+          providerServiceCode: 'wa',
+          providerCostCents: 10,
+          stockCount: 0,
+        },
+      ])
+      .mockResolvedValueOnce([{ stockCount: 7 }]);
+    router.getAvailable.mockResolvedValue([
+      {
+        account,
+        adapter: {
+          getServiceCatalog: jest.fn().mockResolvedValue([
+            {
+              providerServiceCode: 'wa',
+              shortTermAvailable: 7,
+              wholesaleCostCents: 10,
+            },
+          ]),
+        },
+      },
+    ]);
+
+    await svc.runOnce();
+
+    expect(prisma.service.update).not.toHaveBeenCalled();
+  });
+
+  it('treats a provider with no stock figure (null) as available', async () => {
+    prisma.providerServiceMap.findMany.mockResolvedValueOnce([
+      { stockCount: null },
+    ]);
+
+    expect(await svc.applyStockRule('s1')).toBeNull();
+    expect(prisma.service.update).not.toHaveBeenCalled();
+  });
+
+  it('skips adapters that expose no catalog (Durian)', async () => {
+    router.getAvailable.mockResolvedValue([
+      { account, adapter: { getServiceCatalog: undefined } },
+    ]);
+
+    const result = await svc.runOnce();
+
+    expect(prisma.providerServiceMap.update).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      costsUpdated: 0,
+      stockUpdated: 0,
+      servicesRepriced: 0,
+      servicesPaused: 0,
+      servicesResumed: 0,
+    });
+  });
+
+  it('keeps going when one provider catalog call fails', async () => {
+    router.getAvailable.mockResolvedValue([
+      {
+        account,
+        adapter: {
+          getServiceCatalog: jest.fn().mockRejectedValue(new Error('down')),
+        },
+      },
+    ]);
+
+    const result = await svc.runOnce();
+
+    expect(result.costsUpdated).toBe(0);
+    expect(pricing.syncSellPrice).not.toHaveBeenCalled();
+  });
+
+  it('does nothing on tick unless PROVIDER_COST_SYNC_ENABLED=true', async () => {
+    const runSpy = jest.spyOn(svc, 'runOnce');
+    delete process.env.PROVIDER_COST_SYNC_ENABLED;
+
+    await svc.tick();
+
+    expect(runSpy).not.toHaveBeenCalled();
+  });
+});
