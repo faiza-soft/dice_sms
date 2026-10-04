@@ -14,6 +14,7 @@ interface ServiceOption {
   name: string;
   category: string;
   priceCents: number;
+  iconUrl?: string | null;
 }
 
 interface FaqItem {
@@ -155,7 +156,7 @@ export default async function LandingPage() {
                   key={s.code}
                   className="flex w-20 flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-2 py-4 shadow-sm transition-colors hover:border-indigo-200 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-indigo-500/50"
                 >
-                  <ServiceAvatar name={s.name} code={s.code} size={28} />
+                  <ServiceAvatar name={s.name} code={s.code} size={28} iconUrl={s.iconUrl} />
                   <span className="text-center text-xs font-medium text-slate-600 dark:text-slate-300">{s.name}</span>
                 </div>
               ))}

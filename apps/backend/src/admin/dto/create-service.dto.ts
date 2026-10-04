@@ -1,4 +1,5 @@
 import {
+  IsUrl,
   IsBoolean,
   IsInt,
   IsOptional,
@@ -57,4 +58,10 @@ export class CreateServiceDto {
   @IsOptional()
   @IsString()
   providerAccountId?: string;
+
+  /** https URL of the brand icon, or null to clear it and use the built-in fallback. */
+  @IsOptional()
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(500)
+  iconUrl?: string | null;
 }

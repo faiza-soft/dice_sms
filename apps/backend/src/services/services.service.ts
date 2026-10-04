@@ -45,6 +45,7 @@ export class ServicesService {
       ltrDailyPriceCents: s.ltrDailyPriceCents,
       multipleSms: s.multipleSms,
       rentMinutes: s.rentMinutes,
+      iconUrl: s.iconUrl,
     }));
   }
 
@@ -248,6 +249,7 @@ export class ServicesService {
         ltrDailyPriceCents: s.ltrDailyPriceCents,
         multipleSms: s.multipleSms,
         rentMinutes: s.rentMinutes,
+        iconUrl: s.iconUrl,
         totalRentals,
         successRatePercent:
           totalRentals > 0

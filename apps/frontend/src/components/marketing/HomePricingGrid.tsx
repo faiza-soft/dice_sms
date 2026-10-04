@@ -12,6 +12,7 @@ interface ServiceOption {
   name: string;
   category: string;
   priceCents: number;
+  iconUrl?: string | null;
 }
 
 // Only US numbers actually exist in the catalog today — this is a real,
@@ -174,7 +175,7 @@ export function HomePricingGrid({ services }: { services: ServiceOption[] }) {
             key={s.code}
             className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm transition-shadow hover:shadow-md dark:border-slate-700 dark:bg-slate-900"
           >
-            <ServiceAvatar name={s.name} code={s.code} />
+            <ServiceAvatar name={s.name} code={s.code} iconUrl={s.iconUrl} />
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">United States</p>
               <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">{s.name}</p>

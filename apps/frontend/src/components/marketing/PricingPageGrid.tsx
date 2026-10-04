@@ -16,6 +16,7 @@ interface ServiceOption {
   priceCents: number;
   ltrDailyPriceCents?: number | null;
   rentMinutes: number;
+  iconUrl?: string | null;
 }
 
 // Per explicit request: "every page e 40 ta kore dekhabe" — 40 cards per page.
@@ -127,7 +128,7 @@ export function PricingPageGrid({ services, initialQuery = '' }: { services: Ser
             onClick={() => handleSelect(s.code)}
             className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-shadow hover:shadow-md hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-indigo-500/50"
           >
-            <ServiceAvatar name={s.name} code={s.code} size={38} />
+            <ServiceAvatar name={s.name} code={s.code} size={38} iconUrl={s.iconUrl} />
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">United States</p>
               <p className="truncate font-medium text-slate-900 dark:text-slate-100">{s.name}</p>

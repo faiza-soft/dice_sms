@@ -22,6 +22,7 @@ const service = {
   code: 'wa',
   basePriceCents: 100,
   ltrDailyPriceCents: null,
+    iconUrl: null,
   isActive: true,
   providerMappings: [],
 };

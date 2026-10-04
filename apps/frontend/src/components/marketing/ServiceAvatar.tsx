@@ -270,9 +270,44 @@ function isTooPale(hex: string): boolean {
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.8;
 }
 
-export function ServiceAvatar({ name, code, size = 36 }: { name: string; code: string; size?: number }) {
-  const nameKey = serviceIconKey(name);
-  const codeKey = code ? serviceIconKey(code) : '';
+// Service codes that name a product of a brand we already have a mark for,
+// e.g. "Apple ID" is Apple's own service. Keyed by the normalized icon key.
+const ICON_ALIASES: Record<string, string> = {
+  appleid: 'apple',
+};
+
+export function ServiceAvatar({
+  name,
+  code,
+  size = 36,
+  iconUrl,
+}: {
+  name: string;
+  code: string;
+  size?: number;
+  iconUrl?: string | null;
+}) {
+  if (iconUrl) {
+    return (
+      <span
+        aria-hidden="true"
+        className="flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"
+        style={{ width: size, height: size }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={iconUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          style={{ width: size * 0.68, height: size * 0.68, objectFit: 'contain' }}
+        />
+      </span>
+    );
+  }
+
+  const nameKey = ICON_ALIASES[serviceIconKey(name)] ?? serviceIconKey(name);
+  const codeKey = code ? (ICON_ALIASES[serviceIconKey(code)] ?? serviceIconKey(code)) : '';
 
   const brand = SERVICE_ICONS[nameKey] ?? (codeKey ? SERVICE_ICONS[codeKey] : undefined);
   if (brand) {
