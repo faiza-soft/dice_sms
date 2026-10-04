@@ -175,6 +175,8 @@ model Service {
   /// Admin-set brand icon (https URL). Null → ServiceAvatar falls back to its
   /// built-in marks and then a coloured initial.
   iconUrl            String?
+  /// Admin-set position on the public catalog (lower first). Null sorts after every ordered service.
+  displayOrder       Int?
   createdAt          DateTime @default(now())
 
   providerMappings ProviderServiceMap[]

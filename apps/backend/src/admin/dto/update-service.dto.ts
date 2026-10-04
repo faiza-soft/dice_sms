@@ -50,4 +50,11 @@ export class UpdateServiceDto {
   @IsUrl({ protocols: ['https'], require_protocol: true })
   @MaxLength(500)
   iconUrl?: string | null;
+
+  /** Position on the public catalog (lower first); null clears it so the service sorts by name. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(POSTGRES_INT_MAX)
+  displayOrder?: number | null;
 }

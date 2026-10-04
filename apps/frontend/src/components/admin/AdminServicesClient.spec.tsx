@@ -23,6 +23,7 @@ const service = {
   basePriceCents: 100,
   ltrDailyPriceCents: null,
     iconUrl: null,
+    displayOrder: null,
   isActive: true,
   providerMappings: [],
 };

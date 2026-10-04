@@ -30,6 +30,7 @@ interface AdminService {
   basePriceCents: number;
   ltrDailyPriceCents: number | null;
   iconUrl: string | null;
+  displayOrder: number | null;
   isActive: boolean;
   providerMappings: { providerAccount: ActiveProvider }[];
 }
@@ -42,7 +43,7 @@ interface CatalogEntry {
   ltrWholesaleCostCents?: number;
 }
 
-const EMPTY_FORM = { name: '', code: '', basePriceCents: '', ltrDailyPriceCents: '', iconUrl: '', providerServiceCode: '', providerCostCents: '' };
+const EMPTY_FORM = { name: '', code: '', basePriceCents: '', ltrDailyPriceCents: '', iconUrl: '', displayOrder: '', providerServiceCode: '', providerCostCents: '' };
 
 export function AdminServicesClient({ initialData }: { initialData: Paginated<AdminService> }) {
   const role = useCurrentRole();
@@ -121,6 +122,7 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
       basePriceCents: (service.basePriceCents / 100).toFixed(2),
       ltrDailyPriceCents: service.ltrDailyPriceCents ? (service.ltrDailyPriceCents / 100).toFixed(2) : '',
       iconUrl: service.iconUrl ?? '',
+      displayOrder: service.displayOrder != null ? String(service.displayOrder) : '',
       providerServiceCode: '',
       providerCostCents: '',
     });
@@ -179,13 +181,14 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
     try {
       const ltrDailyPriceCents = form.ltrDailyPriceCents ? Math.round(Number(form.ltrDailyPriceCents) * 100) : 0;
       const body = editingId
-        ? { name: form.name, code: form.code, basePriceCents: Math.round(Number(form.basePriceCents) * 100), ltrDailyPriceCents, iconUrl: form.iconUrl.trim() || null }
+        ? { name: form.name, code: form.code, basePriceCents: Math.round(Number(form.basePriceCents) * 100), ltrDailyPriceCents, iconUrl: form.iconUrl.trim() || null, displayOrder: form.displayOrder ? Number(form.displayOrder) : null }
         : {
             name: form.name,
             code: form.code,
             basePriceCents: Math.round(Number(form.basePriceCents) * 100),
             ltrDailyPriceCents,
             iconUrl: form.iconUrl.trim() || null,
+            displayOrder: form.displayOrder ? Number(form.displayOrder) : null,
             providerServiceCode: form.providerServiceCode,
             providerCostCents: Math.round(Number(form.providerCostCents) * 100),
             ...(selectedProviderId && { providerAccountId: selectedProviderId }),
@@ -585,6 +588,19 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
                 />
                 <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">Leave blank to keep long-term rental unavailable for this service.</p>
               </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Display order (optional)</label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={form.displayOrder}
+                onChange={(e) => setForm({ ...form, displayOrder: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+              <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">Lower numbers show first on the pricing page. Leave blank to sort by name.</p>
             </div>
 
             <div>

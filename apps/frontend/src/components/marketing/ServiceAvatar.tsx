@@ -274,6 +274,24 @@ function isTooPale(hex: string): boolean {
 // e.g. "Apple ID" is Apple's own service. Keyed by the normalized icon key.
 const ICON_ALIASES: Record<string, string> = {
   appleid: 'apple',
+  twitter: 'twitterx',
+  whatsappus: 'whatsapp',
+  whatsappindeit: 'whatsapp',
+  telegramegusdogtruvetit: 'telegram',
+  facebookm: 'facebook',
+  microsoft1: 'microsoft',
+  trell: 'trello',
+  starbuckscomtr: 'starbucks',
+  bumbleaus: 'bumble',
+  bigbasketmulti: 'bigbasket',
+  deliverooit: 'deliveroo',
+  kakaostory: 'kakao',
+  samsclubusa: 'samsclub',
+  linetwjpkr: 'line',
+  googlemerchantcenter: 'google',
+  googlemessengerall: 'google',
+  googlemessengernotus: 'google',
+  googlevoice: 'google',
 };
 
 export function ServiceAvatar({

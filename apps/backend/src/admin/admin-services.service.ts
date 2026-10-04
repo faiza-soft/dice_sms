@@ -132,6 +132,7 @@ export class AdminServicesService {
       data: {
         name: dto.name,
         code: dto.code,
+        displayOrder: dto.displayOrder ?? null,
         basePriceCents: dto.basePriceCents,
         ltrDailyPriceCents: dto.ltrDailyPriceCents,
         rentMinutes: dto.rentMinutes ?? 7,

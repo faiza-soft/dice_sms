@@ -30,7 +30,7 @@ export class ServicesService {
   async findAllActive() {
     const services = await this.prisma.service.findMany({
       where: { isActive: true },
-      orderBy: { name: 'asc' },
+      orderBy: [{ displayOrder: { sort: 'asc', nulls: 'last' } }, { name: 'asc' }],
       // Defense-in-depth ceiling, sized above the real catalog (~3,100
       // active services) so the pricing page and legacy API get every
       // service. Revisit with server-side search/pagination if the
@@ -46,6 +46,7 @@ export class ServicesService {
       multipleSms: s.multipleSms,
       rentMinutes: s.rentMinutes,
       iconUrl: s.iconUrl,
+      displayOrder: s.displayOrder,
     }));
   }
 
@@ -197,7 +198,7 @@ export class ServicesService {
     const [services, total] = await Promise.all([
       this.prisma.service.findMany({
         where,
-        orderBy: { name: 'asc' },
+        orderBy: [{ displayOrder: { sort: 'asc', nulls: 'last' } }, { name: 'asc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
