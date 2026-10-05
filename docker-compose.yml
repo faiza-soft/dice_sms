@@ -71,6 +71,10 @@ services:
       INTERNAL_PROXY_SECRET: dev-internal-secret-change-me
       PORT: 3000
       PROVIDER_MODE: mock
+      # Durian RCS's getMobile `cuy` param — left blank, Durian may hand back
+      # a number from any country, not just US. See durianrcs.adapter.ts's
+      # own class docstring: must be set before that provider is enabled.
+      DURIANRCS_COUNTRY_CODE: us
       ADMIN_EMAILS: admin@odosms.local
       CORS_ORIGIN: http://localhost:3001
       # Same OAuth client ID as the frontend's NEXT_PUBLIC_GOOGLE_CLIENT_ID —

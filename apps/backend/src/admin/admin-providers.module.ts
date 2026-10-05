@@ -7,6 +7,7 @@ import { AdminServicesController } from './admin-services.controller';
 import { AdminServicesService } from './admin-services.service';
 import { ServicePricingService } from './service-pricing.service';
 import { ProviderCostSyncService } from './provider-cost-sync.service';
+import { ProviderBalanceMonitorService } from './provider-balance-monitor.service';
 
 /**
  * Wholesale provider accounts and the retail service/pricing catalog
@@ -23,6 +24,7 @@ import { ProviderCostSyncService } from './provider-cost-sync.service';
     AdminServicesService,
     ServicePricingService,
     ProviderCostSyncService,
+    ProviderBalanceMonitorService,
   ],
 })
 export class AdminProvidersModule {}

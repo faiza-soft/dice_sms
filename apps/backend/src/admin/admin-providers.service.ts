@@ -16,6 +16,7 @@ import {
 } from '../common/crypto/secret-cipher';
 import { CreateProviderDto } from './dto/create-provider.dto';
 import { UpdateProviderDto } from './dto/update-provider.dto';
+import { ProviderCostSyncService } from './provider-cost-sync.service';
 
 /**
  * Sample data for the admin "Add Service" catalog picker, used only while a
@@ -112,6 +113,7 @@ export class AdminProvidersService {
     private readonly config: ConfigService,
     private readonly audit: AdminAuditService,
     private readonly providerRouter: ProviderRouterService,
+    private readonly providerCostSync: ProviderCostSyncService,
   ) {}
 
   // apiKeyEncrypted IS selected here (unlike before) so hasCredentials can
@@ -318,6 +320,12 @@ export class AdminProvidersService {
       ...(dto.apiKey && { apiKeyChanged: true }),
       ...(dto.apiUsername && { apiUsernameChanged: true }),
     });
+    if (dto.isActive !== undefined) {
+      // Close the "provider went inactive but its services still looked
+      // rentable" gap immediately, rather than waiting on the (currently
+      // off) catalog-sync cron — see ProviderCostSyncService's own comment.
+      await this.providerCostSync.reevaluateServicesForProvider(providerId);
+    }
     return this.toResponseShape(provider);
   }
 

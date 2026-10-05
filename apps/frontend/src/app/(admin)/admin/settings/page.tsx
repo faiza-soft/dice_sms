@@ -5,7 +5,13 @@ export default async function AdminSettingsPage() {
   const [settingsRes, meRes] = await Promise.all([backendFetch('/admin/settings'), backendFetch('/auth/me')]);
   const settings = settingsRes.ok
     ? await settingsRes.json()
-    : { siteName: 'DiceSMS', supportEmail: '', shortTermResendSurchargePercent: 60, admins: [] };
+    : {
+        siteName: 'DiceSMS',
+        supportEmail: '',
+        shortTermResendSurchargePercent: 60,
+        providerLowBalanceThresholdCents: 500,
+        admins: [],
+      };
   const me = meRes.ok ? await meRes.json() : null;
 
   // The page's own title header is rendered inside AdminSettingsClient

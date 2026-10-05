@@ -149,7 +149,14 @@ export class ProviderCostSyncService {
   /**
    * Switches a service off when no active provider has stock, and on again
    * when stock returns. Returns what changed, or null when nothing did.
-   * A service with no active provider mapping is left alone.
+   *
+   * A service with zero active provider mappings (every mapped provider is
+   * deactivated) is treated exactly like zero stock — nothing can fulfil it
+   * right now either way. Previously this case returned early and left the
+   * service looking active with no way to actually rent it; see
+   * reevaluateServicesForProvider, which calls this for every affected
+   * service whenever a provider's isActive flag changes, so that gap can't
+   * sit unnoticed until the next catalog sync.
    */
   async applyStockRule(
     serviceId: string,
@@ -164,11 +171,10 @@ export class ProviderCostSyncService {
       where: { serviceId, providerAccount: { isActive: true } },
       select: { stockCount: true },
     });
-    if (mappings.length === 0) return null;
 
-    const hasStock = mappings.some(
-      (m) => m.stockCount === null || m.stockCount > 0,
-    );
+    const hasStock =
+      mappings.length > 0 &&
+      mappings.some((m) => m.stockCount === null || m.stockCount > 0);
 
     if (!hasStock && service.isActive) {
       await this.prisma.service.update({
@@ -197,5 +203,32 @@ export class ProviderCostSyncService {
     }
 
     return null;
+  }
+
+  /**
+   * Re-runs applyStockRule for every service mapped to one provider account.
+   * Call this right after flipping a provider's isActive flag (activate,
+   * deactivate, or the balance monitor auto-disabling one) — it's what
+   * actually closes the "provider went inactive but its services still look
+   * rentable" gap, independent of PROVIDER_COST_SYNC_ENABLED/the 5-minute
+   * catalog-sync cron, which this provider-status change has nothing to do
+   * with.
+   */
+  async reevaluateServicesForProvider(providerAccountId: string): Promise<{
+    paused: number;
+    resumed: number;
+  }> {
+    const mappings = await this.prisma.providerServiceMap.findMany({
+      where: { providerAccountId },
+      select: { serviceId: true },
+    });
+    let paused = 0;
+    let resumed = 0;
+    for (const { serviceId } of mappings) {
+      const result = await this.applyStockRule(serviceId);
+      if (result === 'paused') paused++;
+      if (result === 'resumed') resumed++;
+    }
+    return { paused, resumed };
   }
 }

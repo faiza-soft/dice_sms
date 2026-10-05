@@ -63,6 +63,7 @@ enum NotificationType {
   LTR_EXPIRED
   SERVICE_PRICE_CHANGED
   SERVICE_STOCK_CHANGED
+  PROVIDER_BALANCE_LOW
 }
 
 enum DepositStatus {
@@ -631,6 +632,9 @@ model SiteSetting {
   /// means 160% of the rental's original costCents. Never applies to LTR,
   /// which keeps renewing at its plain daily price (RentalsService.resend).
   shortTermResendSurchargePercent Int      @default(60)
+  /// Below this, ProviderBalanceMonitorService auto-disables a provider —
+  /// see that class's own docstring. Admin-tunable from Settings > General.
+  providerLowBalanceThresholdCents Int     @default(500)
   updatedAt                       DateTime @updatedAt
 
   @@map("site_settings")

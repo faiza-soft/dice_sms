@@ -18,6 +18,7 @@ interface Settings {
   siteName: string;
   supportEmail: string;
   shortTermResendSurchargePercent: number;
+  providerLowBalanceThresholdCents: number;
   admins: Admin[];
 }
 
@@ -43,6 +44,9 @@ export function AdminSettingsClient({
   const [resendSurchargePercent, setResendSurchargePercent] = useState(
     String(initialSettings.shortTermResendSurchargePercent),
   );
+  const [lowBalanceThreshold, setLowBalanceThreshold] = useState(
+    (initialSettings.providerLowBalanceThresholdCents / 100).toFixed(2),
+  );
   const [savingGeneral, setSavingGeneral] = useState(false);
   const [generalStatus, setGeneralStatus] = useState<string | null>(null);
 
@@ -64,6 +68,7 @@ export function AdminSettingsClient({
           siteName,
           supportEmail,
           shortTermResendSurchargePercent: Number(resendSurchargePercent),
+          providerLowBalanceThresholdCents: Math.round(Number(lowBalanceThreshold) * 100),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -182,6 +187,23 @@ export function AdminSettingsClient({
                 />
                 <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
                   Extra percentage charged when a customer requests another code on an active short-term rental (multiple-SMS services only) — e.g. 60 means 160% of that rental&apos;s price. Long-term rentals always renew at their plain daily price, unaffected by this.
+                </p>
+              </div>
+              <div className="max-w-sm">
+                <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">
+                  Provider low-balance threshold ($)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={1000}
+                  step={0.01}
+                  value={lowBalanceThreshold}
+                  onChange={(e) => setLowBalanceThreshold(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+                  A provider is switched off automatically when its own wallet balance drops below this, and any service only that provider carries switches off with it. It never re-enables a provider on its own — top the balance back up and flip it Active again from Providers.
                 </p>
               </div>
               {generalStatus && <p className="text-sm text-slate-600 dark:text-slate-400">{generalStatus}</p>}

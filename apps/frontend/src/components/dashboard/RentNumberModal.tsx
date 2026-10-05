@@ -323,14 +323,14 @@ export function RentNumberModal({
       subtitle="Rent a private virtual number for instant SMS verification."
       onClose={onClose}
       maxWidthClassName="max-w-2xl"
-      maxHeightClassName="max-h-[90vh]"
+      maxHeightClassName=""
     >
-      <form onSubmit={handleRent} className="flex min-h-0 flex-1 flex-col">
+      <form onSubmit={handleRent} className="flex flex-col">
         {/* Everything above the price summary scrolls in its own region — the
             summary box, balance line, and action buttons below stay pinned to
             the bottom of the modal regardless of how tall this gets (many
             selected services, an open country list, etc). */}
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+        <div className="space-y-4">
         {/* flex-wrap — at narrow (mobile) widths the label + toggle pill
             group don't fit on one row; without wrapping, the shrink-0
             toggle group overflowed the modal's right edge instead of
@@ -421,13 +421,18 @@ export function RentNumberModal({
           <Select<WebsiteOption, true>
             isMulti
             unstyled
+            // A fixed instanceId keeps react-select's generated element ids
+            // identical on the server and the client (its default counter
+            // differs between them and caused a hydration mismatch).
+            instanceId="rent-number-website"
             inputId="rent-number-website-select"
             options={websiteOptions}
             value={selectedOptions}
             onChange={(opts) => setSelectedCodes((opts as MultiValue<WebsiteOption>).map((o) => o.value))}
             placeholder="Select a website or service..."
-            menuPortalTarget={typeof document !== 'undefined' ? document.body : undefined}
-            menuPosition="fixed"
+            // Opens downward when there is room and flips up when there isn't,
+            // so the option list stays inside the modal instead of off-screen.
+            menuPlacement="auto"
             hideSelectedOptions={false}
             closeMenuOnSelect={false}
             noOptionsMessage={() =>
@@ -435,6 +440,7 @@ export function RentNumberModal({
             }
             components={{ Option: makeWebsiteOptionRow(bookmarkedCodes, toggleBookmark) }}
             classNames={{
+              container: () => 'relative',
               // dark:bg-slate-800, not -900 — the modal itself is
               // dark:bg-slate-900, and a form control the exact same
               // shade as the surface it sits on reads as part of the
@@ -450,7 +456,7 @@ export function RentNumberModal({
               // own scroll too, so it can never be the thing that grows
               // the modal either.
               valueContainer: () => 'gap-1 py-0.5 max-h-24 overflow-y-auto',
-              menu: () => 'z-[70] mt-2 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden dark:border-slate-700 dark:bg-slate-900',
+              menu: () => 'absolute left-0 right-0 z-20 mt-2 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden dark:border-slate-700 dark:bg-slate-900',
               menuList: () => 'max-h-60 py-1.5',
               option: ({ isFocused }) => `px-3 py-2.5 cursor-pointer ${isFocused ? 'bg-slate-50 dark:bg-slate-800' : 'bg-white dark:bg-slate-900'}`,
               noOptionsMessage: () => 'px-3 py-6 text-center text-sm text-slate-400 dark:text-slate-500',

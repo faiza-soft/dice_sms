@@ -76,7 +76,10 @@ export class ServicePricingService {
 
   /** Sends one notification to every admin account. */
   async notifyAdmins(
-    type: 'SERVICE_PRICE_CHANGED' | 'SERVICE_STOCK_CHANGED',
+    type:
+      | 'SERVICE_PRICE_CHANGED'
+      | 'SERVICE_STOCK_CHANGED'
+      | 'PROVIDER_BALANCE_LOW',
     message: { title: string; body: string; meta?: Prisma.InputJsonObject },
   ): Promise<void> {
     const admins = await this.prisma.user.findMany({

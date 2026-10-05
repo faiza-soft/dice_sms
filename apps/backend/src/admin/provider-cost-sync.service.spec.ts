@@ -241,6 +241,49 @@ describe('ProviderCostSyncService', () => {
     expect(prisma.service.update).not.toHaveBeenCalled();
   });
 
+  it('pauses a service with zero active provider mappings, same as zero stock', async () => {
+    prisma.providerServiceMap.findMany.mockResolvedValueOnce([]);
+
+    const result = await svc.applyStockRule('s1');
+
+    expect(prisma.service.update).toHaveBeenCalledWith({
+      where: { id: 's1' },
+      data: { isActive: false, stockPaused: true },
+    });
+    expect(result).toBe('paused');
+  });
+
+  it('reevaluateServicesForProvider re-checks every service mapped to that provider', async () => {
+    prisma.providerServiceMap.findMany
+      // The lookup of every mapping for this provider account.
+      .mockResolvedValueOnce([{ serviceId: 's1' }, { serviceId: 's2' }])
+      // applyStockRule('s1')'s own active-mappings lookup — none left.
+      .mockResolvedValueOnce([])
+      // applyStockRule('s2')'s own active-mappings lookup — still has stock.
+      .mockResolvedValueOnce([{ stockCount: 3 }]);
+    prisma.service.findUnique
+      .mockResolvedValueOnce({
+        id: 's1',
+        name: 'WhatsApp',
+        isActive: true,
+        stockPaused: false,
+      })
+      .mockResolvedValueOnce({
+        id: 's2',
+        name: 'Telegram',
+        isActive: false,
+        stockPaused: true,
+      });
+
+    const result = await svc.reevaluateServicesForProvider('acc-1');
+
+    expect(prisma.providerServiceMap.findMany).toHaveBeenNthCalledWith(1, {
+      where: { providerAccountId: 'acc-1' },
+      select: { serviceId: true },
+    });
+    expect(result).toEqual({ paused: 1, resumed: 1 });
+  });
+
   it('skips adapters that expose no catalog (Durian)', async () => {
     router.getAvailable.mockResolvedValue([
       { account, adapter: { getServiceCatalog: undefined } },

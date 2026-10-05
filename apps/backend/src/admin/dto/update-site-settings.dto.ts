@@ -25,4 +25,11 @@ export class UpdateSiteSettingsDto {
   @Min(0)
   @Max(500)
   shortTermResendSurchargePercent?: number;
+
+  /** ProviderBalanceMonitorService auto-disables a provider below this balance — see that class's docstring. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100_000) // $1,000 — generous ceiling, not a realistic value
+  providerLowBalanceThresholdCents?: number;
 }
