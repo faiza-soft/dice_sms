@@ -123,4 +123,29 @@ describe('ServicePricingService', () => {
     );
     expect(prisma.providerServiceMap.update).not.toHaveBeenCalled();
   });
+
+  it('notifyAdmins swallows a failure instead of throwing, since the price/stock/provider change it describes already stands', async () => {
+    prisma.notification.createMany.mockRejectedValue(new Error('db down'));
+
+    await expect(
+      svc.notifyAdmins('SERVICE_PRICE_CHANGED', { title: 't', body: 'b' }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('syncSellPrice still reports the price change even if notifying admins fails', async () => {
+    prisma.service.findUnique.mockResolvedValue({
+      id: 's1',
+      name: 'WhatsApp',
+      basePriceCents: 17,
+    });
+    prisma.providerServiceMap.findFirst.mockResolvedValue({
+      providerCostCents: 20,
+    });
+    prisma.notification.createMany.mockRejectedValue(new Error('db down'));
+
+    const result = await svc.syncSellPrice('s1');
+
+    expect(result).toEqual({ changed: true, basePriceCents: 30 });
+    expect(prisma.service.update).toHaveBeenCalled();
+  });
 });

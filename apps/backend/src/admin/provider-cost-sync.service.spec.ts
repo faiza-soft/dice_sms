@@ -284,6 +284,126 @@ describe('ProviderCostSyncService', () => {
     expect(result).toEqual({ paused: 1, resumed: 1 });
   });
 
+  it('keeps processing the rest of a catalog when one entry fails to write', async () => {
+    prisma.providerServiceMap.findMany.mockResolvedValue([
+      {
+        id: 'm1',
+        serviceId: 's1',
+        providerServiceCode: 'wa',
+        providerCostCents: 10,
+        stockCount: 5,
+      },
+      {
+        id: 'm2',
+        serviceId: 's2',
+        providerServiceCode: 'tg',
+        providerCostCents: 10,
+        stockCount: 5,
+      },
+    ]);
+    prisma.providerServiceMap.update
+      .mockRejectedValueOnce(new Error('constraint violation'))
+      .mockResolvedValue({});
+    router.getAvailable.mockResolvedValue([
+      {
+        account,
+        adapter: {
+          getServiceCatalog: jest.fn().mockResolvedValue([
+            {
+              providerServiceCode: 'wa',
+              shortTermAvailable: 5,
+              wholesaleCostCents: 12,
+            },
+            {
+              providerServiceCode: 'tg',
+              shortTermAvailable: 5,
+              wholesaleCostCents: 15,
+            },
+          ]),
+        },
+      },
+    ]);
+
+    const result = await svc.runOnce();
+
+    expect(prisma.providerServiceMap.update).toHaveBeenCalledTimes(2);
+    expect(pricing.syncSellPrice).toHaveBeenCalledWith('s2');
+    expect(result.costsUpdated).toBe(1);
+  });
+
+  it('keeps processing other touched services when one fails to reprice', async () => {
+    setup(
+      [
+        {
+          id: 'm1',
+          serviceId: 's1',
+          providerServiceCode: 'wa',
+          providerCostCents: 10,
+          stockCount: 5,
+        },
+        {
+          id: 'm2',
+          serviceId: 's2',
+          providerServiceCode: 'tg',
+          providerCostCents: 10,
+          stockCount: 5,
+        },
+      ],
+      [
+        {
+          providerServiceCode: 'wa',
+          shortTermAvailable: 5,
+          wholesaleCostCents: 12,
+        },
+        {
+          providerServiceCode: 'tg',
+          shortTermAvailable: 5,
+          wholesaleCostCents: 15,
+        },
+      ],
+    );
+    prisma.service.findUnique.mockResolvedValue({
+      id: 's2',
+      name: 'Telegram',
+      isActive: true,
+      stockPaused: false,
+    });
+    pricing.syncSellPrice
+      .mockRejectedValueOnce(new Error('db down'))
+      .mockResolvedValueOnce({ changed: true, basePriceCents: 25 });
+
+    const result = await svc.runOnce();
+
+    expect(pricing.syncSellPrice).toHaveBeenCalledTimes(2);
+    expect(result.servicesRepriced).toBe(1);
+  });
+
+  it('reevaluateServicesForProvider keeps checking the rest when one service fails', async () => {
+    prisma.providerServiceMap.findMany
+      .mockResolvedValueOnce([{ serviceId: 's1' }, { serviceId: 's2' }])
+      .mockRejectedValueOnce(new Error('db down')) // applyStockRule('s1')'s lookup
+      .mockResolvedValueOnce([{ stockCount: 3 }]); // applyStockRule('s2')'s lookup
+    prisma.service.findUnique.mockResolvedValue({
+      id: 's2',
+      name: 'Telegram',
+      isActive: false,
+      stockPaused: true,
+    });
+
+    const result = await svc.reevaluateServicesForProvider('acc-1');
+
+    expect(result).toEqual({ paused: 0, resumed: 1 });
+  });
+
+  it('reevaluateServicesForProvider returns a zeroed result rather than throwing when the mapping lookup itself fails', async () => {
+    prisma.providerServiceMap.findMany.mockRejectedValue(new Error('db down'));
+
+    await expect(svc.reevaluateServicesForProvider('acc-1')).resolves.toEqual({
+      paused: 0,
+      resumed: 0,
+    });
+  });
+
   it('skips adapters that expose no catalog (Durian)', async () => {
     router.getAvailable.mockResolvedValue([
       { account, adapter: { getServiceCatalog: undefined } },

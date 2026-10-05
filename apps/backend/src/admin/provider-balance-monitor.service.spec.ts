@@ -122,6 +122,42 @@ describe('ProviderBalanceMonitorService', () => {
     expect(result.disabled).toBe(1);
   });
 
+  it('keeps checking later providers when disabling an earlier one fails partway through', async () => {
+    prisma.providerAccount.update
+      .mockRejectedValueOnce(new Error('db down')) // acc-1's disable write fails
+      .mockResolvedValueOnce({}); // acc-2's disable write succeeds
+    router.getAvailable.mockResolvedValue([
+      {
+        account: { id: 'acc-1', providerName: 'getatext', label: null },
+        adapter: { getBalanceCents: jest.fn().mockResolvedValue(10) },
+      },
+      {
+        account: { id: 'acc-2', providerName: 'tellabot', label: null },
+        adapter: { getBalanceCents: jest.fn().mockResolvedValue(20) },
+      },
+    ]);
+
+    const result = await svc.runOnce();
+
+    expect(prisma.providerAccount.update).toHaveBeenCalledTimes(2);
+    // acc-1 failed mid-disable (not counted), acc-2 fully succeeded.
+    expect(result).toEqual({ checked: 2, disabled: 1 });
+  });
+
+  it('falls back to the default threshold when reading SiteSetting fails', async () => {
+    prisma.siteSetting.findUnique.mockRejectedValue(new Error('db down'));
+    router.getAvailable.mockResolvedValue([
+      {
+        account: { id: 'acc-1', providerName: 'tellabot', label: null },
+        adapter: { getBalanceCents: jest.fn().mockResolvedValue(10) },
+      },
+    ]);
+
+    const result = await svc.runOnce();
+
+    expect(result.disabled).toBe(1); // 10 cents is still below the $5 fallback
+  });
+
   it('does nothing on tick when PROVIDER_BALANCE_MONITOR_ENABLED=false', async () => {
     const runSpy = jest.spyOn(svc, 'runOnce');
     process.env.PROVIDER_BALANCE_MONITOR_ENABLED = 'false';

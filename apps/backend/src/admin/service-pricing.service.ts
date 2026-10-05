@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -17,6 +17,8 @@ export interface SyncSellPriceResult {
  */
 @Injectable()
 export class ServicePricingService {
+  private readonly logger = new Logger(ServicePricingService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   /** Sets a provider's cost for a service, then re-derives the sell price. */
@@ -74,7 +76,17 @@ export class ServicePricingService {
     return { changed: true, basePriceCents: target };
   }
 
-  /** Sends one notification to every admin account. */
+  /**
+   * Sends one notification to every admin account. Deliberately never
+   * throws: every caller here (syncSellPrice, applyStockRule, the balance
+   * monitor) has already committed the real state change — a price, a
+   * service's on/off state, a provider being disabled — before calling
+   * this. Telling admins about it is strictly secondary, so a failure here
+   * (bad notification data, a DB hiccup) must never look like the state
+   * change itself failed, and must never stop a caller mid-loop from
+   * moving on to its next service/provider. Same reasoning as the referral
+   * commission try/catch in rentals.service.ts's resend().
+   */
   async notifyAdmins(
     type:
       | 'SERVICE_PRICE_CHANGED'
@@ -82,19 +94,25 @@ export class ServicePricingService {
       | 'PROVIDER_BALANCE_LOW',
     message: { title: string; body: string; meta?: Prisma.InputJsonObject },
   ): Promise<void> {
-    const admins = await this.prisma.user.findMany({
-      where: { role: 'admin', deletedAt: null },
-      select: { id: true },
-    });
-    if (admins.length === 0) return;
-    await this.prisma.notification.createMany({
-      data: admins.map((a) => ({
-        userId: a.id,
-        type,
-        title: message.title,
-        body: message.body,
-        meta: message.meta,
-      })),
-    });
+    try {
+      const admins = await this.prisma.user.findMany({
+        where: { role: 'admin', deletedAt: null },
+        select: { id: true },
+      });
+      if (admins.length === 0) return;
+      await this.prisma.notification.createMany({
+        data: admins.map((a) => ({
+          userId: a.id,
+          type,
+          title: message.title,
+          body: message.body,
+          meta: message.meta,
+        })),
+      });
+    } catch (err) {
+      this.logger.error(
+        `Admin notification failed (${type}: "${message.title}") — the underlying change still stands: ${(err as Error).message}`,
+      );
+    }
   }
 }

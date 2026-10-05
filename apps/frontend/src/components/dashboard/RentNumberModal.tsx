@@ -292,7 +292,10 @@ export function RentNumberModal({
               ...(selectedServices.length === 1 && selectedCountry && { countryCode: selectedCountry }),
             }),
           });
-          const data = await res.json();
+          // A non-JSON body (e.g. a proxy's HTML error page) shouldn't
+          // throw here and get mislabeled "network error" below — only an
+          // actual failed fetch() should.
+          const data = await res.json().catch(() => ({}));
           if (!res.ok) {
             failures.push(`${s.name}: ${data.message ?? 'failed'}`);
             continue;

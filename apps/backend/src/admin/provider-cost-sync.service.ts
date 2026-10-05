@@ -77,44 +77,61 @@ export class ProviderCostSyncService {
       }
       if (!Array.isArray(catalog)) continue;
 
-      const mappings = await this.prisma.providerServiceMap.findMany({
-        where: { providerAccountId: account.id },
-        select: {
-          id: true,
-          serviceId: true,
-          providerServiceCode: true,
-          providerCostCents: true,
-          stockCount: true,
-        },
-      });
+      let mappings;
+      try {
+        mappings = await this.prisma.providerServiceMap.findMany({
+          where: { providerAccountId: account.id },
+          select: {
+            id: true,
+            serviceId: true,
+            providerServiceCode: true,
+            providerCostCents: true,
+            stockCount: true,
+          },
+        });
+      } catch (err) {
+        this.logger.warn(
+          `Mapping lookup failed for ${account.providerName}, skipping this provider this run: ${(err as Error).message}`,
+        );
+        continue;
+      }
       const byCode = new Map(mappings.map((m) => [m.providerServiceCode, m]));
 
       for (const entry of catalog) {
         const mapping = byCode.get(entry.providerServiceCode);
         if (!mapping) continue;
 
-        const newCost =
-          typeof entry.wholesaleCostCents === 'number' &&
-          entry.wholesaleCostCents > 0
-            ? entry.wholesaleCostCents
-            : null;
-        if (newCost !== null && newCost !== mapping.providerCostCents) {
-          await this.prisma.providerServiceMap.update({
-            where: { id: mapping.id },
-            data: { providerCostCents: newCost },
-          });
-          costsUpdated++;
-          touchedServiceIds.add(mapping.serviceId);
-        }
+        // Each entry's two writes are independent and best-effort: one bad
+        // row (a stale id, a constraint hit) shouldn't stop every other
+        // service in this same provider's catalog from syncing.
+        try {
+          const newCost =
+            typeof entry.wholesaleCostCents === 'number' &&
+            entry.wholesaleCostCents > 0
+              ? entry.wholesaleCostCents
+              : null;
+          if (newCost !== null && newCost !== mapping.providerCostCents) {
+            await this.prisma.providerServiceMap.update({
+              where: { id: mapping.id },
+              data: { providerCostCents: newCost },
+            });
+            costsUpdated++;
+            touchedServiceIds.add(mapping.serviceId);
+          }
 
-        const newStock = entry.shortTermAvailable;
-        if (typeof newStock === 'number' && newStock !== mapping.stockCount) {
-          await this.prisma.providerServiceMap.update({
-            where: { id: mapping.id },
-            data: { stockCount: newStock },
-          });
-          stockUpdated++;
-          touchedServiceIds.add(mapping.serviceId);
+          const newStock = entry.shortTermAvailable;
+          if (typeof newStock === 'number' && newStock !== mapping.stockCount) {
+            await this.prisma.providerServiceMap.update({
+              where: { id: mapping.id },
+              data: { stockCount: newStock },
+            });
+            stockUpdated++;
+            touchedServiceIds.add(mapping.serviceId);
+          }
+        } catch (err) {
+          this.logger.warn(
+            `Cost/stock update failed for ${account.providerName}:${entry.providerServiceCode}: ${(err as Error).message}`,
+          );
         }
       }
     }
@@ -123,12 +140,21 @@ export class ProviderCostSyncService {
     let servicesPaused = 0;
     let servicesResumed = 0;
     for (const serviceId of touchedServiceIds) {
-      const price = await this.pricing.syncSellPrice(serviceId);
-      if (price.changed) servicesRepriced++;
+      // One service's re-pricing or stock-rule failure must not stop the
+      // rest of the touched set from being processed this run — same
+      // reasoning as the per-entry try/catch above.
+      try {
+        const price = await this.pricing.syncSellPrice(serviceId);
+        if (price.changed) servicesRepriced++;
 
-      const stock = await this.applyStockRule(serviceId);
-      if (stock === 'paused') servicesPaused++;
-      if (stock === 'resumed') servicesResumed++;
+        const stock = await this.applyStockRule(serviceId);
+        if (stock === 'paused') servicesPaused++;
+        if (stock === 'resumed') servicesResumed++;
+      } catch (err) {
+        this.logger.warn(
+          `Repricing/stock-rule failed for service ${serviceId}: ${(err as Error).message}`,
+        );
+      }
     }
 
     if (costsUpdated + stockUpdated > 0) {
@@ -218,16 +244,35 @@ export class ProviderCostSyncService {
     paused: number;
     resumed: number;
   }> {
-    const mappings = await this.prisma.providerServiceMap.findMany({
-      where: { providerAccountId },
-      select: { serviceId: true },
-    });
+    let mappings: { serviceId: string }[];
+    try {
+      mappings = await this.prisma.providerServiceMap.findMany({
+        where: { providerAccountId },
+        select: { serviceId: true },
+      });
+    } catch (err) {
+      this.logger.warn(
+        `Could not look up services for provider ${providerAccountId} to re-check them: ${(err as Error).message}`,
+      );
+      return { paused: 0, resumed: 0 };
+    }
     let paused = 0;
     let resumed = 0;
     for (const { serviceId } of mappings) {
-      const result = await this.applyStockRule(serviceId);
-      if (result === 'paused') paused++;
-      if (result === 'resumed') resumed++;
+      // Keep re-checking the rest of this provider's services even if one
+      // of them fails — this runs synchronously inside an admin's
+      // activate/deactivate request (and the balance monitor), so it
+      // should do as much of its job as it can rather than stopping at
+      // the first bad row.
+      try {
+        const result = await this.applyStockRule(serviceId);
+        if (result === 'paused') paused++;
+        if (result === 'resumed') resumed++;
+      } catch (err) {
+        this.logger.warn(
+          `Stock-rule re-check failed for service ${serviceId}: ${(err as Error).message}`,
+        );
+      }
     }
     return { paused, resumed };
   }

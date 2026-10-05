@@ -51,4 +51,16 @@ describe('AdminProvidersService — update()', () => {
       providerCostSync.reevaluateServicesForProvider,
     ).not.toHaveBeenCalled();
   });
+
+  it('still returns the updated provider even if re-evaluating its services fails', async () => {
+    providerCostSync.reevaluateServicesForProvider.mockRejectedValue(
+      new Error('db down'),
+    );
+
+    const result = await svc.update('admin-1', 'p1', { isActive: false });
+
+    // The Active toggle itself already committed — a housekeeping failure
+    // on top of it must not turn into a 500 for the admin.
+    expect(result).toMatchObject({ id: 'p1' });
+  });
 });

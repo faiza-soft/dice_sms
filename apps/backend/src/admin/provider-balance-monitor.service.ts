@@ -68,12 +68,18 @@ export class ProviderBalanceMonitorService {
   }
 
   async runOnce(): Promise<BalanceCheckResult> {
-    const settings = await this.prisma.siteSetting.findUnique({
-      where: { id: SINGLETON_ID },
-      select: { providerLowBalanceThresholdCents: true },
-    });
-    const thresholdCents =
-      settings?.providerLowBalanceThresholdCents ?? LOW_BALANCE_THRESHOLD_CENTS;
+    let thresholdCents = LOW_BALANCE_THRESHOLD_CENTS;
+    try {
+      const settings = await this.prisma.siteSetting.findUnique({
+        where: { id: SINGLETON_ID },
+        select: { providerLowBalanceThresholdCents: true },
+      });
+      if (settings) thresholdCents = settings.providerLowBalanceThresholdCents;
+    } catch (err) {
+      this.logger.warn(
+        `Could not read the admin-set threshold, using the ${LOW_BALANCE_THRESHOLD_CENTS}-cent default: ${(err as Error).message}`,
+      );
+    }
 
     const candidates = await this.router.getAvailable();
     let checked = 0;
@@ -93,24 +99,33 @@ export class ProviderBalanceMonitorService {
 
       if (balanceCents >= thresholdCents) continue;
 
-      await this.prisma.providerAccount.update({
-        where: { id: account.id },
-        data: { isActive: false },
-      });
-      const label = account.label
-        ? `${account.label} (${account.providerName})`
-        : account.providerName;
-      await this.pricing.notifyAdmins('PROVIDER_BALANCE_LOW', {
-        title: `Provider disabled: low balance — ${label}`,
-        body: `Balance is ${(balanceCents / 100).toFixed(2)}, below the ${(thresholdCents / 100).toFixed(2)} threshold. Switched off automatically — top up and re-enable it from Providers.`,
-        meta: { providerAccountId: account.id, balanceCents },
-      });
-      const { paused, resumed } =
-        await this.costSync.reevaluateServicesForProvider(account.id);
-      this.logger.warn(
-        `${account.providerName} disabled for low balance (${balanceCents} cents) — ${paused} service(s) paused, ${resumed} already-paused service(s) found other stock`,
-      );
-      disabled++;
+      // One provider's disable sequence failing (DB hiccup mid-way) must
+      // not stop the loop from checking every other active provider this
+      // run — the next tick will simply catch this one again.
+      try {
+        await this.prisma.providerAccount.update({
+          where: { id: account.id },
+          data: { isActive: false },
+        });
+        const label = account.label
+          ? `${account.label} (${account.providerName})`
+          : account.providerName;
+        await this.pricing.notifyAdmins('PROVIDER_BALANCE_LOW', {
+          title: `Provider disabled: low balance — ${label}`,
+          body: `Balance is ${(balanceCents / 100).toFixed(2)}, below the ${(thresholdCents / 100).toFixed(2)} threshold. Switched off automatically — top up and re-enable it from Providers.`,
+          meta: { providerAccountId: account.id, balanceCents },
+        });
+        const { paused, resumed } =
+          await this.costSync.reevaluateServicesForProvider(account.id);
+        this.logger.warn(
+          `${account.providerName} disabled for low balance (${balanceCents} cents) — ${paused} service(s) paused, ${resumed} already-paused service(s) found other stock`,
+        );
+        disabled++;
+      } catch (err) {
+        this.logger.error(
+          `Failed to fully disable ${account.providerName} after a low-balance read: ${(err as Error).message}`,
+        );
+      }
     }
 
     return { checked, disabled };

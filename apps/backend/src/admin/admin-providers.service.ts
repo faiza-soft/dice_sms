@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -108,6 +109,8 @@ const REQUIRED_CREDENTIAL_FIELDS: Record<string, ('apiKey' | 'apiUsername')[]> =
 
 @Injectable()
 export class AdminProvidersService {
+  private readonly logger = new Logger(AdminProvidersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
@@ -324,7 +327,18 @@ export class AdminProvidersService {
       // Close the "provider went inactive but its services still looked
       // rentable" gap immediately, rather than waiting on the (currently
       // off) catalog-sync cron — see ProviderCostSyncService's own comment.
-      await this.providerCostSync.reevaluateServicesForProvider(providerId);
+      // Best-effort housekeeping on top of the toggle the admin actually
+      // asked for, which has already committed above — a failure here
+      // must not turn a successful Activate/Deactivate into a 500 the
+      // admin has to retry (and this.providerCostSync's own methods never
+      // throw by design anyway; this catch is defense in depth).
+      try {
+        await this.providerCostSync.reevaluateServicesForProvider(providerId);
+      } catch (err) {
+        this.logger.error(
+          `Failed to re-check services for provider ${providerId} after its Active status changed: ${(err as Error).message}`,
+        );
+      }
     }
     return this.toResponseShape(provider);
   }
