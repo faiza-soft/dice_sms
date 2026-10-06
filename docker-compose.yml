@@ -75,6 +75,8 @@ services:
       # a number from any country, not just US. See durianrcs.adapter.ts's
       # own class docstring: must be set before that provider is enabled.
       DURIANRCS_COUNTRY_CODE: us
+      # Durian US stock sync (ProviderCostSyncService.stockTick). Off unless true.
+      PROVIDER_STOCK_SYNC_ENABLED: "true"
       ADMIN_EMAILS: admin@odosms.local
       CORS_ORIGIN: http://localhost:3001
       # Same OAuth client ID as the frontend's NEXT_PUBLIC_GOOGLE_CLIENT_ID —
