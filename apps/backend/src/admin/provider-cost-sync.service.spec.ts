@@ -437,6 +437,97 @@ describe('ProviderCostSyncService', () => {
     expect(pricing.syncSellPrice).not.toHaveBeenCalled();
   });
 
+  describe('runStockSync (Durian per-country stock)', () => {
+    function stockSetup(getCountryList: jest.Mock, mappings: unknown[]) {
+      router.getAvailable.mockResolvedValue([
+        {
+          account: { id: 'acc-d', providerName: 'durian-rcs', label: null },
+          adapter: { getCountryList },
+        },
+      ]);
+      prisma.providerServiceMap.findMany.mockResolvedValueOnce(mappings);
+    }
+
+    it('writes the US stock for each mapping and pauses a service that has none', async () => {
+      const getCountryList = jest.fn().mockResolvedValue([]); // no US entry = zero stock
+      stockSetup(getCountryList, [
+        {
+          id: 'm1',
+          serviceId: 's1',
+          providerServiceCode: '107',
+          stockCount: 5,
+        },
+      ]);
+      prisma.providerServiceMap.findMany.mockResolvedValueOnce([
+        { stockCount: 0 },
+      ]); // applyStockRule lookup
+      prisma.service.findUnique.mockResolvedValue({
+        id: 's1',
+        name: 'WhatsApp',
+        isActive: true,
+        stockPaused: false,
+      });
+
+      const result = await svc.runStockSync();
+
+      expect(prisma.providerServiceMap.update).toHaveBeenCalledWith({
+        where: { id: 'm1' },
+        data: { stockCount: 0 },
+      });
+      expect(prisma.service.update).toHaveBeenCalledWith({
+        where: { id: 's1' },
+        data: { isActive: false, stockPaused: true },
+      });
+      expect(result).toMatchObject({
+        checked: 1,
+        updated: 1,
+        paused: 1,
+        errors: 0,
+      });
+    });
+
+    it('keeps the last known stock when a single lookup fails', async () => {
+      const getCountryList = jest.fn().mockRejectedValue(new Error('timeout'));
+      stockSetup(getCountryList, [
+        {
+          id: 'm1',
+          serviceId: 's1',
+          providerServiceCode: '107',
+          stockCount: 9,
+        },
+      ]);
+
+      const result = await svc.runStockSync();
+
+      expect(prisma.providerServiceMap.update).not.toHaveBeenCalled();
+      expect(prisma.service.update).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ checked: 0, updated: 0, errors: 1 });
+    });
+
+    it('skips providers that have no per-country stock call', async () => {
+      router.getAvailable.mockResolvedValue([
+        {
+          account: { id: 'acc-t', providerName: 'tellabot', label: null },
+          adapter: {},
+        },
+      ]);
+
+      const result = await svc.runStockSync();
+
+      expect(prisma.providerServiceMap.findMany).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ checked: 0, updated: 0, errors: 0 });
+    });
+
+    it('stockTick does nothing unless PROVIDER_STOCK_SYNC_ENABLED=true', async () => {
+      const runSpy = jest.spyOn(svc, 'runStockSync');
+      delete process.env.PROVIDER_STOCK_SYNC_ENABLED;
+
+      await svc.stockTick();
+
+      expect(runSpy).not.toHaveBeenCalled();
+    });
+  });
+
   it('does nothing on tick unless PROVIDER_COST_SYNC_ENABLED=true', async () => {
     const runSpy = jest.spyOn(svc, 'runOnce');
     delete process.env.PROVIDER_COST_SYNC_ENABLED;

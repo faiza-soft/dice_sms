@@ -1,0 +1,746 @@
+{
+  "info": {
+    "name": "odoSMS — Reseller Provider APIs",
+    "description": "Reseller subset: only the endpoints needed to rent, poll, release, check balance and read stock. Fill credentials in Variables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "durian_base",
+      "value": "https://api.durianrcs.com/oss/get_api"
+    },
+    {
+      "key": "durian_adapter_base",
+      "value": "https://api.durianrcs.com/out/ext_api"
+    },
+    {
+      "key": "durian_name",
+      "value": ""
+    },
+    {
+      "key": "durian_api_key",
+      "value": ""
+    },
+    {
+      "key": "pid",
+      "value": "",
+      "description": "Durian project id for one service (e.g. WhatsApp = 107)."
+    },
+    {
+      "key": "pn",
+      "value": "",
+      "description": "Phone number from a Durian getMobile response."
+    },
+    {
+      "key": "tb_base",
+      "value": "https://www.tellabot.com/api_command.php"
+    },
+    {
+      "key": "tb_user",
+      "value": ""
+    },
+    {
+      "key": "tb_api_key",
+      "value": ""
+    },
+    {
+      "key": "tb_service",
+      "value": "",
+      "description": "Tell A Bot service name, e.g. whatsapp."
+    },
+    {
+      "key": "tb_id",
+      "value": "",
+      "description": "Request id returned by Tell A Bot request."
+    },
+    {
+      "key": "ga_base",
+      "value": "https://getatext.com/api/v1"
+    },
+    {
+      "key": "ga_legacy_base",
+      "value": "https://getatext.com/stubs"
+    },
+    {
+      "key": "ga_api_key",
+      "value": ""
+    },
+    {
+      "key": "ga_service",
+      "value": "",
+      "description": "Getatext service api_name, e.g. whatsapp."
+    },
+    {
+      "key": "ga_id",
+      "value": "",
+      "description": "Rental / activation id."
+    },
+    {
+      "key": "ga_number",
+      "value": "",
+      "description": "Phone number (for service long rentals)."
+    },
+    {
+      "key": "ga_number_exact",
+      "value": "",
+      "description": "Exact number for rent-specific-number."
+    },
+    {
+      "key": "ga_record_token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Durian RCS",
+      "description": "Official doc: Durian RCS \"Interface document version: v2.0\". Base: https://api.durianrcs.com/oss/get_api/<command>. Auth: name + ApiKey query params on every call. Response: { code, msg, data }. Always check code (not HTTP status). Fill durian_name / durian_api_key in Variables.",
+      "item": [
+        {
+          "name": "getUserInfo — account details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{durian_base}}/getUserInfo?name={{durian_name}}&ApiKey={{durian_api_key}}",
+            "description": "## getUserInfo — account balance\nMethod: GET · Base: Durian official API (https://api.durianrcs.com/oss/get_api)\n\n| Param | Required | Meaning |\n|---|---|---|\n| name | yes | username |\n| ApiKey | yes | API key |\n\nOur adapter reads data.score as the balance.\n\n**Success:** `{\"code\":200,\"msg\":\"Success\",\"data\":{\"username\":\"admin\",\"score\":100,\"create_date\":\"2020-09-09 12:16:59\"}}`\n\n**Error codes:** 401 incorrect username or ApiKey · 402 empty username or ApiKey · 400 account blocked"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"code\": 200,\n  \"msg\": \"Success\",\n  \"data\": {\n    \"username\": \"admin\",\n    \"score\": 100,\n    \"create_date\": \"2020-09-09 12:16:59\"\n  }\n}"
+            },
+            {
+              "name": "Error (bad key)",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"code\": 401,\n  \"msg\": \"Incorrect username or ApiKey\",\n  \"data\": \"\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "getMobile 2.1 — reserve one number (single)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{durian_base}}/getMobile?name={{durian_name}}&ApiKey={{durian_api_key}}&cuy=us&pid={{pid}}&isblack=0&serial=2&secret_key=null",
+            "description": "## getMobile 2.1 — reserve one number\nMethod: GET · REAL rental: reserves a number and spends account balance.\n\n| Param | Required | Meaning |\n|---|---|---|\n| name, ApiKey | yes | auth |\n| cuy | yes | country code, us for USA |\n| pid | yes | project id (service) |\n| serial | yes | 1 = multiple, 2 = single. Must match getMsg for the same number |\n| isblack | no | 1 = skip blacklisted numbers |\n| secret_key | special projects only | leave null |\n| pse | no | number prefix filter, 3–8 digits |\n| num | no | 1–10 numbers in one call (serial=1 for multiple) |\n| qty | VIP only | — |\n\n**Success (single):** `{\"code\":200,\"msg\":\"Success\",\"data\":\"8801700000000\"}`\n\n**Error codes:** 400 account not found · 401 bad key · 402 empty key · 403 wrong country · 404 invalid country ID · 405 no numbers available · 406 system error · 407 insufficient balance · 408 24-hour limit reached · 409 request too frequent · 4000031 parameter not open · 4000032 secret_key error · 4000033 serial error · 4000034 series limit reached"
+          },
+          "response": [
+            {
+              "name": "Success (single)",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"code\": 200,\n  \"msg\": \"Success\",\n  \"data\": \"8801700000000\"\n}"
+            },
+            {
+              "name": "Error (insufficient balance)",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"code\": 407,\n  \"msg\": \"Insufficient credits balance, please recharge to continue\",\n  \"data\": \"\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "getMsg — fetch verification code",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{durian_base}}/getMsg?name={{durian_name}}&ApiKey={{durian_api_key}}&pid={{pid}}&pn={{pn}}&serial=2",
+            "description": "## getMsg — fetch the SMS code\nMethod: GET · Poll every 15 seconds after getMobile.\n\n| Param | Required | Meaning |\n|---|---|---|\n| name, ApiKey | yes | auth |\n| pid | yes | project id |\n| pn | yes | the phone number from getMobile |\n| serial | yes | must equal the serial used for getMobile |\n\n**Success:** `{\"code\":200,\"msg\":\"Success\",\"data\":\"123456\"}` (serial=1 returns an array)\n\n**Codes:** 404 SMS not ready (keep polling) · 405 failed to receive SMS (terminal) · 406 refresh and retry · 400 blocked · 403 invalid pid · 4000031 invalid serial"
+          },
+          "response": [
+            {
+              "name": "Success (code received)",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"code\": 200,\n  \"msg\": \"Success\",\n  \"data\": \"123456\"\n}"
+            },
+            {
+              "name": "Error (not ready yet)",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"code\": 404,\n  \"msg\": \"SMS not ready, try again later\",\n  \"data\": \"\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "passMobile — release number",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{durian_base}}/passMobile?name={{durian_name}}&ApiKey={{durian_api_key}}&pid={{pid}}&pn={{pn}}&serial=2",
+            "description": "## passMobile — release a reserved number\nMethod: GET · Gives a number back early. Same call our adapter's cancel() makes.\n\n| Param | Required | Meaning |\n|---|---|---|\n| name, ApiKey | yes | auth |\n| pid | yes | project id |\n| pn | yes | number(s) to release |\n| serial | yes | 1 = multiple, 2 = single |\n\n**Success:** `{\"code\":200,\"msg\":\"Success\",\"data\":\"\"}`\n\n**Codes:** 400 blocked · 401 bad key · 402 empty key · 405 failed · 406 invalid number"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"code\": 200,\n  \"msg\": \"Success\",\n  \"data\": \"\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "getCountryPhoneNum — (used by our adapter, /out/ext_api)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{durian_adapter_base}}/getCountryPhoneNum?name={{durian_name}}&ApiKey={{durian_api_key}}&pid={{pid}}&vip=null",
+            "description": "## getCountryPhoneNum — live stock by country (our adapter)\nMethod: GET · Base: https://api.durianrcs.com/out/ext_api\n\nThis endpoint is NOT in Durian's official document above, but our DurianRcsAdapter calls it. It returns stock per country for one project id.\n\n| Param | Required | Meaning |\n|---|---|---|\n| name, ApiKey | yes | auth |\n| pid | yes | project id |\n| vip | yes | send the literal string null |\n\n**Success:** `{\"code\":200,\"msg\":\"Success\",\"data\":{\"us\":144,\"th\":311}}` — keyed by country code, zero-stock countries omitted. Our adapter keeps only us."
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"code\": 200,\n  \"msg\": \"Success\",\n  \"data\": {\n    \"us\": 144,\n    \"th\": 311\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tellabot",
+      "description": "Official reference: https://www.tellabot.com/api_command_reference.php. Base: https://www.tellabot.com/api_command.php, HTTP GET for every command, selected with cmd=... . Auth: user + api_key. Webhook (POST form-encoded) events: incoming_message (id, timestamp, date_time, from, to, service, reply, pin, price) and priority_request (status, id, mdn, service, price). Fill tb_user / tb_api_key in Variables.",
+      "item": [
+        {
+          "name": "request — rent an MDN (REAL, charges)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{tb_base}}?user={{tb_user}}&api_key={{tb_api_key}}&cmd=request&service={{tb_service}}",
+            "description": "## request — rent a number (REAL, charges)\nMethod: GET · Base: https://www.tellabot.com/api_command.php\n\n| Param | Required | Meaning |\n|---|---|---|\n| user | yes | username or email |\n| api_key | yes | API key |\n| cmd | yes | request |\n| service | yes | service name, up to 5 comma-separated |\n| mdn | no | reuse a specific number |\n| areacode | no | 3-digit US area code |\n| state | no | 2-letter US state |\n| markup | no | bid 10–2000 for priority requests |\n\n**Success:** `{\"status\":\"ok\",\"message\":[{\"id\":\"10000001\",\"mdn\":\"15302286946\",\"service\":\"Amazon\",\"status\":\"Reserved\",\"state\":\"\",\"markup\":0,\"price\":0.50,\"carrier\":\"TMobile\",\"till_expiration\":900}]}`\n\n**Errors:** `Invalid service name ...` · `No numbers available, retry later` · `The MDN is not available`"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": [\n    {\n      \"id\": \"10000001\",\n      \"mdn\": \"15302286946\",\n      \"service\": \"Amazon\",\n      \"status\": \"Reserved\",\n      \"state\": \"\",\n      \"markup\": 0,\n      \"price\": 0.5,\n      \"carrier\": \"TMobile\",\n      \"till_expiration\": 900\n    }\n  ]\n}"
+            },
+            {
+              "name": "Error (no numbers)",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"No numbers available, retry later\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "request_status — poll a request",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{tb_base}}?user={{tb_user}}&api_key={{tb_api_key}}&cmd=request_status&id={{tb_id}}",
+            "description": "## request_status — check a request\nMethod: GET\n\n| Param | Required | Meaning |\n|---|---|---|\n| user, api_key | yes | auth |\n| cmd | yes | request_status |\n| id | yes | request id from request |\n\n**Success:** `{\"status\":\"ok\",\"message\":[{\"id\":\"10000001\",\"mdn\":\"12345678901\",\"service\":\"Amazon\",\"status\":\"Reserved\",\"state\":\"CA\",\"markup\":20,\"carrier\":\"ATT\",\"till_expiration\":890}]}`\n\n**Error:** `{\"status\":\"error\",\"message\":\"Invalid request ID\"}`\n\nOur adapter treats status \"Completed\" as ready, then calls read_sms."
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": [\n    {\n      \"id\": \"10000001\",\n      \"mdn\": \"12345678901\",\n      \"service\": \"Amazon\",\n      \"status\": \"Reserved\",\n      \"state\": \"CA\",\n      \"markup\": 20,\n      \"carrier\": \"ATT\",\n      \"till_expiration\": 890\n    }\n  ]\n}"
+            },
+            {
+              "name": "Error",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Invalid request ID\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "reject — reject / release an MDN",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{tb_base}}?user={{tb_user}}&api_key={{tb_api_key}}&cmd=reject&id={{tb_id}}",
+            "description": "## reject — release an MDN\nMethod: GET\n\n| Param | Required | Meaning |\n|---|---|---|\n| user, api_key | yes | auth |\n| cmd | yes | reject |\n| id | yes | request id to reject |\n\n**Success:** `{\"status\":\"ok\",\"message\":\"MDN has been rejected\"}`\n\n**Error:** `{\"status\":\"error\",\"message\":\"Invalid request ID\"}`"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"MDN has been rejected\"\n}"
+            },
+            {
+              "name": "Error",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Invalid request ID\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "read_sms — read received messages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{tb_base}}?user={{tb_user}}&api_key={{tb_api_key}}&cmd=read_sms&id={{tb_id}}",
+            "description": "## read_sms — read incoming SMS\nMethod: GET\n\n| Param | Required | Meaning |\n|---|---|---|\n| user, api_key | yes | auth |\n| cmd | yes | read_sms |\n| id | no | filter by request id |\n| mdn | no | filter by number |\n| service | no | filter by service name |\n\n**Success:** `{\"status\":\"ok\",\"message\":[{\"timestamp\":\"1600108956\",\"date_time\":\"2020-09-14 14:42:36 EDT\",\"from\":\"22000\",\"to\":\"18503814729\",\"service\":\"Google\",\"price\":1.20,\"reply\":\"G-804036 is your Google verification code.\",\"pin\":\"G-804036\"}]}`\n\nAdapter uses `pin` (the code) and `reply` (full text).\n\n**Error:** `{\"status\":\"error\",\"message\":\"No messages\"}`"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": [\n    {\n      \"timestamp\": \"1600108956\",\n      \"date_time\": \"2020-09-14 14:42:36 EDT\",\n      \"from\": \"22000\",\n      \"to\": \"18503814729\",\n      \"service\": \"Google\",\n      \"price\": 1.2,\n      \"reply\": \"G-804036 is your Google verification code.\",\n      \"pin\": \"G-804036\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "Error (no messages)",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"No messages\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "list_services — catalogue with prices and stock",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{tb_base}}?user={{tb_user}}&api_key={{tb_api_key}}&cmd=list_services",
+            "description": "## list_services — catalogue\nMethod: GET\n\n| Param | Required | Meaning |\n|---|---|---|\n| user, api_key | yes | auth |\n| cmd | yes | list_services |\n| service | no | comma-separated names; omit for all services |\n\n**Success:** `{\"status\":\"ok\",\"message\":[{\"name\":\"Google\",\"price\":\"1.00\",\"ltr_price\":\"20.00\",\"ltr_short_price\":\"5.00\",\"otp_available\":\"74\",\"ltr_available\":\"3\",\"recommended_markup\":\"10\"}]}`\n\nFields: price = short-term price, ltr_price = long-term price, otp_available = short-term stock, ltr_available = long-term stock.\n\n**Error:** `{\"status\":\"error\",\"message\":\"Invalid service name DummyService\"}`"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": [\n    {\n      \"name\": \"Google\",\n      \"price\": \"1.00\",\n      \"ltr_price\": \"20.00\",\n      \"ltr_short_price\": \"5.00\",\n      \"otp_available\": \"74\",\n      \"ltr_available\": \"3\",\n      \"recommended_markup\": \"10\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "Error",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Invalid service name DummyService\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "balance — account balance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{tb_base}}?user={{tb_user}}&api_key={{tb_api_key}}&cmd=balance",
+            "description": "## balance — account balance\nMethod: GET · Base: https://www.tellabot.com/api_command.php\n\n| Param | Required | Meaning |\n|---|---|---|\n| user | yes | username or email |\n| api_key | yes | API key |\n| cmd | yes | balance |\n\n**Success:** `{\"status\":\"ok\",\"message\":\"10.00\"}`\n\n**Error:** `{\"status\":\"error\", ...}` on bad credentials."
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"10.00\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Getatext",
+      "description": "Official docs: https://getatext.com/api-docs. Modern API base https://getatext.com/api/v1 — every call sends header \"Auth: <key>\". Legacy SMS-Activate-style stub https://getatext.com/stubs/handler_api.php — api_key query param, action=... Rate limits noted per request. Fill ga_api_key in Variables.",
+      "item": [
+        {
+          "name": "Modern API — rentals",
+          "description": "Rent and manage short-term rentals.",
+          "item": [
+            {
+              "name": "rent-a-number",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Auth",
+                    "value": "{{ga_api_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{ga_base}}/rent-a-number",
+                "description": "## rent-a-number — rent a US number (REAL, charges)\nMethod: POST · https://getatext.com/api/v1/rent-a-number · Rate limit: 2 requests/second\n\nAuth: header `Auth: <api key>`. Body (JSON):\n\n| Field | Required | Meaning |\n|---|---|---|\n| service | yes | service api_name, e.g. whatsapp |\n| max_price | no | max price you accept (number) |\n| carrier | no | preferred carrier |\n| keep_carrier | no | boolean, force carrier match |\n| lock_area_code | no | boolean, strict area code match |\n| area_codes | no | comma-separated area codes |\n\nCarrier and area code surcharges: +20% each, +40% when combined.\n\n**Success (201):** `{\"id\":12345,\"status\":\"success\",\"message\":\"Number rented successfully.\",\"number\":\"1234567890\",\"service_name\":\"Whatsapp\",\"price\":\"0.55\",\"new_balance\":\"113.32\",\"end_time\":\"2025-07-06 15:43:37\"}`\n\n**Errors:** 503 maintenance · 403 missing or invalid auth · 400 missing service, wrong carrier, insufficient funds, price over max, out of stock · 404 service not found · 408 number already taken · 429 rate limit",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"service\": \"{{ga_service}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Success (201)",
+                  "status": "OK",
+                  "code": 201,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"id\": 12345,\n  \"status\": \"success\",\n  \"message\": \"Number rented successfully.\",\n  \"number\": \"1234567890\",\n  \"service_name\": \"Whatsapp\",\n  \"price\": \"0.55\",\n  \"new_balance\": \"113.32\",\n  \"end_time\": \"2025-07-06 15:43:37\"\n}"
+                },
+                {
+                  "name": "Error (out of stock)",
+                  "status": "OK",
+                  "code": 400,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"status\": \"error\",\n  \"message\": \"Out of stock\"\n}"
+                }
+              ]
+            },
+            {
+              "name": "cancel-rental",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Auth",
+                    "value": "{{ga_api_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{ga_base}}/cancel-rental",
+                "description": "## cancel-rental — cancel and reclaim unused time\nMethod: POST · https://getatext.com/api/v1/cancel-rental · Rate limit: 1/second\n\nAuth header `Auth`. Body: `{\"id\": <rental id>}` (required).\n\nA 5-minute lock applies before cancellation is allowed, unless the account has it disabled.\n\n**Success (200):** `{\"id\":12345,\"status\":\"cancelled\",\"number\":\"1234567890\",\"service_name\":\"Whatsapp\",\"cost\":\"0.55\",\"balance\":\"113.87\",\"end_time\":\"2025-07-06 15:43:37\"}`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"id\": \"{{ga_id}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Success (200)",
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"id\": 12345,\n  \"status\": \"cancelled\",\n  \"number\": \"1234567890\",\n  \"service_name\": \"Whatsapp\",\n  \"cost\": \"0.55\",\n  \"balance\": \"113.87\",\n  \"end_time\": \"2025-07-06 15:43:37\"\n}"
+                }
+              ]
+            },
+            {
+              "name": "rental-status",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Auth",
+                    "value": "{{ga_api_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{ga_base}}/rental-status",
+                "description": "## rental-status — check a rental and get the code\nMethod: POST · https://getatext.com/api/v1/rental-status · Rate limit: 1/second\n\nAuth header `Auth`. Body: `{\"id\": <rental id>}` (required).\n\n- A non-empty `code` field = SMS received.\n- `status` \"cancelled\" or \"completed\" = rental is over.\n- `status` \"active\" with no code = still waiting.\n\n**Success (200):** `{\"id\":12345,\"status\":\"active\",\"number\":\"1234567890\",\"service_name\":\"Whatsapp\",\"cost\":\"0.55\",\"balance\":\"113.32\",\"end_time\":\"2025-07-06 15:43:37\"}`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"id\": \"{{ga_id}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Success (200)",
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"id\": 12345,\n  \"status\": \"active\",\n  \"number\": \"1234567890\",\n  \"service_name\": \"Whatsapp\",\n  \"cost\": \"0.55\",\n  \"balance\": \"113.32\",\n  \"end_time\": \"2025-07-06 15:43:37\"\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Modern API — prices & stock",
+          "description": "Catalogue, stock, and balance.",
+          "item": [
+            {
+              "name": "prices-info-stock",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Auth",
+                    "value": "{{ga_api_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{ga_base}}/prices-info-stock",
+                "description": "## prices-info-stock — stock per country for one service\nMethod: POST · https://getatext.com/api/v1/prices-info-stock\n\nAuth header `Auth`. Body: `{\"service\": \"<api_name>\"}` (required).\n\n**Success (200):** `{\"status\":\"success\",\"service\":\"whatsapp\",\"stock\":{\"555\":9,\"852\":3}}` — keys are country codes, values are counts.\n\n**Errors:** 422 missing service · 404 unknown service · 503 stock calculation pending",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"service\": \"{{ga_service}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Success (200)",
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"status\": \"success\",\n  \"service\": \"whatsapp\",\n  \"stock\": {\n    \"555\": 9,\n    \"852\": 3\n  }\n}"
+                },
+                {
+                  "name": "Error (422)",
+                  "status": "OK",
+                  "code": 422,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"status\": \"error\",\n  \"message\": \"Missing service parameter\"\n}"
+                }
+              ]
+            },
+            {
+              "name": "balance",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Auth",
+                    "value": "{{ga_api_key}}"
+                  }
+                ],
+                "url": "{{ga_base}}/balance",
+                "description": "## balance — account balance (Getatext)\nMethod: GET · https://getatext.com/api/v1/balance\n\nAuth header `Auth`. No body.\n\n**Success (200):** `{\"status\":\"success\",\"balance\":\"10.55\"}`"
+              },
+              "response": [
+                {
+                  "name": "Success (200)",
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"status\": \"success\",\n  \"balance\": \"10.55\"\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Legacy stub — handler_api.php (SMS-Activate style)",
+          "description": "action= selects the call. Rate limit: 20 req/sec per key. Responses are plain text unless noted.",
+          "item": [
+            {
+              "name": "getPrices — getPrices",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{ga_legacy_base}}/handler_api.php?api_key={{ga_api_key}}&action=getPrices&country=usa",
+                "description": "## getPrices — full catalogue with prices and stock (legacy stub)\nMethod: GET · https://getatext.com/stubs/handler_api.php · Rate limit: 20/second per key\n\n| Param | Required | Meaning |\n|---|---|---|\n| api_key | yes | your API key |\n| action | yes | getPrices |\n| country | no | usa, us, \"united states\", or 187. We use usa |\n| service | no | comma-separated api names. OMIT to get every service |\n\n**Success (JSON):** nested by country, then service:\n`{\"usa\":{\"whatsapp\":{\"cost\":0.55,\"count\":1200,\"any\":{\"cost\":0.55,\"count\":1200}}}}`\n- cost = price per number in USD\n- count = numbers in stock\n\nOur adapter uses this as the full catalogue. Do NOT add a service param if you want all services."
+              },
+              "response": [
+                {
+                  "name": "Success (JSON)",
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"usa\": {\n    \"whatsapp\": {\n      \"cost\": 0.55,\n      \"count\": 1200,\n      \"any\": {\n        \"cost\": 0.55,\n        \"count\": 1200\n      }\n    }\n  }\n}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

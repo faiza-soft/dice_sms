@@ -22,6 +22,7 @@ const settings = {
   supportEmail: 'support@dicesms.com',
   shortTermResendSurchargePercent: 60,
   providerLowBalanceThresholdCents: 500,
+  durianCreditsPerDollar: 680,
   admins: [otherAdmin],
 };
 

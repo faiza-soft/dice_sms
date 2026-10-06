@@ -10,6 +10,7 @@ export default async function AdminSettingsPage() {
         supportEmail: '',
         shortTermResendSurchargePercent: 60,
         providerLowBalanceThresholdCents: 500,
+        durianCreditsPerDollar: 680,
         admins: [],
       };
   const me = meRes.ok ? await meRes.json() : null;

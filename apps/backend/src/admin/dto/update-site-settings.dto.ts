@@ -32,4 +32,11 @@ export class UpdateSiteSettingsDto {
   @Min(0)
   @Max(100_000) // $1,000 — generous ceiling, not a realistic value
   providerLowBalanceThresholdCents?: number;
+
+  /** Durian credits per US dollar — used to turn a Durian credit price into a wholesale cost. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100_000)
+  durianCreditsPerDollar?: number;
 }

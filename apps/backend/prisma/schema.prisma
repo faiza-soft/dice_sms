@@ -635,6 +635,8 @@ model SiteSetting {
   /// Below this, ProviderBalanceMonitorService auto-disables a provider —
   /// see that class's own docstring. Admin-tunable from Settings > General.
   providerLowBalanceThresholdCents Int     @default(500)
+  /// Durian RCS prices services in "credits". This many credits buy one US dollar — used to turn a credit price into a wholesale cost (cents = credits × 100 ÷ this). Admin-tunable from Settings > General.
+  durianCreditsPerDollar           Int     @default(680)
   updatedAt                       DateTime @updatedAt
 
   @@map("site_settings")

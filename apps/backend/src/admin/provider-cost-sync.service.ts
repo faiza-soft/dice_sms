@@ -5,6 +5,9 @@ import { ProviderRouterService } from '../provider/provider-router.service';
 import { ServicePricingService } from './service-pricing.service';
 
 export const COST_SYNC_INTERVAL_MS = 5 * 60 * 1000;
+/** Durian has one stock call per service, so this runs slower than the catalogue sync. */
+export const STOCK_SYNC_INTERVAL_MS = 15 * 60 * 1000;
+const STOCK_SYNC_CONCURRENCY = 8;
 
 export interface CostSyncResult {
   costsUpdated: number;
@@ -33,6 +36,7 @@ export interface CostSyncResult {
 export class ProviderCostSyncService {
   private readonly logger = new Logger(ProviderCostSyncService.name);
   private running = false;
+  private stockRunning = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -52,6 +56,117 @@ export class ProviderCostSyncService {
     } finally {
       this.running = false;
     }
+  }
+
+  /**
+   * Stock sync for providers whose stock is per-service and per-country
+   * (today: Durian, via getCountryList). Off unless PROVIDER_STOCK_SYNC_ENABLED=true.
+   * Enabling it can switch many services off on the first run if their
+   * provider has no stock — check the count before turning it on.
+   */
+  @Interval(STOCK_SYNC_INTERVAL_MS)
+  async stockTick(): Promise<void> {
+    if (process.env.PROVIDER_STOCK_SYNC_ENABLED !== 'true') return;
+    if (this.stockRunning) return;
+    this.stockRunning = true;
+    try {
+      await this.runStockSync();
+    } catch (err) {
+      this.logger.error(`Stock sync failed: ${(err as Error).message}`);
+    } finally {
+      this.stockRunning = false;
+    }
+  }
+
+  async runStockSync(): Promise<{
+    checked: number;
+    updated: number;
+    paused: number;
+    resumed: number;
+    errors: number;
+  }> {
+    const candidates = await this.router.getAvailable();
+    const touchedServiceIds = new Set<string>();
+    let checked = 0;
+    let updated = 0;
+    let errors = 0;
+
+    for (const { adapter, account } of candidates) {
+      if (!adapter.getCountryList) continue;
+
+      let mappings: {
+        id: string;
+        serviceId: string;
+        providerServiceCode: string;
+        stockCount: number | null;
+      }[];
+      try {
+        mappings = await this.prisma.providerServiceMap.findMany({
+          where: { providerAccountId: account.id },
+          select: {
+            id: true,
+            serviceId: true,
+            providerServiceCode: true,
+            stockCount: true,
+          },
+        });
+      } catch (err) {
+        this.logger.warn(
+          `Mapping lookup failed for ${account.providerName}: ${(err as Error).message}`,
+        );
+        continue;
+      }
+
+      for (let i = 0; i < mappings.length; i += STOCK_SYNC_CONCURRENCY) {
+        const batch = mappings.slice(i, i + STOCK_SYNC_CONCURRENCY);
+        await Promise.all(
+          batch.map(async (m) => {
+            try {
+              const list = await adapter.getCountryList!(
+                account.id,
+                m.providerServiceCode,
+              );
+              const us = list.find((c) => c.code === 'us');
+              const stock = us?.availableCount ?? 0;
+              checked++;
+              if (stock !== m.stockCount) {
+                await this.prisma.providerServiceMap.update({
+                  where: { id: m.id },
+                  data: { stockCount: stock },
+                });
+                updated++;
+                touchedServiceIds.add(m.serviceId);
+              }
+            } catch (err) {
+              // Keep the last known stock on a failed lookup — a timeout is not "out of stock".
+              errors++;
+              this.logger.warn(
+                `Stock lookup failed for ${account.providerName}:${m.providerServiceCode}: ${(err as Error).message}`,
+              );
+            }
+          }),
+        );
+      }
+    }
+
+    let paused = 0;
+    let resumed = 0;
+    for (const serviceId of touchedServiceIds) {
+      try {
+        const result = await this.applyStockRule(serviceId);
+        if (result === 'paused') paused++;
+        if (result === 'resumed') resumed++;
+      } catch (err) {
+        this.logger.warn(
+          `Stock-rule update failed for service ${serviceId}: ${(err as Error).message}`,
+        );
+      }
+    }
+
+    this.logger.log(
+      `Stock sync: ${checked} checked, ${updated} changed, ${paused} paused, ${resumed} resumed, ${errors} errors`,
+    );
+    return { checked, updated, paused, resumed, errors };
   }
 
   async runOnce(): Promise<CostSyncResult> {
