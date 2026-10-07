@@ -233,7 +233,7 @@ export default async function LandingPage() {
           <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl dark:text-slate-100">What Our Customers Say</h2>
           {testimonials.length > 0 ? (
             <>
-              <p className="mt-3 text-slate-500 dark:text-slate-400">DiceSMS made the verification process much easier for me. The service was simple to use, and I received my SMS quickly without any hassle. The platform interface is clean and user-friendly.</p>
+              <p className="mx-auto mt-3 max-w-3xl text-slate-500 dark:text-slate-400">DiceSMS made the verification process much easier for me. The service was simple to use, and I received my SMS quickly without any hassle. The platform interface is clean and user-friendly.</p>
               <CustomerTestimonials testimonials={testimonials} />
             </>
           ) : (
