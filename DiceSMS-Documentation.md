@@ -144,7 +144,7 @@ The full, detailed rule set (rental lifecycle, pricing, wallet/ledger, roles, re
 
 - A wholesale SMS provider account with a real API key (`sms-man` is the primary coded adapter — see `03-architecture/backend-architecture.md`).
 - A NOWPayments account (crypto payment gateway) for real deposits.
-- A Gmail account (app password) for outbound transactional email, or the platform silently falls back to logging emails instead of sending them (Not production-viable — see `11-maintenance/known-limitations.md`).
+- A Postmark or Resend account for outbound transactional email, or the platform silently falls back to logging emails instead of sending them (Not production-viable — see `11-maintenance/known-limitations.md`).
 
 ### Success Criteria
 
@@ -226,7 +226,7 @@ Full endpoint-level request/response and error contracts are in `05-api/endpoint
 ### In Scope (Currently Built &amp; Verified)
 
 - User signup/login (email+password, Google OAuth), JWT session management, optional 2FA (TOTP + QR)
-- Password reset, email verification flow (email delivery falls back to a log line if `GMAIL_USER`/`GMAIL_APP_PASSWORD` aren't set — see Known Limitations)
+- Password reset, email verification flow (email delivery falls back to a log line if `RESEND_API_KEY`/`RESEND_FROM_EMAIL` aren't set — see Known Limitations)
 - Rent a number for a specific service; live status; cancel while waiting; auto-expiry with no charge
 - Wallet: crypto deposit (USDT TRC-20, Bitcoin via NOWPayments), peer-to-peer transfer, full transaction ledger with search/filter
 - Rental history and spending statistics
@@ -579,7 +579,7 @@ flowchart TB
     BFF --> FCM["Firebase Cloud Messaging"]
     Backend --> Provider["Wholesale SMS providers<br/>(mock / sms-man / tellabot)"]
     Backend --> NOWPayments["NOWPayments<br/>(crypto deposits)"]
-    Backend --> Gmail["Gmail SMTP<br/>(transactional email)"]
+    Backend --> Resend["Resend<br/>(transactional email)"]
 ```
 
 ### Applications
@@ -604,7 +604,7 @@ flowchart TB
 | A wholesale SMS provider (SMS-Man live, or a mock in dev) | Sourcing rentable numbers | `apps/backend/src/provider/adapters/*` |
 | NOWPayments | Crypto deposit processing | `apps/backend/src/wallet/gateways/nowpayments.gateway.ts` |
 | Google OAuth | Social login | `apps/backend/src/auth/auth.service.ts` (`loginWithGoogle`) |
-| Gmail SMTP (via `nodemailer`) | Password reset / verification email | `apps/backend/src/mail/mail.service.ts` — falls back to logging if unconfigured |
+| Resend | Password reset / verification email | `apps/backend/src/mail/mail.service.ts` — falls back to logging if unconfigured |
 | Firebase Cloud Messaging | Mobile push delivery | `apps/mobile-bff/src/services/firebase.ts` — built, unused (no client registers a device yet) |
 
 ### Request Lifecycle (Backend)
@@ -792,8 +792,7 @@ Versions below are read directly from each app's `package.json` (`^`-pinned rang
 | Messaging | `amqplib`, `amqp-connection-manager` | `^0.10.4` / `^4.1.14` | RabbitMQ domain events |
 | Queue | `bullmq`, `@nestjs/bullmq`, `ioredis` | `^5.28.0` / `^11.0.5` / `^5.4.1` | Scheduled/delayed jobs (polling, deposit expiry) |
 | Scheduling | `@nestjs/schedule` | `^12.0.1` | Cron |
-| Email | `nodemailer` | `^9.0.5` | Gmail SMTP transactional email |
-| HTTP client | `axios` | `^1.7.7` | Provider &amp; payment-gateway API calls |
+| HTTP client | `axios` | `^1.7.7` | Provider, payment-gateway, Postmark &amp; Resend API calls |
 | API docs | `@nestjs/swagger` | `^11.4.7` | Auto-generated OpenAPI at `/docs` |
 | Testing | `jest`, `ts-jest`, `supertest` | `^30.0.0` / `^29.2.5` / `^7.0.0` | Configured; 4 spec files exist today |
 
@@ -1863,7 +1862,7 @@ Status legend: ✅ Implemented and verified in code · ⚠️ Partially implemen
 1. Replace every dev-default secret (`JWT_SECRET`, DB password, `NOWPAYMENTS_API_KEY`/`IPN_SECRET`, `GOOGLE_CLIENT_ID`) with real, rotated production values.
 2. Add dedicated, tighter rate limits on `/auth/login`, `/auth/signup`, `/wallet/transfer`.
 3. Decide whether email verification should gate any feature (currently informational only — see `../05-api/authentication.md`).
-4. Confirm `.env.example`'s `POSTMARK_API_KEY` reference is stale — the actual code sends email via Gmail SMTP (`GMAIL_USER`/`GMAIL_APP_PASSWORD`), not Postmark. Either wire up Postmark for real or remove the misleading reference.
+4. ~~Confirm `.env.example`'s `POSTMARK_API_KEY` reference is stale~~ — resolved since this snapshot was written: Postmark is now actually wired up (`mail.service.ts`, checked first), with Resend as the fallback (Gmail/nodemailer removed entirely).
 
 ## Data Privacy
 
@@ -1938,7 +1937,7 @@ Actual variable names, sourced from what the code reads (`process.env.*`) — cr
 | `NOWPAYMENTS_API_KEY` | For real deposits | Payment gateway key | `<REDACTED>` |
 | `NOWPAYMENTS_IPN_SECRET` | For real deposits | Webhook HMAC secret | `<REDACTED>` |
 | `NOWPAYMENTS_IPN_URL` | For real deposits | Public URL the gateway POSTs to — must be internet-reachable | `https://api.example.com/wallet/deposit/webhook` |
-| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | No — falls back to logging the email | Transactional email (Gmail SMTP) | `<REDACTED>` |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | No — falls back to logging the email | Transactional email (Resend) | `<REDACTED>` |
 | `PORT` | No, default 3000 | Backend listen port | `3000` |
 | `NODE_ENV` | No | Enables production-only checks (CORS, `JWT_SECRET` default rejection) | `production` |
 
@@ -1965,7 +1964,7 @@ Actual variable names, sourced from what the code reads (`process.env.*`) — cr
 
 ### Known Discrepancy
 
-`.env.example` lists `POSTMARK_API_KEY` under "Email" — the actual code never references Postmark; email is sent via Gmail SMTP using `GMAIL_USER`/`GMAIL_APP_PASSWORD` instead. `.env.example` also lists `FIVESIM_API_KEY`/`GRIZZLYSMS_API_KEY` for providers that have no adapter code — these are placeholders for an unimplemented future integration, not currently-usable variables.
+~~`.env.example` lists `POSTMARK_API_KEY` under "Email" — the actual code never references Postmark~~ — resolved since this snapshot was written: `.env.example`'s "Email" section now correctly lists `POSTMARK_SERVER_TOKEN`/`POSTMARK_FROM_EMAIL` and `RESEND_API_KEY`/`RESEND_FROM_EMAIL`, matching what `mail.service.ts` actually reads (Postmark first, Resend fallback). `.env.example` still lists `FIVESIM_API_KEY`/`GRIZZLYSMS_API_KEY` for providers that have no adapter code — these remain placeholders for an unimplemented future integration, not currently-usable variables.
 
 ## Local Development Setup
 
@@ -2573,7 +2572,7 @@ The API is usable for reselling (no separate reseller tier or discount program e
 ### Environment Variable Issues
 
 **Problem:** A feature silently behaves as if unconfigured (e.g. Google Sign-In button doesn't render, email isn't actually sent).
-**Cause:** This is often **by design**, not a bug — several features degrade gracefully when their env vars are unset: Google Sign-In hides itself without `GOOGLE_CLIENT_ID`; email falls back to logging instead of sending without `GMAIL_USER`/`GMAIL_APP_PASSWORD`; RabbitMQ-dependent events are dropped (logged, not thrown) if the broker is unreachable.
+**Cause:** This is often **by design**, not a bug — several features degrade gracefully when their env vars are unset: Google Sign-In hides itself without `GOOGLE_CLIENT_ID`; email falls back to logging instead of sending without `POSTMARK_SERVER_TOKEN`/`POSTMARK_FROM_EMAIL` or `RESEND_API_KEY`/`RESEND_FROM_EMAIL`; RabbitMQ-dependent events are dropped (logged, not thrown) if the broker is unreachable.
 **Verification:** Check the backend's boot logs for a warning matching the feature — each of these degradations logs clearly when it happens.
 
 ### Payment (Deposit) Issues
@@ -2585,8 +2584,8 @@ The API is usable for reselling (no separate reseller tier or discount program e
 ### Email Not Sending
 
 **Problem:** Password-reset/verification emails never arrive.
-**Cause:** `GMAIL_USER`/`GMAIL_APP_PASSWORD` unset — the system is deliberately falling back to logging the email content instead of sending it (see `MailService`).
-**Solution:** Configure real Gmail SMTP credentials (an "app password", not the account's login password), or check the backend logs for the `[mail:dev-fallback]` line, which contains the full email content for local testing.
+**Cause:** Neither `POSTMARK_SERVER_TOKEN`/`POSTMARK_FROM_EMAIL` nor `RESEND_API_KEY`/`RESEND_FROM_EMAIL` is set — the system is deliberately falling back to logging the email content instead of sending it (see `MailService`).
+**Solution:** Configure a real Postmark account (verified Sender Signature/domain) or a real Resend account (verified sending domain) and its API key, or check the backend logs for the `[mail:dev-fallback]` line, which contains the full email content for local testing.
 
 ### Deployment Issues
 
@@ -2656,7 +2655,7 @@ Classified by severity, based on direct code inspection — not a general "every
 
 | Item | Detail |
 |---|---|
-| **`.env.example` references an unused service** | Lists `POSTMARK_API_KEY`; the actual code sends email via Gmail SMTP. Either wire up Postmark for real or remove the misleading placeholder. |
+| ~~**`.env.example` references an unused service**~~ (resolved) | Was: lists `POSTMARK_API_KEY`; the actual code sent email via Gmail SMTP. Now: Postmark is actually wired up (checked first), with Resend as the fallback — Gmail/nodemailer removed entirely. |
 | **No dedicated admin-index on `Rental.status` alone** | The admin overview's "all active rentals" count is a full-table scan (only `(userId, status)` is indexed) — not yet a measured problem, worth revisiting at scale. |
 | **No frontend/mobile-bff tests at all** | Zero test files in either app — every regression there is caught only by manual QA. |
 | **`FIVESIM_API_KEY`/`GRIZZLYSMS_API_KEY` in `.env.example` with no adapter code** | Placeholders for providers that were planned but never implemented — confusing for a new developer setting up `.env` for the first time. |
@@ -2683,11 +2682,9 @@ Stated plainly, with impact and a recommended path forward for each.
 **Workaround:** None from the product UI. A database update (`UPDATE users SET "transfersEnabled" = true WHERE id = ...`) is the only way to enable it today.
 **Recommended fix:** Add either a self-service toggle (on the Profile page) or an admin control (in the user-adjust flow) to set this flag — both are small additions given the backend logic is already complete and tested.
 
-### Email Delivery Requires Manual Gmail Setup, or Silently Falls Back
+### ~~Email Delivery Requires Manual Gmail Setup, or Silently Falls Back~~ (Postmark added, Gmail replaced with Resend)
 
-**Limitation:** Without `GMAIL_USER`/`GMAIL_APP_PASSWORD`, password-reset and verification emails are only ever logged, never sent.
-**Impact:** Password reset is unusable for real users until real SMTP credentials are configured. A Gmail personal-account SMTP relay is also not a scalable production email solution (rate limits, deliverability).
-**Recommended fix:** A transactional email provider (Postmark, SendGrid, etc.) before real launch — `.env.example` already gestures at Postmark, but no code implements it.
+`MailService` now tries Postmark first (`POSTMARK_SERVER_TOKEN`/`POSTMARK_FROM_EMAIL`), falling back to Resend (`RESEND_API_KEY`/`RESEND_FROM_EMAIL`), then to the dev-only log line. Both still need a real account and a verified Sender Signature/domain before they actually send anything; until one of these pairs is set, the log-fallback behavior described above is unchanged.
 
 ### No Automated Backups
 
@@ -2858,10 +2855,10 @@ Based on the actual architecture and the gaps identified through direct code ins
 ### Short-Term (fixes to already-built, currently-broken/unreachable functionality)
 
 1. **Enable P2P transfer** — add a self-service or admin toggle for `transfersEnabled`; the backend logic is already complete and tested. (See `../11-maintenance/known-limitations.md`.)
-2. **Real transactional email** — replace/supplement the Gmail SMTP fallback with a real provider before password reset needs to work for real users at any volume.
+2. ~~**Real transactional email**~~ — done since this snapshot: `MailService` now tries Postmark first, falling back to Resend then the dev-log line. Needs a real Postmark or Resend account + verified sender before it actually sends anything.
 3. **Database backups** — automate before real funds accumulate. Currently the single highest-risk gap.
 4. **CI pipeline** — wire the existing 36-test suite + lint + build into a pull-request check. Low effort, meaningful regression protection.
-5. **Fix the stale `.env.example` reference** (`POSTMARK_API_KEY` vs. the actual Gmail-based implementation) — small, prevents new-developer confusion.
+5. ~~**Fix the stale `.env.example` reference**~~ — done since this snapshot: it now lists `POSTMARK_SERVER_TOKEN`/`POSTMARK_FROM_EMAIL` and `RESEND_API_KEY`/`RESEND_FROM_EMAIL`, matching what the code actually reads.
 
 ### Medium-Term (real, scoped features)
 

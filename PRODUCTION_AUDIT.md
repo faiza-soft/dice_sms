@@ -69,7 +69,7 @@
 
 ### Logging
 - 🟢 Nest `Logger` used consistently; **zero `console.log`/`console.error`** in `src/`; no logger call site prints passwords/hashes/JWTs/API keys; admin user queries explicitly `select` away `passwordHash`/`apiKeyHash`.
-- 🟠 `mail.service.ts:29` — the dev-mode fallback (used when `GMAIL_USER`/`GMAIL_APP_PASSWORD` are unset) logs the **complete email body at `warn` level**, including 2FA login codes, email-verification codes, and password-reset tokens — with **no `NODE_ENV` guard**. If mail credentials are ever missing or rotated out in production, every auth secret in flight lands in plaintext logs while the user-facing flow silently "succeeds" without actually sending anything.
+- ~~🟠 `mail.service.ts:29` — the dev-mode fallback... with **no `NODE_ENV` guard**~~ (resolved since this audit — see `sendMail()`: with `NODE_ENV=production`, missing `POSTMARK_SERVER_TOKEN`/`POSTMARK_FROM_EMAIL` and `RESEND_API_KEY`/`RESEND_FROM_EMAIL` now throws instead of falling through to the warn-level log line, so a 2FA/verification/reset secret can no longer land in plaintext production logs this way).
 - 🟡 A few call sites log user email addresses (low risk, worth a PII-retention note).
 - 🟡 No structured/JSON logging, no request/correlation IDs.
 
