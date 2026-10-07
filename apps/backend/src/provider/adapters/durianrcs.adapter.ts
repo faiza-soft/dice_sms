@@ -53,12 +53,16 @@ const GET_MSG_WAITING_CODES = [908, 407];
  * provider instead, same as any adapter without live catalog support.
  * getCountryPhoneNum IS wired in below as getCountryList().
  *
- * getBalanceCents() assumes getUserInfo's `score` field is a decimal-dollar
- * balance (converted the same way every other adapter's balance figure is)
- * — the source doc doesn't state its units. Only affects a display/health
- * figure: RentalsService always prices off ProviderServiceMap.providerCostCents,
- * never an adapter-reported balance, so a wrong assumption here can't cause
- * a billing error, only a wrong number displayed.
+ * getBalanceCents() — getUserInfo's `score` field is a Durian *credit*
+ * balance, not dollars (confirmed against a live top-up: a 17,020-credit
+ * deposit reported score=17020, not 170.20). Converted via
+ * SiteSetting.durianCreditsPerDollar (default 680, the same admin-tunable
+ * rate step3's Durian catalog import priced every service's
+ * providerCostCents from — see service-pricing docs). Only affects a
+ * display/health figure: RentalsService always prices off
+ * ProviderServiceMap.providerCostCents, never an adapter-reported balance,
+ * so a wrong rate here can't cause a billing error, only a wrong number
+ * displayed/alerted on (ProviderBalanceMonitorService's low-balance check).
  *
  * `cuy` is Durian's two-letter lowercase country code ("us", "th", "in" —
  * NOT a calling code; confirmed from a live getCountryPhoneNum response).
@@ -128,7 +132,13 @@ export class DurianRcsAdapter
     if (data.code !== 200) {
       throw new Error(`Durian RCS getUserInfo failed: ${data.msg}`);
     }
-    return Math.round(Number(data.data?.score ?? 0) * 100);
+    const settings = await this.prisma.siteSetting.upsert({
+      where: { id: 'singleton' },
+      update: {},
+      create: { id: 'singleton' },
+    });
+    const credits = Number(data.data?.score ?? 0);
+    return Math.round((credits * 100) / settings.durianCreditsPerDollar);
   }
 
   async getNumber(

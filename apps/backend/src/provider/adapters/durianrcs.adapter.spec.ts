@@ -17,6 +17,8 @@ jest.mock('axios');
 describe('DurianRcsAdapter', () => {
   let httpGet: jest.Mock;
   let adapter: DurianRcsAdapter;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test double, same `as any` idiom as every other adapter spec's prisma mock
+  let prisma: any;
 
   beforeEach(() => {
     httpGet = jest.fn();
@@ -29,29 +31,46 @@ describe('DurianRcsAdapter', () => {
         return fallback ?? '';
       }),
     } as any;
-    const prisma = {
+    prisma = {
       providerAccount: { findUnique: jest.fn().mockResolvedValue(null) },
-    } as any;
+      siteSetting: {
+        upsert: jest.fn().mockResolvedValue({ durianCreditsPerDollar: 680 }),
+      },
+    };
     adapter = new DurianRcsAdapter(config, prisma);
   });
 
   describe('getBalanceCents', () => {
-    it('converts the decimal-dollar score to integer cents', async () => {
+    it('converts the credit score to cents using SiteSetting.durianCreditsPerDollar (default 680)', async () => {
       httpGet.mockResolvedValue({
         data: {
           code: 200,
           msg: 'Success',
+          // A real top-up reported here — 17,020 credits, not $17,020.
           data: {
             username: 'testuser',
-            score: '10.55',
+            score: '17020',
             create_date: '2020-09-09',
           },
         },
       });
-      await expect(adapter.getBalanceCents('acc-1')).resolves.toBe(1055);
+      // round(17020 * 100 / 680) = round(2502.94...) = 2503 cents ($25.03).
+      await expect(adapter.getBalanceCents('acc-1')).resolves.toBe(2503);
       expect(httpGet).toHaveBeenCalledWith('/getUserInfo', {
         params: { name: 'testuser', ApiKey: 'testkey' },
       });
+      expect(prisma.siteSetting.upsert).toHaveBeenCalled();
+    });
+
+    it('uses an admin-customized durianCreditsPerDollar rate instead of the default', async () => {
+      prisma.siteSetting.upsert.mockResolvedValue({
+        durianCreditsPerDollar: 1000,
+      });
+      httpGet.mockResolvedValue({
+        data: { code: 200, msg: 'Success', data: { score: '5000' } },
+      });
+      // round(5000 * 100 / 1000) = 500 cents ($5.00).
+      await expect(adapter.getBalanceCents('acc-1')).resolves.toBe(500);
     });
 
     it('throws when the provider reports an error', async () => {
