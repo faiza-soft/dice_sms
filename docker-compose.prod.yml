@@ -109,6 +109,16 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:?CORS_ORIGIN must be set (the public frontend origin)}
       ADMIN_EMAILS: ${ADMIN_EMAILS:?ADMIN_EMAILS must be set}
       PROVIDER_MODE: ${PROVIDER_MODE:-mock}
+      # Durian RCS's getMobile `cuy` param — must be set before that
+      # provider is enabled, or Durian may hand back a number from any
+      # country, not just US. See durianrcs.adapter.ts's own class
+      # docstring. Was missing from this file entirely until this commit —
+      # the dev docker-compose.yml always had it, production never did.
+      DURIANRCS_COUNTRY_CODE: ${DURIANRCS_COUNTRY_CODE:-us}
+      # Durian US stock sync (ProviderCostSyncService.stockTick) — off
+      # unless true. Was also missing from this file until this commit;
+      # dev's docker-compose.yml has had it enabled since it was added.
+      PROVIDER_STOCK_SYNC_ENABLED: ${PROVIDER_STOCK_SYNC_ENABLED:-false}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # Optional integrations — the app degrades gracefully (503 / dev-log)
       # when these are unset, EXCEPT mail: with NODE_ENV=production and no
