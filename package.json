@@ -13,7 +13,8 @@
     "multer": "^2.3.0",
     "@eslint/eslintrc": {
       "js-yaml": "^4.3.2"
-    }
+    },
+    "proxy-addr": "^2.0.8"
   },
   "scripts": {
     "docker:up": "docker compose up -d",
