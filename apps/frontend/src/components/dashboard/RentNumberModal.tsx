@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
 import Select, { components, type MultiValue, type OptionProps } from 'react-select';
 import { FiCheck } from 'react-icons/fi';
 import { HiBookmark, HiOutlineBookmark } from 'react-icons/hi2';
@@ -9,6 +10,26 @@ import { ServiceAvatar } from '@/components/marketing/ServiceAvatar';
 import { formatPrice, type CountryOption, type ServiceOption } from '@/lib/dashboardFormat';
 import { useRentalsStore } from '@/stores/rentalsStore';
 import { useWalletStore } from '@/stores/walletStore';
+
+// Mirrors the backend's RentalErrorCode (apps/backend/src/rentals/rental-error.ts)
+// — RentalError defaults its message to the raw code string itself when no
+// human message is passed at the throw site (e.g. NOT_ENOUGH_BALANCE), so
+// without this map the user would see that literal code. Falls back to
+// whatever the backend did send for any code not listed here.
+const RENTAL_ERROR_MESSAGES: Record<string, string> = {
+  UNKNOWN_SERVICE: 'Service not found',
+  LTR_NOT_AVAILABLE: "Long-term rental isn't available for this service",
+  MAX_PRICE_EXCEEDED: 'Price exceeded the maximum you allowed',
+  NOT_ENOUGH_BALANCE: 'Not enough balance',
+  NO_PROVIDER_MAPPING: "This service isn't available right now",
+  NO_NUMBERS_AVAILABLE: 'No numbers available right now',
+  TOO_MANY_ACTIVE_RENTALS: "You've reached your active-rental limit",
+  ADMIN_CANNOT_RENT: "Admin accounts can't rent numbers",
+};
+
+function friendlyRentError(data: { code?: string; message?: string }): string {
+  return (data.code && RENTAL_ERROR_MESSAGES[data.code]) || data.message || 'Failed';
+}
 
 interface WebsiteOption {
   value: string;
@@ -112,7 +133,6 @@ export function RentNumberModal({
   const [countries, setCountries] = useState<CountryOption[]>([]);
   const [selectedCountry, setSelectedCountry] = useState('');
   const [renting, setRenting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [bookmarkedCodes, setBookmarkedCodes] = useState<string[]>([]);
   const balanceCents = useWalletStore((s) => s.balanceCents);
 
@@ -243,12 +263,10 @@ export function RentNumberModal({
 
   function toggleService(code: string) {
     setSelectedCodes((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
-    setError(null);
   }
 
   function handleTermChange(next: 'short' | 'long') {
     setTerm(next);
-    setError(null);
     // A service selected under the previous term may not belong to the new
     // one (e.g. it has no LTR pricing) — drop only those, keep the rest,
     // rather than leaving a stale, now-invalid selection or wiping everything.
@@ -269,7 +287,6 @@ export function RentNumberModal({
 
   async function handleRent(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     if (selectedServices.length === 0) return;
     setRenting(true);
     // One POST per selected service, sequentially (not Promise.all) — this
@@ -277,7 +294,13 @@ export function RentNumberModal({
     // service shouldn't fire a burst of concurrent create() calls for the
     // rest. Best-effort: a failure on one service doesn't stop the others.
     let succeeded = 0;
-    const failures: string[] = [];
+    // Distinct friendly reasons only — one toast reports *why* renting
+    // failed (e.g. "Not enough balance"), not a per-service breakdown
+    // (previously showed "Telegram: NOT_ENOUGH_BALANCE; Icloud:
+    // NOT_ENOUGH_BALANCE" inline, the raw backend code repeated per
+    // service, which a user can't act on any more than the single
+    // underlying reason already tells them).
+    const failureReasons = new Set<string>();
     try {
       for (const s of selectedServices) {
         try {
@@ -297,23 +320,20 @@ export function RentNumberModal({
           // actual failed fetch() should.
           const data = await res.json().catch(() => ({}));
           if (!res.ok) {
-            failures.push(`${s.name}: ${data.message ?? 'failed'}`);
+            failureReasons.add(friendlyRentError(data));
             continue;
           }
           succeeded += 1;
         } catch {
-          failures.push(`${s.name}: network error`);
+          failureReasons.add('Could not reach the server. Please try again.');
         }
       }
       if (succeeded > 0) useRentalsStore.getState().refresh();
-      if (failures.length === 0) {
+      if (failureReasons.size === 0) {
         onClose();
       } else {
-        setError(
-          succeeded > 0
-            ? `${succeeded} rented, ${failures.length} failed — ${failures.join('; ')}`
-            : failures.join('; '),
-        );
+        const reasons = [...failureReasons].join(', ');
+        toast.error(succeeded > 0 ? `${succeeded} of ${selectedServices.length} rented — ${reasons}` : reasons);
       }
     } finally {
       setRenting(false);
@@ -494,8 +514,6 @@ export function RentNumberModal({
         </div>
 
         <div className="shrink-0 space-y-4 pt-4">
-        {error && <p className="text-sm text-rose-600">{error}</p>}
-
         <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800">
           <div className="flex justify-between gap-3">
             <span className="shrink-0 text-slate-500 dark:text-slate-400">Service:</span>

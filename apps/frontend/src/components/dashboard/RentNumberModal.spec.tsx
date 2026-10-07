@@ -1,7 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import toast from 'react-hot-toast';
 import { RentNumberModal } from './RentNumberModal';
 import { useRentalsStore } from '@/stores/rentalsStore';
 import type { ServiceOption } from '@/lib/dashboardFormat';
+
+jest.mock('react-hot-toast', () => ({
+  __esModule: true,
+  default: { error: jest.fn(), success: jest.fn(), loading: jest.fn() },
+}));
 
 /**
  * Covers handleRent() — this app's actual charge-triggering action (one
@@ -26,6 +32,7 @@ describe('RentNumberModal', () => {
 
   beforeEach(() => {
     onClose.mockClear();
+    (toast.error as jest.Mock).mockClear();
     useRentalsStore.setState({ rentals: [] });
     fetchMock = jest.fn((url: string) => {
       // Every GET this component fires on mount (wallet refresh, bookmarks,
@@ -75,17 +82,32 @@ describe('RentNumberModal', () => {
     );
   });
 
-  it('shows the backend error message and keeps the modal open when the rental fails', async () => {
+  it('shows the backend error message via a toast and keeps the modal open when the rental fails', async () => {
     mockRentalsPost(() => ({ ok: false, json: async () => ({ message: 'Not enough balance.' }) }));
     renderModal();
 
     fireEvent.click(screen.getByRole('button', { name: /Get Number/ }));
 
-    expect(await screen.findByText('WhatsApp: Not enough balance.')).toBeInTheDocument();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Not enough balance.'));
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('shows a network-error message instead of an unhandled rejection when the rental request throws', async () => {
+  it('maps a raw backend error code to a human message instead of showing the code itself', async () => {
+    // RentalError defaults its message to the bare code string when no
+    // explicit human message is passed at the throw site — this is what a
+    // real NOT_ENOUGH_BALANCE failure actually looks like on the wire.
+    mockRentalsPost(() => ({
+      ok: false,
+      json: async () => ({ code: 'NOT_ENOUGH_BALANCE', message: 'NOT_ENOUGH_BALANCE' }),
+    }));
+    renderModal();
+
+    fireEvent.click(screen.getByRole('button', { name: /Get Number/ }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Not enough balance'));
+  });
+
+  it('shows a network-error message via a toast instead of an unhandled rejection when the rental request throws', async () => {
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {
       if (url === '/api/rentals' && init?.method === 'POST') {
         return Promise.reject(new Error('network down'));
@@ -96,7 +118,7 @@ describe('RentNumberModal', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Get Number/ }));
 
-    expect(await screen.findByText('WhatsApp: network error')).toBeInTheDocument();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not reach the server. Please try again.'));
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -105,7 +127,7 @@ describe('RentNumberModal', () => {
     renderModal();
 
     fireEvent.click(screen.getByRole('button', { name: /Get Number/ }));
-    await screen.findByText('WhatsApp: Not enough balance.');
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
 
     expect(screen.getByRole('button', { name: /Get Number/ })).not.toBeDisabled();
   });
