@@ -4,7 +4,7 @@ Based on the actual architecture and the gaps identified through direct code ins
 
 ## Short-Term (fixes to already-built, currently-broken/unreachable functionality)
 
-1. ~~**Real transactional email**~~ — `MailService` now tries Postmark first, falling back to Gmail then the dev-log line (see [known-limitations.md](../11-maintenance/known-limitations.md)). Needs a real Postmark account + verified sender before it actually sends anything.
+1. ~~**Real transactional email**~~ — `MailService` now tries Postmark first, falling back to Resend then the dev-log line (see [known-limitations.md](../11-maintenance/known-limitations.md)). Needs a real Postmark or Resend account + verified sender before it actually sends anything.
 2. **Database backups** — dump/restore mechanism now exists and is tested (`scripts/backup-db.sh`/`restore-db.sh`), but still not scheduled or copied offsite — both depend on a hosting decision not yet made. Still the single highest-risk gap until that happens.
 3. ~~**CI pipeline**~~ — `.github/workflows/ci.yml` now runs typecheck + lint + test (backend) and typecheck + lint + build (frontend) on every pull request.
 

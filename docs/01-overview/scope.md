@@ -3,7 +3,7 @@
 ## In Scope (Currently Built &amp; Verified)
 
 - User signup/login (email+password, Google OAuth), JWT session management, optional 2FA (TOTP + QR)
-- Password reset, email verification flow (email delivery falls back to a log line if `GMAIL_USER`/`GMAIL_APP_PASSWORD` aren't set — see [Known Limitations](../11-maintenance/known-limitations.md))
+- Password reset, email verification flow (email delivery falls back to a log line if `RESEND_API_KEY`/`RESEND_FROM_EMAIL` aren't set — see [Known Limitations](../11-maintenance/known-limitations.md))
 - Rent a number for a specific service; live status; cancel while waiting; auto-expiry with no charge
 - Long-Term Rental: daily-billed number kept alive for repeat use, with a user-facing auto-renew toggle
 - Outbound webhook delivery: HMAC-signed `sms.received` POST to a user-configured URL, retried with backoff

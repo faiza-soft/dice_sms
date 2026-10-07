@@ -13,7 +13,7 @@ flowchart TB
     Backend --> Redis[("Redis / BullMQ<br/>3s rental polling, deposit-expiry cron")]
     Backend --> Provider["Wholesale SMS providers<br/>(mock / sms-man / tellabot)"]
     Backend --> NOWPayments["NOWPayments<br/>(crypto deposits)"]
-    Backend --> Gmail["Gmail SMTP<br/>(transactional email)"]
+    Backend --> Resend["Resend<br/>(transactional email)"]
 ```
 
 ## Applications
@@ -37,7 +37,7 @@ flowchart TB
 | A wholesale SMS provider (SMS-Man live, or a mock in dev) | Sourcing rentable numbers | `apps/backend/src/provider/adapters/*` |
 | NOWPayments | Crypto deposit processing | `apps/backend/src/wallet/gateways/nowpayments.gateway.ts` |
 | Google OAuth | Social login | `apps/backend/src/auth/auth.service.ts` (`loginWithGoogle`) |
-| Gmail SMTP (via `nodemailer`) | Password reset / verification email | `apps/backend/src/mail/mail.service.ts` — falls back to logging if unconfigured |
+| Resend | Password reset / verification email | `apps/backend/src/mail/mail.service.ts` — falls back to logging if unconfigured |
 
 ## Request Lifecycle (Backend)
 

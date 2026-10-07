@@ -20,8 +20,7 @@ Versions below are read directly from each app's `package.json` (`^`-pinned rang
 | Messaging | `amqplib`, `amqp-connection-manager` | `^0.10.4` / `^4.1.14` | RabbitMQ domain events |
 | Queue | `bullmq`, `@nestjs/bullmq`, `ioredis` | `^5.28.0` / `^11.0.5` / `^5.4.1` | Scheduled/delayed jobs (polling, deposit expiry) |
 | Scheduling | `@nestjs/schedule` | `^12.0.1` | Cron |
-| Email | `nodemailer` | `^9.0.5` | Gmail SMTP transactional email |
-| HTTP client | `axios` | `^1.7.7` | Provider &amp; payment-gateway API calls |
+| HTTP client | `axios` | `^1.7.7` | Provider, payment-gateway, Postmark &amp; Resend API calls |
 | API docs | `@nestjs/swagger` | `^11.4.7` | Auto-generated OpenAPI at `/docs` |
 | Testing | `jest`, `ts-jest`, `supertest` | `^30.0.0` / `^29.2.5` / `^7.0.0` | Configured; 4 spec files exist today |
 

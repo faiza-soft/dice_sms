@@ -126,9 +126,9 @@ if (message.includes('NOT_ENOUGH_BALANCE')) return 'NO_BALANCE';
 
 ### ~~M-4 · `MailService` makes network calls with no timeout~~ (fixed)
 
-**Where:** `apps/backend/src/mail/mail.service.ts` — `trySendViaPostmark` (`axios.post` to `api.postmarkapp.com`, no `timeout`), and the nodemailer transport (no `connectionTimeout`/`greetingTimeout`/`socketTimeout`).
+**Where:** `apps/backend/src/mail/mail.service.ts` — `trySendViaPostmark` (`axios.post` to `api.postmarkapp.com`, no `timeout`), and the Gmail nodemailer transport that originally sat alongside it (no `connectionTimeout`/`greetingTimeout`/`socketTimeout`).
 
-**Update:** fixed — a 10s `MAIL_TIMEOUT_MS` now applies to the Postmark `axios.post` call and as `connectionTimeout`/`greetingTimeout`/`socketTimeout` on the Gmail nodemailer transport. Live-verified against the dev stack's real Gmail SMTP. The doc's optional suggestion (moving mail off the request path onto a `MAIL_QUEUE`) is not done — bigger architectural change, out of this fix's scope.
+**Update:** fixed — a 10s `MAIL_TIMEOUT_MS` now applies to both the Postmark and the Resend `axios.post` calls (Gmail/nodemailer was later replaced with Resend, also an `axios.post` call, so the same single timeout constant now covers both rungs uniformly instead of needing separate nodemailer-transport options). Live-verified against the dev stack's real Gmail SMTP at the time of this fix. The doc's optional suggestion (moving mail off the request path onto a `MAIL_QUEUE`) is not done — bigger architectural change, out of this fix's scope.
 
 **Observation:** every other outbound integration in this codebase (all provider adapters, `MerchantGatewayGateway`, `WebhookDeliveryService`, `serverApi.ts`) has an explicit 8–15s timeout. Mail is the exception, and it sits directly in the signup / login-2FA / password-reset request path.
 

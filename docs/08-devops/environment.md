@@ -20,7 +20,7 @@ Actual variable names, sourced from what the code reads (`process.env.*`) — cr
 | `NOWPAYMENTS_API_KEY` | For real deposits | Payment gateway key | `<REDACTED>` |
 | `NOWPAYMENTS_IPN_SECRET` | For real deposits | Webhook HMAC secret | `<REDACTED>` |
 | `NOWPAYMENTS_IPN_URL` | For real deposits | Public URL the gateway POSTs to — must be internet-reachable | `https://api.example.com/wallet/deposit/webhook` |
-| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | No — falls back to logging the email | Transactional email (Gmail SMTP) | `<REDACTED>` |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | No — falls back to logging the email | Transactional email (Resend) | `<REDACTED>` |
 | `PORT` | No, default 3000 | Backend listen port | `3000` |
 | `NODE_ENV` | No | Enables production-only checks (CORS, `JWT_SECRET` default rejection) | `production` |
 
@@ -36,4 +36,4 @@ Actual variable names, sourced from what the code reads (`process.env.*`) — cr
 
 ## Known Discrepancy
 
-`.env.example` lists `FIVESIM_API_KEY`/`GRIZZLYSMS_API_KEY` for providers that have no adapter code — these are placeholders for an unimplemented future integration, not currently-usable variables. (The `POSTMARK_API_KEY` vs. Gmail-SMTP discrepancy that used to be documented here is fixed — `.env.example`'s "Email" section now correctly lists `GMAIL_USER`/`GMAIL_APP_PASSWORD`, matching what `mail.service.ts` actually reads.)
+`.env.example` lists `FIVESIM_API_KEY`/`GRIZZLYSMS_API_KEY` for providers that have no adapter code — these are placeholders for an unimplemented future integration, not currently-usable variables. (The `POSTMARK_API_KEY` discrepancy that used to be documented here is fixed — `.env.example`'s "Email" section now correctly lists `RESEND_API_KEY`/`RESEND_FROM_EMAIL`, matching what `mail.service.ts` actually reads.)

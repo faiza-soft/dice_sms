@@ -20,14 +20,14 @@ Source of truth: `.env.example` (root) and `docker-compose.yml`. This document i
 | `NOWPAYMENTS_API_KEY` | backend | blank | Real NOWPayments API key |
 | `NOWPAYMENTS_IPN_SECRET` | backend | blank | Real IPN secret — this is the HMAC key verifying webhook authenticity (§14.12); a blank/weak value here is a critical production blocker |
 | `NOWPAYMENTS_IPN_URL` | backend (passed to the gateway when creating a payment) | placeholder | Must be a real, internet-reachable HTTPS URL — `localhost` does not work even in dev, since NOWPayments calls this from the public internet |
-| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | backend (`mail.service.ts`) | blank | A real Gmail address + Google Account App Password (not the login password) — password reset and verification emails work today, over Gmail SMTP via nodemailer; blank falls back to logging the email instead of sending it |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | backend (`mail.service.ts`) | blank | A real Resend API key + a from-address on a domain verified in your Resend account — password reset and verification emails work today, over Resend's REST API; blank falls back to logging the email instead of sending it |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | — | blank | **Reserved — `pushConsumer.ts` does not yet call FCM** (§24.1) — setting these has no effect until the push-send is implemented |
 | `NEXT_PUBLIC_API_URL` | frontend (browser-side) | `http://localhost:3000` | Real public backend URL, reachable directly from the end user's browser |
 | `CORE_API_URL` | frontend (server-side), mobile-bff | `http://backend:3000` (Docker network name) | Real backend URL reachable from wherever the frontend/mobile-bff process actually runs |
 
 ## 19.2 Variables That Are Currently No-Ops (explicit callout)
 
-A few variables exist in `.env.example` with no corresponding code path yet: `FIVESIM_API_KEY`, `GRIZZLYSMS_API_KEY`, and the three `FIREBASE_*` variables. They are documented here for forward-compatibility (the env-var name is already reserved so a future implementation doesn't need a naming decision), not because setting them today changes any behavior. **This is stated explicitly to avoid a false assumption that configuring them enables a working feature.** (`GMAIL_USER`/`GMAIL_APP_PASSWORD` used to be listed here as the stale `POSTMARK_API_KEY` placeholder — that's now fixed above; they're real, working variables, not reserved ones.)
+A few variables exist in `.env.example` with no corresponding code path yet: `FIVESIM_API_KEY`, `GRIZZLYSMS_API_KEY`, and the three `FIREBASE_*` variables. They are documented here for forward-compatibility (the env-var name is already reserved so a future implementation doesn't need a naming decision), not because setting them today changes any behavior. **This is stated explicitly to avoid a false assumption that configuring them enables a working feature.** (`RESEND_API_KEY`/`RESEND_FROM_EMAIL` used to be listed here as the stale `POSTMARK_API_KEY` placeholder — that's now fixed above; they're real, working variables, not reserved ones.)
 
 ## 19.3 Per-Environment Summary
 

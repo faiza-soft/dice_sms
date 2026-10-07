@@ -67,4 +67,4 @@ Status legend: ✅ Implemented and verified in code · ⚠️ Partially implemen
 1. Replace every dev-default secret (`JWT_SECRET`, DB password, `NOWPAYMENTS_API_KEY`/`IPN_SECRET`, `GOOGLE_CLIENT_ID`) with real, rotated production values.
 2. Decide whether email verification should gate any feature (currently informational only — see [`../05-api/authentication.md`](../05-api/authentication.md)).
 
-Done: dedicated, tighter rate limits on `/auth/login`, `/auth/signup`, `/auth/forgot-password`, `/auth/reset-password`, `/wallet/transfer` (`@Throttle()` overrides — see `auth.controller.ts`/`wallet.controller.ts`). `.env.example`'s stale `POSTMARK_API_KEY` reference is fixed — it now lists `GMAIL_USER`/`GMAIL_APP_PASSWORD`, matching what the code actually reads.
+Done: dedicated, tighter rate limits on `/auth/login`, `/auth/signup`, `/auth/forgot-password`, `/auth/reset-password`, `/wallet/transfer` (`@Throttle()` overrides — see `auth.controller.ts`/`wallet.controller.ts`). `.env.example`'s stale `POSTMARK_API_KEY` reference is fixed — it now lists `RESEND_API_KEY`/`RESEND_FROM_EMAIL`, matching what the code actually reads.

@@ -42,7 +42,7 @@
 ## Environment Variable Issues
 
 **Problem:** A feature silently behaves as if unconfigured (e.g. Google Sign-In button doesn't render, email isn't actually sent).
-**Cause:** This is often **by design**, not a bug — several features degrade gracefully when their env vars are unset: Google Sign-In hides itself without `GOOGLE_CLIENT_ID`; email falls back to logging instead of sending without `GMAIL_USER`/`GMAIL_APP_PASSWORD`; RabbitMQ-dependent events are dropped (logged, not thrown) if the broker is unreachable.
+**Cause:** This is often **by design**, not a bug — several features degrade gracefully when their env vars are unset: Google Sign-In hides itself without `GOOGLE_CLIENT_ID`; email falls back to logging instead of sending without `POSTMARK_SERVER_TOKEN`/`POSTMARK_FROM_EMAIL` or `RESEND_API_KEY`/`RESEND_FROM_EMAIL`; RabbitMQ-dependent events are dropped (logged, not thrown) if the broker is unreachable.
 **Verification:** Check the backend's boot logs for a warning matching the feature — each of these degradations logs clearly when it happens.
 
 ## Payment (Deposit) Issues
@@ -54,8 +54,8 @@
 ## Email Not Sending
 
 **Problem:** Password-reset/verification emails never arrive.
-**Cause:** `GMAIL_USER`/`GMAIL_APP_PASSWORD` unset — the system is deliberately falling back to logging the email content instead of sending it (see `MailService`).
-**Solution:** Configure real Gmail SMTP credentials (an "app password", not the account's login password), or check the backend logs for the `[mail:dev-fallback]` line, which contains the full email content for local testing.
+**Cause:** Neither `POSTMARK_SERVER_TOKEN`/`POSTMARK_FROM_EMAIL` nor `RESEND_API_KEY`/`RESEND_FROM_EMAIL` is set — the system is deliberately falling back to logging the email content instead of sending it (see `MailService`).
+**Solution:** Configure a real Postmark account (verified Sender Signature/domain) or a real Resend account (verified sending domain) and its API key, or check the backend logs for the `[mail:dev-fallback]` line, which contains the full email content for local testing.
 
 ## Deployment Issues
 

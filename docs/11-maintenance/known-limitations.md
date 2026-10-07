@@ -6,9 +6,9 @@ Stated plainly, with impact and a recommended path forward for each.
 
 Sending balance was gated by `User.transfersEnabled` (default `false`) with nothing to ever set it `true` — a self-service toggle now exists on the Profile page's "Wallet & Transfers" card (`PATCH /auth/transfers-enabled`), and the admin user-adjust flow can set it directly too.
 
-## ~~Email Delivery Requires Manual Gmail Setup, or Silently Falls Back~~ (Postmark added)
+## ~~Email Delivery Requires Manual Gmail Setup, or Silently Falls Back~~ (Postmark added, Gmail replaced with Resend)
 
-`MailService` now tries Postmark first (`POSTMARK_SERVER_TOKEN`/`POSTMARK_FROM_EMAIL`), falling back to Gmail SMTP, then to the dev-only log line — see `mail.service.ts`. Postmark still needs a real account and a verified Sender Signature/domain before it actually sends anything; until `POSTMARK_SERVER_TOKEN`/`POSTMARK_FROM_EMAIL` (or the Gmail pair) are set, the log-fallback behavior below is unchanged.
+`MailService` now tries Postmark first (`POSTMARK_SERVER_TOKEN`/`POSTMARK_FROM_EMAIL`), falling back to Resend (`RESEND_API_KEY`/`RESEND_FROM_EMAIL`), then to the dev-only log line — see `mail.service.ts`. Both still need a real account and a verified Sender Signature/domain before they actually send anything; until one of these pairs is set, the log-fallback behavior below is unchanged.
 
 ## No Automated (Scheduled, Offsite) Backups Yet
 
