@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Script from "next/script";
 import { Toaster } from "react-hot-toast";
 import { SiteBanner } from "@/components/SiteBanner";
 import { ThemeProvider } from "@/components/ThemeProvider";
@@ -17,6 +18,9 @@ const THEME_INIT_SCRIPT = `
   } catch (e) {}
 })();
 `;
+
+// Google tag (gtag.js) — loads on every route via the root layout.
+const GA_MEASUREMENT_ID = "G-09QDVRGBGK";
 
 const CORE_API_URL = process.env.CORE_API_URL ?? "http://backend:3000";
 
@@ -85,6 +89,18 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
+        <Script
+          src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
+          strategy="afterInteractive"
+        />
+        <Script id="gtag-init" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', '${GA_MEASUREMENT_ID}');
+          `}
+        </Script>
         <ThemeProvider>
           <SiteBanner message={banner.message} isEnabled={banner.isEnabled} />
           {children}
