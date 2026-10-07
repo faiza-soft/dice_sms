@@ -11,6 +11,15 @@ COPY apps/frontend ./apps/frontend
 
 WORKDIR /app/apps/frontend
 
+# npm install --workspace scopes hoisting to this one workspace, so next/
+# eslint-config-next end up nested under apps/frontend/node_modules instead
+# of hoisted to the root /app/node_modules eslint-config-next's own parser
+# resolves relative to — without this, `npx eslint` here fails with
+# "Cannot find module 'next/dist/compiled/babel/eslint-parser'" even though
+# the package is right there one level down. CI isn't affected (it runs a
+# full `npm ci` at the repo root, which hoists everything together).
+ENV NODE_PATH=/app/apps/frontend/node_modules
+
 EXPOSE 3001
 
 CMD ["npm", "run", "dev", "--", "-p", "3001"]
