@@ -295,6 +295,16 @@ export function ActiveRentalsTable({
                         <span title="Auto-renews daily — this only resets the countdown, it doesn't expire the number.">
                           Renews in {formatTimeLeft(r.expiresAt, now)}
                         </span>
+                      ) : !r.isLtr && r.status === 'WAITING' && new Date(r.expiresAt).getTime() <= now ? (
+                        // The backend no longer force-expires a WAITING rental the instant
+                        // expiresAt passes — it keeps checking the provider for up to 30 more
+                        // minutes in case a code is just running late (see
+                        // rental-polling.processor.ts). This row only still exists here at
+                        // all because it's still WAITING, so "Expired" would be a flat lie —
+                        // the rental's nominal window is up, but we're still actually trying.
+                        <span title="Past its usual window, but we're still checking in case the code is just running late.">
+                          Still checking…
+                        </span>
                       ) : (
                         formatTimeLeft(r.expiresAt, now)
                       )}
