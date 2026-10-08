@@ -156,9 +156,9 @@ export function PaymentsClient({
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
         <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-slate-900">Payment Records ({safeHistory.total})</h2>
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Payment Records ({safeHistory.total})</h2>
           <SearchInput
             value={searchInput}
             onChange={setSearchInput}
@@ -172,7 +172,7 @@ export function PaymentsClient({
         <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-auto">
           {loading && <LoadingOverlay />}
           <table className="w-full min-w-[960px] text-sm">
-            <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400">
+            <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400 dark:bg-slate-900 dark:text-slate-500">
               <tr>
                 <th className="pb-2 font-medium">Date</th>
                 <th className="pb-2 font-medium">Payment Method</th>
@@ -186,8 +186,8 @@ export function PaymentsClient({
               {safeHistory.items.map((tx) => {
                 const txId = transactionIdOf(tx);
                 return (
-                  <tr key={tx.id} className="border-t border-slate-100">
-                    <td className="whitespace-nowrap py-3 text-slate-500">
+                  <tr key={tx.id} className="border-t border-slate-100 dark:border-slate-800">
+                    <td className="whitespace-nowrap py-3 text-slate-500 dark:text-slate-400">
                       {/* suppressHydrationWarning: renders in the viewer's own timezone, which
                           the server can't know ahead of time — corrects itself instantly on mount. */}
                       <span suppressHydrationWarning>
@@ -201,30 +201,30 @@ export function PaymentsClient({
                       </span>
                     </td>
                     <td className="py-3">
-                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-900">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-900 dark:text-slate-100">
                         <WalletIcon width={14} height={14} className="text-indigo-500" />
                         {paymentMethodLabel(tx)}
                       </span>
                     </td>
-                    <td className="py-3 font-semibold text-emerald-600">+{formatPrice(tx.amountCents)}</td>
+                    <td className="py-3 font-semibold text-emerald-600 dark:text-emerald-400">+{formatPrice(tx.amountCents)}</td>
                     <td className="py-3">
-                      <span className="inline-flex items-center gap-1.5 font-mono text-xs text-slate-500">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-xs text-slate-500 dark:text-slate-400">
                         {txId.length > 16 ? `${txId.slice(0, 16)}…` : txId}
-                        <button onClick={() => handleCopy(txId)} title="Copy" className="text-slate-400 hover:text-slate-700">
+                        <button onClick={() => handleCopy(txId)} title="Copy" className="text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300">
                           <CopyIcon width={12} height={12} />
                         </button>
-                        {copiedId === txId && <span className="text-[10px] text-emerald-600">Copied</span>}
+                        {copiedId === txId && <span className="text-[10px] text-emerald-600 dark:text-emerald-400">Copied</span>}
                       </span>
                     </td>
                     <td className="py-3">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Completed
                       </span>
                     </td>
                     <td className="py-3 text-right">
                       <button
                         onClick={() => handleCopy(txId)}
-                        className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                        className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
                       >
                         Copy ID
                       </button>
@@ -235,7 +235,7 @@ export function PaymentsClient({
             </tbody>
           </table>
           {safeHistory.items.length === 0 && !loading && (
-            <p className="py-8 text-center text-sm text-slate-400">No deposits yet.</p>
+            <p className="py-8 text-center text-sm text-slate-400 dark:text-slate-500">No deposits yet.</p>
           )}
         </div>
 

@@ -1,6 +1,7 @@
 import { backendFetch } from '@/lib/serverApi';
 import { RentalsClient } from '@/components/RentalsClient';
 import { RentNumberButton } from '@/components/dashboard/RentNumberButton';
+import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import type { Rental, ServiceOption } from '@/lib/dashboardFormat';
 import { DEFAULT_PAGE_SIZE, DEFAULT_TAB_KEY, PAGE_SIZES, TERM_TABS, buildHistoryQuery } from '@/lib/rentalTabs';
 import { COUNTRY_OPTIONS } from '@/lib/phoneCountry';
@@ -37,13 +38,11 @@ export default async function RentalsPage({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="mb-6 flex shrink-0 items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Rentals</h1>
-          <p className="mt-1 text-sm text-slate-500">Manage your active and previous virtual number rentals in real-time.</p>
-        </div>
-        <RentNumberButton services={services} />
-      </div>
+      <DashboardPageHeader
+        title="Rentals"
+        subtitle="Manage your active and previous virtual number rentals in real-time."
+        action={<RentNumberButton services={services} />}
+      />
 
       <RentalsClient
         initialRentals={rentals}

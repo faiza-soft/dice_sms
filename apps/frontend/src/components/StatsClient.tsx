@@ -84,22 +84,22 @@ export function StatsClient({ initialRentals, lifetimeTotal }: { initialRentals:
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_320px]">
         <ActivityChart rentals={rentals} windowDays={chartWindow} onWindowChange={setChartWindow} />
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-semibold text-slate-900">Top Service Success Rates</h2>
-          <p className="text-xs text-slate-500">Delivery success by platform, most-rented first</p>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Top Service Success Rates</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Delivery success by platform, most-rented first</p>
           <div className="mt-4 space-y-3">
-            {topServices.length === 0 && <p className="text-sm text-slate-400">No rentals yet.</p>}
+            {topServices.length === 0 && <p className="text-sm text-slate-400 dark:text-slate-500">No rentals yet.</p>}
             {topServices.map(({ service, total, received, rate }) => (
               <div key={service}>
                 <div className="mb-1 flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-700">
-                    {service} <span className="text-slate-400">({total})</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-300">
+                    {service} <span className="text-slate-400 dark:text-slate-500">({total})</span>
                   </span>
-                  <span className="font-medium text-slate-600">
-                    {rate}% <span className="font-normal text-slate-400">({received}/{total})</span>
+                  <span className="font-medium text-slate-600 dark:text-slate-400">
+                    {rate}% <span className="font-normal text-slate-400 dark:text-slate-500">({received}/{total})</span>
                   </span>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-slate-100">
+                <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800">
                   <div className="h-1.5 rounded-full bg-indigo-500" style={{ width: `${rate}%` }} />
                 </div>
               </div>

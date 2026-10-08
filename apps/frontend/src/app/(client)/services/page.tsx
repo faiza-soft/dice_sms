@@ -1,5 +1,6 @@
 import { backendFetch } from '@/lib/serverApi';
 import { ServicesClient, type BrowseService } from '@/components/ServicesClient';
+import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import { DEFAULT_PAGE_SIZE, DEFAULT_TAB_KEY, PAGE_SIZE_OPTIONS, TERM_TABS } from '@/lib/rentalTabs';
 
 interface PaginatedServices {
@@ -35,10 +36,10 @@ export default async function ServicesPage({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="mb-6 shrink-0">
-        <h1 className="text-2xl font-bold text-slate-900">Services</h1>
-        <p className="mt-1 text-sm text-slate-500">Browse supported online platforms and instant SMS verification availability.</p>
-      </div>
+      <DashboardPageHeader
+        title="Services"
+        subtitle="Browse supported online platforms and instant SMS verification availability."
+      />
 
       <ServicesClient initialHistory={initialHistory} initialTabKey={tabKey} initialSearch={search} />
     </div>

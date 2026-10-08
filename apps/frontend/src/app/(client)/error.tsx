@@ -20,15 +20,15 @@ export default function ClientAreaError({ error, reset }: { error: Error & { dig
 
   return (
     <section className="mx-auto max-w-lg py-16 text-center">
-      <h1 className="text-2xl font-bold text-slate-900">Something went wrong</h1>
-      <p className="mt-2 text-sm text-slate-500">
+      <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Something went wrong</h1>
+      <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
         An unexpected error occurred while loading this page. You can try again, or head back to your dashboard.
       </p>
       <div className="mt-6 flex items-center justify-center gap-4 text-sm font-medium">
-        <button type="button" onClick={() => reset()} className="text-indigo-600 underline hover:text-indigo-500">
+        <button type="button" onClick={() => reset()} className="text-indigo-600 underline hover:text-indigo-500 dark:text-indigo-400 dark:hover:text-indigo-300">
           Try again
         </button>
-        <Link href="/dashboard" className="text-indigo-600 underline hover:text-indigo-500">
+        <Link href="/dashboard" className="text-indigo-600 underline hover:text-indigo-500 dark:text-indigo-400 dark:hover:text-indigo-300">
           Back to dashboard
         </Link>
       </div>
