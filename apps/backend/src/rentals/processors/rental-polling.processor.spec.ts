@@ -21,6 +21,7 @@ describe('RentalPollingProcessor', () => {
     status: 'WAITING',
     isLtr: false,
     costCents: 50,
+    providerAccountId: 'acc-1',
     providerActivationId: 'act-1',
     expiresAt: new Date(Date.now() + 60_000), // not yet expired
     service: { name: 'Craigslist' },
@@ -61,7 +62,12 @@ describe('RentalPollingProcessor', () => {
         cb(prisma),
       ),
     };
-    adapter = { name: 'mock', getStatus: jest.fn(), pollIntervalMs: undefined };
+    adapter = {
+      name: 'mock',
+      getStatus: jest.fn(),
+      cancel: jest.fn().mockResolvedValue(undefined),
+      pollIntervalMs: undefined,
+    };
     providerRouter = { getByProviderName: jest.fn().mockReturnValue(adapter) };
     pollingQueue = { add: jest.fn().mockResolvedValue(undefined) };
 
@@ -150,6 +156,65 @@ describe('RentalPollingProcessor', () => {
       expect.objectContaining({ data: { status: 'EXPIRED' } }),
     );
     expect(adapter.getStatus).toHaveBeenCalled();
+  });
+
+  describe('the ceiling (giving up for good after expiresAt + 30 minutes of nothing but "waiting")', () => {
+    it('still just reschedules — within the ceiling, well past the old fixed cutoff', async () => {
+      prisma.rental.findUnique.mockResolvedValue({
+        ...baseRental,
+        expiresAt: new Date(Date.now() - 10 * 60_000), // 10 min past — inside the 30-min grace
+      });
+      adapter.getStatus.mockResolvedValue({ status: 'waiting', code: null });
+      await processor.process(job());
+      expect(prisma.rental.updateMany).not.toHaveBeenCalledWith(
+        expect.objectContaining({ data: { status: 'EXPIRED' } }),
+      );
+      expect(adapter.cancel).not.toHaveBeenCalled();
+      expect(pollingQueue.add).toHaveBeenCalled();
+    });
+
+    it('expires and tells the provider to release the number once the ceiling is actually reached', async () => {
+      prisma.rental.findUnique.mockResolvedValue({
+        ...baseRental,
+        expiresAt: new Date(Date.now() - 31 * 60_000), // 31 min past — past the 30-min grace
+      });
+      adapter.getStatus.mockResolvedValue({ status: 'waiting', code: null });
+      await processor.process(job());
+      expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rental-1', status: 'WAITING' },
+        data: { status: 'EXPIRED' },
+      });
+      expect(adapter.cancel).toHaveBeenCalledWith('acc-1', 'act-1');
+      expect(pollingQueue.add).not.toHaveBeenCalled();
+    });
+
+    it('does not call the provider cancel a second time when the ceiling claim is lost to a concurrent resolution', async () => {
+      prisma.rental.findUnique.mockResolvedValue({
+        ...baseRental,
+        expiresAt: new Date(Date.now() - 31 * 60_000),
+      });
+      adapter.getStatus.mockResolvedValue({ status: 'waiting', code: null });
+      prisma.rental.updateMany.mockResolvedValue({ count: 0 });
+      await processor.process(job());
+      expect(adapter.cancel).not.toHaveBeenCalled();
+    });
+
+    it('still honors a code delivered after the ceiling instead of discarding it — the provider resolving beats the backstop', async () => {
+      prisma.rental.findUnique.mockResolvedValue({
+        ...baseRental,
+        expiresAt: new Date(Date.now() - 31 * 60_000),
+      });
+      adapter.getStatus.mockResolvedValue({
+        status: 'received',
+        code: '123456',
+      });
+      await processor.process(job());
+      expect(prisma.rental.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rental-1', status: 'WAITING' },
+        data: { status: 'RECEIVED' },
+      });
+      expect(adapter.cancel).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps polling an LTR rental past its expiresAt instead of expiring it (LtrBillingCron owns that decision)', async () => {

@@ -14,6 +14,17 @@ const POLL_INTERVAL_MS = 3_000;
 // poll on the same slower cadence.
 export const LTR_POLL_INTERVAL_MS = 5 * 60_000;
 
+// Non-LTR polling no longer stops at the rental's own expiresAt (see the
+// 2026-10-08 fix below — the provider can still resolve a rental after
+// that point), but it can't run forever either: this is the backstop for a
+// provider that just never reports a terminal status at all. Measured from
+// expiresAt, not rental creation, so it's a grace period layered on top of
+// whatever window the service already promises the customer, not a
+// separate clock. 30 minutes chosen as generous relative to the few
+// minutes of real-world lateness actually observed (Discord/Facebook,
+// 2026-10-08) without being unbounded.
+const CEILING_GRACE_MS = 30 * 60_000;
+
 interface PollJobData {
   rentalId: string;
 }
@@ -328,7 +339,37 @@ export class RentalPollingProcessor extends WorkerHost {
       return;
     }
 
-    // Still waiting (no expiresAt cutoff anymore — see above) — check again
+    // Still 'waiting', and the provider has now had expiresAt + a generous
+    // CEILING_GRACE_MS to resolve it one way or another and simply hasn't
+    // — give up for good. LTR is exempt: its expiry/renewal decision stays
+    // entirely owned by LtrBillingCron, same as every other expiresAt
+    // check in this function.
+    if (
+      !rental.isLtr &&
+      rental.expiresAt.getTime() + CEILING_GRACE_MS <= Date.now()
+    ) {
+      const claimed = await this.prisma.rental.updateMany({
+        where: { id: rental.id, status: 'WAITING' },
+        data: { status: 'EXPIRED' },
+      });
+      if (claimed.count > 0) {
+        // Only when WE actually won the claim — if another execution
+        // already moved this rental off WAITING (received/cancelled by the
+        // provider in the meantime), that execution's own path already
+        // handled the provider side; calling cancel() again here would be
+        // redundant at best and could interfere with an already-resolved
+        // activation at worst. adapter.cancel() never throws (every
+        // adapter wraps its own provider call in try/catch — confirmed for
+        // all four), so no extra try/catch is needed around this call.
+        await adapter.cancel(
+          rental.providerAccountId,
+          rental.providerActivationId,
+        );
+      }
+      return;
+    }
+
+    // Still waiting, within the ceiling — check again
     // after this provider's own minimum interval (defaults to ~3 seconds;
     // some providers, e.g. Tell A Bot, require a longer minimum — see
     // adapter.pollIntervalMs). LTR rentals use their own, much slower
