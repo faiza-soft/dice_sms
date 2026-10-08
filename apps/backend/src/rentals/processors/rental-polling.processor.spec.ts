@@ -129,40 +129,27 @@ describe('RentalPollingProcessor', () => {
     });
   });
 
-  it('expires a non-LTR rental past its expiresAt without ever calling the provider', async () => {
-    prisma.rental.findUnique.mockResolvedValue({
-      ...baseRental,
-      expiresAt: new Date(Date.now() - 1000),
-    });
-    await processor.process(job());
-    expect(prisma.rental.updateMany).toHaveBeenCalledWith({
-      where: { id: 'rental-1', status: 'WAITING' },
-      data: { status: 'EXPIRED' },
-    });
-    expect(adapter.getStatus).not.toHaveBeenCalled();
-  });
-
   /**
-   * ADR-008 regression coverage — the actual bug: this write used to be an
-   * unconditional prisma.rental.update(). An overlapping execution (BullMQ
-   * stall/retry while the original worker is still mid-flight on a slow
-   * provider call) could write EXPIRED unconditionally while the original
-   * is about to claim RECEIVED — the original's own claim then matches zero
-   * rows and silently drops a code the provider actually delivered, with no
-   * charge and no record it ever arrived.
+   * 2026-10-08 regression coverage — the actual bug: a non-LTR rental past
+   * expiresAt used to be force-EXPIRED here without ever asking the
+   * provider again. Confirmed live that the provider (Durian) can still
+   * deliver a real code after our own window elapsed — cutting polling off
+   * on our own clock meant that code was silently missed (no charge, but
+   * the provider may still have billed us for the reservation regardless).
+   * Now expiresAt no longer gates polling at all for either rental type —
+   * only the provider's own 'received'/'cancelled' resolution does.
    */
-  it('does not throw when the EXPIRED claim is lost (another execution already moved the rental off WAITING)', async () => {
+  it('keeps polling a non-LTR rental past its expiresAt instead of expiring it — the provider resolves it, not our clock', async () => {
     prisma.rental.findUnique.mockResolvedValue({
       ...baseRental,
       expiresAt: new Date(Date.now() - 1000),
     });
-    prisma.rental.updateMany.mockResolvedValue({ count: 0 });
-
-    await expect(processor.process(job())).resolves.toBeUndefined();
-    expect(prisma.rental.updateMany).toHaveBeenCalledWith({
-      where: { id: 'rental-1', status: 'WAITING' },
-      data: { status: 'EXPIRED' },
-    });
+    adapter.getStatus.mockResolvedValue({ status: 'waiting', code: null });
+    await processor.process(job());
+    expect(prisma.rental.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: 'EXPIRED' } }),
+    );
+    expect(adapter.getStatus).toHaveBeenCalled();
   });
 
   it('keeps polling an LTR rental past its expiresAt instead of expiring it (LtrBillingCron owns that decision)', async () => {

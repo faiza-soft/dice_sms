@@ -74,29 +74,29 @@ export class RentalPollingProcessor extends WorkerHost {
       return; // cancelled, already resolved, or deleted — stop polling
     }
 
-    // LTR expiry/renewal is owned entirely by LtrBillingCron (it needs to
-    // decide renew-vs-lapse, which this per-poll check can't) — an LTR
-    // rental simply keeps polling past its current expiresAt until the cron
-    // either pushes expiresAt forward (renewed) or flips status away from
-    // WAITING (lapsed), at which point the early-return above stops it.
-    if (!rental.isLtr && rental.expiresAt.getTime() <= Date.now()) {
-      // ADR-008: claimed (status: 'WAITING' guard), not an unconditional
-      // write — two overlapping executions of this same poll job (a BullMQ
-      // stall/retry while the original worker is still mid-flight, the same
-      // scenario the RECEIVED claim below already guards against) is a
-      // real, previously-observed case. Without this guard, a retried
-      // execution's own snapshot seeing the rental past expiresAt could
-      // write EXPIRED unconditionally while the original execution (slow
-      // provider call, about to claim RECEIVED) is still in flight — the
-      // original's own claim then matches zero rows and silently drops a
-      // code the provider actually delivered, with no charge and no record
-      // it ever arrived.
-      await this.prisma.rental.updateMany({
-        where: { id: rental.id, status: 'WAITING' },
-        data: { status: 'EXPIRED' },
-      });
-      return;
-    }
+    // Deliberately NOT auto-expiring a non-LTR rental off its own
+    // expiresAt clock anymore (previously did, same as LTR's own
+    // cron-owned lapse below) — confirmed live (2026-10-08): the provider
+    // (Durian) can still deliver a real code *after* our old fixed window
+    // had already elapsed, and its own getMsg endpoint keeps reporting
+    // "waiting" for a while past that point too, only later resolving to
+    // its own terminal failure (code 405) on its own schedule — not ours.
+    // Cutting polling off on our own clock meant a genuinely-delivered code
+    // could be missed entirely: the customer never saw it (no record, no
+    // charge — "no code, no charge" held), but the provider may still have
+    // billed us for the reservation regardless, a pure loss with nothing to
+    // show for it. Now: keep polling until the provider itself reports
+    // 'received' (code delivered — charge below) or 'cancelled' (the
+    // provider's own terminal failure — no charge, handled below) — the
+    // provider's own resolution drives this, not an independent timer.
+    // expiresAt still exists and is still shown to the customer as the
+    // rental's nominal window; it just no longer unilaterally cuts off the
+    // backend's own polling.
+    //
+    // No hard safety ceiling yet if a provider never resolves either way —
+    // deliberately deferred (not a forgotten edge case) per explicit
+    // instruction to ship the "keep checking indefinitely" behavior now
+    // and revisit a ceiling later.
 
     // Must be the provider that actually fulfilled this rental (see
     // ProviderRouterService docstring) — resolving this never itself makes a
@@ -328,10 +328,11 @@ export class RentalPollingProcessor extends WorkerHost {
       return;
     }
 
-    // Still waiting and not yet expired — check again after this provider's
-    // own minimum interval (defaults to ~3 seconds; some providers, e.g.
-    // Tell A Bot, require a longer minimum — see adapter.pollIntervalMs).
-    // LTR rentals use their own, much slower cadence regardless.
+    // Still waiting (no expiresAt cutoff anymore — see above) — check again
+    // after this provider's own minimum interval (defaults to ~3 seconds;
+    // some providers, e.g. Tell A Bot, require a longer minimum — see
+    // adapter.pollIntervalMs). LTR rentals use their own, much slower
+    // cadence regardless.
     //
     // Deliberately NO jobId here (a real bug found live, not by the mocked
     // unit suite, and corrected — ADR-005): this call runs from inside the
