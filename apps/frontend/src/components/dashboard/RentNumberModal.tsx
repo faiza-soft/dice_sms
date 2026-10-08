@@ -89,15 +89,6 @@ function makeWebsiteOptionRow(bookmarkedCodes: string[], onToggleBookmark: (code
   };
 }
 
-// Real catalog lookups only — a bookmark whose service isn't in the real
-// catalog simply doesn't render, rather than showing a shortcut to nothing.
-const BOOKMARK_MATCHES: { label: string; keywords: string[] }[] = [
-  { label: 'Telegram', keywords: ['telegram'] },
-  { label: 'WhatsApp', keywords: ['whatsapp'] },
-  { label: 'Google / Gmail', keywords: ['google', 'gmail'] },
-  { label: 'OpenAI / ChatGPT', keywords: ['openai', 'chatgpt'] },
-];
-
 // Short-term has exactly one real duration (the service's own rentMinutes —
 // no fixed-day short packages exist). Long-term is billed one day at a time
 // with no fixed-length packages either (see LtrBillingCron) — these four
@@ -154,9 +145,9 @@ export function RentNumberModal({
   }, []);
 
   // Backed by GET /bookmarks (per-account, not per-device) — loaded once on
-  // mount so the row is ready by the time the modal first opens. Falls back
-  // to a few real, generically-useful catalog matches (see BOOKMARK_MATCHES
-  // below) until the user has actually bookmarked something of their own.
+  // mount so the row is ready by the time the modal first opens. Starts
+  // empty (no suggested defaults) and the row stays hidden until the
+  // customer bookmarks something of their own.
   useEffect(() => {
     let cancelled = false;
     fetch('/api/bookmarks', { cache: 'no-store' })
@@ -194,20 +185,13 @@ export function RentNumberModal({
       });
   }
 
+  // No default suggestions — the row only ever shows what the customer has
+  // actually bookmarked themselves (empty until then), per explicit request.
   const bookmarkServices = useMemo(() => {
-    if (bookmarkedCodes.length > 0) {
-      return bookmarkedCodes
-        .map((code) => services.find((s) => s.code === code))
-        .filter((s): s is ServiceOption => !!s)
-        .map((s) => ({ label: s.name, service: s }));
-    }
-    // Real catalog lookups only — a suggested default whose service isn't
-    // in the real catalog simply doesn't render, rather than showing a
-    // shortcut to nothing.
-    return BOOKMARK_MATCHES.map(({ label, keywords }) => ({
-      label,
-      service: services.find((s) => keywords.some((k) => s.name.toLowerCase().includes(k))),
-    })).filter((b): b is { label: string; service: ServiceOption } => !!b.service);
+    return bookmarkedCodes
+      .map((code) => services.find((s) => s.code === code))
+      .filter((s): s is ServiceOption => !!s)
+      .map((s) => ({ label: s.name, service: s }));
   }, [services, bookmarkedCodes]);
 
   // Real country options for the selected service, when the provider that
