@@ -1,0 +1,57 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { PricingPageGrid } from './PricingPageGrid';
+
+const mockPush = jest.fn();
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockPush }),
+}));
+
+/**
+ * Covers the bug this file's own onSuccess prop fixed: a successful rent
+ * from this public page (not the Dashboard) used to just close the modal,
+ * leaving the user on /pricing with no visible confirmation anywhere — the
+ * new rental only shows up on the Dashboard's Active Rentals table.
+ */
+describe('PricingPageGrid', () => {
+  const services = [{ code: 'facebook', name: 'Facebook', category: 'Social', priceCents: 19, rentMinutes: 7 }];
+
+  let fetchMock: jest.Mock;
+
+  beforeEach(() => {
+    mockPush.mockClear();
+    fetchMock = jest.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/me') return Promise.resolve({ ok: true, json: async () => ({ id: 'user-1' }) });
+      if (url === '/api/rentals' && init?.method === 'POST') {
+        return Promise.resolve({ ok: true, json: async () => ({ id: 'rental-1' }) });
+      }
+      return Promise.resolve({ ok: false, json: async () => ({}) });
+    });
+    (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
+  });
+
+  it('redirects a logged-in user to /dashboard after a successful rent', async () => {
+    render(<PricingPageGrid services={services} />);
+
+    // loggedIn resolves asynchronously from the /api/me check in an effect.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/me', expect.anything()));
+
+    fireEvent.click(await screen.findByRole('button', { name: /Facebook/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Get Number/ }));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/dashboard'));
+  });
+
+  it('sends a logged-out user to login with a ?service= deep link instead of opening the modal', async () => {
+    fetchMock.mockImplementation((url: string) => {
+      if (url === '/api/me') return Promise.resolve({ ok: false, json: async () => ({}) });
+      return Promise.resolve({ ok: false, json: async () => ({}) });
+    });
+    render(<PricingPageGrid services={services} />);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/me', expect.anything()));
+    fireEvent.click(await screen.findByRole('button', { name: /Facebook/ }));
+
+    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('/login?redirect='));
+    expect(screen.queryByText('Get a Verification Number')).not.toBeInTheDocument();
+  });
+});

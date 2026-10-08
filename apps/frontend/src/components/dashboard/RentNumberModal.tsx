@@ -118,11 +118,20 @@ export function RentNumberModal({
   services,
   initialServiceCode,
   onClose,
+  onSuccess,
 }: {
   services: ServiceOption[];
   /** Pre-selects this service on open instead of the catalog's first entry — set when arriving from a Pricing card or a `?service=` deep link. */
   initialServiceCode?: string;
   onClose: () => void;
+  /**
+   * Called (in addition to onClose) only when at least one rental actually
+   * went through — lets a caller on a page that isn't the dashboard itself
+   * (e.g. PricingPageGrid) send the user somewhere they can actually see
+   * the new rental, instead of leaving them on the same page with no
+   * visible confirmation beyond the modal quietly closing.
+   */
+  onSuccess?: () => void;
 }) {
   const [term, setTerm] = useState<'short' | 'long'>('short');
   const [longDuration, setLongDuration] = useState(LONG_TERM_DURATIONS[0]);
@@ -331,6 +340,7 @@ export function RentNumberModal({
       if (succeeded > 0) useRentalsStore.getState().refresh();
       if (failureReasons.size === 0) {
         onClose();
+        onSuccess?.();
       } else {
         const reasons = [...failureReasons].join(', ');
         toast.error(succeeded > 0 ? `${succeeded} of ${selectedServices.length} rented — ${reasons}` : reasons);

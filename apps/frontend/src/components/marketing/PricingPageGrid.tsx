@@ -154,7 +154,16 @@ export function PricingPageGrid({ services, initialQuery = '' }: { services: Ser
       )}
 
       {openCode && (
-        <RentNumberModal services={services} initialServiceCode={openCode} onClose={() => setOpenCode(null)} />
+        <RentNumberModal
+          services={services}
+          initialServiceCode={openCode}
+          onClose={() => setOpenCode(null)}
+          // A rent from this public Pricing page has nowhere on this page
+          // to show the result — only the Dashboard's Active Rentals table
+          // does — so send the user there instead of leaving them on
+          // /pricing with the modal just closed and no visible confirmation.
+          onSuccess={() => router.push('/dashboard')}
+        />
       )}
     </div>
   );
