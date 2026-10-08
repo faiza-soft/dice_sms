@@ -9,7 +9,7 @@ import { LoadingOverlay } from './LoadingOverlay';
 import { CountrySelect } from './CountrySelect';
 import { ToggleSwitch } from './ToggleSwitch';
 import { STATUS_DOT_STYLES, formatDurationSeconds, formatPrice, type Rental } from '@/lib/dashboardFormat';
-import { countryFromPhoneNumber } from '@/lib/phoneCountry';
+import { countryFromPhoneNumber, formatPhoneDisplay } from '@/lib/phoneCountry';
 import { useRentalsPolling, useRentalsStore } from '@/stores/rentalsStore';
 import { DEFAULT_PAGE_SIZE, DEFAULT_TAB_KEY, TERM_TABS, buildHistoryQuery } from '@/lib/rentalTabs';
 import type { Paginated } from '@/lib/pagination';
@@ -383,11 +383,11 @@ export function RentalsClient({
                   </td>
                   <td className="py-3 text-slate-600 dark:text-slate-300">
                     <span className="inline-flex items-center gap-1.5">
-                      +{r.phoneNumber}
+                      {formatPhoneDisplay(r.phoneNumber)}
                       <button
                         onClick={() => handleCopy(r.id, r.phoneNumber)}
                         title={copiedId === r.id ? 'Copied' : 'Copy'}
-                        className={copiedId === r.id ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300'}
+                        className={copiedId === r.id ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300'}
                       >
                         {copiedId === r.id ? <CheckIcon width={13} height={13} /> : <CopyIcon width={13} height={13} />}
                       </button>
@@ -401,12 +401,12 @@ export function RentalsClient({
                   </td>
                   <td className="py-3 text-slate-600 dark:text-slate-300">
                     {lastCode ? (
-                      <span className="inline-flex items-center gap-1.5 text-emerald-600">
+                      <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
                         <CheckIcon width={13} height={13} /> {lastCode.code}
                         <button
                           onClick={() => handleCopy(`code-${r.id}`, lastCode.code)}
                           title={copiedId === `code-${r.id}` ? 'Copied' : 'Copy'}
-                          className={copiedId === `code-${r.id}` ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300'}
+                          className={copiedId === `code-${r.id}` ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300'}
                         >
                           {copiedId === `code-${r.id}` ? <CheckIcon width={13} height={13} /> : <CopyIcon width={13} height={13} />}
                         </button>

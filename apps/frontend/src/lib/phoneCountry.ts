@@ -35,6 +35,11 @@ export function countryFromPhoneNumber(phoneNumber: string): CountryInfo | null 
   return match ? match[1] : null;
 }
 
+/** Prefixes a bare E.164 digit string with "+" for display — tolerates a phoneNumber that already has one (a handful of pre-existing rentals stored an occasional provider echo that included it, before rentals.service.ts started stripping it). */
+export function formatPhoneDisplay(phoneNumber: string): string {
+  return `+${phoneNumber.replace(/^\+/, '')}`;
+}
+
 /** The same prefix list, shaped for a "Country" filter dropdown — value is the calling-code prefix the backend matches on. */
 export const COUNTRY_OPTIONS: { value: string; name: string; flag: string }[] = CALLING_CODES.map(
   ([value, info]) => ({ value, ...info }),

@@ -386,7 +386,13 @@ export class RentalsService {
             serviceId: service.id,
             providerAccountId: usedProviderAccountId,
             providerActivationId: rented.providerActivationId,
-            phoneNumber: rented.phoneNumber,
+            // Stored without a leading "+" (every adapter's own spec/tests
+            // already assume this) — but at least one live provider has been
+            // observed occasionally echoing its own number back WITH one,
+            // which then doubled up with the frontend's own "+" prefix.
+            // Strip it here, the single place every adapter's getNumber()
+            // result is persisted, rather than in each adapter individually.
+            phoneNumber: rented.phoneNumber.replace(/^\+/, ''),
             costCents: unitCostCents,
             areaCode: dto.areaCode,
             carrier: dto.carrier,

@@ -5,7 +5,7 @@ import { SearchInput } from '@/components/SearchInput';
 import { TablePagination } from '@/components/TablePagination';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { CheckIcon, ClockIcon, CopyIcon, MessageSquareIcon, RefreshIcon, XIcon } from '@/components/icons';
-import { countryFromPhoneNumber } from '@/lib/phoneCountry';
+import { countryFromPhoneNumber, formatPhoneDisplay } from '@/lib/phoneCountry';
 import { formatDurationSeconds, formatPrice, formatTimeLeft, type Rental } from '@/lib/dashboardFormat';
 import { useRentalsPolling, useRentalsStore } from '@/stores/rentalsStore';
 import type { Paginated } from '@/lib/pagination';
@@ -245,11 +245,11 @@ export function ActiveRentalsTable({
                     </td>
                     <td className="py-3 text-slate-600 dark:text-slate-300">
                       <span className="inline-flex items-center gap-1.5">
-                        +{r.phoneNumber}
+                        {formatPhoneDisplay(r.phoneNumber)}
                         <button
                           onClick={() => handleCopy(`ph-${r.id}`, r.phoneNumber)}
                           title={copiedKey === `ph-${r.id}` ? 'Copied' : 'Copy'}
-                          className={copiedKey === `ph-${r.id}` ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300'}
+                          className={copiedKey === `ph-${r.id}` ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300'}
                         >
                           {copiedKey === `ph-${r.id}` ? <CheckIcon width={13} height={13} /> : <CopyIcon width={13} height={13} />}
                         </button>
@@ -257,12 +257,12 @@ export function ActiveRentalsTable({
                     </td>
                     <td className="py-3 text-slate-600 dark:text-slate-300">
                       {lastCode ? (
-                        <span className="inline-flex items-center gap-1.5 text-emerald-600">
+                        <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
                           <CheckIcon width={13} height={13} /> {lastCode.code}
                           <button
                             onClick={() => handleCopy(`code-${r.id}`, lastCode.code)}
                             title={copiedKey === `code-${r.id}` ? 'Copied' : 'Copy'}
-                            className={copiedKey === `code-${r.id}` ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300'}
+                            className={copiedKey === `code-${r.id}` ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300'}
                           >
                             {copiedKey === `code-${r.id}` ? <CheckIcon width={13} height={13} /> : <CopyIcon width={13} height={13} />}
                           </button>
@@ -309,7 +309,7 @@ export function ActiveRentalsTable({
                         formatTimeLeft(r.expiresAt, now)
                       )}
                     </td>
-                    <td className="py-3 font-medium text-emerald-600">{formatPrice(r.costCents)}</td>
+                    <td className="py-3 font-medium text-emerald-600 dark:text-emerald-400">{formatPrice(r.costCents)}</td>
                     <td className="max-w-[220px] truncate py-3 text-slate-500 dark:text-slate-400" title={lastCode?.fullText ?? undefined}>
                       {lastCode?.fullText ?? '—'}
                     </td>
