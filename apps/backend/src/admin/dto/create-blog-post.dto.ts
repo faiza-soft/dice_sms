@@ -6,10 +6,6 @@ export class CreateBlogPostDto {
   title!: string;
 
   @IsString()
-  @MaxLength(500)
-  excerpt!: string;
-
-  @IsString()
   @MaxLength(50000)
   content!: string;
 
@@ -19,18 +15,16 @@ export class CreateBlogPostDto {
   @MaxLength(2000)
   coverImageUrl?: string;
 
-  @IsOptional()
   @IsString()
   @MaxLength(100)
-  category?: string;
+  category!: string;
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  authorName?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  authorRole?: string;
+  /**
+   * excerpt/authorName/authorRole are never accepted from the client —
+   * excerpt is derived from `content` and author fields from the acting
+   * admin's own account, both in admin-blog.service.ts. Keeping them out of
+   * this DTO entirely (rather than accepting-then-ignoring) means a client
+   * sending them gets rejected by the global ValidationPipe's
+   * forbidNonWhitelisted instead of silently seeming to work.
+   */
 }

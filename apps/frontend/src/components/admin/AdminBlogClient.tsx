@@ -9,6 +9,7 @@ import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
+import { CoverImageUploader } from './CoverImageUploader';
 import { RichTextEditor } from './RichTextEditor';
 import { useCurrentRole } from '@/hooks/useCurrentRole';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
@@ -32,12 +33,9 @@ interface BlogPost {
 
 const EMPTY_FORM = {
   title: '',
-  excerpt: '',
   content: '',
   coverImageUrl: '',
-  category: 'Announcement',
-  authorName: 'Platform Operations',
-  authorRole: 'Team',
+  category: '',
 };
 
 export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPost> }) {
@@ -76,12 +74,9 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
     setEditingId(post.id);
     setForm({
       title: post.title,
-      excerpt: post.excerpt,
       content: post.content,
       coverImageUrl: post.coverImageUrl ?? '',
       category: post.category,
-      authorName: post.authorName,
-      authorRole: post.authorRole,
     });
     setError(null);
     setModalOpen(true);
@@ -251,7 +246,7 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
       </div>
 
       {modalOpen && (
-        <Modal title={editingId ? 'Edit Post' : 'New Post'} onClose={() => setModalOpen(false)}>
+        <Modal title={editingId ? 'Edit Post' : 'New Post'} onClose={() => setModalOpen(false)} maxWidthClassName="max-w-2xl">
           <form onSubmit={handleSave} className="space-y-3 text-sm">
             <input
               placeholder="Title"
@@ -260,12 +255,9 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
               onChange={(e) => setForm({ ...form, title: e.target.value })}
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
-            <input
-              placeholder="Cover image URL (optional)"
-              type="url"
+            <CoverImageUploader
               value={form.coverImageUrl}
-              onChange={(e) => setForm({ ...form, coverImageUrl: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              onChange={(url) => setForm({ ...form, coverImageUrl: url })}
             />
             <input
               placeholder="Category"
@@ -274,40 +266,16 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
               onChange={(e) => setForm({ ...form, category: e.target.value })}
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
-            <div className="flex gap-3">
-              <input
-                placeholder="Author name"
-                required
-                value={form.authorName}
-                onChange={(e) => setForm({ ...form, authorName: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-              <input
-                placeholder="Author role"
-                required
-                value={form.authorRole}
-                onChange={(e) => setForm({ ...form, authorRole: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </div>
-            <textarea
-              placeholder="Short excerpt (shown on the blog list page)"
-              required
-              rows={2}
-              value={form.excerpt}
-              onChange={(e) => setForm({ ...form, excerpt: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            />
             <div>
               <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">Content</label>
               <RichTextEditor value={form.content} onChange={(html) => setForm((f) => ({ ...f, content: html }))} />
             </div>
-            {!editingId && (
-              <p className="text-xs text-slate-400 dark:text-slate-500">
-                The URL slug is generated automatically from the title, and the post goes live immediately — use the
-                on/off button in the table to take it down later.
-              </p>
-            )}
+            <p className="text-xs text-slate-400 dark:text-slate-500">
+              The excerpt shown on the blog list page is generated automatically from the content, and the author is
+              set to your own account name.
+              {!editingId &&
+                ' The URL slug is generated automatically from the title, and the post goes live immediately — use the on/off button in the table to take it down later.'}
+            </p>
             {error && <p className="text-sm text-rose-600">{error}</p>}
             <button
               type="submit"

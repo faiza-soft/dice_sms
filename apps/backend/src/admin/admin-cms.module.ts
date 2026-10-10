@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MailModule } from '../mail/mail.module';
+import { UploadsModule } from '../uploads/uploads.module';
 import { AdminAuditModule } from './admin-audit.module';
 import { AdminBlogController } from './admin-blog.controller';
 import { AdminBlogService } from './admin-blog.service';
@@ -16,7 +17,7 @@ import { AdminTestimonialsService } from './admin-testimonials.service';
 
 /** Public-site content management (docs/CODE_REVIEW.md A-4): banner, FAQ, blog, testimonials, and site-wide settings. */
 @Module({
-  imports: [AdminAuditModule, MailModule],
+  imports: [AdminAuditModule, MailModule, UploadsModule],
   controllers: [
     AdminCmsController,
     AdminContactController,

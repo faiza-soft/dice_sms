@@ -1,16 +1,24 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { CloudinaryService } from '../uploads/cloudinary.service';
 import { AdminAuditService } from './admin-audit.service';
 import { CreateBlogPostDto } from './dto/create-blog-post.dto';
 import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
+
+const EXCERPT_MAX_LENGTH = 160;
 
 @Injectable()
 export class AdminBlogService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AdminAuditService,
+    private readonly cloudinary: CloudinaryService,
   ) {}
 
   async findAll({
@@ -72,6 +80,49 @@ export class AdminBlogService {
     return base || 'post';
   }
 
+  /** Strips HTML (content is TipTap-generated markup, not plain text) and truncates on a word boundary — shown on the public blog list page in place of the old manually-typed excerpt field. */
+  private deriveExcerpt(content: string): string {
+    const text = content
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (text.length <= EXCERPT_MAX_LENGTH) return text;
+    const truncated = text.slice(0, EXCERPT_MAX_LENGTH);
+    const lastSpace = truncated.lastIndexOf(' ');
+    return `${truncated.slice(0, lastSpace > 0 ? lastSpace : EXCERPT_MAX_LENGTH)}…`;
+  }
+
+  /** Author is always the acting admin, not a free-typed field — see create-blog-post.dto.ts's docstring. */
+  private async resolveAuthor(
+    adminId: string,
+  ): Promise<{ authorName: string; authorRole: string }> {
+    const admin = await this.prisma.user.findUniqueOrThrow({
+      where: { id: adminId },
+      select: { fullName: true, email: true, role: true },
+    });
+    return {
+      authorName: admin.fullName || admin.email.split('@')[0],
+      authorRole: admin.role === 'admin' ? 'Admin' : 'Staff',
+    };
+  }
+
+  /** Cover image / inline content images both land here — same upload, different caller. */
+  async uploadImage(file: {
+    buffer: Buffer;
+    mimetype: string;
+    size: number;
+  }): Promise<{ url: string }> {
+    const MAX_BYTES = 5 * 1024 * 1024;
+    if (!file.mimetype.startsWith('image/')) {
+      throw new BadRequestException('IMAGE_MUST_BE_AN_IMAGE');
+    }
+    if (file.size > MAX_BYTES) {
+      throw new BadRequestException('IMAGE_TOO_LARGE');
+    }
+    const url = await this.cloudinary.uploadImage(file.buffer, 'dicesms/blog');
+    return { url };
+  }
+
   private async uniqueSlug(title: string): Promise<string> {
     const base = this.slugify(title);
     let slug = base;
@@ -91,10 +142,20 @@ export class AdminBlogService {
 
   /** New posts go live immediately — no draft step in the create modal (see docstring on BlogPost.isPublished). */
   async create(adminId: string, dto: CreateBlogPostDto) {
-    const slug = await this.uniqueSlug(dto.title);
+    const [slug, author] = await Promise.all([
+      this.uniqueSlug(dto.title),
+      this.resolveAuthor(adminId),
+    ]);
 
     const post = await this.prisma.blogPost.create({
-      data: { ...dto, slug, isPublished: true, publishedAt: new Date() },
+      data: {
+        ...dto,
+        ...author,
+        excerpt: this.deriveExcerpt(dto.content),
+        slug,
+        isPublished: true,
+        publishedAt: new Date(),
+      },
     });
     await this.audit.log(adminId, 'blog.create', post.id, { slug: post.slug });
     return post;
@@ -111,7 +172,16 @@ export class AdminBlogService {
 
     const post = await this.prisma.blogPost.update({
       where: { id },
-      data: { ...dto, ...(nowPublishing && { publishedAt: new Date() }) },
+      data: {
+        ...dto,
+        // Only re-derive when content actually changed in this patch — an
+        // isPublished-only toggle (the table's on/off switch) shouldn't
+        // touch the excerpt at all.
+        ...(dto.content !== undefined && {
+          excerpt: this.deriveExcerpt(dto.content),
+        }),
+        ...(nowPublishing && { publishedAt: new Date() }),
+      },
     });
     await this.audit.log(adminId, 'blog.update', id, { ...dto });
     return post;

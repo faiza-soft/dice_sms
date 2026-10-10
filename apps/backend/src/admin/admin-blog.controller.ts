@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -7,7 +8,10 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
 import { AdminOnly } from '../auth/decorators/admin-only.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -26,6 +30,16 @@ export class AdminBlogController {
   @Get()
   findAll(@Query() query: ListQueryDto) {
     return this.adminBlogService.findAll(query);
+  }
+
+  /** Backs both the cover-image picker and the content editor's inline image button — one upload, same Cloudinary folder either way. */
+  @Post('upload-image')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }),
+  )
+  uploadImage(@UploadedFile() file?: Express.Multer.File) {
+    if (!file) throw new BadRequestException('No file uploaded');
+    return this.adminBlogService.uploadImage(file);
   }
 
   @Post()

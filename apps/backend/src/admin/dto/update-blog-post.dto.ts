@@ -14,11 +14,6 @@ export class UpdateBlogPostDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(500)
-  excerpt?: string;
-
-  @IsOptional()
-  @IsString()
   @MaxLength(50000)
   content?: string;
 
@@ -32,18 +27,13 @@ export class UpdateBlogPostDto {
   @MaxLength(100)
   category?: string;
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  authorName?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  authorRole?: string;
-
   /** The admin table's on/off toggle PATCHes just this field. */
   @IsOptional()
   @IsBoolean()
   isPublished?: boolean;
+
+  // excerpt/authorName/authorRole are never accepted from the client — see
+  // create-blog-post.dto.ts's docstring. An edit that changes `content`
+  // re-derives `excerpt` from it; author fields are set once at creation
+  // and never reassigned by an edit.
 }
