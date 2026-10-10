@@ -88,10 +88,12 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
     setError(null);
     try {
       // coverImageUrl is validated as a URL server-side when present — an
-      // empty string isn't a valid URL, so omit it entirely rather than
-      // sending "".
+      // empty string isn't a valid URL, so send null instead (never
+      // omitted: omitting it from a PATCH means "leave the existing value
+      // alone", which silently un-did a removal — the cover image stayed
+      // on the saved post even after the admin cleared it in this modal).
       const { coverImageUrl, ...rest } = form;
-      const body = { ...rest, ...(coverImageUrl && { coverImageUrl }) };
+      const body = { ...rest, coverImageUrl: coverImageUrl || null };
 
       await mutate(
         editingId ? `/api/admin/blog/${editingId}` : '/api/admin/blog',
