@@ -23,7 +23,7 @@ export function Modal({
   onClose,
   children,
   maxWidthClassName = 'max-w-lg',
-  maxHeightClassName = '',
+  maxHeightClassName = 'max-h-[90vh]',
 }: ModalProps) {
   const titleId = useId();
   const cardRef = useRef<HTMLDivElement>(null);
@@ -89,7 +89,7 @@ export function Modal({
         // into the scrim behind it. cursor-default overrides the backdrop's
         // cursor-pointer, which would otherwise inherit onto every bit of
         // non-interactive text inside the card.
-        className={`flex w-full ${maxWidthClassName} ${maxHeightClassName} flex-col rounded-2xl bg-white p-5 shadow-xl outline-none dark:border dark:border-slate-700 dark:bg-slate-900 cursor-default`}
+        className={`flex w-full ${maxWidthClassName} ${maxHeightClassName} flex-col overflow-hidden rounded-2xl bg-white p-5 shadow-xl outline-none dark:border dark:border-slate-700 dark:bg-slate-900 cursor-default`}
       >
         <div className="mb-4 flex shrink-0 items-start justify-between">
           <div>
@@ -111,7 +111,7 @@ export function Modal({
             that flex-basis: 0% siblings don't reliably provide) can claim
             the remaining space below the pinned header — see
             RentNumberButton's modal for the caller that relies on this. */}
-        <div className="flex flex-col">{children}</div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
       </div>
     </div>
   );
