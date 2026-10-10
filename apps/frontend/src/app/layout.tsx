@@ -85,10 +85,21 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       // dark-mode library uses); this just tells React not to warn about it.
       suppressHydrationWarning
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-      </head>
       <body className="min-h-full flex flex-col">
+        {/* beforeInteractive, not a raw <script> tag — Next.js 16 logs
+            "Scripts inside React components are never executed when
+            rendering on the client" for a plain <script> here, since the
+            App Router can re-render this tree on the client (route
+            transitions) where a bare script element is inert. next/script's
+            beforeInteractive strategy is the documented way to inject a
+            script into the initial server HTML from the root layout and
+            have Next.js itself guarantee it actually executes, still before
+            hydration — same no-FOUC timing as before. */}
+        <Script
+          id="theme-init"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+        />
         <Script
           src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
           strategy="afterInteractive"
