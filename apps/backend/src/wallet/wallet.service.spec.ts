@@ -26,7 +26,9 @@ describe('WalletService', () => {
         updateMany: jest.fn(),
       },
       transaction: {
-        findMany: jest.fn(),
+        // Defaults to "no recent duplicate" — the dedicated duplicate-guard
+        // tests override this per-call.
+        findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn(),
         aggregate: jest.fn().mockResolvedValue({ _sum: { amountCents: 0 } }),
         groupBy: jest.fn().mockResolvedValue([]),
@@ -125,7 +127,7 @@ describe('WalletService', () => {
       expect(gateway.createPayment.mock.calls.length).toBe(0);
     });
 
-    it('propagates the error (rather than reporting false success) when the gateway invoice was created but the local row fails to save', async () => {
+    it('propagates the error (rather than reporting false success) when the gateway invoice was created and every retry of the local row save still fails', async () => {
       const payment = {
         gatewayPaymentId: 'gw-2',
         payUrl: 'https://pay.example/gw-2',
@@ -137,6 +139,23 @@ describe('WalletService', () => {
       await expect(service.createDeposit('user-1', 5000)).rejects.toThrow(
         'connection reset',
       );
+      expect(prisma.pendingDeposit.create).toHaveBeenCalledTimes(3);
+    });
+
+    it('recovers from a transient DB blip and still saves the row, instead of permanently orphaning the gateway invoice on the first failure', async () => {
+      const payment = {
+        gatewayPaymentId: 'gw-3',
+        payUrl: 'https://pay.example/gw-3',
+      };
+      gateway.createPayment.mockResolvedValue(payment as never);
+      prisma.pendingDeposit.create
+        .mockRejectedValueOnce(new Error('connection reset'))
+        .mockResolvedValueOnce({ id: 'pd-3' });
+
+      const result = await service.createDeposit('user-1', 5000);
+
+      expect(result).toBe(payment);
+      expect(prisma.pendingDeposit.create).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -168,6 +187,25 @@ describe('WalletService', () => {
       ).rejects.toThrow(
         new WalletError(WalletErrorCode.CANNOT_TRANSFER_TO_SELF),
       );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects a second transfer to the same recipient for the same amount within a minute, instead of debiting twice', async () => {
+      // No idempotency key anywhere in this flow — a double-click or a
+      // client retry on a slow connection used to pass this same
+      // balance-check twice in a row.
+      prisma.user.findUniqueOrThrow.mockResolvedValue(fromUser);
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-2',
+        email: 'recipient@example.com',
+      });
+      prisma.transaction.findMany.mockResolvedValue([
+        { meta: { toEmail: 'recipient@example.com' } },
+      ]);
+
+      await expect(
+        service.transfer('user-1', 'recipient@example.com', 100),
+      ).rejects.toThrow('check your transaction history');
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 

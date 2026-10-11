@@ -62,7 +62,18 @@ export class SmsManAdapter
   async getBalanceCents(accountId: string): Promise<number> {
     const token = await this.resolveToken(accountId);
     const { data } = await this.http.get('/get-balance', { params: { token } });
-    return Math.round(Number(data.balance) * 100);
+    if (data.error_code || data.error_msg) {
+      throw new Error(
+        `SMS-Man getBalance failed: ${data.error_msg ?? data.error_code}`,
+      );
+    }
+    const balance = Number(data.balance);
+    if (!Number.isFinite(balance)) {
+      throw new Error(
+        `SMS-Man getBalance returned an unrecognized response (non-numeric balance): ${JSON.stringify(data)}`,
+      );
+    }
+    return Math.round(balance * 100);
   }
 
   async getNumber(

@@ -91,9 +91,27 @@ export class WebhookDeliveryService {
         body,
         signal: controller.signal,
         dispatcher,
+        // Never auto-follow — undici's default ("follow") would connect to
+        // wherever the receiver's own server points next, with none of the
+        // SSRF validation above re-run against it. The `lookup` hook above
+        // doesn't close this itself: Node's net.connect only consults a
+        // custom `lookup` for a hostname target, so a redirect straight to a
+        // literal internal/metadata IP (e.g. 169.254.169.254) skips it
+        // entirely and connects there directly. A legitimate webhook
+        // receiver has no reason to redirect a POST anyway, so a redirect is
+        // treated as a failed delivery rather than something worth the
+        // complexity (and renewed SSRF exposure) of re-validating per hop.
+        redirect: 'manual',
       });
       if (res.ok) {
         return { ok: true, status: res.status };
+      }
+      if (res.status >= 300 && res.status < 400) {
+        return {
+          ok: false,
+          status: res.status,
+          error: 'Redirect responses are not followed (SSRF protection).',
+        };
       }
       return {
         ok: false,

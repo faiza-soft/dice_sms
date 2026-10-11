@@ -112,6 +112,30 @@ describe('WebhookDeliveryService', () => {
       });
     });
 
+    it('passes redirect: "manual" so undici never auto-follows a redirect', async () => {
+      fetchMock.mockResolvedValue({ ok: true, status: 200 });
+      await service.deliver('https://example.com/hook', 'secret', {});
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://example.com/hook',
+        expect.objectContaining({ redirect: 'manual' }),
+      );
+    });
+
+    it('reports failure (not a throw, and never re-contacts a new target) on a redirect response — the SSRF guard pins only the original URL', async () => {
+      // A receiver redirecting to e.g. http://169.254.169.254/ (cloud
+      // metadata) relies on fetch auto-following it with no re-validation —
+      // this is the actual attack this test guards against.
+      fetchMock.mockResolvedValue({ ok: false, status: 302 });
+      await expect(
+        service.deliver('https://example.com/hook', 'secret', {}),
+      ).resolves.toEqual({
+        ok: false,
+        status: 302,
+        error: 'Redirect responses are not followed (SSRF protection).',
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
     it('reports failure (not a throw) when fetch itself rejects (network error)', async () => {
       fetchMock.mockRejectedValue(new Error('ECONNREFUSED'));
       const result = await service.deliver(

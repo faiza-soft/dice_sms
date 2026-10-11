@@ -243,17 +243,15 @@ export class WalletService {
     // real invoice at the gateway with no local row pointing back to this
     // user — handleDepositWebhook()'s findUnique() will find nothing when
     // that invoice is eventually paid and silently ignore the webhook
-    // (unknown payment id), permanently losing the credit. Can't prevent
-    // that race from here, but log loudly enough that it's reconcilable by
-    // hand instead of a silent black hole, then let the failure propagate so
-    // the caller sees the request failed rather than a false success.
+    // (unknown payment id), permanently losing the credit.
+    // createPendingDepositWithRetry absorbs the common transient-blip case;
+    // log loudly and let the failure propagate so the caller sees the
+    // request failed rather than a false success if it still fails.
     try {
-      await this.prisma.pendingDeposit.create({
-        data: {
-          userId,
-          gatewayPaymentId: payment.gatewayPaymentId,
-          amountCents,
-        },
+      await this.createPendingDepositWithRetry({
+        userId,
+        gatewayPaymentId: payment.gatewayPaymentId,
+        amountCents,
       });
     } catch (err) {
       this.logger.error(
@@ -263,6 +261,37 @@ export class WalletService {
     }
 
     return payment;
+  }
+
+  /**
+   * A transient DB hiccup (connection reset, pool exhaustion) right after
+   * the gateway already created a real, payable invoice is the common case
+   * behind "orphaned gateway deposit invoice" — there's no distributed
+   * transaction spanning the gateway's HTTP API and our DB, so without this
+   * retry a single blip permanently lost the credit (handleDepositWebhook's
+   * findUnique() finds no row when that invoice is eventually paid). A few
+   * short retries absorb the common transient case; a genuinely broken DB
+   * still fails the same way as before, loudly, after exhausting them.
+   */
+  private async createPendingDepositWithRetry(data: {
+    userId: string;
+    gatewayPaymentId: string;
+    amountCents: number;
+  }): Promise<void> {
+    const MAX_ATTEMPTS = 3;
+    const RETRY_DELAY_MS = 300;
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      try {
+        await this.prisma.pendingDeposit.create({ data });
+        return;
+      } catch (err) {
+        if (attempt === MAX_ATTEMPTS) throw err;
+        this.logger.warn(
+          `PendingDeposit save failed (attempt ${attempt}/${MAX_ATTEMPTS}) for gateway payment ${data.gatewayPaymentId} — retrying: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+      }
+    }
   }
 
   async handleDepositWebhook(
@@ -392,6 +421,34 @@ export class WalletService {
       throw new WalletNotFoundError(
         WalletErrorCode.RECIPIENT_NOT_FOUND,
         'Recipient not found',
+      );
+    }
+
+    // No idempotency key anywhere in this flow — a double-click or a client
+    // retry on a slow connection used to pass this same balance-check twice
+    // in a row, debiting the sender and crediting the recipient twice for
+    // what was meant to be a single transfer. Same duplicate-submission
+    // guard shape as createDeposit() above: a matching TRANSFER_OUT to the
+    // same recipient for the same amount within the last minute is almost
+    // certainly that same retried click, not a second deliberate transfer.
+    const DUPLICATE_WINDOW_MS = 60_000;
+    const recentOutgoing = await this.prisma.transaction.findMany({
+      where: {
+        userId: fromUser.id,
+        type: 'TRANSFER_OUT',
+        amountCents: -amountCents,
+        createdAt: { gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) },
+      },
+    });
+    const recentDuplicate = recentOutgoing.some(
+      (t) =>
+        (t.meta as { toEmail?: string } | null)?.toEmail?.toLowerCase() ===
+        toEmail.toLowerCase(),
+    );
+    if (recentDuplicate) {
+      throw new WalletError(
+        WalletErrorCode.DUPLICATE_TRANSFER_ATTEMPT,
+        'A transfer to this recipient for this amount was just sent — check your transaction history before sending another.',
       );
     }
 

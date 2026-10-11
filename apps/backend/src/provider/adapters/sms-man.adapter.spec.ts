@@ -35,6 +35,22 @@ describe('SmsManAdapter', () => {
       httpGet.mockResolvedValue({ data: { balance: '12.34' } });
       await expect(adapter.getBalanceCents('acc-1')).resolves.toBe(1234);
     });
+
+    it('throws when the provider reports an error instead of returning NaN cents', async () => {
+      httpGet.mockResolvedValue({
+        data: { error_code: 'wrong_token', error_msg: 'Invalid token' },
+      });
+      await expect(adapter.getBalanceCents('acc-1')).rejects.toThrow(
+        'Invalid token',
+      );
+    });
+
+    it('throws instead of returning NaN cents when balance is missing and there is no error field either', async () => {
+      httpGet.mockResolvedValue({ data: {} });
+      await expect(adapter.getBalanceCents('acc-1')).rejects.toThrow(
+        'unrecognized response',
+      );
+    });
   });
 
   describe('getNumber', () => {
