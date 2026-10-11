@@ -173,7 +173,7 @@ model Service {
   basePriceCents     Int
   ltrDailyPriceCents Int?
   multipleSms        Boolean  @default(false)
-  rentMinutes        Int      @default(7)
+  rentMinutes        Int      @default(20)
   isActive           Boolean  @default(true)
   /// True only when the system (not an admin) switched this service off because
   /// no provider had stock. Lets stock recovery re-enable it without touching
@@ -637,6 +637,13 @@ model SiteSetting {
   providerLowBalanceThresholdCents Int     @default(500)
   /// Durian RCS prices services in "credits". This many credits buy one US dollar — used to turn a credit price into a wholesale cost (cents = credits × 100 ÷ this). Admin-tunable from Settings > General.
   durianCreditsPerDollar           Int     @default(680)
+  /// How long a freshly-rented (non-LTR) number waits for an SMS before it
+  /// auto-expires, applied uniformly across every service — RentalsService
+  /// reads this instead of Service.rentMinutes. Ignored for a provider that
+  /// reports its own expiry per rental (e.g. Tell A Bot's
+  /// `expiresInSeconds`), and for LTR rentals (their own 24h cycle).
+  /// Admin-tunable from Settings > General.
+  defaultRentMinutes               Int     @default(20)
   updatedAt                       DateTime @updatedAt
 
   @@map("site_settings")

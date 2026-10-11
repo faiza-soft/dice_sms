@@ -39,4 +39,11 @@ export class UpdateSiteSettingsDto {
   @Min(1)
   @Max(100_000)
   durianCreditsPerDollar?: number;
+
+  /** Minutes a freshly-rented (non-LTR) number waits for an SMS before auto-expiring — see RentalsService. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1440)
+  defaultRentMinutes?: number;
 }

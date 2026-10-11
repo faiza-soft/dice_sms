@@ -23,17 +23,27 @@ export class BookmarksService {
    * fetched via `include` below either way.
    */
   async findForUser(userId: string): Promise<BookmarkedService[]> {
-    const rows = await this.prisma.serviceBookmark.findMany({
-      where: { userId },
-      include: { service: true },
-      orderBy: { createdAt: 'asc' },
-    });
+    const [rows, settings] = await Promise.all([
+      this.prisma.serviceBookmark.findMany({
+        where: { userId },
+        include: { service: true },
+        orderBy: { createdAt: 'asc' },
+      }),
+      // SiteSetting.defaultRentMinutes, not each row's own stale
+      // Service.rentMinutes — see ServicesService.getDefaultRentMinutes()'s
+      // doc comment for why.
+      this.prisma.siteSetting.upsert({
+        where: { id: 'singleton' },
+        update: {},
+        create: { id: 'singleton' },
+      }),
+    ]);
     return rows.map((r) => ({
       code: r.service.code,
       name: r.service.name,
       priceCents: r.service.basePriceCents,
       ltrDailyPriceCents: r.service.ltrDailyPriceCents,
-      rentMinutes: r.service.rentMinutes,
+      rentMinutes: settings.defaultRentMinutes,
     }));
   }
 

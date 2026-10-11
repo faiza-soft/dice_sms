@@ -23,6 +23,7 @@ const settings = {
   shortTermResendSurchargePercent: 60,
   providerLowBalanceThresholdCents: 500,
   durianCreditsPerDollar: 680,
+  defaultRentMinutes: 20,
   admins: [otherAdmin],
 };
 

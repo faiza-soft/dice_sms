@@ -365,11 +365,22 @@ export class RentalsService {
     // of whatever short activation window the provider's own getNumber()
     // call returned — that field describes a short-code activation, not a
     // long-term number.
-    const expiresAt = dto.isLtr
-      ? new Date(Date.now() + 24 * 60 * 60 * 1000)
-      : rented.expiresInSeconds !== undefined
-        ? new Date(Date.now() + rented.expiresInSeconds * 1_000)
-        : new Date(Date.now() + service.rentMinutes * 60_000);
+    let expiresAt: Date;
+    if (dto.isLtr) {
+      expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    } else if (rented.expiresInSeconds !== undefined) {
+      expiresAt = new Date(Date.now() + rented.expiresInSeconds * 1_000);
+    } else {
+      // SiteSetting.defaultRentMinutes applies uniformly across every
+      // service, in place of the per-service Service.rentMinutes column —
+      // see that field's own doc comment for why.
+      const settings = await this.prisma.siteSetting.upsert({
+        where: { id: 'singleton' },
+        update: {},
+        create: { id: 'singleton' },
+      });
+      expiresAt = new Date(Date.now() + settings.defaultRentMinutes * 60_000);
+    }
 
     return this.prisma.$transaction(
       async (tx) => {
@@ -712,8 +723,11 @@ export class RentalsService {
       (rental.costCents * (100 + settings.shortTermResendSurchargePercent)) /
         100,
     );
+    // SiteSetting.defaultRentMinutes, not Service.rentMinutes — same
+    // uniform-across-every-service policy as the original rental's own
+    // expiresAt (persistRentalTx).
     const expiresAt = new Date(
-      Date.now() + rental.service.rentMinutes * 60_000,
+      Date.now() + settings.defaultRentMinutes * 60_000,
     );
 
     const updated = await this.prisma.$transaction(async (tx) => {

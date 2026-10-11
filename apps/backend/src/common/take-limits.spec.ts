@@ -45,6 +45,9 @@ describe('take limits on previously-unbounded findMany calls', () => {
   it('ServicesService.findAllActive() caps its query', async () => {
     const prisma = {
       service: { findMany: jest.fn().mockResolvedValue([]) },
+      siteSetting: {
+        upsert: jest.fn().mockResolvedValue({ defaultRentMinutes: 20 }),
+      },
     } as any;
     await new ServicesService(prisma, {} as any).findAllActive();
     expect(prisma.service.findMany).toHaveBeenCalledWith(

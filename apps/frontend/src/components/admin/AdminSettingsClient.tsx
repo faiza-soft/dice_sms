@@ -20,6 +20,7 @@ interface Settings {
   shortTermResendSurchargePercent: number;
   providerLowBalanceThresholdCents: number;
   durianCreditsPerDollar: number;
+  defaultRentMinutes: number;
   admins: Admin[];
 }
 
@@ -49,6 +50,7 @@ export function AdminSettingsClient({
     (initialSettings.providerLowBalanceThresholdCents / 100).toFixed(2),
   );
   const [durianCredits, setDurianCredits] = useState(String(initialSettings.durianCreditsPerDollar));
+  const [defaultRentMinutes, setDefaultRentMinutes] = useState(String(initialSettings.defaultRentMinutes));
   const [savingGeneral, setSavingGeneral] = useState(false);
   const [generalStatus, setGeneralStatus] = useState<string | null>(null);
 
@@ -72,6 +74,7 @@ export function AdminSettingsClient({
           shortTermResendSurchargePercent: Number(resendSurchargePercent),
           providerLowBalanceThresholdCents: Math.round(Number(lowBalanceThreshold) * 100),
           durianCreditsPerDollar: Number(durianCredits),
+          defaultRentMinutes: Number(defaultRentMinutes),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -224,6 +227,23 @@ export function AdminSettingsClient({
                 />
                 <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
                   Used to convert a Durian service&apos;s credit price into our wholesale cost (cost in cents = credits × 100 ÷ this number). Currently 680 credits = $1.
+                </p>
+              </div>
+              <div className="max-w-sm">
+                <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">
+                  Default rent time (minutes)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={1440}
+                  step={1}
+                  value={defaultRentMinutes}
+                  onChange={(e) => setDefaultRentMinutes(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+                  How long a freshly-rented number (short-term, not long-term) waits for an SMS before it auto-expires — applies to every service uniformly, not set per service.
                 </p>
               </div>
               {generalStatus && <p className="text-sm text-slate-600 dark:text-slate-400">{generalStatus}</p>}

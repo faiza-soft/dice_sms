@@ -135,7 +135,7 @@ export class AdminServicesService {
         displayOrder: dto.displayOrder ?? null,
         basePriceCents: dto.basePriceCents,
         ltrDailyPriceCents: dto.ltrDailyPriceCents,
-        rentMinutes: dto.rentMinutes ?? 7,
+        rentMinutes: dto.rentMinutes ?? 20,
         multipleSms: dto.multipleSms ?? false,
         providerMappings: {
           create: {

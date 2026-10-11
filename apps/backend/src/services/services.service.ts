@@ -27,19 +27,38 @@ export class ServicesService {
     private readonly providerRouter: ProviderRouterService,
   ) {}
 
-  async findAllActive() {
-    const services = await this.prisma.service.findMany({
-      where: { isActive: true },
-      orderBy: [
-        { displayOrder: { sort: 'asc', nulls: 'last' } },
-        { name: 'asc' },
-      ],
-      // Defense-in-depth ceiling, sized above the real catalog (~3,100
-      // active services) so the pricing page and legacy API get every
-      // service. Revisit with server-side search/pagination if the
-      // catalog grows past this.
-      take: 5000,
+  /**
+   * SiteSetting.defaultRentMinutes, not each row's own Service.rentMinutes —
+   * RentalsService now computes every non-LTR rental's real expiresAt from
+   * this same global setting (applied uniformly across every service), so
+   * every read path below shows that real figure instead of the possibly-
+   * stale per-service column.
+   */
+  private async getDefaultRentMinutes() {
+    const settings = await this.prisma.siteSetting.upsert({
+      where: { id: 'singleton' },
+      update: {},
+      create: { id: 'singleton' },
     });
+    return settings.defaultRentMinutes;
+  }
+
+  async findAllActive() {
+    const [services, rentMinutes] = await Promise.all([
+      this.prisma.service.findMany({
+        where: { isActive: true },
+        orderBy: [
+          { displayOrder: { sort: 'asc', nulls: 'last' } },
+          { name: 'asc' },
+        ],
+        // Defense-in-depth ceiling, sized above the real catalog (~3,100
+        // active services) so the pricing page and legacy API get every
+        // service. Revisit with server-side search/pagination if the
+        // catalog grows past this.
+        take: 5000,
+      }),
+      this.getDefaultRentMinutes(),
+    ]);
     return services.map((s) => ({
       code: s.code,
       name: s.name,
@@ -47,7 +66,7 @@ export class ServicesService {
       priceCents: s.basePriceCents,
       ltrDailyPriceCents: s.ltrDailyPriceCents,
       multipleSms: s.multipleSms,
-      rentMinutes: s.rentMinutes,
+      rentMinutes,
       iconUrl: s.iconUrl,
       displayOrder: s.displayOrder,
     }));
@@ -75,7 +94,7 @@ export class ServicesService {
       name: s.name,
       priceCents: s.basePriceCents,
       ltrDailyPriceCents: s.ltrDailyPriceCents,
-      rentMinutes: s.rentMinutes,
+      rentMinutes: await this.getDefaultRentMinutes(),
     };
   }
 
@@ -224,7 +243,7 @@ export class ServicesService {
       ...(isLtrFilter === true ? { ltrDailyPriceCents: { not: null } } : {}),
     };
 
-    const [services, total] = await Promise.all([
+    const [services, total, rentMinutes] = await Promise.all([
       this.prisma.service.findMany({
         where,
         orderBy: [
@@ -235,6 +254,7 @@ export class ServicesService {
         take: limit,
       }),
       this.prisma.service.count({ where }),
+      this.getDefaultRentMinutes(),
     ]);
 
     const serviceIds = services.map((s) => s.id);
@@ -281,7 +301,7 @@ export class ServicesService {
         priceCents: s.basePriceCents,
         ltrDailyPriceCents: s.ltrDailyPriceCents,
         multipleSms: s.multipleSms,
-        rentMinutes: s.rentMinutes,
+        rentMinutes,
         iconUrl: s.iconUrl,
         totalRentals,
         successRatePercent:
