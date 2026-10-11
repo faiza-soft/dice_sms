@@ -61,6 +61,16 @@ describe('SmsManAdapter', () => {
       ).rejects.toThrow('No numbers available');
     });
 
+    it('throws instead of returning a rental with "undefined" fields when the response has neither an error nor request_id/number', async () => {
+      // A differently-shaped error, a proxy/CDN error page parsed as JSON,
+      // or an API change — absence of error_code/error_msg alone doesn't
+      // prove success.
+      httpGet.mockResolvedValue({ data: {} });
+      await expect(
+        adapter.getNumber('acc-1', { providerServiceCode: 'wa' }),
+      ).rejects.toThrow('unrecognized response');
+    });
+
     it('uses the caller-supplied countryCode over the configured default', async () => {
       httpGet.mockResolvedValue({
         data: { request_id: '1', number: '15551234567' },

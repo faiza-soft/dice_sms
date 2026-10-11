@@ -61,6 +61,10 @@ const MOCK_CATALOG: ProviderCatalogEntry[] = [
 @Injectable()
 export class MockProviderAdapter implements ProviderAdapter {
   readonly name = 'mock';
+  // Dev/testing double, no real provider-side constraint to model — allowed
+  // to simulate an LTR-capable provider so the long-term rental flow stays
+  // testable end to end without needing a real LTR-supporting account.
+  readonly supportsLongTerm = true;
   private readonly pollCounts = new Map<string, number>();
   private readonly RECEIVE_AFTER_POLLS = 3;
 

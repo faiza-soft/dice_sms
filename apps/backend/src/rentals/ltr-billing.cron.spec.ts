@@ -90,7 +90,7 @@ describe('LtrBillingCron', () => {
 
     expect(prisma.transaction.create).not.toHaveBeenCalled();
     expect(prisma.rental.updateMany).toHaveBeenCalledWith({
-      where: { id: 'rental-1', status: 'WAITING' },
+      where: { id: 'rental-1', status: 'WAITING', expiresAt: expect.any(Date) },
       data: { status: 'EXPIRED' },
     });
     expect(adapter.cancel).toHaveBeenCalledWith('acc-1', 'act-1');
@@ -117,9 +117,14 @@ describe('LtrBillingCron', () => {
     await expect(cron.renewDueRentals()).resolves.toBeUndefined();
 
     expect(prisma.rental.updateMany).toHaveBeenCalledWith({
-      where: { id: 'rental-1', status: 'WAITING' },
+      where: { id: 'rental-1', status: 'WAITING', expiresAt: expect.any(Date) },
       data: { status: 'EXPIRED' },
     });
+    // Lost the EXPIRED claim — must not tell the user their (actually still-
+    // cancelled, not expired) number "expired and was released", and must
+    // not actually release it at the provider either.
+    expect(prisma.notification.create).not.toHaveBeenCalled();
+    expect(adapter.cancel).not.toHaveBeenCalled();
   });
 
   it('re-reads autoRenew fresh inside the transaction instead of trusting the outer batch snapshot — a user turning it off after the hourly fetch is not billed', async () => {
@@ -140,7 +145,7 @@ describe('LtrBillingCron', () => {
     });
     // ...and the rental lapses, same as if autoRenew had been off from the start.
     expect(prisma.rental.updateMany).toHaveBeenCalledWith({
-      where: { id: 'rental-1', status: 'WAITING' },
+      where: { id: 'rental-1', status: 'WAITING', expiresAt: expect.any(Date) },
       data: { status: 'EXPIRED' },
     });
   });

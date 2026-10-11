@@ -286,12 +286,19 @@ export class RentalsService {
       if (!mapping) continue;
       mappingFound = true;
 
-      if (dto.isLtr && candidate.adapter.supportsLongTerm === false) {
-        // This provider is mapped to the service but can't sustain a
-        // long-term rental (see ProviderAdapter.supportsLongTerm) — skip it
-        // without ever calling getNumber(), same as "not mapped" from this
-        // request's point of view, rather than silently fulfilling an LTR
-        // order from a provider that will release the number in minutes.
+      if (dto.isLtr && !candidate.adapter.supportsLongTerm) {
+        // Fail closed: skip unless the adapter EXPLICITLY declares
+        // `supportsLongTerm = true` (see ProviderAdapter.supportsLongTerm).
+        // Previously this only excluded `=== false`, so any adapter that
+        // simply never set the field (the common case — every adapter
+        // except Durian RCS, at the time this was written) was silently
+        // treated as LTR-capable by default. LtrBillingCron never re-calls
+        // the provider on renewal, it only re-charges and trusts the number
+        // is still held at the provider's end — fulfilling an LTR order
+        // through a provider that actually releases the number in minutes
+        // (like Durian) or has no long-hold product at all (like Getatext,
+        // whose own docstring says so) charges a full day's price for a
+        // rental that dies almost immediately, with no refund path.
         failures.push(
           `${candidate.adapter.name}: does not support long-term rentals`,
         );
@@ -619,13 +626,6 @@ export class RentalsService {
       throw new BadRequestException('ACCESS_READY'); // mirrors sms-activate's "already got the code" error
     }
 
-    // Must be the provider that actually fulfilled this rental, not
-    // "whatever is primary right now" — see ProviderRouterService docstring.
-    const adapter = this.providerRouter.getByProviderName(
-      rental.providerAccount.providerName,
-    );
-    await adapter.cancel(rental.providerAccountId, rental.providerActivationId);
-
     // ADR-008: claim the WAITING→CANCELLED transition keyed on the exact
     // expiresAt read above, not just status — closes a second race a
     // status-only guard still missed: RentalPollingProcessor claiming
@@ -640,10 +640,28 @@ export class RentalsService {
     // forward makes this claim fail exactly like the RECEIVED race does —
     // a lost claim isn't an error from the caller's perspective either way,
     // the rental resolved one way or another.
-    await this.prisma.rental.updateMany({
+    //
+    // Claimed BEFORE calling the provider, not after — previously the
+    // provider call happened first and this claim second, so a lost claim
+    // (the DB shows the rental already resolved some other way, e.g. a
+    // concurrent resend()) still left the provider-side cancel/release
+    // already sent. A resend() that won the race charges the user for a new
+    // code that can then never arrive, because the provider was told to
+    // release/reject that same number moments earlier regardless.
+    const claimed = await this.prisma.rental.updateMany({
       where: { id: rental.id, status: 'WAITING', expiresAt: rental.expiresAt },
       data: { status: 'CANCELLED' },
     });
+    if (claimed.count === 0) {
+      return { success: true }; // already resolved another way — nothing to cancel at the provider
+    }
+
+    // Must be the provider that actually fulfilled this rental, not
+    // "whatever is primary right now" — see ProviderRouterService docstring.
+    const adapter = this.providerRouter.getByProviderName(
+      rental.providerAccount.providerName,
+    );
+    await adapter.cancel(rental.providerAccountId, rental.providerActivationId);
 
     return { success: true };
   }

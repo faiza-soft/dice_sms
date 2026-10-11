@@ -45,6 +45,11 @@ export class GetatextAdapter
   implements ProviderAdapter
 {
   readonly name = 'getatext';
+  // Long/weekly rental is deliberately not implemented here (see this
+  // class's docstring) — explicit false, not left to RentalsService's
+  // default, so an LTR request is actually rejected rather than silently
+  // falling through to a short-term getNumber() call.
+  readonly supportsLongTerm = false;
   private readonly http: AxiosInstance;
   private readonly legacyHttp: AxiosInstance;
 

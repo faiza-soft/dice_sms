@@ -1,6 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { User } from '@prisma/client';
+import { timingSafeEqual } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { DisableTwoFactorDto } from './dto/disable-two-factor.dto';
@@ -100,7 +101,17 @@ export class TwoFactorService {
       orderBy: { createdAt: 'desc' },
     });
     if (!record) return false;
-    if (record.codeHash !== hashApiKey(code.trim())) {
+    // Constant-time, matching this codebase's own convention for comparing
+    // any other secret-derived value (auth.controller.ts's proxy-secret
+    // check, merchant-gateway.gateway.ts's webhook signature) — both sides
+    // are SHA-256 digests rather than the raw 6-digit code, so a timing
+    // side-channel here wouldn't meaningfully leak the code itself, but a
+    // plain !== still broke that convention for no reason.
+    const expected = Buffer.from(record.codeHash);
+    const actual = Buffer.from(hashApiKey(code.trim()));
+    const matches =
+      expected.length === actual.length && timingSafeEqual(expected, actual);
+    if (!matches) {
       // Count this guess against the code even though it was wrong —
       // bounds brute force to MAX_TWO_FACTOR_ATTEMPTS guesses per issued
       // code. Fire-and-forget-shaped but awaited: no claim/race concern

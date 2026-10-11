@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../../prisma/prisma.service';
+import { roleOf } from '../auth.helpers';
 import type { JwtPayload } from '../jwt-payload';
 import { resolveJwtSecret } from '../jwt-secret';
 
@@ -32,7 +33,13 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   async validate(payload: JwtPayload): Promise<JwtPayload> {
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { tokenVersion: true, isBanned: true, deletedAt: true },
+      select: {
+        email: true,
+        role: true,
+        tokenVersion: true,
+        isBanned: true,
+        deletedAt: true,
+      },
     });
 
     if (
@@ -44,7 +51,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Session is no longer valid');
     }
 
-    // Whatever is returned here becomes `request.user` in guarded routes.
-    return payload;
+    // Re-derived fresh on every request, not carried forward from
+    // `payload.role` as issued — otherwise an admin grant pulled via
+    // ADMIN_EMAILS (auth.helpers.ts's roleOf()) keeps working off a token's
+    // stale claim for up to its full 7-day lifetime: proxy.ts's own sliding-
+    // refresh only re-derives role once under a day remains on the token
+    // (see that file's REFRESH_WHEN_SECONDS_LEFT), leaving a multi-day gap
+    // where removing someone from ADMIN_EMAILS doesn't actually revoke
+    // them — unlike isBanned/tokenVersion above, which this method already
+    // re-checks against the DB on every single request. No extra DB round
+    // trip: email/role just ride along on the same lookup already running.
+    return { ...payload, email: user.email, role: roleOf(user) };
   }
 }

@@ -39,6 +39,13 @@ export class TellabotAdapter
 {
   readonly name = 'tellabot';
   readonly pollIntervalMs = 15_000;
+  // Unlike Durian RCS (auto-released 5 minutes after issue — see
+  // durianrcs.adapter.ts), Tell A Bot reports real `ltr_available`/
+  // `ltr_price` long-term stock and pricing from its own live catalog
+  // (getServiceCatalog() below) — a number isn't force-released on a timer
+  // the way Durian's are, so LtrBillingCron's re-charge-without-re-renting
+  // model (see that file's own docstring) holds for this provider.
+  readonly supportsLongTerm = true;
   private readonly http: AxiosInstance;
 
   constructor(config: ConfigService, prisma: PrismaService) {

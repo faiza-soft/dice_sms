@@ -199,15 +199,29 @@ export class LtrBillingCron {
 
     // autoRenew is off (from the start, or turned off mid-cycle), or the
     // renewal above failed for insufficient balance — either way this
-    // rental's paid-for time is up. Claimed (status: 'WAITING' guard)
-    // rather than an unconditional write — closes the narrow window where
-    // the user cancels via rentals.service.ts's cancel() in between the
-    // transaction above committing and this write running, which would
-    // otherwise silently overwrite CANCELLED back to EXPIRED.
-    await this.prisma.rental.updateMany({
-      where: { id: rental.id, status: 'WAITING' },
+    // rental's paid-for time is up. Claimed on status: 'WAITING' AND the
+    // original (reverted) expiresAt — not status alone — which closes two
+    // separate races: a user cancelling via rentals.service.ts's cancel()
+    // in between the transaction above committing and this write running
+    // (status guard), and a concurrent tick/replica successfully renewing
+    // this same rental in that same window (expiresAt guard) — the
+    // transaction above reverts expiresAt back to this exact value on
+    // insufficient-balance/autorenew-disabled, so a status-only guard still
+    // matched after a concurrent renewal pushed it forward, silently
+    // stomping that just-charged renewal back to EXPIRED.
+    const expired = await this.prisma.rental.updateMany({
+      where: { id: rental.id, status: 'WAITING', expiresAt: rental.expiresAt },
       data: { status: 'EXPIRED' },
     });
+    if (expired.count === 0) {
+      // Lost the race to a concurrent renewal (or a cancel) — the
+      // notification and provider release below both assume this rental
+      // actually just lapsed, which it didn't: sending them anyway would
+      // tell the user their just-renewed/just-cancelled number "expired and
+      // was released", and actually release it at the provider out from
+      // under whichever write actually won.
+      return;
+    }
     await this.prisma.notification.create({
       data: {
         userId: rental.userId,

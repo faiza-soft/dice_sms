@@ -78,6 +78,7 @@ describe('RentalsService', () => {
     };
     adapter = {
       name: 'mock',
+      supportsLongTerm: true,
       getNumber: jest.fn().mockResolvedValue({
         providerActivationId: 'act-1',
         phoneNumber: '15550001111',
@@ -556,11 +557,10 @@ describe('RentalsService', () => {
      * ADR-007 regression coverage — the actual bug: the final write here
      * used to be an unconditional prisma.rental.update(), which would
      * silently overwrite a rental RentalPollingProcessor had already
-     * claimed as RECEIVED (code arrived, charged) while adapter.cancel()
-     * above was in flight — hiding a real charge and blocking
-     * admin-payments.service.ts's refundRental().
+     * claimed as RECEIVED (code arrived, charged) — hiding a real charge
+     * and blocking admin-payments.service.ts's refundRental().
      */
-    it('still resolves { success: true } without throwing when the rental resolved (e.g. RECEIVED) while the provider cancel call was in flight', async () => {
+    it('still resolves { success: true } without throwing, and never calls the provider, when the rental already resolved (e.g. RECEIVED)', async () => {
       const expiresAt = new Date(Date.now() + 60_000);
       prisma.rental.findFirst.mockResolvedValue({
         id: 'rental-1',
@@ -579,6 +579,12 @@ describe('RentalsService', () => {
         where: { id: 'rental-1', status: 'WAITING', expiresAt },
         data: { status: 'CANCELLED' },
       });
+      // Claimed before calling the provider now (previously the other way
+      // around) — a lost claim means some other writer already resolved
+      // this rental, so there's nothing left to cancel at the provider, and
+      // doing so anyway would release/reject a number that charge still
+      // stands for.
+      expect(adapter.cancel).not.toHaveBeenCalled();
     });
 
     /**
@@ -593,7 +599,7 @@ describe('RentalsService', () => {
      * cancel() closes this: a resend() that already moved it forward makes
      * this claim fail instead of silently succeeding.
      */
-    it('does not overwrite a rental that resend() already renewed (moved expiresAt forward) while the provider cancel call was in flight', async () => {
+    it('does not overwrite, and does not touch the provider for, a rental that resend() already renewed (moved expiresAt forward)', async () => {
       const staleExpiresAt = new Date(Date.now() + 60_000);
       prisma.rental.findFirst.mockResolvedValue({
         id: 'rental-1',
@@ -615,6 +621,8 @@ describe('RentalsService', () => {
         where: { id: 'rental-1', status: 'WAITING', expiresAt: staleExpiresAt },
         data: { status: 'CANCELLED' },
       });
+      // Must not release/reject the number resend() just paid to keep.
+      expect(adapter.cancel).not.toHaveBeenCalled();
     });
   });
 

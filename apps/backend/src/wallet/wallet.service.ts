@@ -206,6 +206,31 @@ export class WalletService {
     amountCents: number,
     payCurrency?: string,
   ) {
+    // No idempotency key is forwarded to the gateway's createInvoice call
+    // (createPayment's own orderId is freshly regenerated on every call
+    // anyway, so even forwarding it wouldn't let the gateway recognize a
+    // retry as one) — a network blip causing this method to be called twice
+    // for what the user experiences as one click could otherwise create two
+    // independent, separately-payable invoices. Guarded here instead, fully
+    // within our own control: a WAITING deposit for the exact same amount
+    // created by this user in the last minute is almost certainly that same
+    // retried attempt, not a genuine second, deliberate deposit.
+    const DUPLICATE_WINDOW_MS = 60_000;
+    const recentDuplicate = await this.prisma.pendingDeposit.findFirst({
+      where: {
+        userId,
+        amountCents,
+        status: 'WAITING',
+        createdAt: { gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) },
+      },
+    });
+    if (recentDuplicate) {
+      throw new WalletError(
+        WalletErrorCode.DUPLICATE_DEPOSIT_ATTEMPT,
+        'A deposit for this amount was just started — check your pending deposits before starting another.',
+      );
+    }
+
     const orderId = randomUUID();
     const payment = await this.gateway.createPayment(
       orderId,
@@ -283,12 +308,23 @@ export class WalletService {
     // fails the deposit outright.
     const requestedCents = deposit.amountCents;
     const reportedCents = result.priceAmountCents;
-    const mismatch = reportedCents > 0 && reportedCents !== requestedCents;
-    if (
-      mismatch &&
+    // A non-positive or non-finite reportedCents (0, missing, or a NaN from
+    // parseWebhook's Number(parsed.amountUsd) on an unparsable value) used
+    // to make `mismatch` false — skipping both the large-mismatch FAILED
+    // check below AND the warn-log, crediting the full requestedCents with
+    // zero verification that any money actually moved. Treated as
+    // untrustworthy here instead: always a mismatch, and always routed into
+    // the large-mismatch branch (its own magnitude check can't be trusted
+    // against a NaN/non-positive figure either — `Math.abs(NaN - x) >
+    // threshold` silently evaluates to false).
+    const reportedIsUsable =
+      Number.isFinite(reportedCents) && reportedCents > 0;
+    const mismatch = !reportedIsUsable || reportedCents !== requestedCents;
+    const largeMismatch =
+      !reportedIsUsable ||
       Math.abs(reportedCents - requestedCents) >
-        Math.max(50, requestedCents * 0.25)
-    ) {
+        Math.max(50, requestedCents * 0.25);
+    if (mismatch && largeMismatch) {
       this.logger.error(
         `Deposit ${result.gatewayPaymentId}: webhook reported ${reportedCents}¢ but the invoice was for ${requestedCents}¢ — marking FAILED, not crediting`,
       );
@@ -362,13 +398,32 @@ export class WalletService {
     await this.prisma.$transaction(async (tx) => {
       // Conditional on the WHERE clause, not a separate read-then-write —
       // two concurrent transfers racing the same balance can no longer both
-      // pass a stale check and overdraft the sender.
+      // pass a stale check and overdraft the sender. transfersEnabled is
+      // re-checked here too, not just in the pre-check above — previously
+      // only the balance was guarded in the WHERE clause, so an admin
+      // disabling transfers for this user in the narrow window between the
+      // pre-check and this transaction still let an already-in-flight
+      // transfer complete.
       const debited = await tx.user.updateMany({
-        where: { id: fromUser.id, balanceCents: { gte: amountCents } },
+        where: {
+          id: fromUser.id,
+          balanceCents: { gte: amountCents },
+          transfersEnabled: true,
+        },
         data: { balanceCents: { decrement: amountCents } },
       });
       if (debited.count === 0) {
-        throw new WalletError(WalletErrorCode.NOT_ENOUGH_BALANCE);
+        // Distinguish which guard actually lost the race — a stale message
+        // (e.g. "not enough balance" when transfers were disabled) would be
+        // actively misleading, not just imprecise.
+        const current = await tx.user.findUniqueOrThrow({
+          where: { id: fromUser.id },
+        });
+        throw new WalletError(
+          current.transfersEnabled
+            ? WalletErrorCode.NOT_ENOUGH_BALANCE
+            : WalletErrorCode.TRANSFERS_DISABLED,
+        );
       }
 
       const sender = await tx.user.findUniqueOrThrow({

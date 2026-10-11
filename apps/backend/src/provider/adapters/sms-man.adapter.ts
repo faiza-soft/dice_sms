@@ -29,6 +29,11 @@ export class SmsManAdapter
   implements ProviderAdapter
 {
   readonly name = 'sms-man';
+  // No long/weekly rental endpoint is implemented here — explicit false,
+  // not left to RentalsService's default, so an LTR request is actually
+  // rejected rather than silently falling through to a short-term
+  // getNumber() call.
+  readonly supportsLongTerm = false;
   private readonly http: AxiosInstance;
   private readonly countryId: string;
 
@@ -76,6 +81,16 @@ export class SmsManAdapter
     if (data.error_code || data.error_msg) {
       throw new Error(
         `SMS-Man getNumber failed: ${data.error_msg ?? data.error_code}`,
+      );
+    }
+    // The absence of error_code/error_msg alone doesn't prove success — a
+    // differently-shaped error, a proxy/CDN error page parsed as JSON, or
+    // an API change could return neither error fields nor request_id/
+    // number. Without this, that silently persisted a rental with
+    // providerActivationId/phoneNumber literally the string "undefined".
+    if (!data.request_id || !data.number) {
+      throw new Error(
+        `SMS-Man getNumber returned an unrecognized response (missing request_id/number): ${JSON.stringify(data)}`,
       );
     }
 

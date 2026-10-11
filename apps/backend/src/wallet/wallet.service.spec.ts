@@ -34,6 +34,9 @@ describe('WalletService', () => {
       pendingDeposit: {
         create: jest.fn(),
         findUnique: jest.fn(),
+        // Defaults to "no recent duplicate" — the dedicated duplicate-guard
+        // tests override this per-call.
+        findFirst: jest.fn().mockResolvedValue(null),
         update: jest.fn(),
         // Defaults to "won the race" (count: 1) — the one test that cares
         // about losing it overrides this per-call.
@@ -106,6 +109,22 @@ describe('WalletService', () => {
       });
     });
 
+    it('rejects a second deposit for the same amount within a minute of an existing WAITING one, instead of creating a second payable invoice', async () => {
+      // No idempotency key reaches the gateway (createPayment's own orderId
+      // is freshly regenerated every call, so forwarding it wouldn't help
+      // either) — this duplicate-submission guard is this app's own
+      // defense against a network-blip retry creating two live invoices.
+      prisma.pendingDeposit.findFirst.mockResolvedValue({
+        id: 'pd-existing',
+        status: 'WAITING',
+      });
+
+      await expect(service.createDeposit('user-1', 5000)).rejects.toThrow(
+        'check your pending deposits',
+      );
+      expect(gateway.createPayment.mock.calls.length).toBe(0);
+    });
+
     it('propagates the error (rather than reporting false success) when the gateway invoice was created but the local row fails to save', async () => {
       const payment = {
         gatewayPaymentId: 'gw-2',
@@ -170,6 +189,27 @@ describe('WalletService', () => {
       expect(prisma.user.update).not.toHaveBeenCalled();
     });
 
+    it('reports TRANSFERS_DISABLED, not NOT_ENOUGH_BALANCE, when transfersEnabled was flipped off after the pre-check but before the debit transaction ran', async () => {
+      // The pre-check (outside the transaction) still sees transfersEnabled:
+      // true; an admin disables it in the narrow window before the
+      // transaction's own conditional debit runs, which now also guards on
+      // transfersEnabled — losing that claim re-reads the user to report
+      // the real reason, not just assume insufficient balance.
+      prisma.user.findUniqueOrThrow
+        .mockResolvedValueOnce(fromUser) // pre-check
+        .mockResolvedValueOnce({ ...fromUser, transfersEnabled: false }); // re-read after the lost claim
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-2',
+        email: 'recipient@example.com',
+      });
+      prisma.user.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.transfer('user-1', 'recipient@example.com', 100),
+      ).rejects.toThrow(new WalletError(WalletErrorCode.TRANSFERS_DISABLED));
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
     it('throws WalletNotFoundError when the recipient does not exist', async () => {
       prisma.user.findUniqueOrThrow.mockResolvedValue(fromUser);
       prisma.user.findUnique.mockResolvedValue(null);
@@ -204,7 +244,11 @@ describe('WalletService', () => {
       // this is what closes the race against a concurrent transfer (see
       // wallet.service.ts).
       expect(prisma.user.updateMany).toHaveBeenCalledWith({
-        where: { id: 'user-1', balanceCents: { gte: 100 } },
+        where: {
+          id: 'user-1',
+          balanceCents: { gte: 100 },
+          transfersEnabled: true,
+        },
         data: { balanceCents: { decrement: 100 } },
       });
       expect(prisma.user.update).toHaveBeenCalledWith({
@@ -448,6 +492,37 @@ describe('WalletService', () => {
         }),
       );
     });
+
+    it.each([0, NaN])(
+      'fails the deposit instead of blindly crediting it when the webhook reports an unusable amount (%p)',
+      async (priceAmountCents) => {
+        // A webhook with no usable reported amount (a gateway bug, a
+        // malformed replay, or a compromised secret) used to make the
+        // mismatch check `reportedCents > 0 && ...` false, skipping both
+        // this large-mismatch FAILED path and the warn-log, and crediting
+        // the full requestedCents with zero verification money moved.
+        gateway.parseWebhook.mockReturnValue({
+          gatewayPaymentId: 'payment-1',
+          status: 'finished',
+          priceAmountCents,
+        });
+        prisma.pendingDeposit.findUnique.mockResolvedValue({
+          id: 'dep-1',
+          status: 'WAITING',
+          userId: 'user-1',
+          amountCents: 1000,
+        });
+
+        await service.handleDepositWebhook('{}', 'sig');
+
+        expect(prisma.pendingDeposit.updateMany).toHaveBeenCalledWith({
+          where: { id: 'dep-1', status: { not: 'FINISHED' } },
+          data: { status: 'FAILED' },
+        });
+        expect(prisma.user.update).not.toHaveBeenCalled();
+        expect(prisma.transaction.create).not.toHaveBeenCalled();
+      },
+    );
 
     it('maps a non-finished gateway status onto the deposit and stops', async () => {
       gateway.parseWebhook.mockReturnValue({

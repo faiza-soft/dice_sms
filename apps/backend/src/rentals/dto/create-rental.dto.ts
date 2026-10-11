@@ -13,17 +13,26 @@ export class CreateRentalDto {
   @MaxLength(64)
   serviceCode!: string;
 
+  // Forwarded verbatim into live provider API calls (sms-man's country_id,
+  // durianrcs's cuy, getatext's area_codes/carrier, tellabot's areacode) —
+  // no allowlist here (that would need per-provider knowledge this DTO
+  // doesn't have), but a generous length cap stops an arbitrary/oversized
+  // string from reaching the upstream wholesale provider unvalidated,
+  // matching LegacyApiQueryDto's own convention for caller-supplied values.
   @IsOptional()
   @IsString()
+  @MaxLength(32)
   areaCode?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(32)
   carrier?: string;
 
   /** Provider-native country code from GET /services/:code/countries — only honored by adapters that support it (see ProviderAdapter.getCountryList). */
   @IsOptional()
   @IsString()
+  @MaxLength(32)
   countryCode?: string;
 
   /** Maximum price the caller accepts, in cents — mirrors DaisySMS's `max_price` API param. */
