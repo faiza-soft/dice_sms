@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { PlusIcon } from '@/components/icons';
-import type { ServiceOption } from '@/lib/dashboardFormat';
 import { RentNumberModal } from './RentNumberModal';
 
 /**
@@ -23,11 +22,9 @@ import { RentNumberModal } from './RentNumberModal';
  * after mount, so a page refresh doesn't re-trigger the auto-open either.
  */
 export function RentNumberButton({
-  services,
   initialServiceCode,
   autoOpen,
 }: {
-  services: ServiceOption[];
   initialServiceCode?: string;
   autoOpen?: boolean;
 }) {
@@ -63,7 +60,7 @@ export function RentNumberButton({
       </button>
 
       {modalOpen && (
-        <RentNumberModal services={services} initialServiceCode={deepLinkServiceCode} onClose={() => setModalOpen(false)} />
+        <RentNumberModal initialServiceCode={deepLinkServiceCode} onClose={() => setModalOpen(false)} />
       )}
     </>
   );

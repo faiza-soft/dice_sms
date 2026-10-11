@@ -39,6 +39,13 @@ const nextConfig: NextConfig = {
   // Monorepo root — without this, the standalone file tracer can pick the
   // wrong workspace root and omit files the production server needs.
   outputFileTracingRoot: path.join(__dirname, "../../"),
+  // krustykrab (react-select-async-paginate's own debounce dependency, used
+  // by the Rent Number modal's "Select Website" search) ships ESM-only.
+  // next/jest derives its own transformIgnorePatterns from this same list
+  // (see jest.config.ts — a plain jest.config override can only append to
+  // that array, never replace its blanket node_modules-is-ignored entry),
+  // so this one line fixes both the real build and the Jest run.
+  transpilePackages: ["krustykrab"],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

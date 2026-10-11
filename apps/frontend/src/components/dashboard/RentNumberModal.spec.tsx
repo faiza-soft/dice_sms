@@ -2,7 +2,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import toast from 'react-hot-toast';
 import { RentNumberModal } from './RentNumberModal';
 import { useRentalsStore } from '@/stores/rentalsStore';
-import type { ServiceOption } from '@/lib/dashboardFormat';
 
 jest.mock('react-hot-toast', () => ({
   __esModule: true,
@@ -16,16 +15,15 @@ jest.mock('react-hot-toast', () => ({
  * zero test coverage; this is that coverage for the rent flow.
  *
  * Most cases open the modal with initialServiceCode="wa" (a pre-selected
- * service) instead of interacting with the react-select multi-select control —
- * exercising handleRent()'s own logic doesn't require picking a service, and
- * driving react-select's menu through fireEvent is unrelated, brittle surface
- * area this suite doesn't need. The modal starts with nothing selected.
+ * service, resolved via GET /api/services/wa — see services.service.ts's
+ * findByCode()) instead of interacting with the react-select dropdown
+ * control — exercising handleRent()'s own logic doesn't require picking a
+ * service, and driving react-select's menu through fireEvent is unrelated,
+ * brittle surface area this suite doesn't need. The modal starts with
+ * nothing selected.
  */
 describe('RentNumberModal', () => {
-  const services: ServiceOption[] = [
-    { code: 'wa', name: 'WhatsApp', priceCents: 150, rentMinutes: 7 },
-    { code: 'tg', name: 'Telegram', priceCents: 100, ltrDailyPriceCents: 50, rentMinutes: 7 },
-  ];
+  const waService = { code: 'wa', name: 'WhatsApp', priceCents: 150, rentMinutes: 7 };
 
   let fetchMock: jest.Mock;
   const onClose = jest.fn();
@@ -35,9 +33,13 @@ describe('RentNumberModal', () => {
     (toast.error as jest.Mock).mockClear();
     useRentalsStore.setState({ rentals: [] });
     fetchMock = jest.fn((url: string) => {
-      // Every GET this component fires on mount (wallet refresh, bookmarks,
-      // country list) — none of them matter to handleRent()'s own logic,
-      // so they all get an inert "nothing here" response.
+      // The deep-link preselect's own lookup — every other GET this
+      // component fires on mount (wallet refresh, bookmarks, service
+      // search/pagination, country list) is irrelevant to handleRent()'s
+      // own logic, so they all get an inert "nothing here" response.
+      if (url === '/api/services/wa') {
+        return Promise.resolve({ ok: true, json: async () => waService });
+      }
       if (typeof url === 'string' && url.startsWith('/api/')) {
         return Promise.resolve({ ok: false, json: async () => ({}) });
       }
@@ -47,11 +49,11 @@ describe('RentNumberModal', () => {
   });
 
   function renderModal() {
-    return render(<RentNumberModal services={services} initialServiceCode="wa" onClose={onClose} />);
+    return render(<RentNumberModal initialServiceCode="wa" onClose={onClose} />);
   }
 
   it('starts with no website selected: the button is disabled and the placeholder shows', () => {
-    render(<RentNumberModal services={services} onClose={onClose} />);
+    render(<RentNumberModal onClose={onClose} />);
 
     expect(screen.getByRole('button', { name: /Get Number/ })).toBeDisabled();
     expect(screen.getByText('Select a website or service...')).toBeInTheDocument();
@@ -62,15 +64,27 @@ describe('RentNumberModal', () => {
       if (url === '/api/rentals' && init?.method === 'POST') {
         return Promise.resolve(handler(JSON.parse(init.body as string)));
       }
+      if (url === '/api/services/wa') {
+        return Promise.resolve({ ok: true, json: async () => waService });
+      }
       return Promise.resolve({ ok: false, json: async () => ({}) });
     });
+  }
+
+  // The deep-link preselect now resolves asynchronously (GET /api/services/wa
+  // — see services.service.ts's findByCode()), where it used to be set
+  // synchronously from a local prop — every test below waits for the submit
+  // button to actually enable before clicking it.
+  async function clickGetNumber() {
+    await waitFor(() => expect(screen.getByRole('button', { name: /Get Number/ })).not.toBeDisabled());
+    fireEvent.click(screen.getByRole('button', { name: /Get Number/ }));
   }
 
   it('POSTs the pre-selected service and closes the modal on success', async () => {
     mockRentalsPost(() => ({ ok: true, json: async () => ({ id: 'rental-1' }) }));
     renderModal();
 
-    fireEvent.click(screen.getByRole('button', { name: /Get Number/ }));
+    await clickGetNumber();
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(fetchMock).toHaveBeenCalledWith(
@@ -86,7 +100,7 @@ describe('RentNumberModal', () => {
     mockRentalsPost(() => ({ ok: false, json: async () => ({ message: 'Not enough balance.' }) }));
     renderModal();
 
-    fireEvent.click(screen.getByRole('button', { name: /Get Number/ }));
+    await clickGetNumber();
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Not enough balance.'));
     expect(onClose).not.toHaveBeenCalled();
@@ -102,7 +116,7 @@ describe('RentNumberModal', () => {
     }));
     renderModal();
 
-    fireEvent.click(screen.getByRole('button', { name: /Get Number/ }));
+    await clickGetNumber();
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Not enough balance'));
   });
@@ -112,11 +126,14 @@ describe('RentNumberModal', () => {
       if (url === '/api/rentals' && init?.method === 'POST') {
         return Promise.reject(new Error('network down'));
       }
+      if (url === '/api/services/wa') {
+        return Promise.resolve({ ok: true, json: async () => waService });
+      }
       return Promise.resolve({ ok: false, json: async () => ({}) });
     });
     renderModal();
 
-    fireEvent.click(screen.getByRole('button', { name: /Get Number/ }));
+    await clickGetNumber();
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not reach the server. Please try again.'));
     expect(onClose).not.toHaveBeenCalled();
@@ -126,7 +143,7 @@ describe('RentNumberModal', () => {
     mockRentalsPost(() => ({ ok: false, json: async () => ({ message: 'Not enough balance.' }) }));
     renderModal();
 
-    fireEvent.click(screen.getByRole('button', { name: /Get Number/ }));
+    await clickGetNumber();
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
 
     expect(screen.getByRole('button', { name: /Get Number/ })).not.toBeDisabled();

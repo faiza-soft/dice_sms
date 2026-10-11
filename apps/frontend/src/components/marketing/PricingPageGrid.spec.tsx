@@ -24,6 +24,11 @@ describe('PricingPageGrid', () => {
       if (url === '/api/rentals' && init?.method === 'POST') {
         return Promise.resolve({ ok: true, json: async () => ({ id: 'rental-1' }) });
       }
+      // RentNumberModal's own deep-link preselect (GET /api/services/facebook
+      // — see services.service.ts's findByCode()), resolved asynchronously.
+      if (url === '/api/services/facebook') {
+        return Promise.resolve({ ok: true, json: async () => services[0] });
+      }
       return Promise.resolve({ ok: false, json: async () => ({}) });
     });
     (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
@@ -36,7 +41,10 @@ describe('PricingPageGrid', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/me', expect.anything()));
 
     fireEvent.click(await screen.findByRole('button', { name: /Facebook/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /Get Number/ }));
+    // The modal's preselected service resolves asynchronously now too (the
+    // submit button starts disabled until GET /api/services/facebook lands).
+    await waitFor(() => expect(screen.getByRole('button', { name: /Get Number/ })).not.toBeDisabled());
+    fireEvent.click(screen.getByRole('button', { name: /Get Number/ }));
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/dashboard'));
   });

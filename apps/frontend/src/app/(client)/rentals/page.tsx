@@ -2,11 +2,10 @@ import { backendFetch } from '@/lib/serverApi';
 import { RentalsClient } from '@/components/RentalsClient';
 import { RentNumberButton } from '@/components/dashboard/RentNumberButton';
 import { DashboardPageHeader } from '@/components/DashboardPageHeader';
-import type { Rental, ServiceOption } from '@/lib/dashboardFormat';
+import type { Rental } from '@/lib/dashboardFormat';
 import { DEFAULT_PAGE_SIZE, DEFAULT_TAB_KEY, PAGE_SIZES, TERM_TABS, buildHistoryQuery } from '@/lib/rentalTabs';
 import { COUNTRY_OPTIONS } from '@/lib/phoneCountry';
 
-const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 const EMPTY_HISTORY = { items: [], total: 0, page: 1, limit: DEFAULT_PAGE_SIZE, pageCount: 1 };
 const KNOWN_COUNTRY_VALUES = new Set(COUNTRY_OPTIONS.map((c) => c.value));
 
@@ -27,21 +26,19 @@ export default async function RentalsPage({
 
   const query = buildHistoryQuery({ tabKey, page, limit, search, country });
 
-  const [rentalsRes, historyRes, servicesRes] = await Promise.all([
+  const [rentalsRes, historyRes] = await Promise.all([
     backendFetch('/rentals').catch(() => null),
     backendFetch(`/rentals/history?${query.toString()}`).catch(() => null),
-    fetch(`${CORE_API_URL}/services`, { cache: 'no-store' }).catch(() => null),
   ]);
   const rentals: Rental[] = rentalsRes?.ok ? await rentalsRes.json() : [];
   const initialHistory = historyRes?.ok ? await historyRes.json() : EMPTY_HISTORY;
-  const services: ServiceOption[] = servicesRes?.ok ? await servicesRes.json() : [];
 
   return (
     <div className="flex h-full flex-col">
       <DashboardPageHeader
         title="Rentals"
         subtitle="Manage your active and previous virtual number rentals in real-time."
-        action={<RentNumberButton services={services} />}
+        action={<RentNumberButton />}
       />
 
       <RentalsClient

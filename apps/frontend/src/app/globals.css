@@ -98,3 +98,47 @@ button:not(:disabled),
     animation: none;
   }
 }
+
+/* Every scrollable area (the Rent Number modal's content region, admin
+   tables, any overflow-y-auto box) was falling back to the browser's own
+   native scrollbar — on Windows that's a thick, light, square-edged bar
+   with up/down arrow buttons, unstyled and jarring against this app's dark,
+   rounded-corner design everywhere else. Thin + tinted to the dark theme
+   site-wide by default (DiceSMS is a fixed dark-mode product — see the
+   `:root` comment above); `.theme-light-scope` (forced-light marketing
+   pages, e.g. RentNumberModal opened from /pricing) gets a lighter-toned
+   version to match that page's own forced-light surface instead. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #475569 transparent; /* slate-600 thumb */
+}
+
+.theme-light-scope * {
+  scrollbar-color: #cbd5e1 transparent; /* slate-300 thumb */
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #475569; /* slate-600 */
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #64748b; /* slate-500 */
+}
+
+.theme-light-scope ::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1; /* slate-300 */
+}
+
+.theme-light-scope ::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8; /* slate-400 */
+}

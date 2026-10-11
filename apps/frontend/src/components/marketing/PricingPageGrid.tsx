@@ -155,7 +155,6 @@ export function PricingPageGrid({ services, initialQuery = '' }: { services: Ser
 
       {openCode && (
         <RentNumberModal
-          services={services}
           initialServiceCode={openCode}
           onClose={() => setOpenCode(null)}
           // A rent from this public Pricing page has nowhere on this page

@@ -20,6 +20,18 @@ export class ServicesController {
     return this.servicesService.findBrowse(query);
   }
 
+  /**
+   * Single-service lookup by exact code — see findByCode's own comment.
+   * Declared after the 'browse' literal route (and before the two-segment
+   * ':code/countries' one below, which can't collide with it either way) so
+   * Nest/Express tries the literal path first; a one-segment ':code' here
+   * would otherwise also match "GET /services/browse" itself.
+   */
+  @Get(':code')
+  findOne(@Param('code') code: string) {
+    return this.servicesService.findByCode(code);
+  }
+
   /** Real country options for the Rent Number modal's "Select Country" — see getCountryOptions' own comment for the "never invent" contract. */
   @Get(':code/countries')
   countries(@Param('code') code: string) {

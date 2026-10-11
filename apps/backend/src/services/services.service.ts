@@ -54,6 +54,32 @@ export class ServicesService {
   }
 
   /**
+   * Single-service lookup by its exact code — findBrowse()'s `search` only
+   * does a NAME substring match, so it can't reliably resolve a service
+   * from its code alone. Needed for RentNumberModal's `?service=<code>`
+   * deep-link preselect: now that the modal lazy-loads pages from
+   * findBrowse() instead of being handed the whole catalog up front, that
+   * one deep-linked service may well not be on the first page it loads.
+   * Resolves to null (never throws) for an unknown/inactive code — the
+   * modal degrades to "nothing preselected" rather than erroring, the same
+   * tolerance every other lookup here (getCountryOptions, getStockByService)
+   * already has for a service/provider that doesn't resolve.
+   */
+  async findByCode(code: string) {
+    const s = await this.prisma.service.findFirst({
+      where: { code, isActive: true },
+    });
+    if (!s) return null;
+    return {
+      code: s.code,
+      name: s.name,
+      priceCents: s.basePriceCents,
+      ltrDailyPriceCents: s.ltrDailyPriceCents,
+      rentMinutes: s.rentMinutes,
+    };
+  }
+
+  /**
    * Real stock, summed across every currently-active provider whose
    * adapter supports a live catalog query (today: only Tell A Bot, and
    * only once it has a real, active ProviderAccount row — neither is true

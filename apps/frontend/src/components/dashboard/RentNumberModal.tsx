@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import Select, { components, type MultiValue, type OptionProps } from 'react-select';
-import { FiCheck } from 'react-icons/fi';
+import { components, type GroupBase, type OptionProps, type OptionsOrGroups } from 'react-select';
+import { AsyncPaginate } from 'react-select-async-paginate';
 import { HiBookmark, HiOutlineBookmark } from 'react-icons/hi2';
 import { Modal } from '@/components/Modal';
 import { ServiceAvatar } from '@/components/marketing/ServiceAvatar';
@@ -39,32 +39,52 @@ interface WebsiteOption {
   perDay: boolean;
 }
 
+/** GET /services/browse's item shape — a superset of ServiceOption (adds category, stats, etc.) that we only pick the fields we need from. */
+interface BrowseServiceItem {
+  code: string;
+  name: string;
+  priceCents: number;
+  ltrDailyPriceCents?: number | null;
+  rentMinutes: number;
+}
+
+interface BrowseResponse {
+  items: BrowseServiceItem[];
+  page: number;
+  pageCount: number;
+}
+
+// Fetched 20 at a time per scroll-to-bottom page, but the menu's own
+// visible height only ever shows 4 rows at once (see menuList's max-h-44
+// and option's h-11 classnames below) — scrolling within the open menu
+// reveals the rest of whatever's already been fetched before triggering the next
+// 20-item page load.
+const PAGE_SIZE = 20;
+
+function toWebsiteOption(s: BrowseServiceItem | ServiceOption, term: 'short' | 'long'): WebsiteOption {
+  return {
+    value: s.code,
+    label: s.name,
+    service: { code: s.code, name: s.name, priceCents: s.priceCents, ltrDailyPriceCents: s.ltrDailyPriceCents, rentMinutes: s.rentMinutes },
+    priceCents: term === 'long' ? (s.ltrDailyPriceCents ?? 0) : s.priceCents,
+    perDay: term === 'long',
+  };
+}
+
 /**
- * Custom option row — react-select's default menu has no visible checkbox at
- * all (just a highlight tint), and no bookmark affordance. A plain closure
- * over the parent's bookmark state/handler (rather than react-select's
- * selectProps passthrough) — simplest way to get app state into a custom
- * subcomponent here, and this menu's options already re-render on every
- * search keystroke regardless.
+ * Custom option row — react-select's default menu has no bookmark
+ * affordance. A plain closure over the parent's bookmark state/handler
+ * (rather than react-select's selectProps passthrough) — simplest way to
+ * get app state into a custom subcomponent here, and this menu's options
+ * already re-render on every search keystroke regardless.
  */
-function makeWebsiteOptionRow(bookmarkedCodes: string[], onToggleBookmark: (code: string) => void) {
-  return function WebsiteOptionRow(props: OptionProps<WebsiteOption, true>) {
-    const { data, isSelected, isFocused } = props;
+function makeWebsiteOptionRow(bookmarkedCodes: string[], onToggleBookmark: (service: WebsiteOption) => void) {
+  return function WebsiteOptionRow(props: OptionProps<WebsiteOption, false>) {
+    const { data } = props;
     const bookmarked = bookmarkedCodes.includes(data.service.code);
     return (
       <components.Option {...props}>
         <span className="flex min-w-0 items-center gap-2.5">
-          <span
-            className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors ${
-              isSelected
-                ? 'border-indigo-600 bg-indigo-600'
-                : isFocused
-                  ? 'border-indigo-300 bg-white dark:bg-slate-900'
-                  : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900'
-            }`}
-          >
-            {isSelected && <FiCheck size={12} className="text-white" strokeWidth={3} />}
-          </span>
           <ServiceAvatar name={data.service.name} code={data.service.code} size={24} />
           <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900 dark:text-slate-100">{data.label}</span>
           <span className="shrink-0 text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -75,7 +95,7 @@ function makeWebsiteOptionRow(bookmarkedCodes: string[], onToggleBookmark: (code
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              onToggleBookmark(data.service.code);
+              onToggleBookmark(data);
             }}
             title={bookmarked ? 'Remove bookmark' : 'Bookmark this service'}
             aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark this service'}
@@ -104,36 +124,37 @@ const LONG_TERM_DURATIONS = ['3 Days', '7 Days', '14 Days', '30 Days'];
  * fresh on every open (same lifecycle Modal.tsx itself documents), so every
  * piece of local state below simply starts at its right default each time —
  * no separate reset-on-open function needed.
+ *
+ * The "Select Website" dropdown lazy-loads 20 services at a time from
+ * GET /services/browse (scroll for more, type to search server-side)
+ * instead of being handed the whole active catalog up front — the catalog
+ * is large enough that shipping it in full on every Dashboard/Rentals page
+ * load was pure waste for a control most visits never even open.
  */
 export function RentNumberModal({
-  services,
   initialServiceCode,
   onClose,
   onSuccess,
 }: {
-  services: ServiceOption[];
-  /** Pre-selects this service on open instead of the catalog's first entry — set when arriving from a Pricing card or a `?service=` deep link. */
+  /** Pre-selects this service on open instead of nothing — set when arriving from a Pricing card or a `?service=` deep link. */
   initialServiceCode?: string;
   onClose: () => void;
   /**
-   * Called (in addition to onClose) only when at least one rental actually
-   * went through — lets a caller on a page that isn't the dashboard itself
-   * (e.g. PricingPageGrid) send the user somewhere they can actually see
-   * the new rental, instead of leaving them on the same page with no
-   * visible confirmation beyond the modal quietly closing.
+   * Called (in addition to onClose) only when the rental actually went
+   * through — lets a caller on a page that isn't the dashboard itself (e.g.
+   * PricingPageGrid) send the user somewhere they can actually see the new
+   * rental, instead of leaving them on the same page with no visible
+   * confirmation beyond the modal quietly closing.
    */
   onSuccess?: () => void;
 }) {
   const [term, setTerm] = useState<'short' | 'long'>('short');
   const [longDuration, setLongDuration] = useState(LONG_TERM_DURATIONS[0]);
-  const [selectedCodes, setSelectedCodes] = useState<string[]>(
-    // Nothing is preselected unless the modal was opened for a specific service.
-    initialServiceCode ? [initialServiceCode] : [],
-  );
+  const [selectedOption, setSelectedOption] = useState<WebsiteOption | null>(null);
   const [countries, setCountries] = useState<CountryOption[]>([]);
   const [selectedCountry, setSelectedCountry] = useState('');
   const [renting, setRenting] = useState(false);
-  const [bookmarkedCodes, setBookmarkedCodes] = useState<string[]>([]);
+  const [bookmarks, setBookmarks] = useState<WebsiteOption[]>([]);
   const balanceCents = useWalletStore((s) => s.balanceCents);
 
   // Outside the Dashboard (e.g. opened from the public Pricing page) nothing
@@ -147,13 +168,14 @@ export function RentNumberModal({
   // Backed by GET /bookmarks (per-account, not per-device) — loaded once on
   // mount so the row is ready by the time the modal first opens. Starts
   // empty (no suggested defaults) and the row stays hidden until the
-  // customer bookmarks something of their own.
+  // customer bookmarks something of their own. Returns full service data
+  // (not just codes) precisely so this row never needs the full catalog.
   useEffect(() => {
     let cancelled = false;
     fetch('/api/bookmarks', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : []))
-      .then((data: string[]) => {
-        if (!cancelled) setBookmarkedCodes(Array.isArray(data) ? data : []);
+      .then((data: BrowseServiceItem[]) => {
+        if (!cancelled && Array.isArray(data)) setBookmarks(data.map((s) => toWebsiteOption(s, 'short')));
       })
       .catch(() => {
         // logged out / network error — just start with none bookmarked
@@ -163,10 +185,32 @@ export function RentNumberModal({
     };
   }, []);
 
-  function toggleBookmark(code: string) {
-    const bookmarked = bookmarkedCodes.includes(code);
+  // initialServiceCode (a deep link's own service) may well not be on the
+  // dropdown's first lazy-loaded page, so it's resolved directly by code
+  // instead — see services.service.ts's findByCode() for why findBrowse's
+  // own name-substring search can't be reused for this.
+  useEffect(() => {
+    if (!initialServiceCode) return;
+    let cancelled = false;
+    fetch(`/api/services/${initialServiceCode}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: BrowseServiceItem | null) => {
+        if (!cancelled && data) setSelectedOption(toWebsiteOption(data, 'short'));
+      })
+      .catch(() => {
+        // Deep link didn't resolve — just open with nothing preselected.
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function toggleBookmark(service: WebsiteOption) {
+    const code = service.service.code;
+    const bookmarked = bookmarks.some((b) => b.service.code === code);
     // Optimistic — the button should flip instantly, not wait on the round trip.
-    setBookmarkedCodes((prev) => (bookmarked ? prev.filter((c) => c !== code) : [...prev, code]));
+    setBookmarks((prev) => (bookmarked ? prev.filter((b) => b.service.code !== code) : [...prev, service]));
     const request = bookmarked
       ? fetch(`/api/bookmarks/${code}`, { method: 'DELETE' })
       : fetch('/api/bookmarks', {
@@ -176,40 +220,29 @@ export function RentNumberModal({
         });
     request
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: string[] | null) => {
-        if (data) setBookmarkedCodes(data);
+      .then((data: BrowseServiceItem[] | null) => {
+        if (data) setBookmarks(data.map((s) => toWebsiteOption(s, 'short')));
       })
       .catch(() => {
         // Roll back on failure — the optimistic flip above didn't actually stick.
-        setBookmarkedCodes((prev) => (bookmarked ? [...prev, code] : prev.filter((c) => c !== code)));
+        setBookmarks((prev) => (bookmarked ? [...prev, service] : prev.filter((b) => b.service.code !== code)));
       });
   }
-
-  // No default suggestions — the row only ever shows what the customer has
-  // actually bookmarked themselves (empty until then), per explicit request.
-  const bookmarkServices = useMemo(() => {
-    return bookmarkedCodes
-      .map((code) => services.find((s) => s.code === code))
-      .filter((s): s is ServiceOption => !!s)
-      .map((s) => ({ label: s.name, service: s }));
-  }, [services, bookmarkedCodes]);
 
   // Real country options for the selected service, when the provider that
   // would fulfil it actually supports choosing one (see
   // GET /services/:code/countries — resolves to [] rather than a guess for
   // every provider that doesn't, so the dropdown below simply doesn't
-  // render in that case instead of showing a fake choice). Only meaningful
-  // for a single selected service — a bulk multi-service order has no one
-  // provider/country to ask, so the section is skipped entirely then.
-  const soloCode = selectedCodes.length === 1 ? selectedCodes[0] : null;
+  // render in that case instead of showing a fake choice).
+  const selectedCode = selectedOption?.value ?? null;
   useEffect(() => {
     setSelectedCountry('');
-    if (!soloCode) {
+    if (!selectedCode) {
       setCountries([]);
       return;
     }
     let cancelled = false;
-    fetch(`/api/services/${soloCode}/countries`, { cache: 'no-store' })
+    fetch(`/api/services/${selectedCode}/countries`, { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : []))
       .then((data: CountryOption[]) => {
         if (!cancelled) setCountries(Array.isArray(data) ? data : []);
@@ -220,54 +253,29 @@ export function RentNumberModal({
     return () => {
       cancelled = true;
     };
-  }, [soloCode]);
+  }, [selectedCode]);
 
-  // Long Term only ever lists services that actually have LTR pricing —
-  // switching the term filters the list instead of showing every service
-  // and then failing (or silently charging the wrong price) for ones that
-  // don't support it.
-  const eligibleServices = useMemo(
-    () => (term === 'long' ? services.filter((s) => !!s.ltrDailyPriceCents) : services),
-    [services, term],
-  );
-
-  const selectedServices = eligibleServices.filter((s) => selectedCodes.includes(s.code));
-  const primaryService = selectedServices[0];
-  const websiteOptions: WebsiteOption[] = useMemo(
-    () =>
-      eligibleServices.map((s) => ({
-        value: s.code,
-        label: s.name,
-        service: s,
-        priceCents: term === 'long' ? (s.ltrDailyPriceCents ?? 0) : s.priceCents,
-        perDay: term === 'long',
-      })),
-    [eligibleServices, term],
-  );
-  const selectedOptions = websiteOptions.filter((o) => selectedCodes.includes(o.value));
-  // eligibleServices already filters to LTR-priced services when term is
-  // 'long' (see above), so every selectedService qualifies by construction.
-  const activeLtr = term === 'long' && selectedServices.length > 0;
-  const totalPriceCents = selectedServices.reduce(
-    (sum, s) => sum + (activeLtr ? (s.ltrDailyPriceCents ?? 0) : s.priceCents),
-    0,
-  );
+  const activeLtr = term === 'long' && !!selectedOption;
+  const priceCents = selectedOption
+    ? activeLtr
+      ? (selectedOption.service.ltrDailyPriceCents ?? 0)
+      : selectedOption.service.priceCents
+    : 0;
   const selectedCountryEntry = countries.find((c) => c.code === selectedCountry);
 
-  function toggleService(code: string) {
-    setSelectedCodes((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
+  function selectBookmark(service: WebsiteOption) {
+    setSelectedOption((prev) => (prev?.value === service.service.code ? null : { ...service, perDay: term === 'long' }));
   }
 
   function handleTermChange(next: 'short' | 'long') {
     setTerm(next);
     // A service selected under the previous term may not belong to the new
-    // one (e.g. it has no LTR pricing) — drop only those, keep the rest,
-    // rather than leaving a stale, now-invalid selection or wiping everything.
-    const nextList = next === 'long' ? services.filter((s) => !!s.ltrDailyPriceCents) : services;
-    const nextCodes = new Set(nextList.map((s) => s.code));
-    setSelectedCodes((prev) => {
-      const kept = prev.filter((c) => nextCodes.has(c));
-      return kept;
+    // one (e.g. it has no LTR pricing) — drop it rather than leaving a
+    // stale, now-invalid selection.
+    setSelectedOption((prev) => {
+      if (!prev) return null;
+      if (next === 'long' && !prev.service.ltrDailyPriceCents) return null;
+      return { ...prev, perDay: next === 'long' };
     });
   }
 
@@ -278,57 +286,58 @@ export function RentNumberModal({
     handleTermChange('long');
   }
 
+  async function loadServiceOptions(
+    inputValue: string,
+    _loadedOptions: OptionsOrGroups<WebsiteOption, GroupBase<WebsiteOption>>,
+    additional: { page: number } | undefined,
+  ): Promise<{ options: WebsiteOption[]; hasMore: boolean; additional: { page: number } }> {
+    const page = additional?.page ?? 1;
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: String(PAGE_SIZE),
+      type: term,
+      ...(inputValue && { search: inputValue }),
+    });
+    try {
+      const res = await fetch(`/api/services/browse?${params.toString()}`, { cache: 'no-store' });
+      const data: BrowseResponse = res.ok ? await res.json() : { items: [], page: 1, pageCount: 1 };
+      return {
+        options: data.items.map((s) => toWebsiteOption(s, term)),
+        hasMore: data.page < data.pageCount,
+        additional: { page: page + 1 },
+      };
+    } catch {
+      return { options: [], hasMore: false, additional: { page } };
+    }
+  }
+
   async function handleRent(e: React.FormEvent) {
     e.preventDefault();
-    if (selectedServices.length === 0) return;
+    if (!selectedOption) return;
     setRenting(true);
-    // One POST per selected service, sequentially (not Promise.all) — this
-    // is a real-money action per number, so a slow/failing provider for one
-    // service shouldn't fire a burst of concurrent create() calls for the
-    // rest. Best-effort: a failure on one service doesn't stop the others.
-    let succeeded = 0;
-    // Distinct friendly reasons only — one toast reports *why* renting
-    // failed (e.g. "Not enough balance"), not a per-service breakdown
-    // (previously showed "Telegram: NOT_ENOUGH_BALANCE; Icloud:
-    // NOT_ENOUGH_BALANCE" inline, the raw backend code repeated per
-    // service, which a user can't act on any more than the single
-    // underlying reason already tells them).
-    const failureReasons = new Set<string>();
     try {
-      for (const s of selectedServices) {
-        try {
-          const res = await fetch('/api/rentals', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              serviceCode: s.code,
-              ...(activeLtr && { isLtr: true }),
-              // Only meaningful (and only fetched) for a single-service
-              // selection — see soloCode above.
-              ...(selectedServices.length === 1 && selectedCountry && { countryCode: selectedCountry }),
-            }),
-          });
-          // A non-JSON body (e.g. a proxy's HTML error page) shouldn't
-          // throw here and get mislabeled "network error" below — only an
-          // actual failed fetch() should.
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            failureReasons.add(friendlyRentError(data));
-            continue;
-          }
-          succeeded += 1;
-        } catch {
-          failureReasons.add('Could not reach the server. Please try again.');
-        }
+      const res = await fetch('/api/rentals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          serviceCode: selectedOption.value,
+          ...(activeLtr && { isLtr: true }),
+          ...(selectedCountry && { countryCode: selectedCountry }),
+        }),
+      });
+      // A non-JSON body (e.g. a proxy's HTML error page) shouldn't throw
+      // here and get mislabeled "network error" below — only an actual
+      // failed fetch() should.
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(friendlyRentError(data));
+        return;
       }
-      if (succeeded > 0) useRentalsStore.getState().refresh();
-      if (failureReasons.size === 0) {
-        onClose();
-        onSuccess?.();
-      } else {
-        const reasons = [...failureReasons].join(', ');
-        toast.error(succeeded > 0 ? `${succeeded} of ${selectedServices.length} rented — ${reasons}` : reasons);
-      }
+      useRentalsStore.getState().refresh();
+      onClose();
+      onSuccess?.();
+    } catch {
+      toast.error('Could not reach the server. Please try again.');
     } finally {
       setRenting(false);
     }
@@ -340,14 +349,31 @@ export function RentNumberModal({
       subtitle="Rent a private virtual number for instant SMS verification."
       onClose={onClose}
       maxWidthClassName="max-w-2xl"
+      // Natural height, not fixed — a fixed height (tried 500px, then
+      // 540px) left a large dead gap between the dropdown and the price
+      // summary whenever the form's actual content was shorter than that
+      // (no bookmark row, no country select, dropdown closed), which looked
+      // broken rather than clean. The modal just sizes to whatever's
+      // actually showing, same as before any of this.
       maxHeightClassName=""
     >
       <form onSubmit={handleRent} className="flex flex-col">
-        {/* Everything above the price summary scrolls in its own region — the
-            summary box, balance line, and action buttons below stay pinned to
-            the bottom of the modal regardless of how tall this gets (many
-            selected services, an open country list, etc). */}
-        <div className="space-y-4">
+        {/* No overflow-y-auto here on purpose, even though this section can
+            visually exceed its own natural content height when the dropdown
+            is open — the "Select Website" dropdown's open menu is
+            `position: absolute` relative to its own control (inline, not a
+            portal — tried that twice, it mispositioned the menu entirely in
+            practice despite matching react-select's own documented API).
+            An absolutely-positioned child still grows its nearest
+            overflow:auto ancestor's scrollHeight when it visually extends
+            past that ancestor's own bounds, even though the child itself
+            never needs to scroll — overflow-y-auto here turned every
+            dropdown open into a second, unwanted scrollbar. Leaving this
+            unconstrained lets the open menu float freely over whatever's
+            below it (the summary box, balance line, buttons) exactly like
+            any ordinary page dropdown — those are still reachable the
+            instant the menu closes, nothing is ever permanently hidden. */}
+        <div className="space-y-5">
         {/* flex-wrap — at narrow (mobile) widths the label + toggle pill
             group don't fit on one row; without wrapping, the shrink-0
             toggle group overflowed the modal's right edge instead of
@@ -402,24 +428,24 @@ export function RentNumberModal({
           </div>
         )}
 
-        {bookmarkServices.length > 0 && (
+        {bookmarks.length > 0 && (
           <div>
             <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
               <HiBookmark size={13} className="text-indigo-500" /> BookMark
             </p>
             <div className="flex flex-wrap gap-2">
-              {bookmarkServices.map(({ label, service }) => (
+              {bookmarks.map((b) => (
                 <button
-                  key={label}
+                  key={b.value}
                   type="button"
-                  onClick={() => toggleService(service!.code)}
+                  onClick={() => selectBookmark(b)}
                   className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                    selectedCodes.includes(service!.code)
+                    selectedOption?.value === b.value
                       ? 'border-indigo-500 bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400'
                       : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-600'
                   }`}
                 >
-                  {label}
+                  {b.label}
                 </button>
               ))}
             </div>
@@ -429,33 +455,48 @@ export function RentNumberModal({
         <div>
           <div className="mb-1.5 flex items-center justify-between">
             <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Select Website</label>
-            {selectedCodes.length > 0 && (
-              <span className="text-xs text-slate-400 dark:text-slate-500">
-                {selectedCodes.length} {selectedCodes.length === 1 ? 'service' : 'services'} selected
-              </span>
-            )}
+            {/* Static, not a live selector — same convention as the public
+                Pricing page's own badge (PricingPageGrid.tsx): every number
+                here is US-issued, there's no real per-country catalog to
+                switch between yet. */}
+            <span className="shrink-0 text-xs text-slate-400 dark:text-slate-500">🇺🇸 United States</span>
           </div>
-          <Select<WebsiteOption, true>
-            isMulti
+          <AsyncPaginate<WebsiteOption, GroupBase<WebsiteOption>, { page: number }, false>
             unstyled
             // A fixed instanceId keeps react-select's generated element ids
             // identical on the server and the client (its default counter
             // differs between them and caused a hydration mismatch).
             instanceId="rent-number-website"
             inputId="rent-number-website-select"
-            options={websiteOptions}
-            value={selectedOptions}
-            onChange={(opts) => setSelectedCodes((opts as MultiValue<WebsiteOption>).map((o) => o.value))}
+            value={selectedOption}
+            onChange={(opt) => setSelectedOption(opt)}
+            loadOptions={loadServiceOptions}
+            // Reset the loaded pages/search whenever the term changes — a
+            // service list loaded under "short" (different prices, and a
+            // different eligible set once "long" filters to LTR-only) must
+            // never be served stale from cache after switching tabs.
+            cacheUniqs={[term]}
+            debounceTimeout={300}
+            defaultOptions
             placeholder="Select a website or service..."
             // Opens downward when there is room and flips up when there isn't,
             // so the option list stays inside the modal instead of off-screen.
             menuPlacement="auto"
-            hideSelectedOptions={false}
-            closeMenuOnSelect={false}
-            noOptionsMessage={() =>
-              eligibleServices.length === 0 ? 'No services currently offer long-term rentals.' : 'No services match'
+            // react-select computes the menu's own height as an inline
+            // style (based on menuPlacement's available-space calculation),
+            // which always wins over the menuList classNames' max-height
+            // below (a CSS class loses to an inline style no matter what
+            // the class says) — that's why max-h-* alone never actually
+            // constrained anything despite several attempts. This is the
+            // real, documented way to cap it: 176px = exactly 4 × the
+            // option row's own fixed h-11 (44px) height.
+            maxMenuHeight={176}
+            isClearable
+            noOptionsMessage={({ inputValue }) =>
+              term === 'long' && !inputValue ? 'No services currently offer long-term rentals.' : 'No services match'
             }
-            components={{ Option: makeWebsiteOptionRow(bookmarkedCodes, toggleBookmark) }}
+            loadingMessage={() => 'Loading…'}
+            components={{ Option: makeWebsiteOptionRow(bookmarks.map((b) => b.service.code), toggleBookmark) }}
             classNames={{
               container: () => 'relative',
               // dark:bg-slate-800, not -900 — the modal itself is
@@ -463,23 +504,35 @@ export function RentNumberModal({
               // shade as the surface it sits on reads as part of the
               // background instead of a distinct, clickable field.
               control: ({ isFocused }) =>
-                `rounded-xl border bg-white px-2.5 py-1.5 text-sm shadow-sm transition-colors dark:bg-slate-800 ${
+                `rounded-xl border bg-white px-3 py-2 text-sm shadow-sm transition-colors dark:bg-slate-800 ${
                   isFocused ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-700'
                 }`,
               placeholder: () => 'text-slate-400 dark:text-slate-500',
               input: () => 'text-slate-900 dark:text-slate-100',
-              // Selected chips can grow to a lot of lines with many
-              // services picked — cap that area's own height with its
-              // own scroll too, so it can never be the thing that grows
-              // the modal either.
-              valueContainer: () => 'gap-1 py-0.5 max-h-24 overflow-y-auto',
+              singleValue: () => 'text-slate-900 dark:text-slate-100',
               menu: () => 'absolute left-0 right-0 z-20 mt-2 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden dark:border-slate-700 dark:bg-slate-900',
-              menuList: () => 'max-h-60 py-1.5',
-              option: ({ isFocused }) => `px-3 py-2.5 cursor-pointer ${isFocused ? 'bg-slate-50 dark:bg-slate-800' : 'bg-white dark:bg-slate-900'}`,
+              // The real height cap is the maxMenuHeight prop above (176px)
+              // — this max-h-44 is just a harmless, consistent-looking
+              // fallback for the rare case maxMenuHeight isn't honored
+              // (e.g. a future react-select update). `option` below is
+              // given an explicit h-11 (44px) instead of sizing to its own
+              // content, so 4 × 44px = 176px lines up exactly either way.
+              menuList: () => 'max-h-44 py-1.5',
+              // No checkbox on each row any more — this is a single-select
+              // dropdown (picking one replaces the previous pick, it was
+              // never a multi-select), so a checkbox implied a selection
+              // model this control doesn't have. The currently-selected
+              // row's own background tint is the only indicator needed now.
+              option: ({ isFocused, isSelected }) =>
+                `flex h-11 items-center px-3 cursor-pointer ${
+                  isSelected
+                    ? 'bg-indigo-50 dark:bg-indigo-500/10'
+                    : isFocused
+                      ? 'bg-slate-50 dark:bg-slate-800'
+                      : 'bg-white dark:bg-slate-900'
+                }`,
               noOptionsMessage: () => 'px-3 py-6 text-center text-sm text-slate-400 dark:text-slate-500',
-              multiValue: () => 'flex items-center gap-1.5 rounded-lg bg-indigo-50 pl-2 pr-1 py-1 m-0.5 dark:bg-indigo-500/10',
-              multiValueLabel: () => 'text-xs font-semibold text-indigo-700 dark:text-indigo-400',
-              multiValueRemove: () => 'rounded-md p-0.5 text-indigo-400 hover:bg-indigo-100 hover:text-indigo-700 dark:text-indigo-500 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-300',
+              loadingMessage: () => 'px-3 py-6 text-center text-sm text-slate-400 dark:text-slate-500',
               indicatorSeparator: () => 'hidden',
               dropdownIndicator: () => 'shrink-0 text-slate-400 px-1.5 dark:text-slate-500',
               clearIndicator: () => 'shrink-0 text-slate-400 px-1.5 cursor-pointer hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300',
@@ -507,36 +560,30 @@ export function RentNumberModal({
         )}
         </div>
 
-        <div className="shrink-0 space-y-4 pt-4">
-        <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800">
+        <div className="shrink-0 space-y-4 pt-5">
+        <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm dark:border-slate-700 dark:bg-slate-800">
           <div className="flex justify-between gap-3">
             <span className="shrink-0 text-slate-500 dark:text-slate-400">Service:</span>
             <span className="truncate text-right font-medium text-slate-900 dark:text-slate-100">
-              {selectedServices.length === 0
-                ? '—'
-                : selectedServices.length === 1
-                  ? primaryService!.name
-                  : selectedServices.map((s) => s.name).join(', ')}
+              {selectedOption ? selectedOption.label : '—'}
             </span>
           </div>
           {selectedCountryEntry && (
-            <div className="flex justify-between border-t border-slate-200 pt-1.5 dark:border-slate-700">
+            <div className="flex justify-between border-t border-slate-200 pt-2 dark:border-slate-700">
               <span className="text-slate-500 dark:text-slate-400">Region:</span>
               <span className="font-medium text-slate-900 dark:text-slate-100">{selectedCountryEntry.name}</span>
             </div>
           )}
           {selectedCountryEntry?.availableCount !== undefined && (
-            <div className="flex justify-between border-t border-slate-200 pt-1.5 dark:border-slate-700">
+            <div className="flex justify-between border-t border-slate-200 pt-2 dark:border-slate-700">
               <span className="text-slate-500 dark:text-slate-400">Available Stock:</span>
               <span className="font-medium text-emerald-600">{selectedCountryEntry.availableCount} numbers online</span>
             </div>
           )}
-          <div className="flex justify-between border-t border-slate-200 pt-1.5 dark:border-slate-700">
-            <span className="text-slate-500 dark:text-slate-400">
-              {activeLtr ? 'Price / day:' : selectedServices.length > 1 ? 'Total Rental Cost (all):' : 'Total Rental Cost:'}
-            </span>
+          <div className="flex justify-between border-t border-slate-200 pt-2 dark:border-slate-700">
+            <span className="text-slate-500 dark:text-slate-400">{activeLtr ? 'Price / day:' : 'Total Rental Cost:'}</span>
             <span className="font-semibold text-indigo-600 dark:text-indigo-400">
-              {selectedServices.length > 0 ? formatPrice(totalPriceCents) : '—'}
+              {selectedOption ? formatPrice(priceCents) : '—'}
             </span>
           </div>
         </div>
@@ -545,9 +592,9 @@ export function RentNumberModal({
           <span className="text-slate-400 dark:text-slate-500">
             Available Balance: {balanceCents !== null ? formatPrice(balanceCents) : '—'}
           </span>
-          {!activeLtr && primaryService && selectedServices.length === 1 && (
+          {!activeLtr && selectedOption && (
             <span className="font-medium text-emerald-600">
-              Auto-refunds if no SMS received in {primaryService.rentMinutes}m
+              Auto-refunds if no SMS received in {selectedOption.service.rentMinutes}m
             </span>
           )}
         </div>
@@ -562,16 +609,10 @@ export function RentNumberModal({
           </button>
           <button
             type="submit"
-            disabled={renting || selectedServices.length === 0}
+            disabled={renting || !selectedOption}
             className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 py-2.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
           >
-            {renting
-              ? 'Renting…'
-              : selectedServices.length === 0
-                ? 'Get Number'
-                : selectedServices.length === 1
-                  ? `Get Number (${formatPrice(totalPriceCents)}${activeLtr ? '/day' : ''})`
-                  : `Get ${selectedServices.length} Numbers (${formatPrice(totalPriceCents)}${activeLtr ? '/day' : ''})`}
+            {renting ? 'Renting…' : selectedOption ? `Get Number (${formatPrice(priceCents)}${activeLtr ? '/day' : ''})` : 'Get Number'}
           </button>
         </div>
         </div>
