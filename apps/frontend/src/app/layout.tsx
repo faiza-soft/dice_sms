@@ -94,12 +94,18 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             beforeInteractive strategy is the documented way to inject a
             script into the initial server HTML from the root layout and
             have Next.js itself guarantee it actually executes, still before
-            hydration — same no-FOUC timing as before. */}
-        <Script
-          id="theme-init"
-          strategy="beforeInteractive"
-          dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
-        />
+            hydration — same no-FOUC timing as before.
+            Inline content passed as `children` (a plain string), not
+            `dangerouslySetInnerHTML` — Next 16.2.5's CVE-2026-44580 fix
+            (HTML-escaping beforeInteractive inline content before
+            embedding) changed dangerouslySetInnerHTML's render path enough
+            to trip this exact same "script tag" dev warning again on this
+            one prop; `children` goes through next/script's normal inline-
+            script handling (already used below for gtag-init) and doesn't
+            hit it. */}
+        <Script id="theme-init" strategy="beforeInteractive">
+          {THEME_INIT_SCRIPT}
+        </Script>
         <Script
           src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
           strategy="afterInteractive"

@@ -215,7 +215,11 @@ export function RentalsClient({
     // the row list refreshed as if the cancel succeeded even when the
     // backend rejected it (e.g. a code arrived moments before the click).
     try {
-      await mutate(`/api/rentals/${id}/cancel`, { method: 'POST' });
+      await mutate(
+        `/api/rentals/${id}/cancel`,
+        { method: 'POST' },
+        { loading: 'Cancelling…', success: 'Rental cancelled.' },
+      );
     } catch {
       return;
     }

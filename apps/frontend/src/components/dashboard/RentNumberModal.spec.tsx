@@ -102,7 +102,7 @@ describe('RentNumberModal', () => {
 
     await clickGetNumber();
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Not enough balance.'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Not enough balance.', expect.anything()));
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -118,7 +118,7 @@ describe('RentNumberModal', () => {
 
     await clickGetNumber();
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Not enough balance'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Not enough balance', expect.anything()));
   });
 
   it('shows a network-error message via a toast instead of an unhandled rejection when the rental request throws', async () => {
@@ -135,7 +135,9 @@ describe('RentNumberModal', () => {
 
     await clickGetNumber();
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not reach the server. Please try again.'));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Could not reach the server. Please try again.', expect.anything()),
+    );
     expect(onClose).not.toHaveBeenCalled();
   });
 

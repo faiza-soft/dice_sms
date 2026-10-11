@@ -7,7 +7,7 @@ import { AsyncPaginate } from 'react-select-async-paginate';
 import { HiBookmark, HiOutlineBookmark } from 'react-icons/hi2';
 import { Modal } from '@/components/Modal';
 import { ServiceAvatar } from '@/components/marketing/ServiceAvatar';
-import { formatPrice, type CountryOption, type ServiceOption } from '@/lib/dashboardFormat';
+import { formatPrice, type ServiceOption } from '@/lib/dashboardFormat';
 import { useRentalsStore } from '@/stores/rentalsStore';
 import { useWalletStore } from '@/stores/walletStore';
 
@@ -157,8 +157,6 @@ export function RentNumberModal({
   const [term, setTerm] = useState<'short' | 'long'>('short');
   const [longDuration, setLongDuration] = useState(LONG_TERM_DURATIONS[0]);
   const [selectedOption, setSelectedOption] = useState<WebsiteOption | null>(null);
-  const [countries, setCountries] = useState<CountryOption[]>([]);
-  const [selectedCountry, setSelectedCountry] = useState('');
   const [renting, setRenting] = useState(false);
   const [bookmarks, setBookmarks] = useState<WebsiteOption[]>([]);
   const balanceCents = useWalletStore((s) => s.balanceCents);
@@ -235,39 +233,12 @@ export function RentNumberModal({
       });
   }
 
-  // Real country options for the selected service, when the provider that
-  // would fulfil it actually supports choosing one (see
-  // GET /services/:code/countries — resolves to [] rather than a guess for
-  // every provider that doesn't, so the dropdown below simply doesn't
-  // render in that case instead of showing a fake choice).
-  const selectedCode = selectedOption?.value ?? null;
-  useEffect(() => {
-    setSelectedCountry('');
-    if (!selectedCode) {
-      setCountries([]);
-      return;
-    }
-    let cancelled = false;
-    fetch(`/api/services/${selectedCode}/countries`, { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data: CountryOption[]) => {
-        if (!cancelled) setCountries(Array.isArray(data) ? data : []);
-      })
-      .catch(() => {
-        if (!cancelled) setCountries([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedCode]);
-
   const activeLtr = term === 'long' && !!selectedOption;
   const priceCents = selectedOption
     ? activeLtr
       ? (selectedOption.service.ltrDailyPriceCents ?? 0)
       : selectedOption.service.priceCents
     : 0;
-  const selectedCountryEntry = countries.find((c) => c.code === selectedCountry);
 
   function selectBookmark(service: WebsiteOption) {
     setSelectedOption((prev) => (prev?.value === service.service.code ? null : { ...service, perDay: term === 'long' }));
@@ -321,6 +292,11 @@ export function RentNumberModal({
     e.preventDefault();
     if (!selectedOption) return;
     setRenting(true);
+    // Not mutate() — that helper's error toast reads only data.message, which
+    // would lose friendlyRentError()'s code→human-message mapping below (e.g.
+    // NOT_ENOUGH_BALANCE). Same loading→success/error toast-id morph as
+    // mutate(), done manually so that mapping survives.
+    const toastId = toast.loading('Renting a number…');
     try {
       const res = await fetch('/api/rentals', {
         method: 'POST',
@@ -328,7 +304,10 @@ export function RentNumberModal({
         body: JSON.stringify({
           serviceCode: selectedOption.value,
           ...(activeLtr && { isLtr: true }),
-          ...(selectedCountry && { countryCode: selectedCountry }),
+          // No countryCode — every number is US-issued (see the static
+          // "Select Country" field below), so there's nothing real left to
+          // choose between; omitting it lets the provider use its own
+          // default, same as it always did when nothing was picked before.
         }),
       });
       // A non-JSON body (e.g. a proxy's HTML error page) shouldn't throw
@@ -336,14 +315,15 @@ export function RentNumberModal({
       // failed fetch() should.
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(friendlyRentError(data));
+        toast.error(friendlyRentError(data), { id: toastId });
         return;
       }
+      toast.success('Number rented.', { id: toastId });
       useRentalsStore.getState().refresh();
       onClose();
       onSuccess?.();
     } catch {
-      toast.error('Could not reach the server. Please try again.');
+      toast.error('Could not reach the server. Please try again.', { id: toastId });
     } finally {
       setRenting(false);
     }
@@ -459,6 +439,20 @@ export function RentNumberModal({
         )}
 
         <div>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Select Country</label>
+          {/* Not disabled — stays clickable like a normal select, but
+              there's only one option, since every number here is
+              US-issued and there's no real per-country catalog to switch
+              between yet. */}
+          <select
+            defaultValue="US"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+          >
+            <option value="US">United States</option>
+          </select>
+        </div>
+
+        <div>
           <div className="mb-1.5 flex items-center justify-between">
             <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Select Website</label>
             {/* Static, not a live selector — same convention as the public
@@ -570,25 +564,6 @@ export function RentNumberModal({
             }}
           />
         </div>
-
-        {countries.length > 0 && (
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Select Country</label>
-            <select
-              value={selectedCountry}
-              onChange={(e) => setSelectedCountry(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            >
-              <option value="">Provider default</option>
-              {countries.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name}
-                  {c.availableCount !== undefined ? ` (${c.availableCount} available)` : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
         </div>
 
         <div className="shrink-0 space-y-4 pt-5">
@@ -599,18 +574,6 @@ export function RentNumberModal({
               {selectedOption ? selectedOption.label : '—'}
             </span>
           </div>
-          {selectedCountryEntry && (
-            <div className="flex justify-between border-t border-slate-200 pt-2 dark:border-slate-700">
-              <span className="text-slate-500 dark:text-slate-400">Region:</span>
-              <span className="font-medium text-slate-900 dark:text-slate-100">{selectedCountryEntry.name}</span>
-            </div>
-          )}
-          {selectedCountryEntry?.availableCount !== undefined && (
-            <div className="flex justify-between border-t border-slate-200 pt-2 dark:border-slate-700">
-              <span className="text-slate-500 dark:text-slate-400">Available Stock:</span>
-              <span className="font-medium text-emerald-600">{selectedCountryEntry.availableCount} numbers online</span>
-            </div>
-          )}
           <div className="flex justify-between border-t border-slate-200 pt-2 dark:border-slate-700">
             <span className="text-slate-500 dark:text-slate-400">{activeLtr ? 'Price / day:' : 'Total Rental Cost:'}</span>
             <span className="font-semibold text-indigo-600 dark:text-indigo-400">

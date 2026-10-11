@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { usePathname } from 'next/navigation';
+import toast from 'react-hot-toast';
 import { ClockIcon, MessageSquareIcon, PlusIcon } from './icons';
 import { SearchInput } from './SearchInput';
 import { LoadingOverlay } from './LoadingOverlay';
@@ -151,6 +152,10 @@ export function ServicesClient({
   async function handleRent(service: BrowseService) {
     setErrors((e) => ({ ...e, [service.code]: '' }));
     setRentingCode(service.code);
+    // Toast alongside the existing inline per-row error text (left as-is
+    // below) — same loading→success/error feedback every other rental
+    // action (cancel, resend, renew) already gives.
+    const toastId = toast.loading(`Renting ${service.name}…`);
     try {
       const res = await fetch('/api/rentals', {
         method: 'POST',
@@ -162,13 +167,18 @@ export function ServicesClient({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErrors((e) => ({ ...e, [service.code]: data.message ?? 'Could not rent a number right now.' }));
+        const message = data.message ?? 'Could not rent a number right now.';
+        setErrors((e) => ({ ...e, [service.code]: message }));
+        toast.error(message, { id: toastId });
         return;
       }
+      toast.success('Number rented.', { id: toastId });
       useRentalsStore.getState().refresh();
       router.push('/rentals');
     } catch {
-      setErrors((e) => ({ ...e, [service.code]: 'Could not reach the server. Please try again.' }));
+      const message = 'Could not reach the server. Please try again.';
+      setErrors((e) => ({ ...e, [service.code]: message }));
+      toast.error(message, { id: toastId });
     } finally {
       setRentingCode(null);
     }

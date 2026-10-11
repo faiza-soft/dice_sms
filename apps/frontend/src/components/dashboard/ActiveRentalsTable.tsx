@@ -149,7 +149,11 @@ export function ActiveRentalsTable({
   async function handleCancel(id: string) {
     setBusyId(id);
     try {
-      await mutate(`/api/rentals/${id}/cancel`, { method: 'POST' });
+      await mutate(
+        `/api/rentals/${id}/cancel`,
+        { method: 'POST' },
+        { loading: 'Cancelling…', success: 'Rental cancelled.' },
+      );
     } catch {
       return;
     } finally {
@@ -337,13 +341,19 @@ export function ActiveRentalsTable({
                             <MessageSquareIcon width={14} height={14} />
                           </button>
                         )}
-                        <button
-                          onClick={() => handleRenew(r)}
-                          disabled={renewingId === r.id}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
-                        >
-                          <RefreshIcon width={13} height={13} /> {renewingId === r.id ? 'Renewing…' : 'Renew'}
-                        </button>
+                        {/* Short-term only waits for its code to actually hide this —
+                            LTR rentals stay 'WAITING' for their whole life by design
+                            (they never become RECEIVED), so gating on status here would
+                            permanently hide Renew for every LTR row. */}
+                        {(r.isLtr || r.status === 'RECEIVED') && (
+                          <button
+                            onClick={() => handleRenew(r)}
+                            disabled={renewingId === r.id}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                          >
+                            <RefreshIcon width={13} height={13} /> {renewingId === r.id ? 'Renewing…' : 'Renew'}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
