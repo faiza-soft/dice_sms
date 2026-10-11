@@ -119,7 +119,6 @@ services:
       # unless true. Was also missing from this file until this commit;
       # dev's docker-compose.yml has had it enabled since it was added.
       PROVIDER_STOCK_SYNC_ENABLED: ${PROVIDER_STOCK_SYNC_ENABLED:-false}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # Optional integrations — the app degrades gracefully (503 / dev-log)
       # when these are unset, EXCEPT mail: with NODE_ENV=production and no
       # Postmark/Resend creds, any email send throws. Set at least one pair.
@@ -164,7 +163,6 @@ services:
       # see auth.controller.ts.
       INTERNAL_PROXY_SECRET: ${SERVICE_PASSWORD_64_INTERNALPROXY}
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
-      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     ports:
       - "${FRONTEND_PORT:-3001}:3001"
 

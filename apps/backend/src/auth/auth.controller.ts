@@ -33,7 +33,6 @@ import { DeleteAccountDto } from './dto/delete-account.dto';
 import { DisableTwoFactorDto } from './dto/disable-two-factor.dto';
 import { EnableTwoFactorDto } from './dto/enable-two-factor.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
-import { GoogleLoginDto } from './dto/google-login.dto';
 import { LoginDto } from './dto/login.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { SignupDto } from './dto/signup.dto';
@@ -128,24 +127,6 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   resendTwoFactorLoginCode(@Body() dto: ResendTwoFactorLoginCodeDto) {
     return this.twoFactor.resendTwoFactorLoginCode(dto.pendingToken);
-  }
-
-  // Same X-Client-IP + X-Internal-Proxy-Secret as signup, and for the same
-  // reason — this endpoint creates accounts too, so the self-referral check
-  // needs the real, trusted client IP rather than the Next.js proxy's. Same
-  // brute-force throttle as login(), since this also verifies a credential.
-  @Post('google')
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @HttpCode(HttpStatus.OK)
-  googleLogin(
-    @Body() dto: GoogleLoginDto,
-    @Headers('x-client-ip') clientIp?: string,
-    @Headers('x-internal-proxy-secret') proxySecret?: string,
-  ) {
-    return this.session.loginWithGoogle(
-      dto,
-      this.resolveTrustedClientIp(clientIp, proxySecret),
-    );
   }
 
   // Public and unauthenticated by necessity — it runs while someone is

@@ -6,15 +6,12 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
-import { randomBytes } from 'crypto';
-import { OAuth2Client } from 'google-auth-library';
 import type { User } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailVerificationService } from './email-verification.service';
 import { TwoFactorService } from './two-factor.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
-import { GoogleLoginDto } from './dto/google-login.dto';
 import { LoginDto } from './dto/login.dto';
 import { SignupDto } from './dto/signup.dto';
 import type { JwtPayload } from './jwt-payload';
@@ -23,13 +20,6 @@ import { generateReferralCode, issueSession, roleOf } from './auth.helpers';
 @Injectable()
 export class SessionService {
   private readonly logger = new Logger(SessionService.name);
-
-  // Verifies the ID token's signature/audience against Google's own keys —
-  // undefined GOOGLE_CLIENT_ID is fine here, loginWithGoogle() checks for
-  // that itself before ever calling verifyIdToken.
-  private readonly googleClient = new OAuth2Client(
-    process.env.GOOGLE_CLIENT_ID,
-  );
 
   constructor(
     private readonly prisma: PrismaService,
@@ -40,9 +30,7 @@ export class SessionService {
 
   /**
    * Resolves a referral code to the account that owns it, and decides
-   * whether the pairing looks like self-referral. Shared by signup() and
-   * loginWithGoogle()'s account-creation path so the two can't drift —
-   * before this, Google signups silently dropped referrals entirely.
+   * whether the pairing looks like self-referral.
    *
    * Codes are matched case-insensitively (they're stored uppercase): people
    * type them by hand into the signup form now, and "a3f92b7c" is the same
@@ -180,78 +168,6 @@ export class SessionService {
   }
 
   /**
-   * Verifies a Google Identity Services ID token server-side and either logs
-   * in the matching account or creates one — Google has already confirmed
-   * the email, so there's no separate verification step. An account created
-   * this way gets a random, never-shared password hash (the column is
-   * required) so it can only ever be signed into via Google.
-   *
-   * A referral code only ever applies on the create branch — signing an
-   * already-established account to a referrer.
-   */
-  async loginWithGoogle(dto: GoogleLoginDto, clientIp?: string) {
-    if (!process.env.GOOGLE_CLIENT_ID) {
-      throw new UnauthorizedException('Google sign-in is not configured');
-    }
-
-    let payload;
-    try {
-      const ticket = await this.googleClient.verifyIdToken({
-        idToken: dto.idToken,
-        audience: process.env.GOOGLE_CLIENT_ID,
-      });
-      payload = ticket.getPayload();
-    } catch {
-      throw new UnauthorizedException('Invalid Google credential');
-    }
-    if (!payload?.email || !payload.email_verified) {
-      throw new UnauthorizedException(
-        'This Google account has no verified email',
-      );
-    }
-
-    let user = await this.prisma.user.findUnique({
-      where: { email: payload.email },
-    });
-    if (user) {
-      if (user.isBanned) {
-        throw new UnauthorizedException('This account has been suspended');
-      }
-    } else {
-      const passwordHash = await argon2.hash(randomBytes(32).toString('hex'));
-      const { referredBy, isLikelySelfReferral } = await this.resolveReferral(
-        dto.referralCode,
-        clientIp,
-      );
-
-      user = await this.prisma.$transaction(async (tx) => {
-        const created = await tx.user.create({
-          data: {
-            email: payload.email!,
-            passwordHash,
-            emailVerifiedAt: new Date(),
-            referralCode: generateReferralCode(),
-            referredById: referredBy?.id,
-            signupIp: clientIp,
-          },
-        });
-
-        // Same Referral row signup() creates — it, not referredById alone,
-        // is what commission crediting reads.
-        if (referredBy && !isLikelySelfReferral) {
-          await tx.referral.create({
-            data: { referrerId: referredBy.id, referredId: created.id },
-          });
-        }
-
-        return created;
-      });
-    }
-
-    return issueSession(this.jwt, user, roleOf(user));
-  }
-
-  /**
    * Re-issues a fresh token for an already-authenticated session (sliding
    * expiry). Re-derives role and re-checks ban status from the database
    * rather than carrying the old payload forward — otherwise an account
@@ -284,8 +200,8 @@ export class SessionService {
    * back in) and bumps tokenVersion to kill the current session too.
    *
    * email is deliberately rewritten (not left as-is) — email has a DB-level
-   * @unique constraint, and signup()/loginWithGoogle() both look a new
-   * account up by exact email match. Leaving the original email on this row
+   * @unique constraint, and signup() looks a new account up by exact email
+   * match. Leaving the original email on this row
    * forever meant that email could never be used to sign up again, even
    * though the deleted account can never log back in either way — an
    * unintended side effect of "never hard-delete", not a deliberate policy.

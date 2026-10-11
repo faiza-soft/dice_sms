@@ -10,7 +10,7 @@ import { SESSION_COOKIE_NAME } from './auth';
  * at localhost instead of the Docker service name.
  */
 // Exported so routes that can't use backendFetch/proxyToBackend below (the
-// pre-session auth routes — login, signup, google, refresh, 2fa/* — which
+// pre-session auth routes — login, signup, refresh, 2fa/* — which
 // need the raw Response to extract accessToken and set the session cookie
 // themselves) still share one URL instead of each redeclaring the same
 // fallback string.
@@ -70,7 +70,7 @@ export async function proxyToBackend(path: string, init: RequestInit = {}): Prom
 
 /**
  * Like backendFetch, but never attaches a session cookie — for the
- * pre-session auth routes (login, signup, google, refresh, 2fa/*) that call
+ * pre-session auth routes (login, signup, refresh, 2fa/*) that call
  * the backend before a session exists and need the raw Response themselves
  * (to read accessToken and set the cookie), rather than proxyToBackend's
  * "just forward the JSON+status" shape.

@@ -1,8 +1,8 @@
 import { resolveSafeRedirect } from './safeRedirect';
 
 /**
- * ADR-008 regression coverage — the actual bug: LoginForm, TwoFactorVerifyForm,
- * and GoogleSignInButton each independently did
+ * ADR-008 regression coverage — the actual bug: LoginForm and
+ * TwoFactorVerifyForm each independently did
  * `redirect && (isAdminArea ? redirect.startsWith('/admin') : !redirect.startsWith('/admin'))`
  * — for a non-admin user, an absolute external URL like
  * 'https://evil.example/foo' doesn't start with '/admin', so `!false`

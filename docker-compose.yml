@@ -79,9 +79,6 @@ services:
       PROVIDER_STOCK_SYNC_ENABLED: "true"
       ADMIN_EMAILS: admin@odosms.local
       CORS_ORIGIN: http://localhost:3001
-      # Same OAuth client ID as the frontend's NEXT_PUBLIC_GOOGLE_CLIENT_ID —
-      # used as the expected `audience` when verifying Google ID tokens.
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # Profile photo uploads — see CloudinaryService. Unset in local dev by
       # default; POST /auth/avatar returns 503 until these are provided.
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
@@ -149,9 +146,6 @@ services:
       # Same shared value as the backend's own INTERNAL_PROXY_SECRET above —
       # see auth.controller.ts.
       INTERNAL_PROXY_SECRET: dev-internal-secret-change-me
-      # Public by design (it's an OAuth client ID, meant to ship to the
-      # browser) — must match the backend's GOOGLE_CLIENT_ID above.
-      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     ports:
       - "3001:3001"
     volumes:

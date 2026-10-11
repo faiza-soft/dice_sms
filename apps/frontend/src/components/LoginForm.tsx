@@ -3,13 +3,10 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { GoogleSignInButton } from './GoogleSignInButton';
 import { toErrorMessage } from '@/lib/errorMessage';
 import { resolveSafeRedirect } from '@/lib/safeRedirect';
 import { PasswordToggleIcon } from './PasswordToggleIcon';
 import { ArrowRightIcon, LockIcon, MailIcon } from './icons';
-
-const HAS_GOOGLE_AUTH = Boolean(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID);
 
 // Read by /login/verify after a TWO_FACTOR_REQUIRED response — see
 // TwoFactorVerifyForm. sessionStorage rather than a URL param: it's cleared
@@ -134,17 +131,6 @@ export function LoginForm() {
           {!loading && <ArrowRightIcon width={16} height={16} />}
         </button>
       </form>
-
-      {HAS_GOOGLE_AUTH && (
-        <>
-          <div className="my-5 flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
-            <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
-            Or continue with
-            <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
-          </div>
-          <GoogleSignInButton />
-        </>
-      )}
 
       <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
         Don&apos;t have an account? <Link href="/signup" className="font-medium text-cyan-600 hover:underline dark:text-cyan-400">Sign up</Link>

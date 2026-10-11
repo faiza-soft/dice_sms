@@ -3,12 +3,9 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { GoogleSignInButton } from './GoogleSignInButton';
 import { toErrorMessage } from '@/lib/errorMessage';
 import { PasswordToggleIcon } from './PasswordToggleIcon';
 import { ArrowRightIcon, CheckIcon, LockIcon, MailIcon, UsersIcon } from './icons';
-
-const HAS_GOOGLE_AUTH = Boolean(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID);
 
 export function SignupForm() {
   const router = useRouter();
@@ -199,17 +196,6 @@ export function SignupForm() {
           {!loading && <ArrowRightIcon width={16} height={16} />}
         </button>
       </form>
-
-      {HAS_GOOGLE_AUTH && (
-        <>
-          <div className="my-5 flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
-            <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
-            Or continue with
-            <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
-          </div>
-          <GoogleSignInButton referralCode={referralCode.trim() || undefined} />
-        </>
-      )}
 
       <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
         Already have an account? <Link href="/login" className="font-medium text-cyan-600 hover:underline dark:text-cyan-400">Log in</Link>

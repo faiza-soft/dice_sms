@@ -2,7 +2,7 @@ import { AuthController } from './auth.controller';
 
 /**
  * ADR-007 regression coverage — the actual bug: X-Client-IP was trusted at
- * face value by signup()/googleLogin(), used to skip
+ * face value by signup(), used to skip
  * SessionService.resolveReferral()'s self-referral check. A caller hitting
  * this backend directly (it's reachable on its own port, not solely
  * through the frontend) could spoof that header to dodge the check and
@@ -20,9 +20,6 @@ describe('AuthController', () => {
   beforeEach(() => {
     session = {
       signup: jest.fn().mockResolvedValue({ user: {}, accessToken: 'tok' }),
-      loginWithGoogle: jest
-        .fn()
-        .mockResolvedValue({ user: {}, accessToken: 'tok' }),
     };
     config = { get: jest.fn().mockReturnValue(REAL_SECRET) };
     controller = new AuthController(
@@ -60,24 +57,6 @@ describe('AuthController', () => {
     it('drops the client IP when no IP was sent at all, regardless of the secret', async () => {
       await controller.signup({} as any, undefined, REAL_SECRET);
       expect(session.signup).toHaveBeenCalledWith(expect.anything(), undefined);
-    });
-  });
-
-  describe('googleLogin', () => {
-    it('passes the client IP through when the internal-proxy secret matches', async () => {
-      await controller.googleLogin({} as any, '1.2.3.4', REAL_SECRET);
-      expect(session.loginWithGoogle).toHaveBeenCalledWith(
-        expect.anything(),
-        '1.2.3.4',
-      );
-    });
-
-    it('drops the client IP when the internal-proxy secret does not match', async () => {
-      await controller.googleLogin({} as any, '1.2.3.4', 'b'.repeat(32));
-      expect(session.loginWithGoogle).toHaveBeenCalledWith(
-        expect.anything(),
-        undefined,
-      );
     });
   });
 });

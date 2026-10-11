@@ -2,7 +2,7 @@ const DEV_INTERNAL_PROXY_SECRET = 'dev-internal-secret-change-me';
 
 /**
  * Shared with the NestJS backend (see apps/backend/src/auth/internal-proxy-secret.ts)
- * — proves to auth.controller.ts's signup()/googleLogin() that the
+ * — proves to auth.controller.ts's signup() that the
  * X-Client-IP header sent alongside this really came from this app's own
  * proxy routes, not an arbitrary caller hitting the backend directly and
  * spoofing that header to dodge the self-referral fraud check. Same

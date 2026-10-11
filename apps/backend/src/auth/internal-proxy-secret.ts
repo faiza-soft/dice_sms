@@ -5,7 +5,7 @@ const MIN_PRODUCTION_SECRET_LENGTH = 32;
 
 /**
  * Shared with the Next.js frontend (see apps/frontend/src/lib/internalProxyAuth.ts)
- * — proves a request carrying X-Client-IP (signup, google login) genuinely
+ * — proves a request carrying X-Client-IP (signup) genuinely
  * came from the frontend's own proxy, not an arbitrary caller hitting this
  * backend directly and spoofing that header to dodge auth.controller.ts's
  * self-referral fraud check. Mirrors resolveJwtSecret's exact

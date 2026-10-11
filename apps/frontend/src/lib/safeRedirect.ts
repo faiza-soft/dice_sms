@@ -5,8 +5,8 @@
 const SAFE_RELATIVE_PATH = /^\/(?!\/|\\)/;
 
 /**
- * Shared by LoginForm, TwoFactorVerifyForm, and GoogleSignInButton's
- * post-authentication redirect handling — a `?redirect=` query param is
+ * Shared by LoginForm and TwoFactorVerifyForm's post-authentication
+ * redirect handling — a `?redirect=` query param is
  * attacker-controlled (proxy.ts sets it, but anyone can also link straight
  * to `/login?redirect=...`). `redirect.startsWith('/admin')` alone doesn't
  * reject an absolute external URL: for a non-admin user,

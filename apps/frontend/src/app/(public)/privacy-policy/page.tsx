@@ -7,11 +7,11 @@ const CONTENT = `
 <p>DiceSMS ("we", "us") operates a virtual phone number rental platform. This policy applies to the website, dashboard, and API.</p>
 
 <h2>2. Consent</h2>
-<p>By creating an account, you consent to the collection and use of information as described here. If you sign up with Google, you're also subject to Google's own privacy policy for that authentication flow.</p>
+<p>By creating an account, you consent to the collection and use of information as described here.</p>
 
 <h2>3. Information We Collect</h2>
 <ul>
-<li><strong>Account data</strong> — email address, an argon2-hashed password (we never store your plaintext password), and optionally a Google account identifier if you sign in with Google.</li>
+<li><strong>Account data</strong> — email address and an argon2-hashed password (we never store your plaintext password).</li>
 <li><strong>Financial &amp; usage data</strong> — wallet balance, deposit and rental transaction history, referral relationships and commission earned.</li>
 <li><strong>Security data</strong> — IP address and session metadata, used for fraud detection, rate limiting, and audit logging of admin actions.</li>
 <li><strong>Optional profile data</strong> — a profile photo, if you choose to upload one (stored via Cloudinary, our image hosting provider).</li>
