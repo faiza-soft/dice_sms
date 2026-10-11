@@ -84,7 +84,10 @@ function makeWebsiteOptionRow(bookmarkedCodes: string[], onToggleBookmark: (serv
     const bookmarked = bookmarkedCodes.includes(data.service.code);
     return (
       <components.Option {...props}>
-        <span className="flex min-w-0 items-center gap-2.5">
+        {/* w-full — without it this row only takes its own content's
+            width within the option div, not the full row, so ml-auto on
+            the bookmark button below had no real space to push into. */}
+        <span className="flex w-full min-w-0 items-center gap-2.5">
           <ServiceAvatar name={data.service.name} code={data.service.code} size={24} />
           <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900 dark:text-slate-100">{data.label}</span>
           <span className="shrink-0 text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -99,7 +102,10 @@ function makeWebsiteOptionRow(bookmarkedCodes: string[], onToggleBookmark: (serv
             }}
             title={bookmarked ? 'Remove bookmark' : 'Bookmark this service'}
             aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark this service'}
-            className={`shrink-0 p-0.5 transition-colors ${bookmarked ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-300 hover:text-slate-400 dark:text-slate-600 dark:hover:text-slate-500'}`}
+            // ml-auto pushes this all the way to the row's own right edge
+            // (flush with the price column above/below it, not just a
+            // little after the price) instead of sitting right next to it.
+            className={`ml-auto shrink-0 p-0.5 transition-colors ${bookmarked ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-300 hover:text-slate-400 dark:text-slate-600 dark:hover:text-slate-500'}`}
           >
             {bookmarked ? <HiBookmark size={16} /> : <HiOutlineBookmark size={16} />}
           </button>
@@ -497,6 +503,31 @@ export function RentNumberModal({
             }
             loadingMessage={() => 'Loading…'}
             components={{ Option: makeWebsiteOptionRow(bookmarks.map((b) => b.service.code), toggleBookmark) }}
+            // Layout for each option row, as real inline styles rather than
+            // Tailwind classes — react-select's own base Option component
+            // hard-codes `display: block` in its CSS-in-JS, unconditionally
+            // (not skipped by the `unstyled` prop above), which beat a
+            // plain `flex` class in the cascade no matter what `!important`
+            // variant was tried: the row rendering as block instead of flex
+            // meant `items-center` had nothing to center within, so content
+            // sat flush at the row's own top edge inside the fixed 44px
+            // height — more empty space below than above. An inline style
+            // (this `styles` prop, not `classNames`) always wins over any
+            // class, settling it for good rather than guessing again.
+            styles={{
+              option: (base) => ({
+                ...base,
+                display: 'flex',
+                alignItems: 'center',
+                height: 44,
+                paddingLeft: 12,
+                paddingRight: 12,
+                paddingTop: 0,
+                paddingBottom: 0,
+                boxSizing: 'border-box',
+                cursor: 'pointer',
+              }),
+            }}
             classNames={{
               container: () => 'relative',
               // dark:bg-slate-800, not -900 — the modal itself is
@@ -523,14 +554,14 @@ export function RentNumberModal({
               // never a multi-select), so a checkbox implied a selection
               // model this control doesn't have. The currently-selected
               // row's own background tint is the only indicator needed now.
+              // Colour only here — layout (height/centering/padding) moved
+              // to the styles.option prop below; see its comment for why.
               option: ({ isFocused, isSelected }) =>
-                `flex h-11 items-center px-3 cursor-pointer ${
-                  isSelected
-                    ? 'bg-indigo-50 dark:bg-indigo-500/10'
-                    : isFocused
-                      ? 'bg-slate-50 dark:bg-slate-800'
-                      : 'bg-white dark:bg-slate-900'
-                }`,
+                isSelected
+                  ? 'bg-indigo-50 dark:bg-indigo-500/10'
+                  : isFocused
+                    ? 'bg-slate-50 dark:bg-slate-800'
+                    : 'bg-white dark:bg-slate-900',
               noOptionsMessage: () => 'px-3 py-6 text-center text-sm text-slate-400 dark:text-slate-500',
               loadingMessage: () => 'px-3 py-6 text-center text-sm text-slate-400 dark:text-slate-500',
               indicatorSeparator: () => 'hidden',
