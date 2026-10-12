@@ -279,6 +279,7 @@ const ICON_ALIASES: Record<string, string> = {
   whatsappindeit: 'whatsapp',
   telegramegusdogtruvetit: 'telegram',
   facebookm: 'facebook',
+  facebooknew: 'facebook',
   microsoft1: 'microsoft',
   trell: 'trello',
   starbuckscomtr: 'starbucks',
