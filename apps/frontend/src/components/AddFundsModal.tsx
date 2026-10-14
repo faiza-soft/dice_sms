@@ -34,6 +34,10 @@ export function AddFundsModal({
   const [transferAmount, setTransferAmount] = useState('');
   const [transferring, setTransferring] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // Styles the deposit tab's message green instead of its usual red, and
+  // marks that the checkout popup actually closed — see handleDeposit's own
+  // poll loop, which sets both right before auto-closing this modal.
+  const [depositSuccess, setDepositSuccess] = useState(false);
 
   const depositAmountNumber = Number(depositAmount) || 0;
   const depositAmountValid = depositAmountNumber >= DEPOSIT_MIN_USD;
@@ -102,11 +106,19 @@ export function AddFundsModal({
       // after the popup closes, not before — a second refresh a few seconds
       // later catches a deposit that was still in flight on the first one.
       const POST_CLOSE_REFRESH_DELAY_MS = 3000;
+      // How long the "Deposit successful!" message stays visible before this
+      // modal closes itself — previously it just sat there showing the same
+      // stale $25 deposit form forever once the user was back, with no
+      // indication anything had happened.
+      const AUTO_CLOSE_DELAY_MS = 2500;
       const pollId = setInterval(() => {
         if (!popup.closed) return;
         clearInterval(pollId);
         onDeposited?.();
+        setDepositSuccess(true);
+        setMessage('Deposit successful! Your balance has been updated.');
         setTimeout(() => onDeposited?.(), POST_CLOSE_REFRESH_DELAY_MS);
+        setTimeout(() => onClose(), AUTO_CLOSE_DELAY_MS);
       }, POLL_MS);
     } catch {
       popup?.close(); // don't leave a blank tab behind on a failed deposit
@@ -251,7 +263,9 @@ export function AddFundsModal({
             </div>
           </div>
 
-          {message && <p className="text-sm text-rose-600">{message}</p>}
+          {message && (
+            <p className={`text-sm ${depositSuccess ? 'text-emerald-600' : 'text-rose-600'}`}>{message}</p>
+          )}
 
           <div className="flex justify-end gap-2">
             <button

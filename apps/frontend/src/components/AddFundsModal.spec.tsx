@@ -65,7 +65,7 @@ describe('AddFundsModal', () => {
     await waitFor(() => expect(popup.location.href).toBe('https://pay.example/gw-1'));
   });
 
-  it('refreshes the summary (twice, to catch a webhook that lands late) once the checkout tab closes', async () => {
+  it('shows a success message and refreshes the summary (twice, to catch a webhook that lands late), then auto-closes once the checkout tab closes', async () => {
     fetchMock.mockResolvedValue({
       ok: true,
       json: async () => ({ checkoutUrl: 'https://pay.example/gw-1' }),
@@ -95,8 +95,19 @@ describe('AddFundsModal', () => {
       popup.closed = true;
       await jest.advanceTimersByTimeAsync(1000); // the 1s poll interval notices it closed
       expect(onDeposited).toHaveBeenCalledTimes(1);
+      await waitFor(() =>
+        expect(screen.getByText('Deposit successful! Your balance has been updated.')).toBeInTheDocument(),
+      );
+      expect(onClose).not.toHaveBeenCalled(); // not yet — stays open briefly so the success message is seen
 
-      await jest.advanceTimersByTimeAsync(3000); // the delayed second refresh, for a late webhook
+      // Both delays below are timed from when the popup-closed poll fired
+      // (t=1000ms above), not from now — AUTO_CLOSE_DELAY_MS (2.5s) and
+      // POST_CLOSE_REFRESH_DELAY_MS (3s) are each their own setTimeout
+      // started there.
+      await jest.advanceTimersByTimeAsync(2500); // AUTO_CLOSE_DELAY_MS elapses
+      expect(onClose).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(500); // the remaining time to POST_CLOSE_REFRESH_DELAY_MS
       expect(onDeposited).toHaveBeenCalledTimes(2);
     } finally {
       jest.useRealTimers();
