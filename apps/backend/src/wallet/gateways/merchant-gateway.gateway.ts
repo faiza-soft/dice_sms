@@ -228,7 +228,8 @@ export class MerchantGatewayGateway implements PaymentGateway {
     // a parse failure as "no fee was ever deducted."
     const parsedNetAmountUsd = Number(parsed.netAmountUsd);
     const netAmountCents =
-      typeof parsed.netAmountUsd !== 'undefined' && Number.isFinite(parsedNetAmountUsd)
+      typeof parsed.netAmountUsd !== 'undefined' &&
+      Number.isFinite(parsedNetAmountUsd)
         ? Math.round(parsedNetAmountUsd * 100)
         : undefined;
 

@@ -107,7 +107,9 @@ describe('MerchantGatewayGateway.parseWebhook', () => {
       status: 'paid',
       amountUsd: '10.00',
     });
-    expect(gateway.parseWebhook(body, sign(body)).netAmountCents).toBeUndefined();
+    expect(
+      gateway.parseWebhook(body, sign(body)).netAmountCents,
+    ).toBeUndefined();
   });
 
   it('maps an unknown gateway status to waiting rather than throwing', () => {

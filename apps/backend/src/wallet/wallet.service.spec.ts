@@ -556,7 +556,10 @@ describe('WalletService', () => {
         expect.objectContaining({
           data: expect.objectContaining({
             amountCents: 950,
-            meta: expect.objectContaining({ grossAmountCents: 1000, feeCents: 50 }),
+            meta: expect.objectContaining({
+              grossAmountCents: 1000,
+              feeCents: 50,
+            }),
           }),
         }),
       );
@@ -577,7 +580,10 @@ describe('WalletService', () => {
         userId: 'user-1',
         amountCents: 1000,
       });
-      prisma.user.update.mockResolvedValue({ id: 'user-1', balanceCents: 1000 });
+      prisma.user.update.mockResolvedValue({
+        id: 'user-1',
+        balanceCents: 1000,
+      });
 
       await service.handleDepositWebhook('{}', 'sig');
 
@@ -589,7 +595,9 @@ describe('WalletService', () => {
         expect.objectContaining({
           data: expect.objectContaining({
             amountCents: 1000,
-            meta: expect.not.objectContaining({ grossAmountCents: expect.anything() }),
+            meta: expect.not.objectContaining({
+              grossAmountCents: expect.anything(),
+            }),
           }),
         }),
       );
@@ -608,7 +616,10 @@ describe('WalletService', () => {
         userId: 'user-1',
         amountCents: 1000,
       });
-      prisma.user.update.mockResolvedValue({ id: 'user-1', balanceCents: 1000 });
+      prisma.user.update.mockResolvedValue({
+        id: 'user-1',
+        balanceCents: 1000,
+      });
 
       await service.handleDepositWebhook('{}', 'sig');
 
