@@ -43,6 +43,14 @@ export function AddFundsModal({
     if (!depositAmountValid) return;
     setMessage(null);
     setDepositing(true);
+    // Opened synchronously, right here in the click handler, before any
+    // await — a blank tab for now, pointed at the real checkout URL once we
+    // have one below. Calling window.open() AFTER an awaited fetch (as this
+    // used to) loses the browser's "this came directly from a user gesture"
+    // trust window; every major browser then silently blocks it as a popup,
+    // with no error to catch — it just never opens, while this still looked
+    // like it worked. Opening blank first, synchronously, keeps that trust.
+    const popup = window.open('', '_blank');
     try {
       const res = await fetch('/api/wallet/deposit', {
         method: 'POST',
@@ -51,6 +59,7 @@ export function AddFundsModal({
       });
       const data = await res.json();
       if (!res.ok || !data.checkoutUrl) {
+        popup?.close(); // don't leave a blank tab behind on a failed deposit
         setMessage(toErrorMessage(data.message, 'Could not start a deposit right now.'));
         setDepositing(false);
         return;
@@ -64,13 +73,14 @@ export function AddFundsModal({
       // detects that: this tab and the popup are same-origin only after that
       // click, never before, so nothing here could listen for a message sent
       // any earlier than that regardless.
-      const popup = window.open(data.checkoutUrl, '_blank');
-      if (!popup) {
-        // Popup blocked — fall back to the old same-tab behavior rather than
-        // leaving the user stuck with no way to pay.
+      if (!popup || popup.closed) {
+        // Blocked even despite the synchronous open above (rare — some
+        // browsers/extensions still do) — fall back to the old same-tab
+        // behavior rather than leaving the user stuck with no way to pay.
         window.location.href = data.checkoutUrl;
         return;
       }
+      popup.location.href = data.checkoutUrl;
       setDepositing(false);
       const POLL_MS = 1000;
       // The webhook that actually credits the balance can land a moment
@@ -84,6 +94,7 @@ export function AddFundsModal({
         setTimeout(() => onDeposited?.(), POST_CLOSE_REFRESH_DELAY_MS);
       }, POLL_MS);
     } catch {
+      popup?.close(); // don't leave a blank tab behind on a failed deposit
       setMessage('Could not start a deposit right now.');
       setDepositing(false);
     }

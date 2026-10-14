@@ -7,8 +7,15 @@ import { AddFundsModal } from './AddFundsModal';
  * component as having zero test coverage; this is that coverage for the
  * highest-priority one (real gateway invoice creation + redirect).
  */
+/** A plain stand-in for the Window popup reference — only the bits the component actually touches. */
+type MockPopup = { closed: boolean; close: jest.Mock; location: { href: string } };
+function makeMockPopup(): MockPopup {
+  return { closed: false, close: jest.fn(), location: { href: '' } };
+}
+
 describe('AddFundsModal', () => {
   let fetchMock: jest.Mock;
+  let openMock: jest.SpyInstance;
   const onClose = jest.fn();
   const onDeposited = jest.fn();
 
@@ -17,6 +24,16 @@ describe('AddFundsModal', () => {
     (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
     onClose.mockClear();
     onDeposited.mockClear();
+    // handleDeposit now opens a blank tab synchronously (before awaiting the
+    // deposit request — see AddFundsModal's own comment on why) — every test
+    // that submits the form hits this, not just the ones about the popup
+    // itself, so it needs a default mock throughout, jsdom has no real
+    // window.open.
+    openMock = jest.spyOn(window, 'open').mockReturnValue(makeMockPopup() as unknown as Window);
+  });
+
+  afterEach(() => {
+    openMock.mockRestore();
   });
 
   function renderModal() {
@@ -25,17 +42,31 @@ describe('AddFundsModal', () => {
     );
   }
 
-  it('opens the gateway checkout URL in a new tab, then refreshes the summary (twice, to catch a webhook that lands late) once that tab closes', async () => {
+  it('opens a blank tab synchronously (before the deposit request, so browsers don\'t block it as a popup), then navigates it once the checkout URL is known', async () => {
     fetchMock.mockResolvedValue({
       ok: true,
       json: async () => ({ checkoutUrl: 'https://pay.example/gw-1' }),
     });
-    // A plain object stand-in for the Window popup reference — only `closed`
-    // is actually read by the component's poll loop. Kept as its own mutable
-    // type (not `Window`, whose `closed` is declared read-only) so the test
-    // can flip it below; only cast to `Window` where mockReturnValue needs it.
-    const popup: { closed: boolean } = { closed: false };
-    const openMock = jest.spyOn(window, 'open').mockReturnValue(popup as Window);
+    const popup = makeMockPopup();
+    openMock.mockReturnValue(popup as unknown as Window);
+
+    renderModal();
+    fireEvent.click(screen.getByRole('button', { name: /Deposit \$25/ }));
+
+    // Called with '', not the checkout URL — before the deposit request even
+    // starts, since that's what keeps the browser treating this as directly
+    // user-initiated rather than a blocked popup.
+    expect(openMock).toHaveBeenCalledWith('', '_blank');
+    await waitFor(() => expect(popup.location.href).toBe('https://pay.example/gw-1'));
+  });
+
+  it('refreshes the summary (twice, to catch a webhook that lands late) once the checkout tab closes', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ checkoutUrl: 'https://pay.example/gw-1' }),
+    });
+    const popup = makeMockPopup();
+    openMock.mockReturnValue(popup as unknown as Window);
     jest.useFakeTimers();
     try {
       renderModal();
@@ -50,9 +81,10 @@ describe('AddFundsModal', () => {
         ),
       );
       // Lets the fetch promise above actually resolve and the component
-      // reach window.open() before fake timers start driving the poll loop.
+      // reach the popup.location.href assignment before fake timers start
+      // driving the poll loop.
       await jest.advanceTimersByTimeAsync(0);
-      expect(openMock).toHaveBeenCalledWith('https://pay.example/gw-1', '_blank');
+      expect(popup.location.href).toBe('https://pay.example/gw-1');
       expect(onDeposited).not.toHaveBeenCalled(); // not yet — the popup is still open
 
       popup.closed = true;
@@ -63,7 +95,6 @@ describe('AddFundsModal', () => {
       expect(onDeposited).toHaveBeenCalledTimes(2);
     } finally {
       jest.useRealTimers();
-      openMock.mockRestore();
     }
   });
 
@@ -72,7 +103,7 @@ describe('AddFundsModal', () => {
       ok: true,
       json: async () => ({ checkoutUrl: 'https://pay.example/gw-1' }),
     });
-    const openMock = jest.spyOn(window, 'open').mockReturnValue(null);
+    openMock.mockReturnValue(null);
     // jsdom's window.location is spec-Unforgeable (can't be swapped out or
     // spied on, even in current jsdom), so the actual navigation isn't
     // directly observable — confirming window.open was tried and rejected
@@ -82,7 +113,6 @@ describe('AddFundsModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /Deposit \$25/ }));
 
     await waitFor(() => expect(openMock).toHaveBeenCalled());
-    openMock.mockRestore();
   });
 
   it('shows the backend error message and stays put instead of redirecting when the gateway call fails', async () => {
