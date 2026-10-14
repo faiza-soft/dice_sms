@@ -8,9 +8,14 @@ import { AddFundsModal } from './AddFundsModal';
  * highest-priority one (real gateway invoice creation + redirect).
  */
 /** A plain stand-in for the Window popup reference — only the bits the component actually touches. */
-type MockPopup = { closed: boolean; close: jest.Mock; location: { href: string } };
+type MockPopup = {
+  closed: boolean;
+  close: jest.Mock;
+  location: { href: string };
+  document: { write: jest.Mock };
+};
 function makeMockPopup(): MockPopup {
-  return { closed: false, close: jest.fn(), location: { href: '' } };
+  return { closed: false, close: jest.fn(), location: { href: '' }, document: { write: jest.fn() } };
 }
 
 describe('AddFundsModal', () => {

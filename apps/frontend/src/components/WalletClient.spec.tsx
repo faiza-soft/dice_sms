@@ -109,10 +109,16 @@ describe('WalletClient', () => {
     // mutable type (not `Window`, whose `closed` is declared read-only) so
     // the test can flip it below; only cast to `Window` where
     // mockReturnValue needs it.
-    const popup: { closed: boolean; close: jest.Mock; location: { href: string } } = {
+    const popup: {
+      closed: boolean;
+      close: jest.Mock;
+      location: { href: string };
+      document: { write: jest.Mock };
+    } = {
       closed: false,
       close: jest.fn(),
       location: { href: '' },
+      document: { write: jest.fn() },
     };
     const openMock = jest.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
     jest.useFakeTimers();

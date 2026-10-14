@@ -51,6 +51,21 @@ export function AddFundsModal({
     // with no error to catch — it just never opens, while this still looked
     // like it worked. Opening blank first, synchronously, keeps that trust.
     const popup = window.open('', '_blank');
+    // A blank tab sits on about:blank (plain white, nothing on it) for
+    // however long the deposit request below takes — writing a minimal
+    // loading placeholder in immediately avoids that "did this break?" gap
+    // while the real checkout URL isn't known yet.
+    popup?.document.write(`<!doctype html>
+<html><head><meta charset="utf-8"><title>Preparing checkout…</title>
+<style>
+  html,body{height:100%;margin:0;display:flex;align-items:center;justify-content:center;
+    background:#0f172a;color:#cbd5e1;font-family:system-ui,-apple-system,sans-serif}
+  .spinner{width:28px;height:28px;border:3px solid #334155;border-top-color:#6366f1;
+    border-radius:50%;animation:spin .8s linear infinite;margin-right:12px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .row{display:flex;align-items:center}
+</style></head>
+<body><div class="row"><div class="spinner"></div><span>Preparing your checkout…</span></div></body></html>`);
     try {
       const res = await fetch('/api/wallet/deposit', {
         method: 'POST',
