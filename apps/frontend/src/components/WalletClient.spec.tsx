@@ -104,8 +104,11 @@ describe('WalletClient', () => {
     // covers that flow's own mechanics in detail) — only what matters here
     // is that WalletClient's refreshSummary (passed as onDeposited) actually
     // runs once that tab closes and the stat cards reflect the fresh data.
-    const popup = { closed: false } as Window;
-    const openMock = jest.spyOn(window, 'open').mockReturnValue(popup);
+    // Kept as its own mutable type (not `Window`, whose `closed` is declared
+    // read-only) so the test can flip it below; only cast to `Window` where
+    // mockReturnValue needs it.
+    const popup: { closed: boolean } = { closed: false };
+    const openMock = jest.spyOn(window, 'open').mockReturnValue(popup as Window);
     jest.useFakeTimers();
     try {
       render(<WalletClient initialWallet={wallet} initialHistory={history} />);

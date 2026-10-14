@@ -31,9 +31,11 @@ describe('AddFundsModal', () => {
       json: async () => ({ checkoutUrl: 'https://pay.example/gw-1' }),
     });
     // A plain object stand-in for the Window popup reference — only `closed`
-    // is actually read by the component's poll loop.
-    const popup = { closed: false } as Window;
-    const openMock = jest.spyOn(window, 'open').mockReturnValue(popup);
+    // is actually read by the component's poll loop. Kept as its own mutable
+    // type (not `Window`, whose `closed` is declared read-only) so the test
+    // can flip it below; only cast to `Window` where mockReturnValue needs it.
+    const popup: { closed: boolean } = { closed: false };
+    const openMock = jest.spyOn(window, 'open').mockReturnValue(popup as Window);
     jest.useFakeTimers();
     try {
       renderModal();
