@@ -91,6 +91,25 @@ describe('MerchantGatewayGateway.parseWebhook', () => {
     });
   });
 
+  it('parses netAmountUsd into netAmountCents when the gateway reports one (its own commission deducted)', () => {
+    const body = JSON.stringify({
+      invoiceNo: 'INV-3',
+      status: 'paid',
+      amountUsd: '10.00',
+      netAmountUsd: '9.50',
+    });
+    expect(gateway.parseWebhook(body, sign(body)).netAmountCents).toBe(950);
+  });
+
+  it('leaves netAmountCents undefined when the gateway payload has no netAmountUsd field', () => {
+    const body = JSON.stringify({
+      invoiceNo: 'INV-4',
+      status: 'paid',
+      amountUsd: '10.00',
+    });
+    expect(gateway.parseWebhook(body, sign(body)).netAmountCents).toBeUndefined();
+  });
+
   it('maps an unknown gateway status to waiting rather than throwing', () => {
     const body = JSON.stringify({
       invoiceNo: 'INV-2',

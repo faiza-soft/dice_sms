@@ -188,6 +188,7 @@ export class MerchantGatewayGateway implements PaymentGateway {
       status?: unknown;
       amountUsd?: unknown;
       currency?: unknown;
+      netAmountUsd?: unknown;
     };
     try {
       parsed = JSON.parse(rawBody) as typeof parsed;
@@ -221,6 +222,16 @@ export class MerchantGatewayGateway implements PaymentGateway {
       );
     }
 
+    // Only present when the gateway's own fee is known for this payment (Plisio,
+    // currently) — a missing/unparsable value must fall back to "unknown", not "0",
+    // so handleDepositWebhook() credits the full reported amount rather than treating
+    // a parse failure as "no fee was ever deducted."
+    const parsedNetAmountUsd = Number(parsed.netAmountUsd);
+    const netAmountCents =
+      typeof parsed.netAmountUsd !== 'undefined' && Number.isFinite(parsedNetAmountUsd)
+        ? Math.round(parsedNetAmountUsd * 100)
+        : undefined;
+
     return {
       gatewayPaymentId: invoiceNo,
       status: mapped ?? 'waiting',
@@ -229,6 +240,7 @@ export class MerchantGatewayGateway implements PaymentGateway {
         typeof parsed.currency === 'string'
           ? parsed.currency.toLowerCase()
           : undefined,
+      netAmountCents,
     };
   }
 }

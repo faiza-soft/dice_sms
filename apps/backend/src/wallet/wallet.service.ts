@@ -369,6 +369,22 @@ export class WalletService {
       );
     }
 
+    // Credit what the gateway reports we actually net after its own commission
+    // (Plisio only, for now — see MerchantGatewayGateway.parseWebhook()'s
+    // netAmountCents) rather than the full invoiced amount — the gateway's fee is no
+    // longer absorbed by this business. Capped at requestedCents and never allowed to
+    // be <= 0 so a bogus/oversized figure can only ever reduce the credit, never
+    // inflate or zero it out; undefined (fee unknown, or a non-Plisio gateway) falls
+    // back to the full amount exactly as before this existed.
+    const creditCents =
+      result.netAmountCents !== undefined &&
+      Number.isFinite(result.netAmountCents) &&
+      result.netAmountCents > 0 &&
+      result.netAmountCents < requestedCents
+        ? result.netAmountCents
+        : requestedCents;
+    const feeCents = requestedCents - creditCents;
+
     await this.prisma.$transaction(async (tx) => {
       // Conditional on the WHERE clause, not a separate read-then-write —
       // payment gateways retry IPNs aggressively, and this endpoint has no
@@ -382,19 +398,20 @@ export class WalletService {
 
       const user = await tx.user.update({
         where: { id: deposit.userId },
-        data: { balanceCents: { increment: requestedCents } },
+        data: { balanceCents: { increment: creditCents } },
       });
 
       await tx.transaction.create({
         data: {
           userId: deposit.userId,
           type: 'DEPOSIT',
-          amountCents: requestedCents,
+          amountCents: creditCents,
           balanceAfterCents: user.balanceCents,
           meta: {
             gatewayPaymentId: result.gatewayPaymentId,
             ...(mismatch && { reportedAmountCents: reportedCents }),
             ...(result.payCurrency && { payCurrency: result.payCurrency }),
+            ...(feeCents > 0 && { grossAmountCents: requestedCents, feeCents }),
           },
         },
       });

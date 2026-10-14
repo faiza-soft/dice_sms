@@ -531,6 +531,93 @@ describe('WalletService', () => {
       );
     });
 
+    it('credits netAmountCents (gateway fee deducted) instead of the full invoice amount when the gateway reports one', async () => {
+      gateway.parseWebhook.mockReturnValue({
+        gatewayPaymentId: 'payment-1',
+        status: 'finished',
+        priceAmountCents: 1000,
+        netAmountCents: 950, // Plisio took a 50¢ commission
+      });
+      prisma.pendingDeposit.findUnique.mockResolvedValue({
+        id: 'dep-1',
+        status: 'WAITING',
+        userId: 'user-1',
+        amountCents: 1000,
+      });
+      prisma.user.update.mockResolvedValue({ id: 'user-1', balanceCents: 950 });
+
+      await service.handleDepositWebhook('{}', 'sig');
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { balanceCents: { increment: 950 } },
+      });
+      expect(prisma.transaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            amountCents: 950,
+            meta: expect.objectContaining({ grossAmountCents: 1000, feeCents: 50 }),
+          }),
+        }),
+      );
+    });
+
+    it('falls back to crediting the full invoice amount when netAmountCents is absent (non-Plisio gateway, or fee unknown)', async () => {
+      gateway.parseWebhook.mockReturnValue({
+        gatewayPaymentId: 'payment-1',
+        status: 'finished',
+        priceAmountCents: 1000,
+        // netAmountCents omitted entirely — today's behavior for every gateway
+        // before this feature existed, and for Plisio payments where the fee
+        // wasn't reported.
+      });
+      prisma.pendingDeposit.findUnique.mockResolvedValue({
+        id: 'dep-1',
+        status: 'WAITING',
+        userId: 'user-1',
+        amountCents: 1000,
+      });
+      prisma.user.update.mockResolvedValue({ id: 'user-1', balanceCents: 1000 });
+
+      await service.handleDepositWebhook('{}', 'sig');
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { balanceCents: { increment: 1000 } },
+      });
+      expect(prisma.transaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            amountCents: 1000,
+            meta: expect.not.objectContaining({ grossAmountCents: expect.anything() }),
+          }),
+        }),
+      );
+    });
+
+    it('ignores a bogus netAmountCents that is not smaller than the invoice amount, and credits the full invoice amount instead', async () => {
+      gateway.parseWebhook.mockReturnValue({
+        gatewayPaymentId: 'payment-1',
+        status: 'finished',
+        priceAmountCents: 1000,
+        netAmountCents: 1500, // larger than what was invoiced — never trusted to inflate the credit
+      });
+      prisma.pendingDeposit.findUnique.mockResolvedValue({
+        id: 'dep-1',
+        status: 'WAITING',
+        userId: 'user-1',
+        amountCents: 1000,
+      });
+      prisma.user.update.mockResolvedValue({ id: 'user-1', balanceCents: 1000 });
+
+      await service.handleDepositWebhook('{}', 'sig');
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { balanceCents: { increment: 1000 } },
+      });
+    });
+
     it.each([0, NaN])(
       'fails the deposit instead of blindly crediting it when the webhook reports an unusable amount (%p)',
       async (priceAmountCents) => {

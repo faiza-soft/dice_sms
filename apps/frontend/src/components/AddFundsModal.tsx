@@ -242,9 +242,6 @@ export function AddFundsModal({
                   <p className="text-xs text-slate-500 dark:text-slate-400">BTC, USDT and more — currency is chosen at checkout</p>
                 </div>
               </div>
-              <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
-                0% Fee
-              </span>
             </div>
           </div>
 
@@ -255,12 +252,15 @@ export function AddFundsModal({
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500 dark:text-slate-400">Processing Fee:</span>
-              <span className="font-medium text-emerald-600">$0.00 (Free)</span>
+              <span className="font-medium text-slate-700 dark:text-slate-300">Set by payment provider</span>
             </div>
             <div className="flex justify-between border-t border-slate-200 pt-1.5 dark:border-slate-700">
-              <span className="font-medium text-slate-900 dark:text-slate-100">You will receive:</span>
-              <span className="font-semibold text-indigo-600 dark:text-indigo-400">{formatPrice(Math.round(depositAmountNumber * 100))}</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100">Credited to balance:</span>
+              <span className="font-semibold text-indigo-600 dark:text-indigo-400">up to {formatPrice(Math.round(depositAmountNumber * 100))}</span>
             </div>
+            <p className="text-xs text-slate-400 dark:text-slate-500">
+              The exact amount credited may be slightly less than the amount paid — the payment provider&apos;s own processing fee is deducted before crediting your balance.
+            </p>
           </div>
 
           {message && (

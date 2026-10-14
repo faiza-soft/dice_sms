@@ -13,6 +13,14 @@ export interface PaymentWebhookResult {
   priceAmountCents: number;
   /** Real, from the gateway's own payload — undefined for older rows recorded before this was captured. */
   payCurrency?: string;
+  /**
+   * What the merchant actually nets after the upstream gateway's own commission
+   * (Plisio only, for now) — undefined whenever that fee is unknown, so the caller
+   * falls back to crediting the full `priceAmountCents` (this gateway's long-standing
+   * behavior, unchanged for every other provider and for Plisio payments where the
+   * fee wasn't reported).
+   */
+  netAmountCents?: number;
 }
 
 /**
