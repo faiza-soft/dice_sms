@@ -4,6 +4,11 @@ import { useWalletStore } from '@/stores/walletStore';
 import type { Transaction, WalletData } from '@/lib/dashboardFormat';
 import type { Paginated } from '@/lib/pagination';
 
+const mockSearchParams = new URLSearchParams();
+jest.mock('next/navigation', () => ({
+  useSearchParams: () => mockSearchParams,
+}));
+
 /**
  * Covers the wallet summary/history load path (fetchHistory, refreshSummary)
  * and the Add Funds entry point — a previous session's audit flagged this
@@ -84,7 +89,7 @@ describe('WalletClient', () => {
     expect(screen.getByText('Add Funds to Wallet')).toBeInTheDocument();
   });
 
-  it('re-fetches the summary after a deposit starts, updating the stat cards from the fresh response', async () => {
+  it('re-fetches the summary once the deposit popup closes, updating the stat cards from the fresh response', async () => {
     const updatedWallet: WalletData = { ...wallet, balanceCents: 7500, totalDepositedCents: 12500 };
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {
       if (url === '/api/wallet/deposit' && init?.method === 'POST') {
@@ -95,12 +100,28 @@ describe('WalletClient', () => {
       }
       return Promise.resolve({ ok: true, json: async () => history });
     });
-    render(<WalletClient initialWallet={wallet} initialHistory={history} />);
+    // The deposit checkout now opens in a new tab (AddFundsModal.spec.tsx
+    // covers that flow's own mechanics in detail) — only what matters here
+    // is that WalletClient's refreshSummary (passed as onDeposited) actually
+    // runs once that tab closes and the stat cards reflect the fresh data.
+    const popup = { closed: false } as Window;
+    const openMock = jest.spyOn(window, 'open').mockReturnValue(popup);
+    jest.useFakeTimers();
+    try {
+      render(<WalletClient initialWallet={wallet} initialHistory={history} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Add Funds/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Deposit \$25/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Add Funds/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Deposit \$25/ }));
+      await waitFor(() => expect(openMock).toHaveBeenCalled());
 
-    expect(await screen.findByText('$75.00')).toBeInTheDocument();
-    expect(screen.getByText('$125.00')).toBeInTheDocument();
+      popup.closed = true;
+      await jest.advanceTimersByTimeAsync(1000);
+
+      expect(await screen.findByText('$75.00')).toBeInTheDocument();
+      expect(screen.getByText('$125.00')).toBeInTheDocument();
+    } finally {
+      jest.useRealTimers();
+      openMock.mockRestore();
+    }
   });
 });

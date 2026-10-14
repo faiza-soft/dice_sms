@@ -89,8 +89,11 @@ export class MerchantGatewayGateway implements PaymentGateway {
     // Without this, the gateway's checkout page has nowhere to send the
     // customer back to once paid — same resolveSiteUrl() helper the reset/
     // verify-email links use in password-reset.service.ts/
-    // email-verification.service.ts.
-    const returnUrl = `${resolveSiteUrl()}/wallet`;
+    // email-verification.service.ts. The `checkout=return` marker is read by
+    // WalletClient to decide whether this load is specifically a return from
+    // the deposit popup it opened (vs. any other reason a tab ends up on
+    // /wallet with a window.opener) — see that component's own comment.
+    const returnUrl = `${resolveSiteUrl()}/wallet?checkout=return`;
 
     // Network failure, timeout, and "responded but not with JSON" (e.g. an
     // ngrok/proxy/edge error page in front of the real gateway — caught this

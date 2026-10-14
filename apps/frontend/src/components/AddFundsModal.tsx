@@ -55,10 +55,34 @@ export function AddFundsModal({
         setDepositing(false);
         return;
       }
-      onDeposited?.();
-      // Redirect to the gateway's hosted checkout — it's where the crypto
-      // currency (BTC/USDT/etc) actually gets picked, not here.
-      window.location.href = data.checkoutUrl;
+      // Opened in a new tab (not window.location.href) so the dashboard stays
+      // open behind it — the gateway's checkout page's own "Return to store"
+      // link (an explicit click, not an auto-redirect — see
+      // app/(client)/wallet/page.tsx's own comment on why that's no longer
+      // automatic) brings that tab back to this app, where it self-closes.
+      // Polling popup.closed, not a 'message' listener, is what actually
+      // detects that: this tab and the popup are same-origin only after that
+      // click, never before, so nothing here could listen for a message sent
+      // any earlier than that regardless.
+      const popup = window.open(data.checkoutUrl, '_blank');
+      if (!popup) {
+        // Popup blocked — fall back to the old same-tab behavior rather than
+        // leaving the user stuck with no way to pay.
+        window.location.href = data.checkoutUrl;
+        return;
+      }
+      setDepositing(false);
+      const POLL_MS = 1000;
+      // The webhook that actually credits the balance can land a moment
+      // after the popup closes, not before — a second refresh a few seconds
+      // later catches a deposit that was still in flight on the first one.
+      const POST_CLOSE_REFRESH_DELAY_MS = 3000;
+      const pollId = setInterval(() => {
+        if (!popup.closed) return;
+        clearInterval(pollId);
+        onDeposited?.();
+        setTimeout(() => onDeposited?.(), POST_CLOSE_REFRESH_DELAY_MS);
+      }, POLL_MS);
     } catch {
       setMessage('Could not start a deposit right now.');
       setDepositing(false);
@@ -217,7 +241,7 @@ export function AddFundsModal({
               className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
             >
               <BoltIcon width={14} height={14} />
-              {depositing ? 'Redirecting…' : `Deposit $${depositAmountNumber.toFixed(2)}`}
+              {depositing ? 'Opening checkout…' : `Deposit $${depositAmountNumber.toFixed(2)}`}
             </button>
           </div>
         </form>

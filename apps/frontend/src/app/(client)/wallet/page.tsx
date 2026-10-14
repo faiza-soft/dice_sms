@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { backendFetch } from '@/lib/serverApi';
 import { WalletClient } from '@/components/WalletClient';
 import type { WalletData } from '@/lib/dashboardFormat';
@@ -14,7 +15,12 @@ export default async function WalletPage() {
 
   return (
     <div className="h-full">
-      <WalletClient initialWallet={wallet} initialHistory={initialHistory} />
+      {/* WalletClient reads useSearchParams() (to detect a `?checkout=return`
+          landing from the deposit popup) — Next.js requires that be inside a
+          Suspense boundary, same as (auth)/login/page.tsx's own. */}
+      <Suspense fallback={null}>
+        <WalletClient initialWallet={wallet} initialHistory={initialHistory} />
+      </Suspense>
     </div>
   );
 }

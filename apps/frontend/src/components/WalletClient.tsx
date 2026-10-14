@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { AddFundsModal } from './AddFundsModal';
 import { StatCard } from './StatCard';
 import { TablePagination } from './TablePagination';
@@ -87,6 +88,26 @@ export function WalletClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Landing here with both `?checkout=return` (set on the returnUrl this app
+  // itself gave the gateway — see merchant-gateway.gateway.ts) and a real
+  // window.opener means this tab is specifically the deposit popup
+  // AddFundsModal opened, now back from the gateway's "Return to store"
+  // link — that link is an explicit click, not an auto-redirect, since the
+  // gateway's own checkout page had that removed as an open-redirect fix
+  // (payment-gateway-api's InvoiceCheckout.tsx). window.opener is the part
+  // that keeps this from also firing for an unrelated tab that happens to
+  // load /wallet?checkout=return some other way (typed, bookmarked, shared)
+  // — only a tab actually opened via window.open() ever has one.
+  const searchParams = useSearchParams();
+  const isReturningFromCheckout =
+    searchParams.get('checkout') === 'return' && typeof window !== 'undefined' && !!window.opener;
+
+  useEffect(() => {
+    if (!isReturningFromCheckout) return;
+    const timer = setTimeout(() => window.close(), 1200);
+    return () => clearTimeout(timer);
+  }, [isReturningFromCheckout]);
+
   /** Re-pulls balance + the aggregate stat-card/tab-count numbers — called after a deposit completes or a transfer is sent. */
   async function refreshSummary() {
     try {
@@ -169,6 +190,11 @@ export function WalletClient({
 
   return (
     <div className="flex h-full flex-col">
+      {isReturningFromCheckout && (
+        <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400">
+          Payment complete — closing this tab… you can close it yourself if it stays open.
+        </div>
+      )}
       <DashboardPageHeader
         title="Wallet"
         subtitle="Manage your balance, deposits, and full transaction history."
