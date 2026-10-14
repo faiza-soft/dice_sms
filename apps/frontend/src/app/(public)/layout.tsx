@@ -1,5 +1,6 @@
 import { SiteHeader } from '@/components/marketing/SiteHeader';
 import { SiteFooter } from '@/components/marketing/SiteFooter';
+import { FloatingTelegramButton } from '@/components/FloatingTelegramButton';
 
 /** Marketing chrome for the landing page + auth pages — no session required. Dark theme throughout (home gets a light-mode header/body; see SiteHeader/SiteFooter's isHome branch). */
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
@@ -8,6 +9,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
       <SiteHeader />
       <main className="flex-1">{children}</main>
       <SiteFooter />
+      <FloatingTelegramButton />
     </div>
   );
 }
