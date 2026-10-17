@@ -142,6 +142,10 @@ services:
       # Used server-side by Route Handlers/Server Components (src/lib/serverApi.ts)
       # — resolved on the Docker network, so the service name works here.
       CORE_API_URL: http://backend:3000
+      # dev-mode next dev reads process.env per request (no build-time baking
+      # needed here, unlike the prod Dockerfile's ARG/ENV).
+      NEXT_PUBLIC_TAWKTO_PROPERTY_ID: 6ad0cec4ccaa0134cac4665a
+      NEXT_PUBLIC_TAWKTO_WIDGET_ID: 1k4vqfbvl
       JWT_SECRET: dev-secret-change-me
       # Same shared value as the backend's own INTERNAL_PROXY_SECRET above —
       # see auth.controller.ts.

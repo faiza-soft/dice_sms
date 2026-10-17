@@ -17,7 +17,10 @@ function TelegramLogo() {
 /**
  * Fixed chat-entry point for customer support (Plan: FloatingTelegramButton,
  * 2026-10-14) — shown on the marketing site and the logged-in app, not on
- * the admin panel (internal-only) or auth pages (kept minimal/focused).
+ * the admin panel (internal-only). Bottom-right, stacked directly above
+ * Tawk.to's own launcher (added 2026-10-17, which sits at its default
+ * bottom-right position) — bottom-24 clears Tawk's ~56px launcher plus a
+ * gap, so the two don't overlap.
  */
 export function FloatingTelegramButton() {
   return (
@@ -26,7 +29,7 @@ export function FloatingTelegramButton() {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Chat with us on Telegram"
-      className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-lg shadow-black/20 transition-transform hover:scale-110 dark:shadow-black/50"
+      className="fixed bottom-24 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-lg shadow-black/20 transition-transform hover:scale-110 dark:shadow-black/50"
     >
       <TelegramLogo />
     </a>

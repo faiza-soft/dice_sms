@@ -151,6 +151,11 @@ services:
         # Next.js inlines NEXT_PUBLIC_* at BUILD time — this must be the URL
         # the browser will use to reach the backend, set before `up --build`.
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL must be set}
+        # Optional — unlike NEXT_PUBLIC_API_URL above, no `:?required` guard;
+        # TawkToWidget just doesn't render until both are set (see its own
+        # comment), same graceful-degradation posture as Cloudinary/Sentry.
+        NEXT_PUBLIC_TAWKTO_PROPERTY_ID: ${NEXT_PUBLIC_TAWKTO_PROPERTY_ID}
+        NEXT_PUBLIC_TAWKTO_WIDGET_ID: ${NEXT_PUBLIC_TAWKTO_WIDGET_ID}
     restart: unless-stopped
     depends_on:
       backend:
@@ -163,6 +168,8 @@ services:
       # see auth.controller.ts.
       INTERNAL_PROXY_SECRET: ${SERVICE_PASSWORD_64_INTERNALPROXY}
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+      NEXT_PUBLIC_TAWKTO_PROPERTY_ID: ${NEXT_PUBLIC_TAWKTO_PROPERTY_ID}
+      NEXT_PUBLIC_TAWKTO_WIDGET_ID: ${NEXT_PUBLIC_TAWKTO_WIDGET_ID}
     ports:
       - "${FRONTEND_PORT:-3001}:3001"
 
