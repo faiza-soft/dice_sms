@@ -47,7 +47,13 @@ describe('AdminSettingsClient — revoke admin confirmation', () => {
   });
 
   function renderSettings() {
-    render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" />);
+    render(
+      <AdminSettingsClient
+        initialSettings={settings}
+        currentAdminId="admin-1"
+        currentAdminFullName="Admin One"
+      />,
+    );
   }
 
   it('does not call DELETE when Remove is clicked — shows a confirmation first', async () => {
@@ -90,6 +96,65 @@ describe('AdminSettingsClient — revoke admin confirmation', () => {
 });
 
 /**
+ * Covers the "My Account" section added alongside BlogPost.authorId — the
+ * only place an admin/staff account (blocked from /profile — see
+ * RoleGuard/proxy.ts) can change the display name their blog posts show.
+ */
+describe('AdminSettingsClient — My Account (full name)', () => {
+  it('saves the full name via PATCH /api/auth/profile, seeded from the current value', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
+    (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
+    mockUseCurrentRole.mockReturnValue('admin');
+
+    render(
+      <AdminSettingsClient
+        initialSettings={settings}
+        currentAdminId="admin-1"
+        currentAdminFullName="Admin One"
+      />,
+    );
+
+    const nameInput = screen.getByDisplayValue('Admin One');
+    await userEvent.clear(nameInput);
+    await userEvent.type(nameInput, 'Renamed Admin');
+    const myAccountCard = screen.getByText('My Account').closest('div') as HTMLElement;
+    await userEvent.click(within(myAccountCard).getByRole('button', { name: /^save$/i }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/auth/profile',
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({ fullName: 'Renamed Admin' }),
+        }),
+      ),
+    );
+    expect(await within(myAccountCard).findByText('Saved.')).toBeInTheDocument();
+  });
+
+  it('shows a network-failure message instead of an unhandled rejection', async () => {
+    (global as unknown as { fetch: jest.Mock }).fetch = jest
+      .fn()
+      .mockRejectedValue(new Error('network down'));
+    mockUseCurrentRole.mockReturnValue('admin');
+
+    render(
+      <AdminSettingsClient
+        initialSettings={settings}
+        currentAdminId="admin-1"
+        currentAdminFullName="Admin One"
+      />,
+    );
+    const myAccountCard = screen.getByText('My Account').closest('div') as HTMLElement;
+    await userEvent.click(within(myAccountCard).getByRole('button', { name: /^save$/i }));
+
+    expect(
+      await within(myAccountCard).findByText('Could not reach the server. Please try again.'),
+    ).toBeInTheDocument();
+  });
+});
+
+/**
  * ADR-007 regression coverage — the actual bug: handleSaveGeneral was
  * try{...}finally{...} with no catch — a network failure saving the site
  * name/support email/surcharge setting was silent.
@@ -101,8 +166,17 @@ describe('AdminSettingsClient — General tab network failure', () => {
       .fn()
       .mockRejectedValue(new Error('network down'));
 
-    render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" />);
-    await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    render(
+      <AdminSettingsClient
+        initialSettings={settings}
+        currentAdminId="admin-1"
+        currentAdminFullName="Admin One"
+      />,
+    );
+    // Two "Save" buttons now (My Account + General) — General's is the one
+    // inside the "General" heading's own card.
+    const generalCard = screen.getByText('General').closest('div') as HTMLElement;
+    await userEvent.click(within(generalCard).getByRole('button', { name: /^save$/i }));
 
     expect(
       await screen.findByText('Could not reach the server. Please try again.'),
@@ -120,7 +194,7 @@ describe('AdminSettingsClient — staff vs admin UI gating', () => {
 
   it('admin sees the Remove/Edit buttons and the Add Admin button', async () => {
     mockUseCurrentRole.mockReturnValue('admin');
-    render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" />);
+    render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" currentAdminFullName="Admin One" />);
 
     expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
@@ -129,7 +203,7 @@ describe('AdminSettingsClient — staff vs admin UI gating', () => {
 
   it('staff sees no mutation controls at all', async () => {
     mockUseCurrentRole.mockReturnValue('staff');
-    render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" />);
+    render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" currentAdminFullName="Admin One" />);
 
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
@@ -161,7 +235,7 @@ describe('AdminSettingsClient — Add/Edit admin modals', () => {
     });
     (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
 
-    render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" />);
+    render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" currentAdminFullName="Admin One" />);
     await userEvent.click(screen.getByRole('button', { name: /add admin/i }));
 
     await userEvent.type(screen.getByPlaceholderText('admin@example.com'), 'new-admin@example.com');
@@ -191,7 +265,7 @@ describe('AdminSettingsClient — Add/Edit admin modals', () => {
     });
     (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
 
-    render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" />);
+    render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" currentAdminFullName="Admin One" />);
     await userEvent.click(screen.getByRole('button', { name: /add admin/i }));
     await userEvent.type(screen.getByPlaceholderText('admin@example.com'), 'taken@example.com');
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add Admin' }));
@@ -213,7 +287,7 @@ describe('AdminSettingsClient — Add/Edit admin modals', () => {
     });
     (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
 
-    render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" />);
+    render(<AdminSettingsClient initialSettings={settings} currentAdminId="admin-1" currentAdminFullName="Admin One" />);
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
     const emailInput = screen.getByDisplayValue('other-admin@example.com');

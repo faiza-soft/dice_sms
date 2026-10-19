@@ -6,6 +6,23 @@ function estimateReadMinutes(content: string): number {
   return Math.max(1, Math.round(content.trim().split(/\s+/).length / 200));
 }
 
+const AUTHOR_SELECT = { select: { fullName: true } };
+
+/**
+ * authorId + a live join is the source of truth when it's there (so an
+ * admin renaming themselves on /profile shows up on their posts without
+ * editing them) — authorName falls back to the frozen snapshot taken at
+ * creation (admin-blog.service.ts's resolveAuthor()) for legacy posts with
+ * no authorId, or a since-deleted author's account (authorId goes null on
+ * delete — see BlogPost.authorId's schema comment).
+ */
+function resolveAuthorName(post: {
+  authorName: string;
+  author: { fullName: string | null } | null;
+}): string {
+  return post.author?.fullName || post.authorName;
+}
+
 @Injectable()
 export class BlogService {
   constructor(private readonly prisma: PrismaService) {}
@@ -27,22 +44,32 @@ export class BlogService {
         category: true,
         authorName: true,
         authorRole: true,
+        author: AUTHOR_SELECT,
         publishedAt: true,
       },
     });
     // content itself is dropped from the list response — the list view only
     // ever needed the derived minute count, not the full article text.
-    return posts.map(({ content, ...post }) => ({
+    return posts.map(({ content, author, ...post }) => ({
       ...post,
+      authorName: resolveAuthorName({ authorName: post.authorName, author }),
       readMinutes: estimateReadMinutes(content),
     }));
   }
 
   async findBySlug(slug: string) {
-    const post = await this.prisma.blogPost.findUnique({ where: { slug } });
+    const post = await this.prisma.blogPost.findUnique({
+      where: { slug },
+      include: { author: AUTHOR_SELECT },
+    });
     if (!post || !post.isPublished)
       throw new NotFoundException('Post not found');
-    return { ...post, readMinutes: estimateReadMinutes(post.content) };
+    const { author, ...rest } = post;
+    return {
+      ...rest,
+      authorName: resolveAuthorName({ authorName: post.authorName, author }),
+      readMinutes: estimateReadMinutes(post.content),
+    };
   }
 
   /** Other published posts, most recent first, excluding the current one — backs the detail page's "More Updates" strip. */
@@ -60,9 +87,13 @@ export class BlogService {
         category: true,
         authorName: true,
         authorRole: true,
+        author: AUTHOR_SELECT,
         publishedAt: true,
       },
     });
-    return posts;
+    return posts.map(({ author, ...post }) => ({
+      ...post,
+      authorName: resolveAuthorName({ authorName: post.authorName, author }),
+    }));
   }
 }

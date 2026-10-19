@@ -149,6 +149,7 @@ model User {
   twoFactorCodes          TwoFactorCode[]
   adminAuditLogs          AdminAuditLog[]
   serviceBookmarks        ServiceBookmark[]
+  authoredBlogPosts       BlogPost[]
 
   /// Covers the admin Users list's default (no-filter) orderBy: { createdAt:
   /// 'desc' }, and FraudDetectionCron.detectSharedSignupIps()'s now-windowed
@@ -599,8 +600,20 @@ model BlogPost {
   /// Free-text, admin-editable — same intentional pattern as Service.category
   /// elsewhere in this schema (not a fixed enum; expected to grow over time).
   category      String    @default("Announcement")
+  /// Snapshot, taken once at creation (admin-blog.service.ts's
+  /// resolveAuthor()) — the fallback shown when authorId is null (legacy
+  /// posts created before this column existed, or the author's account was
+  /// since deleted). Never updated after creation; authorId + a live join
+  /// is what makes a later display-name change actually show up.
   authorName    String    @default("Platform Operations")
   authorRole    String    @default("Team")
+  /// Nullable, SetNull on delete — an admin's account being removed must
+  /// not cascade-delete their published posts; authorName/authorRole above
+  /// still have the frozen name to fall back to. Posts created before this
+  /// column existed are permanently null (no reliable way to backfill which
+  /// admin wrote them from the stored name string alone).
+  authorId      String?
+  author        User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
   /// New posts are live immediately (no draft step in the create modal) —
   /// the admin table's on/off toggle is what takes a post down afterward.
   isPublished   Boolean   @default(true)
@@ -608,6 +621,7 @@ model BlogPost {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
+  @@index([authorId])
   @@map("blog_posts")
 }
 

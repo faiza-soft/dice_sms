@@ -34,12 +34,42 @@ interface Settings {
 export function AdminSettingsClient({
   initialSettings,
   currentAdminId,
+  currentAdminFullName,
 }: {
   initialSettings: Settings;
   currentAdminId: string | null;
+  currentAdminFullName: string;
 }) {
   const role = useCurrentRole();
   const canMutate = role !== 'staff';
+
+  // Admin/staff accounts are blocked from /profile (client-area only — see
+  // proxy.ts and RoleGuard), so this is the only place one can change their
+  // own display name — the same name blog.service.ts now shows live as the
+  // post's byline (BlogPost.authorId), instead of the name frozen at the
+  // post's creation time.
+  const [fullName, setFullName] = useState(currentAdminFullName);
+  const [savingName, setSavingName] = useState(false);
+  const [nameStatus, setNameStatus] = useState<string | null>(null);
+
+  async function handleSaveName(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingName(true);
+    setNameStatus(null);
+    try {
+      const res = await fetch('/api/auth/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fullName }),
+      });
+      const data = await res.json().catch(() => ({}));
+      setNameStatus(res.ok ? 'Saved.' : (data.message ?? 'Could not save.'));
+    } catch {
+      setNameStatus('Could not reach the server. Please try again.');
+    } finally {
+      setSavingName(false);
+    }
+  }
 
   const [siteName, setSiteName] = useState(initialSettings.siteName);
   const [supportEmail, setSupportEmail] = useState(initialSettings.supportEmail);
@@ -155,6 +185,33 @@ export function AdminSettingsClient({
       />
 
       <div className="space-y-6">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">My Account</h2>
+            <form onSubmit={handleSaveName} className="mt-4 max-w-sm space-y-4">
+              <div>
+                <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">Full name</label>
+                <input
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  maxLength={100}
+                  placeholder="Your name"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+                  Shown as the byline on blog posts you write — renaming here updates it on every post you&apos;ve authored, not just new ones.
+                </p>
+              </div>
+              {nameStatus && <p className="text-sm text-slate-600 dark:text-slate-400">{nameStatus}</p>}
+              <button
+                type="submit"
+                disabled={savingName}
+                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+              >
+                {savingName ? 'Saving…' : 'Save'}
+              </button>
+            </form>
+          </div>
+
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">General</h2>
             <form onSubmit={handleSaveGeneral} className="mt-4 space-y-4">

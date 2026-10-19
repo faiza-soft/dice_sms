@@ -18,5 +18,11 @@ export default async function AdminSettingsPage() {
 
   // The page's own title header is rendered inside AdminSettingsClient
   // itself (not here) — the Add Admin button lives in that header row.
-  return <AdminSettingsClient initialSettings={settings} currentAdminId={me?.id ?? null} />;
+  return (
+    <AdminSettingsClient
+      initialSettings={settings}
+      currentAdminId={me?.id ?? null}
+      currentAdminFullName={me?.fullName ?? ''}
+    />
+  );
 }

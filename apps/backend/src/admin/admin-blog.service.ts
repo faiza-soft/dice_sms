@@ -92,15 +92,23 @@ export class AdminBlogService {
     return `${truncated.slice(0, lastSpace > 0 ? lastSpace : EXCERPT_MAX_LENGTH)}…`;
   }
 
-  /** Author is always the acting admin, not a free-typed field — see create-blog-post.dto.ts's docstring. */
+  /**
+   * Author is always the acting admin, not a free-typed field — see
+   * create-blog-post.dto.ts's docstring. authorName/authorRole are still
+   * stored as a snapshot (the fallback for a later-deleted admin account —
+   * see BlogPost.authorId's schema comment), but authorId is what
+   * blog.service.ts's reads actually prefer, so a display-name change on
+   * /profile shows up on this admin's posts without editing them.
+   */
   private async resolveAuthor(
     adminId: string,
-  ): Promise<{ authorName: string; authorRole: string }> {
+  ): Promise<{ authorId: string; authorName: string; authorRole: string }> {
     const admin = await this.prisma.user.findUniqueOrThrow({
       where: { id: adminId },
       select: { fullName: true, email: true, role: true },
     });
     return {
+      authorId: adminId,
       authorName: admin.fullName || admin.email.split('@')[0],
       authorRole: admin.role === 'admin' ? 'Admin' : 'Staff',
     };
