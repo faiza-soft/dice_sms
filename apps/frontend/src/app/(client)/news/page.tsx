@@ -10,7 +10,8 @@ interface BlogPostSummary {
   excerpt: string;
   coverImageUrl: string | null;
   category: string;
-  authorName: string;
+  /** Null when the post's author has no fullName set (or their account was deleted) — no fallback is shown for it. */
+  authorName: string | null;
   authorRole: string;
   publishedAt: string;
   readMinutes: number;
@@ -61,15 +62,19 @@ export default async function NewsPage() {
                 <h2 className="mt-3 text-lg font-semibold text-slate-900 dark:text-slate-100">{post.title}</h2>
                 <p className="mt-1.5 flex-1 text-sm text-slate-500 dark:text-slate-400">{post.excerpt}</p>
                 <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
-                  <span className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                      {post.authorName.charAt(0)}
+                  {post.authorName ? (
+                    <span className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                        {post.authorName.charAt(0)}
+                      </span>
+                      <span className="flex flex-col leading-tight">
+                        <span className="font-medium text-slate-600 dark:text-slate-300">{post.authorName}</span>
+                        <span className="text-slate-400 dark:text-slate-500">{post.authorRole}</span>
+                      </span>
                     </span>
-                    <span className="flex flex-col leading-tight">
-                      <span className="font-medium text-slate-600 dark:text-slate-300">{post.authorName}</span>
-                      <span className="text-slate-400 dark:text-slate-500">{post.authorRole}</span>
-                    </span>
-                  </span>
+                  ) : (
+                    <span />
+                  )}
                   <span className="flex items-center gap-1.5 text-slate-400 dark:text-slate-500">
                     <ClockIcon width={13} height={13} />
                     {post.readMinutes} min read

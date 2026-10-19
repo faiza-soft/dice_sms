@@ -9,18 +9,17 @@ function estimateReadMinutes(content: string): number {
 const AUTHOR_SELECT = { select: { fullName: true } };
 
 /**
- * authorId + a live join is the source of truth when it's there (so an
- * admin renaming themselves on /profile shows up on their posts without
- * editing them) — authorName falls back to the frozen snapshot taken at
- * creation (admin-blog.service.ts's resolveAuthor()) for legacy posts with
- * no authorId, or a since-deleted author's account (authorId goes null on
- * delete — see BlogPost.authorId's schema comment).
+ * Only ever the author's own live, current fullName — never a fallback (not
+ * the authorName/authorRole snapshot frozen at creation, not an email-prefix
+ * guess). A post with no linked author, or whose author never set a
+ * fullName, returns null here on purpose: the frontend shows no byline at
+ * all rather than a name nobody actually chose, per the explicit decision
+ * that "Created by" shows a real admin's real name or nothing (2026-10-19).
  */
 function resolveAuthorName(post: {
-  authorName: string;
   author: { fullName: string | null } | null;
-}): string {
-  return post.author?.fullName || post.authorName;
+}): string | null {
+  return post.author?.fullName ?? null;
 }
 
 @Injectable()
@@ -52,7 +51,7 @@ export class BlogService {
     // ever needed the derived minute count, not the full article text.
     return posts.map(({ content, author, ...post }) => ({
       ...post,
-      authorName: resolveAuthorName({ authorName: post.authorName, author }),
+      authorName: resolveAuthorName({ author }),
       readMinutes: estimateReadMinutes(content),
     }));
   }
@@ -67,7 +66,7 @@ export class BlogService {
     const { author, ...rest } = post;
     return {
       ...rest,
-      authorName: resolveAuthorName({ authorName: post.authorName, author }),
+      authorName: resolveAuthorName({ author }),
       readMinutes: estimateReadMinutes(post.content),
     };
   }
@@ -93,7 +92,7 @@ export class BlogService {
     });
     return posts.map(({ author, ...post }) => ({
       ...post,
-      authorName: resolveAuthorName({ authorName: post.authorName, author }),
+      authorName: resolveAuthorName({ author }),
     }));
   }
 }

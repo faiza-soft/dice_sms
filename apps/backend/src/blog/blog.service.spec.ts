@@ -2,14 +2,15 @@ import { NotFoundException } from '@nestjs/common';
 import { BlogService } from './blog.service';
 
 /**
- * Covers the live-vs-frozen author name resolution added alongside
- * BlogPost.authorId: a post whose author relation still resolves (the
- * common case) must show that account's *current* fullName, not the name
- * snapshotted at creation — that's the whole point of a user being able to
- * rename themselves on /profile and have it show up here without editing
- * old posts. A post with no live author (authorId null — a legacy pre-
- * authorId post, or a since-deleted account) must fall back to the frozen
- * authorName column instead.
+ * Covers the live-only author name resolution added alongside
+ * BlogPost.authorId: a post whose author relation resolves to a real
+ * fullName shows that account's *current* name — the whole point of an
+ * admin renaming themselves on /admin/settings and having it show up here
+ * without editing old posts. A post with no live, named author (no
+ * authorId, a since-deleted account, or an account that never set a
+ * fullName) resolves to null — by explicit decision (2026-10-19) there is
+ * no fallback to the authorName/authorRole snapshot frozen at creation, or
+ * to any other guessed name; the frontend shows no byline at all instead.
  */
 describe('BlogService', () => {
   let prisma: any;
@@ -41,7 +42,7 @@ describe('BlogService', () => {
   });
 
   describe('findBySlug', () => {
-    it('prefers the live author.fullName over the frozen authorName snapshot', async () => {
+    it("uses the live author's current fullName, not the frozen authorName snapshot", async () => {
       prisma.blogPost.findUnique.mockResolvedValue(post());
 
       const result = await service.findBySlug('post-1');
@@ -53,22 +54,22 @@ describe('BlogService', () => {
       });
     });
 
-    it('falls back to the frozen authorName when there is no live author (deleted account, or a legacy pre-authorId post)', async () => {
+    it('resolves to null (no fallback) when there is no linked author — deleted account, or a legacy pre-authorId post', async () => {
       prisma.blogPost.findUnique.mockResolvedValue(post({ author: null }));
 
       const result = await service.findBySlug('post-1');
 
-      expect(result.authorName).toBe('Frozen Name');
+      expect(result.authorName).toBeNull();
     });
 
-    it('falls back when the live account exists but has no fullName set', async () => {
+    it('resolves to null (no fallback) when the linked account exists but never set a fullName', async () => {
       prisma.blogPost.findUnique.mockResolvedValue(
         post({ author: { fullName: null } }),
       );
 
       const result = await service.findBySlug('post-1');
 
-      expect(result.authorName).toBe('Frozen Name');
+      expect(result.authorName).toBeNull();
     });
 
     it('does not leak the raw author relation object into the response', async () => {
@@ -95,7 +96,7 @@ describe('BlogService', () => {
   });
 
   describe('findAllPublished', () => {
-    it('resolves the live author name per post and strips content/author from the response', async () => {
+    it('resolves the live author name per post (or null, never the frozen snapshot) and strips content/author from the response', async () => {
       prisma.blogPost.findMany.mockResolvedValue([
         post({ id: 'a', author: { fullName: 'Live A' } }),
         post({ id: 'b', author: null, authorName: 'Frozen B' }),
@@ -103,10 +104,7 @@ describe('BlogService', () => {
 
       const result = await service.findAllPublished();
 
-      expect(result.map((p: any) => p.authorName)).toEqual([
-        'Live A',
-        'Frozen B',
-      ]);
+      expect(result.map((p: any) => p.authorName)).toEqual(['Live A', null]);
       expect(result[0]).not.toHaveProperty('content');
       expect(result[0]).not.toHaveProperty('author');
     });

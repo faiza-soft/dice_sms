@@ -24,7 +24,8 @@ interface BlogPost {
   content: string;
   coverImageUrl: string | null;
   category: string;
-  authorName: string;
+  /** The author's own live fullName, or null — no fallback (see admin-blog.service.ts's findAll()). */
+  authorName: string | null;
   authorRole: string;
   isPublished: boolean;
   publishedAt: string | null;
@@ -179,6 +180,7 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
               <tr>
                 <th className="pb-2 font-medium">Title</th>
                 <th className="pb-2 font-medium">Slug</th>
+                <th className="pb-2 font-medium">Created by</th>
                 <th className="pb-2 font-medium">Status</th>
                 <th className="pb-2 font-medium" />
               </tr>
@@ -188,6 +190,7 @@ export function AdminBlogClient({ initialData }: { initialData: Paginated<BlogPo
                 <tr key={post.id} className="border-t border-slate-100 dark:border-slate-800">
                   <td className="py-2 text-slate-900 dark:text-slate-100">{post.title}</td>
                   <td className="py-2 font-mono text-xs text-slate-500 dark:text-slate-400">{post.slug}</td>
+                  <td className="py-2 text-slate-500 dark:text-slate-400">{post.authorName ?? '—'}</td>
                   <td className="py-2">
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs font-medium ${

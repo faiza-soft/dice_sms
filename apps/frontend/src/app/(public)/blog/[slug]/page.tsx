@@ -27,8 +27,8 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             </Link>
             <div className="mt-3 text-sm text-slate-400 dark:text-slate-500">
               {publishedLabel && <span suppressHydrationWarning>{publishedLabel}</span>}
-              {publishedLabel && <span aria-hidden="true"> • </span>}
-              <span>By {post.authorName}</span>
+              {publishedLabel && post.authorName && <span aria-hidden="true"> • </span>}
+              {post.authorName && <span>By {post.authorName}</span>}
             </div>
             <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-4xl dark:text-white">{post.title}</h1>
             <p className="mx-auto mt-4 max-w-xl text-slate-500 dark:text-slate-400">{post.excerpt}</p>

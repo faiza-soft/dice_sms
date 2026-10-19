@@ -47,12 +47,13 @@ export class AdminBlogService {
           : {}),
     };
 
-    const [items, total, grouped] = await Promise.all([
+    const [rows, total, grouped] = await Promise.all([
       this.prisma.blogPost.findMany({
         where,
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
+        include: { author: { select: { fullName: true } } },
       }),
       this.prisma.blogPost.count({ where }),
       this.prisma.blogPost.groupBy({
@@ -65,6 +66,16 @@ export class AdminBlogService {
     const published = grouped.find((g) => g.isPublished)?._count._all ?? 0;
     const draft = grouped.find((g) => !g.isPublished)?._count._all ?? 0;
     const statusCounts = { all: published + draft, published, draft };
+
+    // Same rule as the public blog.service.ts: only ever the author's own
+    // live, current fullName — never the authorName snapshot frozen at
+    // creation, and never a guessed fallback. No live, named author (no
+    // authorId, a deleted account, or one that never set a fullName) means
+    // no "Created by" shown at all, by explicit decision (2026-10-19).
+    const items = rows.map(({ author, ...post }) => ({
+      ...post,
+      authorName: author?.fullName ?? null,
+    }));
 
     return { ...paginate(items, total, page, limit), statusCounts };
   }
