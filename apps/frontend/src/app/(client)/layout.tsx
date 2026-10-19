@@ -2,7 +2,6 @@ import { RoleGuard } from '@/components/RoleGuard';
 import { Sidebar } from '@/components/Sidebar';
 import { TopBar } from '@/components/TopBar';
 import { FloatingTelegramButton } from '@/components/FloatingTelegramButton';
-import { TawkToWidget } from '@/components/TawkToWidget';
 
 /**
  * Chrome for any logged-in user. Access to everything under this group is
@@ -21,7 +20,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         </div>
       </div>
       <FloatingTelegramButton />
-      <TawkToWidget />
     </RoleGuard>
   );
 }

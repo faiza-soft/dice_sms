@@ -4,6 +4,7 @@ import Script from "next/script";
 import { Toaster } from "react-hot-toast";
 import { SiteBanner } from "@/components/SiteBanner";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { TawkToWidget } from "@/components/TawkToWidget";
 import "./globals.css";
 
 // Runs before React hydrates, so the page never paints the wrong theme and
@@ -123,6 +124,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           {children}
           <Toaster position="top-center" />
         </ThemeProvider>
+        {/* Mounted once here, not per route group — see its own comment on
+            why (Tawk.to's widget DOM outlives React's layout tree). */}
+        <TawkToWidget />
       </body>
     </html>
   );

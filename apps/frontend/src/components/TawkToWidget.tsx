@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 
 interface MeResponse {
   email?: string | null;
@@ -12,11 +13,16 @@ declare global {
   interface Window {
     Tawk_API?: {
       visitor?: Record<string, string>;
+      onLoad?: () => void;
+      hideWidget?: () => void;
+      showWidget?: () => void;
       [key: string]: unknown;
     };
     Tawk_LoadStart?: Date;
   }
 }
+
+const ADMIN_PATH_PREFIX = '/admin';
 
 /**
  * Tawk.to renders its own floating widget at bottom-right once this loads —
@@ -32,6 +38,14 @@ declare global {
  * an anonymous/logged-out visitor on a public page just gets the normal
  * empty pre-chat form, same as today).
  *
+ * Mounted once in the root layout (not per route group) — Tawk.to inserts
+ * its widget directly into document.body, outside React's render tree, so
+ * it survives client-side navigation regardless of which layout is active.
+ * Hidden on /admin/* via Tawk_API.hideWidget()/showWidget() (the officially
+ * documented toggle — https://developer.tawk.to/jsapi/) rather than by
+ * conditionally rendering this component, since removing it from the tree
+ * wouldn't remove the widget Tawk already inserted.
+ *
  * Both ids come from env — get them from the tawk.to dashboard:
  * Administration > Channels > Chat Widget. Neither is secret (the embed URL
  * is meant to sit in public page source, same as any Tawk.to site on the
@@ -41,6 +55,9 @@ declare global {
  * (Cloudinary, Sentry) rather than crashing the page.
  */
 export function TawkToWidget() {
+  const pathname = usePathname();
+
+  // Load-once: fetches the visitor's info and inserts the embed script.
   useEffect(() => {
     const propertyId = process.env.NEXT_PUBLIC_TAWKTO_PROPERTY_ID;
     const widgetId = process.env.NEXT_PUBLIC_TAWKTO_WIDGET_ID;
@@ -74,6 +91,14 @@ export function TawkToWidget() {
       window.Tawk_API = window.Tawk_API || {};
       if (visitor) window.Tawk_API.visitor = visitor;
       window.Tawk_LoadStart = new Date();
+      // Covers landing directly on an /admin/* URL (full load, not a
+      // client-side nav) — the pathname-effect below only fires on
+      // navigation, and hideWidget() isn't callable until onLoad anyway.
+      window.Tawk_API.onLoad = () => {
+        if (window.location.pathname.startsWith(ADMIN_PATH_PREFIX)) {
+          window.Tawk_API?.hideWidget?.();
+        }
+      };
 
       const s1 = document.createElement('script');
       const s0 = document.getElementsByTagName('script')[0];
@@ -90,6 +115,18 @@ export function TawkToWidget() {
       cancelled = true;
     };
   }, []);
+
+  // Re-evaluated on every client-side route change — covers navigating
+  // into/out of /admin/* after the widget is already loaded and ready.
+  useEffect(() => {
+    const api = window.Tawk_API;
+    if (!api?.hideWidget || !api.showWidget) return; // not ready yet — onLoad above handles the initial state
+    if (pathname?.startsWith(ADMIN_PATH_PREFIX)) {
+      api.hideWidget();
+    } else {
+      api.showWidget();
+    }
+  }, [pathname]);
 
   return null;
 }
