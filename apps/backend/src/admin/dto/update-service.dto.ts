@@ -57,4 +57,15 @@ export class UpdateServiceDto {
   @Min(0)
   @Max(POSTGRES_INT_MAX)
   displayOrder?: number | null;
+
+  /**
+   * Admin-curated display grouping — see Service.familyKey's own schema
+   * comment for the full contract (value = the primary member's own code;
+   * every sibling just needs to match it). Null clears the grouping,
+   * standing this service alone again.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  familyKey?: string | null;
 }

@@ -25,6 +25,7 @@ const service = {
     iconUrl: null,
     displayOrder: null,
   isActive: true,
+  familyKey: null,
   providerMappings: [],
 };
 
@@ -154,5 +155,116 @@ describe('AdminServicesClient — staff vs admin UI gating', () => {
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(screen.getByText('View only')).toBeInTheDocument();
+  });
+});
+
+/**
+ * Service.familyKey admin UI — "Edit Service" shows every sibling's own
+ * provider pricing in one place (FamilyPricingSection), instead of making
+ * the admin open each sibling's own modal in turn. Only when the service
+ * being edited actually has a familyKey set.
+ */
+describe('AdminServicesClient — family pricing section', () => {
+  const familyService = { ...service, id: 'svc-facebook', name: 'Facebook', code: 'facebook', familyKey: 'facebook' };
+  let fetchMock: jest.Mock;
+
+  beforeEach(() => {
+    mockUseCurrentRole.mockReturnValue('admin');
+    fetchMock = jest.fn((url: string) => {
+      if (url === '/api/admin/services/svc-facebook/family') {
+        return Promise.resolve({
+          ok: true,
+          json: async () => [
+            { ...familyService, providerMappings: [{ providerAccount: { id: 'acc-1', providerName: 'durian-rcs', label: null }, providerCostCents: 9, hiddenFromCustomers: false }] },
+            { ...familyService, id: 'svc-facebook-m', name: 'Facebook-M', code: 'facebook-m', providerMappings: [] },
+          ],
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ items: [familyService], total: 1, page: 1, limit: 20, pageCount: 1 }),
+      });
+    });
+    (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
+  });
+
+  it('shows every family member and its own provider pricing when editing a service with a familyKey', async () => {
+    render(
+      <AdminServicesClient initialData={{ items: [familyService], total: 1, page: 1, limit: 20, pageCount: 1 }} />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+    await waitFor(() => expect(screen.getByText('Facebook-M')).toBeInTheDocument());
+    expect(screen.getByText('durian-rcs')).toBeInTheDocument();
+    expect(screen.getByText('No provider mapped.')).toBeInTheDocument();
+  });
+});
+
+/**
+ * Admin "Families" tab (FamiliesView) — lists every existing
+ * Service.familyKey group, previously only discoverable by opening one
+ * member's own "Edit Service" modal.
+ */
+describe('AdminServicesClient — Families tab', () => {
+  let fetchMock: jest.Mock;
+
+  beforeEach(() => {
+    mockUseCurrentRole.mockReturnValue('admin');
+    fetchMock = jest.fn((url: string) => {
+      if (url === '/api/admin/services/families') {
+        return Promise.resolve({
+          ok: true,
+          json: async () => [
+            {
+              familyKey: 'facebook',
+              primaryName: 'Facebook',
+              members: [
+                { id: 'svc-facebook', code: 'facebook', name: 'Facebook', basePriceCents: 19, isActive: true },
+                { id: 'svc-facebook-m', code: 'facebook-m', name: 'Facebook-M', basePriceCents: 19, isActive: true },
+              ],
+            },
+          ],
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ items: [service], total: 1, page: 1, limit: 20, pageCount: 1 }),
+      });
+    });
+    (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
+  });
+
+  it('switches to the Families tab and lists every group and its members', async () => {
+    render(
+      <AdminServicesClient initialData={{ items: [service], total: 1, page: 1, limit: 20, pageCount: 1 }} />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Families' }));
+
+    await waitFor(() => expect(screen.getByText('Facebook')).toBeInTheDocument());
+    expect(screen.getByText('(2 members)')).toBeInTheDocument();
+    expect(screen.getByText(/Facebook-M —/)).toBeInTheDocument();
+  });
+
+  it('shows the empty state when no family exists yet', async () => {
+    fetchMock.mockImplementation((url: string) => {
+      if (url === '/api/admin/services/families') {
+        return Promise.resolve({ ok: true, json: async () => [] });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ items: [service], total: 1, page: 1, limit: 20, pageCount: 1 }),
+      });
+    });
+    render(
+      <AdminServicesClient initialData={{ items: [service], total: 1, page: 1, limit: 20, pageCount: 1 }} />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Families' }));
+
+    await waitFor(() =>
+      expect(screen.getByText('No families yet — every service stands alone on the Pricing page.')).toBeInTheDocument(),
+    );
   });
 });

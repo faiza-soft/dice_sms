@@ -22,11 +22,16 @@ describe('AdminServicesService', () => {
     prisma = {
       service: {
         findUnique: jest.fn(),
+        // Only read by the same-active-name guard — defaults to "no
+        // conflict found" so every pre-existing test (written before that
+        // guard existed) keeps passing without its own mock.
+        findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
         groupBy: jest.fn().mockResolvedValue([]),
         create: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         delete: jest.fn(),
       },
       providerAccount: { findUnique: jest.fn(), findFirst: jest.fn() },
@@ -52,6 +57,47 @@ describe('AdminServicesService', () => {
       ).rejects.toThrow(ConflictException);
       expect(prisma.providerAccount.findUnique).not.toHaveBeenCalled();
       expect(prisma.providerAccount.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('rejects adding a second active service under the same name (case-insensitive), without ever looking up a provider', async () => {
+      prisma.service.findUnique.mockResolvedValue(null);
+      prisma.service.findFirst.mockResolvedValue({ code: 'facebook' });
+
+      await expect(
+        service.create('admin-1', {
+          name: 'FACEBOOK',
+          code: 'facebook-0013',
+          basePriceCents: 19,
+          providerServiceCode: '0013',
+          providerCostCents: 9,
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(prisma.service.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { isActive: true, name: { equals: 'FACEBOOK', mode: 'insensitive' } },
+        }),
+      );
+      expect(prisma.providerAccount.findUnique).not.toHaveBeenCalled();
+      expect(prisma.providerAccount.findFirst).not.toHaveBeenCalled();
+      expect(prisma.service.create).not.toHaveBeenCalled();
+    });
+
+    it('allows a same-named service through once confirmDuplicateName is set', async () => {
+      prisma.service.findUnique.mockResolvedValue(null);
+      prisma.service.findFirst.mockResolvedValue({ code: 'facebook' });
+      prisma.providerAccount.findFirst.mockResolvedValue({ id: 'provider-1' });
+      prisma.service.create.mockResolvedValue({ id: 'new-1', code: 'facebook-m-0999' });
+
+      await service.create('admin-1', {
+        name: 'Facebook',
+        code: 'facebook-m-0999',
+        basePriceCents: 19,
+        providerServiceCode: '0999',
+        providerCostCents: 9,
+        confirmDuplicateName: true,
+      });
+
+      expect(prisma.service.create).toHaveBeenCalled();
     });
 
     it('maps to the explicitly-picked providerAccountId when one is given, not the newest active provider', async () => {
@@ -272,6 +318,117 @@ describe('AdminServicesService', () => {
           name: 'Craigslist',
         },
       );
+    });
+  });
+
+  describe('findFamily', () => {
+    it('rejects an unknown service id', async () => {
+      prisma.service.findUnique.mockResolvedValue(null);
+
+      await expect(service.findFamily('nope')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('returns [] for a service with no familyKey, without ever querying for siblings', async () => {
+      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', familyKey: null });
+
+      const result = await service.findFamily('svc-1');
+
+      expect(result).toEqual([]);
+      expect(prisma.service.findMany).not.toHaveBeenCalled();
+    });
+
+    it('fetches every service sharing the same familyKey', async () => {
+      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', familyKey: 'facebook' });
+      prisma.service.findMany.mockResolvedValue([
+        { id: 'svc-1', code: 'facebook', name: 'Facebook', providerMappings: [] },
+        { id: 'svc-2', code: 'facebook-m-0521', name: 'Facebook-M', providerMappings: [] },
+      ]);
+
+      const result = await service.findFamily('svc-1');
+
+      expect(prisma.service.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { familyKey: 'facebook' } }),
+      );
+      expect(result).toHaveLength(2);
+    });
+  });
+
+  describe('findAllFamilies', () => {
+    it('returns [] without querying members when no family exists', async () => {
+      prisma.service.groupBy.mockResolvedValue([]);
+
+      const result = await service.findAllFamilies();
+
+      expect(result).toEqual([]);
+      expect(prisma.service.findMany).not.toHaveBeenCalled();
+    });
+
+    it('groups members under their shared familyKey, naming the primary by code match', async () => {
+      prisma.service.groupBy.mockResolvedValue([
+        { familyKey: 'facebook', _count: { _all: 3 } },
+      ]);
+      prisma.service.findMany.mockResolvedValue([
+        { id: 'svc-1', code: 'facebook', name: 'Facebook', basePriceCents: 19, isActive: true, familyKey: 'facebook' },
+        { id: 'svc-2', code: 'facebook-m', name: 'Facebook-M', basePriceCents: 19, isActive: true, familyKey: 'facebook' },
+      ]);
+
+      const result = await service.findAllFamilies();
+
+      expect(result).toEqual([
+        {
+          familyKey: 'facebook',
+          primaryName: 'Facebook',
+          members: [
+            { id: 'svc-1', code: 'facebook', name: 'Facebook', basePriceCents: 19, isActive: true, familyKey: 'facebook' },
+            { id: 'svc-2', code: 'facebook-m', name: 'Facebook-M', basePriceCents: 19, isActive: true, familyKey: 'facebook' },
+          ],
+        },
+      ]);
+    });
+  });
+
+  describe('groupIntoFamily', () => {
+    it('rejects when primaryServiceId is not one of serviceIds', async () => {
+      await expect(
+        service.groupIntoFamily('admin-1', {
+          serviceIds: ['svc-1', 'svc-2'],
+          primaryServiceId: 'svc-9',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.service.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects an unknown primary service', async () => {
+      prisma.service.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.groupIntoFamily('admin-1', {
+          serviceIds: ['svc-1', 'svc-2'],
+          primaryServiceId: 'svc-1',
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it("sets every given service's familyKey to the primary's own code, and audit-logs it", async () => {
+      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', code: 'facebook' });
+      prisma.service.updateMany.mockResolvedValue({ count: 2 });
+
+      const result = await service.groupIntoFamily('admin-1', {
+        serviceIds: ['svc-1', 'svc-2'],
+        primaryServiceId: 'svc-1',
+      });
+
+      expect(prisma.service.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['svc-1', 'svc-2'] } },
+        data: { familyKey: 'facebook' },
+      });
+      expect(audit.log).toHaveBeenCalledWith('admin-1', 'service.group', 'facebook', {
+        serviceIds: ['svc-1', 'svc-2'],
+        familyKey: 'facebook',
+      });
+      expect(result).toEqual({ familyKey: 'facebook', updated: 2 });
     });
   });
 });

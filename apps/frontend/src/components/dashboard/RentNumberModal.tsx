@@ -8,6 +8,7 @@ import { HiBookmark, HiOutlineBookmark } from 'react-icons/hi2';
 import { Modal } from '@/components/Modal';
 import { ServiceAvatar } from '@/components/marketing/ServiceAvatar';
 import { formatPrice, type ServiceOption } from '@/lib/dashboardFormat';
+import { US_STATE_AREA_CODES } from '@/lib/usStateAreaCodes';
 import { useRentalsStore } from '@/stores/rentalsStore';
 import { useWalletStore } from '@/stores/walletStore';
 
@@ -25,6 +26,8 @@ const RENTAL_ERROR_MESSAGES: Record<string, string> = {
   NO_NUMBERS_AVAILABLE: 'No numbers available right now',
   TOO_MANY_ACTIVE_RENTALS: "You've reached your active-rental limit",
   ADMIN_CANNOT_RENT: "Admin accounts can't rent numbers",
+  AREA_CODE_NOT_SUPPORTED: 'No provider can reserve a number for that state right now',
+  PROVIDER_NOT_AVAILABLE: 'That provider is no longer available — pick another and try again',
 };
 
 function friendlyRentError(data: { code?: string; message?: string }): string {
@@ -52,6 +55,26 @@ interface BrowseResponse {
   items: BrowseServiceItem[];
   page: number;
   pageCount: number;
+}
+
+/**
+ * GET /services/:code/price-options' row shape — see
+ * ServicesService.getFamilyPriceOptions. Deliberately carries no service
+ * name and no provider name — just which exact (service, provider) pair
+ * this price belongs to, for pinning on submit (CreateRentalDto).
+ */
+interface PriceOption {
+  serviceCode: string;
+  providerAccountId: string;
+  priceCents: number;
+  stockCount: number | null;
+  supportsAreaCode: boolean;
+  /** Real RECEIVED/FINISHED rate for this exact (service, provider) pair — null when it has no rental history yet, never a fabricated number. */
+  successRatePercent: number | null;
+}
+
+function priceOptionKey(o: PriceOption): string {
+  return `${o.serviceCode}:${o.providerAccountId}`;
 }
 
 // Fetched 20 at a time per scroll-to-bottom page, but the menu's own
@@ -139,11 +162,14 @@ const LONG_TERM_DURATIONS = ['3 Days', '7 Days', '14 Days', '30 Days'];
  */
 export function RentNumberModal({
   initialServiceCode,
+  initialTerm,
   onClose,
   onSuccess,
 }: {
   /** Pre-selects this service on open instead of nothing — set when arriving from a Pricing card or a `?service=` deep link. */
   initialServiceCode?: string;
+  /** Opens straight into Long Term Rental instead of the usual Short Term default — set when arriving from a caller already scoped to long-term (e.g. ServicesClient's own "Long-term rentals" tab), so picking it there doesn't cost an extra click here too. */
+  initialTerm?: 'short' | 'long';
   onClose: () => void;
   /**
    * Called (in addition to onClose) only when the rental actually went
@@ -154,12 +180,76 @@ export function RentNumberModal({
    */
   onSuccess?: () => void;
 }) {
-  const [term, setTerm] = useState<'short' | 'long'>('short');
+  const [term, setTerm] = useState<'short' | 'long'>(initialTerm ?? 'short');
   const [longDuration, setLongDuration] = useState(LONG_TERM_DURATIONS[0]);
   const [selectedOption, setSelectedOption] = useState<WebsiteOption | null>(null);
   const [renting, setRenting] = useState(false);
   const [bookmarks, setBookmarks] = useState<WebsiteOption[]>([]);
   const balanceCents = useWalletStore((s) => s.balanceCents);
+
+  // Flat, unlabelled price list spanning the selected service's whole
+  // family (see ServicesService.getFamilyPriceOptions) — powers both the
+  // "State" picker (only rows with supportsAreaCode, belonging to the
+  // dropdown's own primary service, qualify) and the "no state selected"
+  // price list. Short-term only (see the render below); long-term keeps
+  // the single service-level price it always had. [] (not an error) when
+  // the service has no active provider yet, or the request fails — the
+  // modal just falls back to the original single-price flow with no
+  // providerAccountId sent, same as before this feature existed.
+  const [priceOptions, setPriceOptions] = useState<PriceOption[]>([]);
+  // '' = "No preference" — the default. Any other value is an areaCode
+  // from US_STATE_AREA_CODES.
+  const [selectedAreaCode, setSelectedAreaCode] = useState('');
+  // priceOptionKey() of whichever row is picked — identifies a specific
+  // (serviceCode, providerAccountId) pair, not just a provider, since the
+  // same price list can span several real Service rows in one family.
+  const [selectedPriceKey, setSelectedPriceKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedAreaCode('');
+    setPriceOptions([]);
+    setSelectedPriceKey(null);
+    if (!selectedOption || term !== 'short') return;
+    let cancelled = false;
+    fetch(`/api/services/${selectedOption.value}/price-options`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data: PriceOption[]) => {
+        if (cancelled || !Array.isArray(data)) return;
+        setPriceOptions(data);
+        // Already sorted cheapest-first by the backend — default to that
+        // one rather than forcing a choice before the modal shows any price.
+        setSelectedPriceKey(data[0] ? priceOptionKey(data[0]) : null);
+      })
+      .catch(() => {
+        // Falls back to the single-price flow below — nothing to set.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedOption, term]);
+
+  // Area-code selection only ever resolves through the *primary* service
+  // (the one actually picked in the dropdown) — a sibling family member's
+  // own area-code-capable provider doesn't count, since the customer
+  // searched for/selected the primary, not that sibling.
+  const areaCodeCapableOptions = priceOptions.filter(
+    (o) => o.supportsAreaCode && o.serviceCode === selectedOption?.value,
+  );
+
+  function handleAreaCodeChange(areaCode: string) {
+    setSelectedAreaCode(areaCode);
+    if (!areaCode) {
+      setSelectedPriceKey(priceOptions[0] ? priceOptionKey(priceOptions[0]) : null);
+      return;
+    }
+    // Only the provider(s) that actually honour area-code-scoped reservation
+    // qualify once a state is picked — same restriction the backend itself
+    // enforces (ProviderAdapter.supportsAreaCode), just mirrored here so the
+    // modal shows the real price up front instead of a guess.
+    setSelectedPriceKey(areaCodeCapableOptions[0] ? priceOptionKey(areaCodeCapableOptions[0]) : null);
+  }
+
+  const selectedPriceOption = priceOptions.find((o) => priceOptionKey(o) === selectedPriceKey) ?? null;
 
   // Outside the Dashboard (e.g. opened from the public Pricing page) nothing
   // else has hydrated the wallet store yet — a one-shot refresh here covers
@@ -237,7 +327,7 @@ export function RentNumberModal({
   const priceCents = selectedOption
     ? activeLtr
       ? (selectedOption.service.ltrDailyPriceCents ?? 0)
-      : selectedOption.service.priceCents
+      : (selectedPriceOption?.priceCents ?? selectedOption.service.priceCents)
     : 0;
 
   function selectBookmark(service: WebsiteOption) {
@@ -302,12 +392,16 @@ export function RentNumberModal({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          serviceCode: selectedOption.value,
+          // The selected price row names the exact (service, provider)
+          // pair to rent — may be a family sibling of the dropdown's own
+          // primary code, not necessarily that code itself.
+          serviceCode: selectedPriceOption ? selectedPriceOption.serviceCode : selectedOption.value,
           ...(activeLtr && { isLtr: true }),
-          // No countryCode — every number is US-issued (see the static
-          // "Select Country" field below), so there's nothing real left to
-          // choose between; omitting it lets the provider use its own
-          // default, same as it always did when nothing was picked before.
+          // Both omitted for long-term (priceOptions is never fetched for
+          // that term — see its own effect above), same as before this
+          // feature existed.
+          ...(!activeLtr && selectedPriceOption && { providerAccountId: selectedPriceOption.providerAccountId }),
+          ...(!activeLtr && selectedAreaCode && { areaCode: selectedAreaCode }),
         }),
       });
       // A non-JSON body (e.g. a proxy's HTML error page) shouldn't throw
@@ -439,20 +533,6 @@ export function RentNumberModal({
         )}
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Select Country</label>
-          {/* Not disabled — stays clickable like a normal select, but
-              there's only one option, since every number here is
-              US-issued and there's no real per-country catalog to switch
-              between yet. */}
-          <select
-            defaultValue="US"
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-          >
-            <option value="US">United States</option>
-          </select>
-        </div>
-
-        <div>
           <div className="mb-1.5 flex items-center justify-between">
             <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Select Website</label>
             {/* Static, not a live selector — same convention as the public
@@ -513,6 +593,13 @@ export function RentNumberModal({
                 ...base,
                 display: 'flex',
                 alignItems: 'center',
+                // react-select's own base Option style centers content by
+                // default (same "a plain class loses to an emotion-injected
+                // inline style" issue the comment above already ran into
+                // once) — explicit here so the service name actually packs
+                // to the left instead.
+                justifyContent: 'flex-start',
+                textAlign: 'left',
                 height: 44,
                 paddingLeft: 12,
                 paddingRight: 12,
@@ -532,9 +619,9 @@ export function RentNumberModal({
                 `rounded-xl border bg-white px-3 py-2 text-sm shadow-sm transition-colors dark:bg-slate-800 ${
                   isFocused ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-700'
                 }`,
-              placeholder: () => 'text-slate-400 dark:text-slate-500',
-              input: () => 'text-slate-900 dark:text-slate-100',
-              singleValue: () => 'text-slate-900 dark:text-slate-100',
+              placeholder: () => 'text-left text-slate-400 dark:text-slate-500',
+              input: () => 'text-left text-slate-900 dark:text-slate-100',
+              singleValue: () => 'text-left text-slate-900 dark:text-slate-100',
               menu: () => 'absolute left-0 right-0 z-20 mt-2 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden dark:border-slate-700 dark:bg-slate-900',
               // The real height cap is the maxMenuHeight prop above (176px)
               // — this max-h-44 is just a harmless, consistent-looking
@@ -564,6 +651,75 @@ export function RentNumberModal({
             }}
           />
         </div>
+
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Select Country</label>
+          {/* Not disabled — stays clickable like a normal select, but
+              there's only one option, since every number here is
+              US-issued and there's no real per-country catalog to switch
+              between yet. */}
+          <select
+            defaultValue="US"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+          >
+            <option value="US">United States</option>
+          </select>
+        </div>
+
+        {/* Only for short-term — see the priceOptions effect's own
+            comment. Hidden entirely when no provider mapped to this
+            service's primary row actually supports area-code-scoped
+            reservation, so a service with only Durian/Getatext mapped
+            looks exactly like it always did. */}
+        {!activeLtr && selectedOption && areaCodeCapableOptions.length > 0 && (
+          <div>
+            <label htmlFor="rent-number-area-code" className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">State (optional)</label>
+            <select
+              id="rent-number-area-code"
+              value={selectedAreaCode}
+              onChange={(e) => handleAreaCodeChange(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option value="">No preference</option>
+              {US_STATE_AREA_CODES.map((s) => (
+                <option key={s.areaCode} value={s.areaCode}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {/* "No preference" branch — one flat, unlabelled price list
+            spanning the whole family (every real Service sharing this
+            one's familyKey × every active provider each carries — see
+            getFamilyPriceOptions' own comment). Deliberately no service
+            name and no provider name on any row — the customer picks a
+            price, not an identity. Hidden once a state is chosen above
+            (area-code selection always resolves through the primary's own
+            area-code-capable provider) and whenever there's only one
+            option to begin with (nothing to choose between). */}
+        {!activeLtr && selectedOption && !selectedAreaCode && priceOptions.length > 1 && (
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Price</label>
+            <div className="flex flex-wrap gap-2">
+              {priceOptions.map((o) => (
+                <button
+                  key={priceOptionKey(o)}
+                  type="button"
+                  onClick={() => setSelectedPriceKey(priceOptionKey(o))}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                    selectedPriceKey === priceOptionKey(o)
+                      ? 'border-indigo-500 bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400'
+                      : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-600'
+                  }`}
+                >
+                  {formatPrice(o.priceCents)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         </div>
 
         <div className="shrink-0 space-y-4 pt-5">

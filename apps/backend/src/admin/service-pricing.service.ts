@@ -21,11 +21,16 @@ export class ServicePricingService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Sets a provider's cost for a service, then re-derives the sell price. */
+  /**
+   * Sets a provider's cost for a service (and, optionally, its
+   * hiddenFromCustomers flag — see that field's own schema comment),
+   * then re-derives the sell price.
+   */
   async setProviderCost(
     serviceId: string,
     providerAccountId: string,
     providerCostCents: number,
+    hiddenFromCustomers?: boolean,
   ): Promise<SyncSellPriceResult> {
     const mapping = await this.prisma.providerServiceMap.findUnique({
       where: { serviceId_providerAccountId: { serviceId, providerAccountId } },
@@ -35,7 +40,10 @@ export class ServicePricingService {
     }
     await this.prisma.providerServiceMap.update({
       where: { id: mapping.id },
-      data: { providerCostCents },
+      data: {
+        providerCostCents,
+        ...(hiddenFromCustomers !== undefined && { hiddenFromCustomers }),
+      },
     });
     return this.syncSellPrice(serviceId);
   }

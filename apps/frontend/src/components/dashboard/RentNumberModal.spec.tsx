@@ -150,4 +150,193 @@ describe('RentNumberModal', () => {
 
     expect(screen.getByRole('button', { name: /Get Number/ })).not.toBeDisabled();
   });
+
+  /**
+   * GET /services/:code/price-options' flat, unlabelled price list (see
+   * ServicesService.getFamilyPriceOptions) — spans the whole family (every
+   * real Service sharing a familyKey, e.g. Facebook / Facebook-M), each
+   * row a plain (serviceCode, providerAccountId) pair with no name shown
+   * anywhere. Each test here sets up that endpoint explicitly;
+   * mockRentalsPost's own default ("ok: false" for anything unmatched)
+   * would otherwise make priceOptions resolve to [] and hide every branch
+   * below, same as a service with only one active price option.
+   */
+  describe('price-options (area-code + family price list)', () => {
+    function mockRentalsPostWithPriceOptions(
+      priceOptions: unknown[],
+      handler: (body: unknown) => { ok: boolean; json: () => Promise<unknown> },
+    ) {
+      fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+        if (url === '/api/rentals' && init?.method === 'POST') {
+          return Promise.resolve(handler(JSON.parse(init.body as string)));
+        }
+        if (url === '/api/services/wa') {
+          return Promise.resolve({ ok: true, json: async () => waService });
+        }
+        if (url === '/api/services/wa/price-options') {
+          return Promise.resolve({ ok: true, json: async () => priceOptions });
+        }
+        return Promise.resolve({ ok: false, json: async () => ({}) });
+      });
+    }
+
+    it('shows a State picker and pins the area-code-capable row once a state is chosen', async () => {
+      mockRentalsPostWithPriceOptions(
+        [
+          { serviceCode: 'wa', providerAccountId: 'acc-durian', priceCents: 14, stockCount: null, supportsAreaCode: false, successRatePercent: null },
+          { serviceCode: 'wa', providerAccountId: 'acc-tellabot', priceCents: 28, stockCount: 50, supportsAreaCode: true, successRatePercent: null },
+        ],
+        () => ({ ok: true, json: async () => ({ id: 'rental-1' }) }),
+      );
+      renderModal();
+      await waitFor(() => expect(screen.getByRole('button', { name: /Get Number/ })).not.toBeDisabled());
+
+      await waitFor(() => expect(screen.getByText('State (optional)')).toBeInTheDocument());
+      fireEvent.change(screen.getByRole('combobox', { name: 'State (optional)' }), { target: { value: '212' } });
+      fireEvent.click(screen.getByRole('button', { name: /Get Number/ }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/rentals',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ serviceCode: 'wa', providerAccountId: 'acc-tellabot', areaCode: '212' }),
+        }),
+      );
+    });
+
+    it('shows a flat, unlabelled price list and pins whichever row the customer picks', async () => {
+      mockRentalsPostWithPriceOptions(
+        [
+          { serviceCode: 'wa', providerAccountId: 'acc-durian', priceCents: 14, stockCount: null, supportsAreaCode: false, successRatePercent: null },
+          { serviceCode: 'wa', providerAccountId: 'acc-tellabot', priceCents: 28, stockCount: 50, supportsAreaCode: true, successRatePercent: null },
+        ],
+        () => ({ ok: true, json: async () => ({ id: 'rental-1' }) }),
+      );
+      renderModal();
+      await waitFor(() => expect(screen.getByRole('button', { name: /Get Number/ })).not.toBeDisabled());
+
+      // No service/provider name anywhere, and no "Option N" label either
+      // — just the bare price.
+      await waitFor(() => expect(screen.getByText('$0.28')).toBeInTheDocument());
+      expect(screen.queryByText(/Tellabot/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Durian/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByText('$0.28'));
+      fireEvent.click(screen.getByRole('button', { name: /Get Number/ }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/rentals',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ serviceCode: 'wa', providerAccountId: 'acc-tellabot' }),
+        }),
+      );
+    });
+
+    it('never shows the success rate alongside the price — just the bare amount', async () => {
+      mockRentalsPostWithPriceOptions(
+        [
+          { serviceCode: 'wa', providerAccountId: 'acc-durian', priceCents: 14, stockCount: null, supportsAreaCode: false, successRatePercent: 75 },
+          { serviceCode: 'wa', providerAccountId: 'acc-tellabot', priceCents: 28, stockCount: 50, supportsAreaCode: true, successRatePercent: null },
+        ],
+        () => ({ ok: true, json: async () => ({ id: 'rental-1' }) }),
+      );
+      renderModal();
+      await waitFor(() => expect(screen.getByRole('button', { name: /Get Number/ })).not.toBeDisabled());
+
+      // $0.14 is the default-selected (cheapest) row, so it also appears in
+      // the summary box — check the $0.28 row instead to avoid that
+      // unrelated duplicate.
+      await waitFor(() => expect(screen.getByText('$0.28')).toBeInTheDocument());
+      expect(screen.queryByText(/%/)).not.toBeInTheDocument();
+    });
+
+    it('hides both the State picker and the price list when only one option is active', async () => {
+      mockRentalsPostWithPriceOptions(
+        [{ serviceCode: 'wa', providerAccountId: 'acc-durian', priceCents: 14, stockCount: null, supportsAreaCode: false, successRatePercent: null }],
+        () => ({ ok: true, json: async () => ({ id: 'rental-1' }) }),
+      );
+      renderModal();
+      await clickGetNumber();
+
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/services/wa/price-options', expect.anything()));
+      expect(screen.queryByText('State (optional)')).not.toBeInTheDocument();
+      expect(screen.queryByText('Price')).not.toBeInTheDocument();
+    });
+
+    it("includes a family sibling's own rows in the same flat list, and submits that sibling's own serviceCode when picked", async () => {
+      mockRentalsPostWithPriceOptions(
+        [
+          { serviceCode: 'wa', providerAccountId: 'acc-durian', priceCents: 150, stockCount: null, supportsAreaCode: false, successRatePercent: null },
+          { serviceCode: 'wa-business', providerAccountId: 'acc-durian', priceCents: 220, stockCount: null, supportsAreaCode: false, successRatePercent: null },
+        ],
+        () => ({ ok: true, json: async () => ({ id: 'rental-1' }) }),
+      );
+      renderModal();
+      await waitFor(() => expect(screen.getByRole('button', { name: /Get Number/ })).not.toBeDisabled());
+      await waitFor(() => expect(screen.getByText('$2.20')).toBeInTheDocument());
+
+      fireEvent.click(screen.getByText('$2.20'));
+      fireEvent.click(screen.getByRole('button', { name: /Get Number/ }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/rentals',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ serviceCode: 'wa-business', providerAccountId: 'acc-durian' }),
+        }),
+      );
+    });
+
+    it("does not show the State picker for a sibling's area-code-capable row — only the dropdown's own primary service counts", async () => {
+      mockRentalsPostWithPriceOptions(
+        [
+          { serviceCode: 'wa', providerAccountId: 'acc-durian', priceCents: 150, stockCount: null, supportsAreaCode: false, successRatePercent: null },
+          { serviceCode: 'wa-business', providerAccountId: 'acc-tellabot', priceCents: 220, stockCount: 10, supportsAreaCode: true, successRatePercent: null },
+        ],
+        () => ({ ok: true, json: async () => ({ id: 'rental-1' }) }),
+      );
+      renderModal();
+      await waitFor(() => expect(screen.getByRole('button', { name: /Get Number/ })).not.toBeDisabled());
+
+      await waitFor(() => expect(screen.getByText('$2.20')).toBeInTheDocument());
+      expect(screen.queryByText('State (optional)')).not.toBeInTheDocument();
+    });
+
+    it('picking a state hides the price list and pins the primary service to its area-code-capable provider, ignoring any prior row choice', async () => {
+      mockRentalsPostWithPriceOptions(
+        // Pre-sorted cheapest-first, same as the real endpoint always
+        // returns it — the component trusts that order rather than
+        // re-sorting itself.
+        [
+          { serviceCode: 'wa', providerAccountId: 'acc-durian', priceCents: 150, stockCount: null, supportsAreaCode: false, successRatePercent: null },
+          { serviceCode: 'wa', providerAccountId: 'acc-tellabot', priceCents: 160, stockCount: 50, supportsAreaCode: true, successRatePercent: null },
+          { serviceCode: 'wa-business', providerAccountId: 'acc-durian', priceCents: 220, stockCount: null, supportsAreaCode: false, successRatePercent: null },
+        ],
+        () => ({ ok: true, json: async () => ({ id: 'rental-1' }) }),
+      );
+      renderModal();
+      await waitFor(() => expect(screen.getByRole('button', { name: /Get Number/ })).not.toBeDisabled());
+      // Sorted cheapest-first across all three rows: $1.50 (wa/durian),
+      // $1.60 (wa/tellabot), $2.20 (wa-business/durian).
+      await waitFor(() => expect(screen.getByText('$2.20')).toBeInTheDocument());
+      fireEvent.click(screen.getByText('$2.20'));
+
+      fireEvent.change(screen.getByRole('combobox', { name: 'State (optional)' }), { target: { value: '212' } });
+
+      expect(screen.queryByText('Price')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Get Number/ }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/rentals',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ serviceCode: 'wa', providerAccountId: 'acc-tellabot', areaCode: '212' }),
+        }),
+      );
+    });
+  });
 });

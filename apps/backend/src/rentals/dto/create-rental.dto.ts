@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  IsUUID,
   MaxLength,
 } from 'class-validator';
 
@@ -34,6 +35,20 @@ export class CreateRentalDto {
   @IsString()
   @MaxLength(32)
   countryCode?: string;
+
+  /**
+   * One specific ProviderAccount.id, from GET /services/:code/price-options'
+   * "no state selected" flat price list — the customer picked this exact
+   * (service, provider) price, so RentalsService.reserveNumber() must try
+   * only this one and fail outright rather than silently substituting a
+   * different provider's price. Mutually exclusive with areaCode in
+   * practice (the RentNumberModal only ever sends one or the other), but
+   * both are accepted independently here; reserveNumber() decides
+   * precedence.
+   */
+  @IsOptional()
+  @IsUUID()
+  providerAccountId?: string;
 
   /** Maximum price the caller accepts, in cents — mirrors DaisySMS's `max_price` API param. */
   @IsOptional()

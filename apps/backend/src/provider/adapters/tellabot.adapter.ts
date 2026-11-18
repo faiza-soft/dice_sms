@@ -46,6 +46,11 @@ export class TellabotAdapter
   // the way Durian's are, so LtrBillingCron's re-charge-without-re-renting
   // model (see that file's own docstring) holds for this provider.
   readonly supportsLongTerm = true;
+  // getNumber() below sends `areacode` straight through to Tell A Bot's own
+  // `request` call, which actually reserves from that area code — see
+  // ProviderAdapter.supportsAreaCode's own docstring for why this must be
+  // declared explicitly rather than inferred from accepting the param.
+  readonly supportsAreaCode = true;
   private readonly http: AxiosInstance;
 
   constructor(config: ConfigService, prisma: PrismaService) {

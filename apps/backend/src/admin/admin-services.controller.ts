@@ -17,6 +17,7 @@ import { CreateServiceDto } from './dto/create-service.dto';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
 import { SetProviderCostDto } from './dto/set-provider-cost.dto';
+import { GroupServicesDto } from './dto/group-services.dto';
 import { ServicePricingService } from './service-pricing.service';
 
 @ApiTags('admin-services')
@@ -31,6 +32,24 @@ export class AdminServicesController {
   @Get()
   findAll(@Query() query: ListQueryDto) {
     return this.adminServicesService.findAll(query);
+  }
+
+  /**
+   * Declared before the dynamic ':id' routes below (same convention as
+   * services.controller.ts's own 'browse' route) so Nest/Express never
+   * tries to match the literal "families" segment as an :id.
+   */
+  @Get('families')
+  findAllFamilies() {
+    return this.adminServicesService.findAllFamilies();
+  }
+
+  @Post('families')
+  groupIntoFamily(
+    @CurrentUser() admin: JwtPayload,
+    @Body() dto: GroupServicesDto,
+  ) {
+    return this.adminServicesService.groupIntoFamily(admin.sub, dto);
   }
 
   @Post()
@@ -52,13 +71,20 @@ export class AdminServicesController {
     return this.adminServicesService.delete(admin.sub, id);
   }
 
-  /** Sets one provider's cost; the sell price follows (cost + margin). */
+  /** Every sibling in this service's familyKey group, for the "Edit Service" modal's family-pricing section — see findFamily's own comment. */
+  @Get(':id/family')
+  findFamily(@Param('id') id: string) {
+    return this.adminServicesService.findFamily(id);
+  }
+
+  /** Sets one provider's cost (and, optionally, whether it's hidden from customers); the sell price follows (cost + margin). */
   @Patch(':id/provider-cost')
   setProviderCost(@Param('id') id: string, @Body() dto: SetProviderCostDto) {
     return this.servicePricing.setProviderCost(
       id,
       dto.providerAccountId,
       dto.providerCostCents,
+      dto.hiddenFromCustomers,
     );
   }
 }

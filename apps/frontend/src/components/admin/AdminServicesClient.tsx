@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Select from 'react-select';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Modal } from '@/components/Modal';
@@ -32,7 +32,13 @@ interface AdminService {
   iconUrl: string | null;
   displayOrder: number | null;
   isActive: boolean;
-  providerMappings: { providerAccount: ActiveProvider; providerCostCents?: number }[];
+  /** See Service.familyKey's schema comment — null means "stands alone" on the public catalog. */
+  familyKey: string | null;
+  providerMappings: {
+    providerAccount: ActiveProvider;
+    providerCostCents?: number;
+    hiddenFromCustomers?: boolean;
+  }[];
 }
 
 interface CatalogEntry {
@@ -43,23 +49,32 @@ interface CatalogEntry {
   ltrWholesaleCostCents?: number;
 }
 
-const EMPTY_FORM = { name: '', code: '', basePriceCents: '', ltrDailyPriceCents: '', iconUrl: '', displayOrder: '', providerServiceCode: '', providerCostCents: '' };
+const EMPTY_FORM = { name: '', code: '', basePriceCents: '', ltrDailyPriceCents: '', iconUrl: '', displayOrder: '', providerServiceCode: '', providerCostCents: '', familyKey: '' };
 
-/** One provider's cost for a service, editable in place. Saving re-prices the service. */
+/**
+ * One provider's cost for a service, editable in place, plus whether that
+ * one (service, provider) price option is hidden from the customer-facing
+ * price list (see ProviderServiceMap.hiddenFromCustomers' schema comment).
+ * Saving re-prices the service and/or applies the hidden flag together,
+ * in one PATCH.
+ */
 function ProviderCostEditor({
   serviceId,
   providerAccountId,
   label,
   costCents,
+  hidden,
   onSaved,
 }: {
   serviceId: string;
   providerAccountId: string;
   label: string;
   costCents?: number;
+  hidden?: boolean;
   onSaved: () => void;
 }) {
   const [value, setValue] = useState(costCents !== undefined ? (costCents / 100).toFixed(2) : '');
+  const [hiddenValue, setHiddenValue] = useState(!!hidden);
   const [saving, setSaving] = useState(false);
 
   async function save() {
@@ -72,9 +87,9 @@ function ProviderCostEditor({
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ providerAccountId, providerCostCents: cents }),
+          body: JSON.stringify({ providerAccountId, providerCostCents: cents, hiddenFromCustomers: hiddenValue }),
         },
-        { loading: 'Saving cost…', success: 'Cost saved.' },
+        { loading: 'Saving…', success: 'Saved.' },
       );
       onSaved();
     } catch {
@@ -96,6 +111,15 @@ function ProviderCostEditor({
         aria-label={`Cost for ${label}`}
         className="w-20 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-right text-xs dark:border-slate-700 dark:bg-slate-800"
       />
+      <label className="flex shrink-0 items-center gap-1 text-slate-500 dark:text-slate-400">
+        <input
+          type="checkbox"
+          checked={hiddenValue}
+          onChange={(e) => setHiddenValue(e.target.checked)}
+          aria-label={`Hide ${label} from customers`}
+        />
+        Hidden
+      </label>
       <button
         type="button"
         onClick={save}
@@ -104,6 +128,75 @@ function ProviderCostEditor({
       >
         Save
       </button>
+    </div>
+  );
+}
+
+/**
+ * Lets an admin manage a whole Service.familyKey group's pricing from one
+ * place — every sibling's own provider mappings, each editable in-line —
+ * instead of opening each sibling's own "Edit Service" modal in turn. Only
+ * rendered while editing a service whose form.familyKey is non-empty (see
+ * the modal's own usage below); fetches on every open and on save, since
+ * a cost/hidden change on one sibling should be visible without closing
+ * and reopening.
+ */
+function FamilyPricingSection({ serviceId }: { serviceId: string }) {
+  const [members, setMembers] = useState<AdminService[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
+
+  function load() {
+    setLoadError(false);
+    fetch(`/api/admin/services/${serviceId}/family`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('failed'))))
+      .then((data: AdminService[]) => setMembers(data))
+      .catch(() => setLoadError(true));
+  }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serviceId]);
+
+  if (loadError) {
+    return <p className="text-xs text-rose-600">Could not load family members.</p>;
+  }
+  if (!members) {
+    return <p className="text-xs text-slate-400 dark:text-slate-500">Loading family…</p>;
+  }
+  if (members.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+      <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+        Family pricing — every member of this group, each provider&apos;s own price.
+      </p>
+      {members.map((m) => (
+        <div key={m.id} className="space-y-1">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {m.name} <span className="font-mono text-slate-400 dark:text-slate-500">({m.code})</span>
+          </p>
+          {m.providerMappings.length > 0 ? (
+            <div className="flex flex-col gap-1 pl-2">
+              {m.providerMappings.map((pm) => (
+                <ProviderCostEditor
+                  key={pm.providerAccount.id}
+                  serviceId={m.id}
+                  providerAccountId={pm.providerAccount.id}
+                  label={pm.providerAccount.label ? `${pm.providerAccount.label} (${pm.providerAccount.providerName})` : pm.providerAccount.providerName}
+                  costCents={pm.providerCostCents}
+                  hidden={pm.hiddenFromCustomers}
+                  onSaved={load}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="pl-2 text-xs text-slate-300 dark:text-slate-600">No provider mapped.</p>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
@@ -126,12 +219,21 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
     loading,
     refetch: fetchList,
   } = usePaginatedList<AdminService>('/api/admin/services', initialData);
+  const [view, setView] = useState<'services' | 'families'>('services');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<AdminService | null>(null);
+  // Set only when create's backend rejects with the same-active-name warning
+  // (see AdminServicesService.create) — holds the exact body already typed
+  // so "add anyway" can resubmit it unchanged, just with confirmDuplicateName
+  // added, instead of making the admin re-fill the whole form.
+  const [duplicateNameWarning, setDuplicateNameWarning] = useState<{
+    message: string;
+    body: Record<string, unknown>;
+  } | null>(null);
 
   // ============= Provider → catalog picker (create mode only) =============
   // Pick a provider first, then a real service from that provider's own
@@ -188,6 +290,7 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
       displayOrder: service.displayOrder != null ? String(service.displayOrder) : '',
       providerServiceCode: '',
       providerCostCents: '',
+      familyKey: service.familyKey ?? '',
     });
     setError(null);
     setModalOpen(true);
@@ -237,41 +340,67 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
     }));
   }
 
+  async function submitService(body: Record<string, unknown>) {
+    await mutate(
+      editingId ? `/api/admin/services/${editingId}` : '/api/admin/services',
+      {
+        method: editingId ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+      editingId
+        ? { loading: 'Saving service…', success: 'Service saved.' }
+        : { loading: 'Adding service…', success: 'Service added.' },
+    );
+    setModalOpen(false);
+    fetchList({ silent: true });
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     setError(null);
+    const ltrDailyPriceCents = form.ltrDailyPriceCents ? Math.round(Number(form.ltrDailyPriceCents) * 100) : 0;
+    const body = editingId
+      ? { name: form.name, code: form.code, basePriceCents: Math.round(Number(form.basePriceCents) * 100), ltrDailyPriceCents, iconUrl: form.iconUrl.trim() || null, displayOrder: form.displayOrder ? Number(form.displayOrder) : null, familyKey: form.familyKey.trim() || null }
+      : {
+          name: form.name,
+          code: form.code,
+          basePriceCents: Math.round(Number(form.basePriceCents) * 100),
+          ltrDailyPriceCents,
+          iconUrl: form.iconUrl.trim() || null,
+          displayOrder: form.displayOrder ? Number(form.displayOrder) : null,
+          providerServiceCode: form.providerServiceCode,
+          providerCostCents: Math.round(Number(form.providerCostCents) * 100),
+          ...(selectedProviderId && { providerAccountId: selectedProviderId }),
+        };
     try {
-      const ltrDailyPriceCents = form.ltrDailyPriceCents ? Math.round(Number(form.ltrDailyPriceCents) * 100) : 0;
-      const body = editingId
-        ? { name: form.name, code: form.code, basePriceCents: Math.round(Number(form.basePriceCents) * 100), ltrDailyPriceCents, iconUrl: form.iconUrl.trim() || null, displayOrder: form.displayOrder ? Number(form.displayOrder) : null }
-        : {
-            name: form.name,
-            code: form.code,
-            basePriceCents: Math.round(Number(form.basePriceCents) * 100),
-            ltrDailyPriceCents,
-            iconUrl: form.iconUrl.trim() || null,
-            displayOrder: form.displayOrder ? Number(form.displayOrder) : null,
-            providerServiceCode: form.providerServiceCode,
-            providerCostCents: Math.round(Number(form.providerCostCents) * 100),
-            ...(selectedProviderId && { providerAccountId: selectedProviderId }),
-          };
-
-      await mutate(
-        editingId ? `/api/admin/services/${editingId}` : '/api/admin/services',
-        {
-          method: editingId ? 'PATCH' : 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        },
-        editingId
-          ? { loading: 'Saving service…', success: 'Service saved.' }
-          : { loading: 'Adding service…', success: 'Service added.' },
-      );
-      setModalOpen(false);
-      fetchList({ silent: true });
+      await submitService(body);
     } catch (err) {
-      setError(err instanceof Error ? err.message : `Could not ${editingId ? 'save' : 'create'} the service.`);
+      const message = err instanceof Error ? err.message : `Could not ${editingId ? 'save' : 'create'} the service.`;
+      // Backend-recognized signal for "an active service with this exact
+      // name already exists" (see AdminServicesService.create) — surfaced
+      // as a confirm dialog instead of a plain inline error, since this one
+      // is recoverable by resubmitting the same body with one flag added.
+      if (!editingId && message.includes('confirmDuplicateName')) {
+        setDuplicateNameWarning({ message, body });
+        return;
+      }
+      setError(message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleConfirmDuplicateName() {
+    if (!duplicateNameWarning) return;
+    setSaving(true);
+    try {
+      await submitService({ ...duplicateNameWarning.body, confirmDuplicateName: true });
+      setDuplicateNameWarning(null);
+    } catch (err) {
+      setDuplicateNameWarning(null);
+      setError(err instanceof Error ? err.message : 'Could not create the service.');
     } finally {
       setSaving(false);
     }
@@ -353,10 +482,29 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
         }
       />
 
-      <div className="mb-4 shrink-0">
+      <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
         <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search services..." />
+        <div className="flex shrink-0 rounded-lg border border-slate-200 p-0.5 text-sm font-medium dark:border-slate-700">
+          <button
+            type="button"
+            onClick={() => setView('services')}
+            className={`rounded-md px-3 py-1.5 transition-colors ${view === 'services' ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300'}`}
+          >
+            Services
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('families')}
+            className={`rounded-md px-3 py-1.5 transition-colors ${view === 'families' ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300'}`}
+          >
+            Families
+          </button>
+        </div>
       </div>
 
+      {view === 'families' && <FamiliesView canMutate={canMutate} />}
+
+      {view === 'services' && (
       <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <p className="mb-1 shrink-0 text-xs text-slate-400 sm:hidden dark:text-slate-500">Swipe the table to see more →</p>
         <div className="relative min-h-0 flex-1 overflow-auto">
@@ -376,7 +524,17 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
             <tbody>
               {services.map((s) => (
                 <tr key={s.id} className="border-t border-slate-100 dark:border-slate-800">
-                  <td className="py-2 text-slate-900 dark:text-slate-100">{s.name}</td>
+                  <td className="py-2 text-slate-900 dark:text-slate-100">
+                    {s.name}
+                    {s.familyKey && (
+                      <span
+                        title={`Grouped under family "${s.familyKey}"`}
+                        className="ml-1.5 rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400"
+                      >
+                        {s.familyKey === s.code ? 'primary' : 'variant'}
+                      </span>
+                    )}
+                  </td>
                   <td className="py-2 font-mono text-slate-600 dark:text-slate-400">{s.code}</td>
                   <td className="py-2 text-slate-600 dark:text-slate-400">
                     {s.providerMappings.length > 0 ? (
@@ -388,6 +546,7 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
                             providerAccountId={m.providerAccount.id}
                             label={m.providerAccount.label ? `${m.providerAccount.label} (${m.providerAccount.providerName})` : m.providerAccount.providerName}
                             costCents={m.providerCostCents}
+                            hidden={m.hiddenFromCustomers}
                             onSaved={() => fetchList({ silent: true })}
                           />
                         ))}
@@ -458,6 +617,7 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
           />
         </div>
       </div>
+      )}
 
       {modalOpen && (
         <Modal title={editingId ? 'Edit Service' : 'Add Service'} onClose={() => setModalOpen(false)} maxWidthClassName="max-w-xl">
@@ -675,6 +835,24 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
               <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">Lower numbers show first on the pricing page. Leave blank to sort by name.</p>
             </div>
 
+            {editingId && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Family key (optional)</label>
+                <input
+                  type="text"
+                  value={form.familyKey}
+                  onChange={(e) => setForm({ ...form, familyKey: e.target.value })}
+                  placeholder="e.g. facebook"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+                  Groups near-duplicate catalog listings of the same real brand (e.g. &quot;Facebook&quot;, &quot;Facebook-M&quot;) into one public pricing card. Set this to the <span className="font-mono">code</span> of whichever one of them should be the card shown to customers — every service sharing that exact value becomes a price option under it. Leave blank for a standalone service.
+                </p>
+              </div>
+            )}
+
+            {editingId && form.familyKey.trim() && <FamilyPricingSection serviceId={editingId} />}
+
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Icon URL (https, optional)</label>
               <input
@@ -713,6 +891,247 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
           onCancel={() => setConfirmDelete(null)}
         />
       )}
+
+      {duplicateNameWarning && (
+        <ConfirmDialog
+          title="This service name already exists"
+          message={
+            <>
+              {/* Backend's full message explains the conflicting code and the recommended alternative (map the provider onto the existing service instead) — trimmed to drop its trailing API-only instruction, which the "Add anyway" button below already covers. */}
+              {duplicateNameWarning.message.split(" If it's genuinely")[0]} Add it anyway only if this is really a different product.
+            </>
+          }
+          confirmLabel="Add anyway"
+          onConfirm={handleConfirmDuplicateName}
+          onCancel={() => setDuplicateNameWarning(null)}
+        />
+      )}
     </div>
+  );
+}
+
+interface FamilyMember {
+  id: string;
+  code: string;
+  name: string;
+  basePriceCents: number;
+  isActive: boolean;
+}
+
+interface Family {
+  familyKey: string;
+  primaryName: string | null;
+  members: FamilyMember[];
+}
+
+/**
+ * The admin "Families" tab — lists every existing Service.familyKey group
+ * (previously only discoverable by opening one member's own "Edit Service"
+ * modal) and lets the admin create a new one by searching and picking
+ * members directly, instead of hand-typing the same familyKey string into
+ * each sibling's form in turn (easy to typo into a non-existent key with
+ * no validation catching it).
+ */
+function FamiliesView({ canMutate }: { canMutate: boolean }) {
+  const [families, setFamilies] = useState<Family[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+
+  function load() {
+    setLoadError(false);
+    fetch('/api/admin/services/families', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('failed'))))
+      .then((data: Family[]) => setFamilies(data))
+      .catch(() => setLoadError(true));
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  return (
+    <div className="flex h-full min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="mb-4 flex shrink-0 items-center justify-between">
+        <p className="text-sm text-slate-500 dark:text-slate-400">
+          Groups of near-duplicate catalog listings shown as one card on the public Pricing page.
+        </p>
+        {canMutate && (
+          <button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+          >
+            <PlusIcon width={16} height={16} /> Create Family
+          </button>
+        )}
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-auto">
+        {loadError && <p className="text-sm text-rose-600">Could not load families.</p>}
+        {!loadError && !families && <p className="text-sm text-slate-400 dark:text-slate-500">Loading…</p>}
+        {families && families.length === 0 && (
+          <p className="text-sm text-slate-400 dark:text-slate-500">No families yet — every service stands alone on the Pricing page.</p>
+        )}
+        <div className="space-y-3">
+          {families?.map((f) => (
+            <div key={f.familyKey} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+              <p className="mb-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+                {f.primaryName ?? <span className="font-mono text-slate-400 dark:text-slate-500">{f.familyKey}</span>}
+                <span className="ml-1.5 text-slate-400 dark:text-slate-500">({f.members.length} members)</span>
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {f.members.map((m) => (
+                  <span
+                    key={m.id}
+                    title={m.code}
+                    className={`rounded-full border px-2.5 py-1 text-xs ${
+                      m.code === f.familyKey
+                        ? 'border-indigo-500 bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400'
+                        : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    {m.name} — {formatPrice(m.basePriceCents)}
+                    {!m.isActive && ' (disabled)'}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {createOpen && (
+        <CreateFamilyModal
+          onClose={() => setCreateOpen(false)}
+          onCreated={() => {
+            setCreateOpen(false);
+            load();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Search-and-pick flow for POST /admin/services/families — see FamiliesView's own comment for why this replaces hand-typing a familyKey. */
+function CreateFamilyModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const [search, setSearch] = useState('');
+  const [results, setResults] = useState<AdminService[]>([]);
+  const [selected, setSelected] = useState<Map<string, AdminService>>(new Map());
+  const [primaryId, setPrimaryId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!search.trim()) {
+      setResults([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      fetch(`/api/admin/services?search=${encodeURIComponent(search)}&limit=20`, { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : { items: [] }))
+        .then((data: { items: AdminService[] }) => {
+          if (!cancelled) setResults(data.items);
+        })
+        .catch(() => {
+          if (!cancelled) setResults([]);
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [search]);
+
+  function toggleSelect(s: AdminService) {
+    setSelected((prev) => {
+      const next = new Map(prev);
+      if (next.has(s.id)) {
+        next.delete(s.id);
+        if (primaryId === s.id) setPrimaryId(null);
+      } else {
+        next.set(s.id, s);
+      }
+      return next;
+    });
+  }
+
+  async function handleCreate() {
+    if (!primaryId || selected.size < 2) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await mutate(
+        '/api/admin/services/families',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ serviceIds: [...selected.keys()], primaryServiceId: primaryId }),
+        },
+        { loading: 'Creating family…', success: 'Family created.' },
+      );
+      onCreated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create the family.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal title="Create Family" subtitle="Search and pick at least two services, then choose which one is the primary (its own code becomes the family's key)." onClose={onClose}>
+      <div className="space-y-4 text-sm">
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Search services</label>
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="e.g. Facebook"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+          {results.length > 0 && (
+            <div className="mt-1.5 max-h-40 space-y-1 overflow-auto rounded-lg border border-slate-200 p-1.5 dark:border-slate-700">
+              {results.map((r) => (
+                <label key={r.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleSelect(r)} />
+                  <span className="min-w-0 flex-1 truncate">{r.name}</span>
+                  <span className="shrink-0 font-mono text-xs text-slate-400 dark:text-slate-500">{r.code}</span>
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {selected.size > 0 && (
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Selected — pick the primary</label>
+            <div className="space-y-1">
+              {[...selected.values()].map((s) => (
+                <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <input type="radio" name="primary" checked={primaryId === s.id} onChange={() => setPrimaryId(s.id)} />
+                  <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                  <span className="shrink-0 font-mono text-xs text-slate-400 dark:text-slate-500">{s.code}</span>
+                  <button type="button" onClick={() => toggleSelect(s)} className="shrink-0 text-xs text-rose-500 hover:text-rose-600">
+                    Remove
+                  </button>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={handleCreate}
+          disabled={saving || selected.size < 2 || !primaryId}
+          className="w-full rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+        >
+          {saving ? 'Creating…' : 'Create Family'}
+        </button>
+        {error && <p className="text-sm text-rose-600">{error}</p>}
+      </div>
+    </Modal>
   );
 }

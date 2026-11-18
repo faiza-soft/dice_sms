@@ -67,6 +67,16 @@ describe('RentalsService', () => {
               })),
             ),
         ),
+        // Only read by the dto.providerAccountId (pinned) branch — defaults
+        // to a matching mapping for whichever account id is asked about,
+        // same "always resolves" convention as findMany above; the "not
+        // mapped" test overrides this to null explicitly.
+        findUnique: jest.fn(({ where }: { where: { serviceId_providerAccountId: { providerAccountId: string } } }) =>
+          Promise.resolve({
+            ...mapping,
+            providerAccountId: where.serviceId_providerAccountId.providerAccountId,
+          }),
+        ),
       },
       outboxEvent: {
         create: jest.fn().mockResolvedValue({ id: 'outbox-1' }),
@@ -361,6 +371,178 @@ describe('RentalsService', () => {
           }),
         }),
       );
+    });
+
+    describe('dto.areaCode (state selection)', () => {
+      it('rejects when no active provider supports area-code-scoped reservation', async () => {
+        // The default `adapter` fixture has no supportsAreaCode flag at all.
+        prisma.service.findUnique.mockResolvedValue(service_);
+        prisma.user.findUniqueOrThrow.mockResolvedValue(user);
+        prisma.rental.count.mockResolvedValue(0);
+
+        await expect(
+          service.create('user-1', { serviceCode: 'craigslist', areaCode: '212' }),
+        ).rejects.toThrow(
+          new RentalError(
+            RentalErrorCode.AREA_CODE_NOT_SUPPORTED,
+            'AREA_CODE_NOT_SUPPORTED: no active provider can reserve a number for a specific area code right now',
+          ),
+        );
+        expect(adapter.getNumber).not.toHaveBeenCalled();
+      });
+
+      it('only tries area-code-capable providers, skipping a cheaper one that cannot honour it', async () => {
+        const cheapAdapter = {
+          name: 'durian-rcs',
+          getNumber: jest.fn(),
+          cancel: jest.fn(),
+        };
+        const cheapAccount = { id: 'provider-cheap', providerName: 'durian-rcs' };
+        const tellabotAdapter = {
+          name: 'tellabot',
+          supportsAreaCode: true,
+          getNumber: jest.fn().mockResolvedValue({
+            providerActivationId: 'act-1',
+            phoneNumber: '15550003333',
+            costCents: 0,
+          }),
+          cancel: jest.fn(),
+        };
+        const tellabotAccount = { id: 'provider-tellabot', providerName: 'tellabot' };
+        providerRouter.getAvailable.mockResolvedValue([
+          { adapter: cheapAdapter, account: cheapAccount },
+          { adapter: tellabotAdapter, account: tellabotAccount },
+        ]);
+        prisma.providerServiceMap.findMany.mockResolvedValue([
+          { serviceId: service_.id, providerAccountId: cheapAccount.id, providerServiceCode: 'x', providerCostCents: 4 },
+          { serviceId: service_.id, providerAccountId: tellabotAccount.id, providerServiceCode: 'y', providerCostCents: 18 },
+        ]);
+        prisma.service.findUnique.mockResolvedValue(service_);
+        prisma.user.findUniqueOrThrow.mockResolvedValue(user);
+        prisma.rental.count.mockResolvedValue(0);
+        prisma.rental.create.mockResolvedValue({
+          id: 'rental-1',
+          phoneNumber: '15550003333',
+          costCents: 10,
+          status: 'WAITING',
+          expiresAt: new Date(),
+          service: { name: 'Craigslist' },
+          smsCodes: [],
+        });
+
+        await service.create('user-1', { serviceCode: 'craigslist', areaCode: '212' });
+
+        expect(cheapAdapter.getNumber).not.toHaveBeenCalled();
+        expect(tellabotAdapter.getNumber).toHaveBeenCalledWith(
+          tellabotAccount.id,
+          expect.objectContaining({ areaCode: '212' }),
+        );
+      });
+    });
+
+    describe('dto.providerAccountId (pinned provider from the price list)', () => {
+      it('uses only the pinned provider, even when a cheaper one is also active', async () => {
+        const cheapAdapter = {
+          name: 'durian-rcs',
+          getNumber: jest.fn(),
+          cancel: jest.fn(),
+        };
+        const cheapAccount = { id: 'provider-cheap', providerName: 'durian-rcs' };
+        providerRouter.getAvailable.mockResolvedValue([
+          { adapter: cheapAdapter, account: cheapAccount },
+          { adapter, account: providerAccount },
+        ]);
+        prisma.service.findUnique.mockResolvedValue(service_);
+        prisma.user.findUniqueOrThrow.mockResolvedValue(user);
+        prisma.rental.count.mockResolvedValue(0);
+        prisma.rental.create.mockResolvedValue({
+          id: 'rental-1',
+          phoneNumber: '15550001111',
+          costCents: 10,
+          status: 'WAITING',
+          expiresAt: new Date(),
+          service: { name: 'Craigslist' },
+          smsCodes: [],
+        });
+
+        await service.create('user-1', {
+          serviceCode: 'craigslist',
+          providerAccountId: providerAccount.id,
+        });
+
+        expect(cheapAdapter.getNumber).not.toHaveBeenCalled();
+        expect(adapter.getNumber).toHaveBeenCalled();
+      });
+
+      it("charges the pinned provider's own real price (its mapping's providerCostCents + margin), not the service's cheapest-derived basePriceCents", async () => {
+        // service_.basePriceCents is 10; the pinned mapping's own cost (see
+        // the shared `mapping` fixture: providerCostCents: 4) plus the
+        // standard 10-cent margin is 14 — a real provider costing more than
+        // the service's own cheapest-derived default, exactly the case a
+        // customer picking a non-cheapest row off the price list hits.
+        prisma.service.findUnique.mockResolvedValue(service_);
+        prisma.user.findUniqueOrThrow.mockResolvedValue(user);
+        prisma.rental.count.mockResolvedValue(0);
+        prisma.rental.create.mockResolvedValue({
+          id: 'rental-1',
+          phoneNumber: '15550001111',
+          costCents: 14,
+          status: 'WAITING',
+          expiresAt: new Date(),
+          service: { name: 'Craigslist' },
+          smsCodes: [],
+        });
+
+        await service.create('user-1', {
+          serviceCode: 'craigslist',
+          providerAccountId: providerAccount.id,
+        });
+
+        expect(prisma.rental.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ costCents: 14 }),
+          }),
+        );
+      });
+
+      it('rejects, with no failover, when the pinned provider is not an active candidate', async () => {
+        prisma.service.findUnique.mockResolvedValue(service_);
+        prisma.user.findUniqueOrThrow.mockResolvedValue(user);
+        prisma.rental.count.mockResolvedValue(0);
+
+        await expect(
+          service.create('user-1', {
+            serviceCode: 'craigslist',
+            providerAccountId: 'provider-does-not-exist',
+          }),
+        ).rejects.toThrow(
+          new RentalError(
+            RentalErrorCode.PROVIDER_NOT_AVAILABLE,
+            'PROVIDER_NOT_AVAILABLE: the selected provider is no longer active or no longer carries this service',
+          ),
+        );
+        expect(adapter.getNumber).not.toHaveBeenCalled();
+      });
+
+      it('rejects, with no failover, when the pinned provider itself fails', async () => {
+        adapter.getNumber.mockRejectedValue(new Error('out of numbers'));
+        prisma.service.findUnique.mockResolvedValue(service_);
+        prisma.user.findUniqueOrThrow.mockResolvedValue(user);
+        prisma.rental.count.mockResolvedValue(0);
+
+        await expect(
+          service.create('user-1', {
+            serviceCode: 'craigslist',
+            providerAccountId: providerAccount.id,
+          }),
+        ).rejects.toThrow(
+          new RentalError(
+            RentalErrorCode.PROVIDER_NOT_AVAILABLE,
+            'PROVIDER_NOT_AVAILABLE: the selected provider could not fulfil this request right now',
+          ),
+        );
+        expect(prisma.rental.create).not.toHaveBeenCalled();
+      });
     });
 
     it('rejects when every active provider fails', async () => {

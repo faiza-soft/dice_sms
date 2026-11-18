@@ -3,13 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { usePathname } from 'next/navigation';
-import toast from 'react-hot-toast';
 import { ClockIcon, MessageSquareIcon, PlusIcon } from './icons';
 import { SearchInput } from './SearchInput';
 import { LoadingOverlay } from './LoadingOverlay';
 import { TablePagination } from './TablePagination';
+import { RentNumberModal } from './dashboard/RentNumberModal';
 import { formatPrice } from '@/lib/format';
-import { useRentalsStore } from '@/stores/rentalsStore';
 import { DEFAULT_PAGE_SIZE, DEFAULT_TAB_KEY, TERM_TABS, findTab } from '@/lib/rentalTabs';
 import type { Paginated } from '@/lib/pagination';
 
@@ -58,8 +57,13 @@ export function ServicesClient({
   const [searchInput, setSearchInput] = useState(initialSearch);
   const [search, setSearch] = useState(initialSearch);
   const [loading, setLoading] = useState(false);
-  const [rentingCode, setRentingCode] = useState<string | null>(null);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  // Opens RentNumberModal for this code instead of renting directly — see
+  // its own removal of the old direct-fetch handleRent for why: that path
+  // skipped the State/price-option picker and Service.familyKey variants
+  // entirely (a family member other than the primary was unreachable from
+  // this page), neither of which this page should maintain a second,
+  // parallel implementation of.
+  const [openCode, setOpenCode] = useState<string | null>(null);
 
   function syncUrl(next: { tab?: string; page?: number; limit?: number; search?: string }) {
     const merged = {
@@ -147,41 +151,6 @@ export function ServicesClient({
     setSearch('');
     setPage(1);
     syncUrl({ search: '', page: 1 });
-  }
-
-  async function handleRent(service: BrowseService) {
-    setErrors((e) => ({ ...e, [service.code]: '' }));
-    setRentingCode(service.code);
-    // Toast alongside the existing inline per-row error text (left as-is
-    // below) — same loading→success/error feedback every other rental
-    // action (cancel, resend, renew) already gives.
-    const toastId = toast.loading(`Renting ${service.name}…`);
-    try {
-      const res = await fetch('/api/rentals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          serviceCode: service.code,
-          ...(findTab(tab).isLtr && { isLtr: true }),
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const message = data.message ?? 'Could not rent a number right now.';
-        setErrors((e) => ({ ...e, [service.code]: message }));
-        toast.error(message, { id: toastId });
-        return;
-      }
-      toast.success('Number rented.', { id: toastId });
-      useRentalsStore.getState().refresh();
-      router.push('/rentals');
-    } catch {
-      const message = 'Could not reach the server. Please try again.';
-      setErrors((e) => ({ ...e, [service.code]: message }));
-      toast.error(message, { id: toastId });
-    } finally {
-      setRentingCode(null);
-    }
   }
 
   return (
@@ -278,8 +247,6 @@ export function ServicesClient({
                     </div>
                   </dl>
 
-                  {errors[s.code] && <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">{errors[s.code]}</p>}
-
                   <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
                     <div>
                       <p className="text-[11px] text-slate-400 dark:text-slate-500">{isLtr ? 'Price / day' : 'Starts from'}</p>
@@ -288,11 +255,10 @@ export function ServicesClient({
                       </p>
                     </div>
                     <button
-                      onClick={() => handleRent(s)}
-                      disabled={rentingCode === s.code}
-                      className="flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                      onClick={() => setOpenCode(s.code)}
+                      className="flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
                     >
-                      <PlusIcon width={12} height={12} /> {rentingCode === s.code ? 'Renting…' : 'Rent'}
+                      <PlusIcon width={12} height={12} /> Rent
                     </button>
                   </div>
                 </div>
@@ -312,6 +278,17 @@ export function ServicesClient({
           onPageSizeChange={handlePageSizeChange}
         />
       </div>
+
+      {openCode && (
+        <RentNumberModal
+          initialServiceCode={openCode}
+          initialTerm={findTab(tab).isLtr ? 'long' : 'short'}
+          onClose={() => setOpenCode(null)}
+          // Same as the old direct-rent success path — send the customer
+          // to see the new rental, since this page has nowhere to show it.
+          onSuccess={() => router.push('/rentals')}
+        />
+      )}
     </div>
   );
 }

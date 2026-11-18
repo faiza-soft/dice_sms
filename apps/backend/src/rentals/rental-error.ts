@@ -19,6 +19,10 @@ export enum RentalErrorCode {
   NO_NUMBERS_AVAILABLE = 'NO_NUMBERS_AVAILABLE',
   TOO_MANY_ACTIVE_RENTALS = 'TOO_MANY_ACTIVE_RENTALS',
   ADMIN_CANNOT_RENT = 'ADMIN_CANNOT_RENT',
+  /** dto.areaCode was set but no active provider mapped to this service declares ProviderAdapter.supportsAreaCode. */
+  AREA_CODE_NOT_SUPPORTED = 'AREA_CODE_NOT_SUPPORTED',
+  /** dto.providerAccountId was set but that provider isn't active, isn't mapped to this service, or its getNumber() call failed — pinned to one choice on purpose, so this never falls back to a different provider. */
+  PROVIDER_NOT_AVAILABLE = 'PROVIDER_NOT_AVAILABLE',
 }
 
 export class RentalError extends DomainException<RentalErrorCode> {

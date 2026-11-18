@@ -71,4 +71,17 @@ export class CreateServiceDto {
   @Min(0)
   @Max(POSTGRES_INT_MAX)
   displayOrder?: number | null;
+
+  /**
+   * Set true only after the admin has seen and dismissed the
+   * same-name-already-exists warning (see AdminServicesService.create) — lets
+   * a genuinely distinct product that happens to share a display name with
+   * an existing active service (e.g. a provider's catalog listing two
+   * different real SKUs both called the same brand name) still be added,
+   * instead of permanently blocking it. Never set by the "Add Service" form
+   * on its first submit.
+   */
+  @IsOptional()
+  @IsBoolean()
+  confirmDuplicateName?: boolean;
 }

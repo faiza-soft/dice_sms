@@ -328,17 +328,21 @@ export class AdminProvidersService {
       // rentable" gap immediately, rather than waiting on the (currently
       // off) catalog-sync cron — see ProviderCostSyncService's own comment.
       // Best-effort housekeeping on top of the toggle the admin actually
-      // asked for, which has already committed above — a failure here
-      // must not turn a successful Activate/Deactivate into a 500 the
-      // admin has to retry (and this.providerCostSync's own methods never
-      // throw by design anyway; this catch is defense in depth).
-      try {
-        await this.providerCostSync.reevaluateServicesForProvider(providerId);
-      } catch (err) {
-        this.logger.error(
-          `Failed to re-check services for provider ${providerId} after its Active status changed: ${(err as Error).message}`,
-        );
-      }
+      // asked for, which has already committed above — deliberately NOT
+      // awaited: a provider with many mapped services (one is currently
+      // in the 700s) re-checks each one with its own sequential DB
+      // round-trip, which took long enough to blow past the frontend
+      // proxy's 15s timeout and hand the admin a false "Could not reach
+      // the server" even though the toggle itself had already succeeded.
+      // Logged, never thrown — and this.providerCostSync's own methods
+      // never throw by design anyway; this catch is defense in depth.
+      this.providerCostSync
+        .reevaluateServicesForProvider(providerId)
+        .catch((err: Error) => {
+          this.logger.error(
+            `Failed to re-check services for provider ${providerId} after its Active status changed: ${err.message}`,
+          );
+        });
     }
     return this.toResponseShape(provider);
   }

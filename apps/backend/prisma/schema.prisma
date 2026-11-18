@@ -185,12 +185,30 @@ model Service {
   iconUrl            String?
   /// Admin-set position on the public catalog (lower first). Null sorts after every ordered service.
   displayOrder       Int?
+  /// Admin-curated display grouping — null means "stands alone". When set,
+  /// every Service sharing this exact value is the same real-world brand
+  /// under different provider-catalog listings (e.g. "Facebook",
+  /// "Facebook-M", "Facebook新" all carry familyKey "facebook") and the
+  /// public catalog (ServicesService.findAllActive/findBrowse) shows them
+  /// as one card instead of one each. The *value* is always the `code` of
+  /// whichever row in the group is the primary/representative one (the
+  /// one actually shown as the card); every other member just needs to
+  /// match that string, it doesn't need a row of its own with that code.
+  /// Deliberately never inferred from name-matching at request time — a
+  /// one-off catalog scan found far too many false positives (e.g. "AU"
+  /// prefix-matching "Authy", "Aurora" — totally unrelated brands) for that
+  /// to be safe to automate; an admin has to curate this explicitly.
+  familyKey          String?
   createdAt          DateTime @default(now())
 
   providerMappings ProviderServiceMap[]
   rentals          Rental[]
   bookmarkedBy     ServiceBookmark[]
 
+  /// Covers the grouping queries in findAllActive/findBrowse (WHERE
+  /// familyKey IN (...)) — a small, sparse set of non-null values on an
+  /// otherwise-null column, so this stays cheap even as the catalog grows.
+  @@index([familyKey])
   @@map("services")
 }
 
@@ -239,6 +257,14 @@ model ProviderServiceMap {
   /// Provider's short-term stock from its catalog; null when the provider
   /// reports none (e.g. Durian), which the stock rule treats as "available".
   stockCount          Int?
+  /// Admin-set — hides just this one (service, provider) price option from
+  /// the customer-facing price list (ServicesService's family/provider
+  /// price-options endpoints) without deactivating the whole provider
+  /// account or the whole service, either of which would also hide every
+  /// other mapping riding on them. Purely a display filter: never read by
+  /// rental creation itself — an admin pinning a hidden option on some
+  /// other path (there isn't one today) would still work.
+  hiddenFromCustomers Boolean         @default(false)
 
   @@unique([serviceId, providerAccountId])
   /// admin-providers.service.ts's deleteMany({ where: { providerAccountId } })

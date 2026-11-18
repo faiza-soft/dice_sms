@@ -112,6 +112,36 @@ export class AdminServicesService {
     if (existing)
       throw new ConflictException('A service with this code already exists');
 
+    // Catches the real recurring mistake this guards against: a provider's
+    // own catalog listing the same brand under two different native codes
+    // (e.g. Durian's "Facebook" under both "13" and "0013") gets picked
+    // twice from the "Add Service" catalog browser, each time creating a
+    // brand-new Service row (code is unique per pick, so the check above
+    // never catches it) instead of adding a second provider mapping onto
+    // the one that already exists — the two then show as visible duplicate
+    // cards on the public Pricing page. Name match is case-insensitive and
+    // only looks at *active* rows — an admin who disabled an old duplicate
+    // and is now deliberately re-adding it under a fresh mapping shouldn't
+    // be blocked by its own disabled self. dto.confirmDuplicateName lets a
+    // genuinely distinct product past this once the admin has seen the
+    // warning (see its own doc comment).
+    if (!dto.confirmDuplicateName) {
+      const duplicateName = await this.prisma.service.findFirst({
+        where: {
+          isActive: true,
+          name: { equals: dto.name.trim(), mode: 'insensitive' },
+        },
+        select: { code: true },
+      });
+      if (duplicateName) {
+        throw new ConflictException(
+          `An active service named "${dto.name}" already exists (code "${duplicateName.code}"). ` +
+            `If this is really the same product, map it to the existing service instead of adding a new one. ` +
+            `If it's genuinely a different product, resubmit with confirmDuplicateName to add it anyway.`,
+        );
+      }
+    }
+
     const provider = dto.providerAccountId
       ? await this.prisma.providerAccount.findUnique({
           where: { id: dto.providerAccountId },
@@ -200,5 +230,113 @@ export class AdminServicesService {
       code: service.code,
       name: service.name,
     });
+  }
+
+  /**
+   * Every service sharing this one's familyKey (see that field's own
+   * schema comment), each with its own provider mappings — lets the admin
+   * "Edit Service" modal show and manage a whole family's pricing/hidden
+   * state from one place instead of opening each sibling's own modal in
+   * turn. [] when this service isn't in a family (familyKey null) — never
+   * includes the service itself twice (it's one of the "siblings").
+   */
+  async findFamily(serviceId: string) {
+    const service = await this.prisma.service.findUnique({
+      where: { id: serviceId },
+    });
+    if (!service) throw new NotFoundException('Service not found');
+    if (!service.familyKey) return [];
+
+    return this.prisma.service.findMany({
+      where: { familyKey: service.familyKey },
+      include: {
+        providerMappings: {
+          include: {
+            // Same leak guard as findAll() above — never select apiKeyEncrypted here.
+            providerAccount: {
+              select: { id: true, providerName: true, label: true },
+            },
+          },
+        },
+      },
+      orderBy: { basePriceCents: 'asc' },
+    });
+  }
+
+  /**
+   * Every distinct family on the catalog, each with its own members — the
+   * admin "Families" view's list. Built from two queries (groupBy for the
+   * distinct keys, then one findMany for every member) rather than N+1
+   * per-family lookups.
+   */
+  async findAllFamilies() {
+    const groups = await this.prisma.service.groupBy({
+      by: ['familyKey'],
+      where: { familyKey: { not: null } },
+      _count: { _all: true },
+    });
+    const keys = groups.map((g) => g.familyKey as string);
+    if (keys.length === 0) return [];
+
+    const members = await this.prisma.service.findMany({
+      where: { familyKey: { in: keys } },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        basePriceCents: true,
+        isActive: true,
+        familyKey: true,
+      },
+      orderBy: { basePriceCents: 'asc' },
+    });
+    const byKey = new Map<string, typeof members>();
+    for (const m of members) {
+      const arr = byKey.get(m.familyKey!);
+      if (arr) arr.push(m);
+      else byKey.set(m.familyKey!, [m]);
+    }
+
+    return [...byKey.entries()].map(([familyKey, familyMembers]) => ({
+      familyKey,
+      primaryName:
+        familyMembers.find((m) => m.code === familyKey)?.name ?? null,
+      members: familyMembers,
+    }));
+  }
+
+  /**
+   * Bulk-groups every given service under one familyKey — the admin
+   * "Create Family" action, replacing the old one-at-a-time workflow
+   * (open each sibling's own "Edit Service" modal, hand-type the same
+   * familyKey into each). The resulting key is always the primary's own
+   * `code` (see Service.familyKey's schema comment for why that's the
+   * required shape, not an arbitrary string) — picked from serviceIds via
+   * primaryServiceId, never hand-typed, so this can't produce the
+   * typo'd/non-existent familyKey the free-text field always could.
+   */
+  async groupIntoFamily(
+    adminId: string,
+    dto: { serviceIds: string[]; primaryServiceId: string },
+  ) {
+    if (!dto.serviceIds.includes(dto.primaryServiceId)) {
+      throw new BadRequestException(
+        'primaryServiceId must be one of serviceIds',
+      );
+    }
+    const primary = await this.prisma.service.findUnique({
+      where: { id: dto.primaryServiceId },
+    });
+    if (!primary) throw new NotFoundException('Primary service not found');
+
+    const result = await this.prisma.service.updateMany({
+      where: { id: { in: dto.serviceIds } },
+      data: { familyKey: primary.code },
+    });
+    await this.audit.log(adminId, 'service.group', primary.code, {
+      serviceIds: dto.serviceIds,
+      familyKey: primary.code,
+    });
+    return { familyKey: primary.code, updated: result.count };
   }
 }

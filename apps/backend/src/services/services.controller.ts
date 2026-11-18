@@ -37,4 +37,10 @@ export class ServicesController {
   countries(@Param('code') code: string) {
     return this.servicesService.getCountryOptions(code);
   }
+
+  /** Flat, unlabelled price-per-(service,provider) list for the Rent Number modal's "no state selected" branch — see getFamilyPriceOptions' own comment. */
+  @Get(':code/price-options')
+  priceOptions(@Param('code') code: string) {
+    return this.servicesService.getFamilyPriceOptions(code);
+  }
 }

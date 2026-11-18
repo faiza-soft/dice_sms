@@ -6,6 +6,7 @@ import {
   ProviderRouterService,
   ProviderCandidate,
 } from '../provider/provider-router.service';
+import { SELL_MARGIN_CENTS } from '../admin/service-pricing.service';
 
 // Real rentals that actually produced a code — the same "success" definition
 // DashboardStats already uses client-side (r.code !== null), just computed
@@ -59,7 +60,10 @@ export class ServicesService {
       }),
       this.getDefaultRentMinutes(),
     ]);
-    return services.map((s) => ({
+    const collapsed = await this.attachRealOptionCounts(
+      this.collapseFamilies(services),
+    );
+    return collapsed.map((s) => ({
       code: s.code,
       name: s.name,
       category: s.category,
@@ -69,7 +73,137 @@ export class ServicesService {
       rentMinutes,
       iconUrl: s.iconUrl,
       displayOrder: s.displayOrder,
+      variants: s.variants,
+      priceOptionCount: s.priceOptionCount,
     }));
+  }
+
+  /**
+   * Collapses Service.familyKey-grouped rows down to one per family — see
+   * that field's own doc comment for why grouping is admin-curated rather
+   * than inferred here. The primary (code === familyKey) represents the
+   * whole group; every member's own price is attached as `variants` (sorted
+   * cheapest-first) so the caller can offer a choice instead of just
+   * picking one silently. `variants` is only ever set when a group actually
+   * has more than one member — a lone/standalone row (familyKey null, or a
+   * family whose only other members got filtered out of this particular
+   * query, e.g. by search) carries none, so callers can branch on
+   * `variants` being present rather than always checking length separately.
+   * If a group's designated primary isn't in this result set (filtered out,
+   * renamed, or deactivated), the cheapest remaining member stands in for
+   * it instead of the whole family silently vanishing from the catalog.
+   */
+  private collapseFamilies<
+    T extends {
+      id: string;
+      code: string;
+      name: string;
+      familyKey: string | null;
+      basePriceCents: number;
+    },
+  >(
+    rows: T[],
+  ): (T & {
+    variants?: { code: string; name: string; priceCents: number }[];
+    /** Internal only — every member's own id, for attachRealOptionCounts' lookup; stripped before any response leaves this file. */
+    memberIds?: string[];
+  })[] {
+    const byKey = new Map<string, T[]>();
+    const standalone: T[] = [];
+    for (const row of rows) {
+      if (!row.familyKey) {
+        standalone.push(row);
+        continue;
+      }
+      const group = byKey.get(row.familyKey);
+      if (group) group.push(row);
+      else byKey.set(row.familyKey, [row]);
+    }
+
+    const grouped = [...byKey.values()].map((members) => {
+      if (members.length === 1) return members[0];
+      const sorted = [...members].sort(
+        (a, b) => a.basePriceCents - b.basePriceCents,
+      );
+      const primary = members.find((m) => m.code === m.familyKey) ?? sorted[0];
+      return {
+        ...primary,
+        // Real per-member price (cheapest-derived, same as the single
+        // price every service already has) — drives PricingPageGrid's own
+        // "From $X" (the true minimum already, since each member's own
+        // basePriceCents is already its own cheapest-provider price).
+        // Only the *count* of real price options can exceed this list's
+        // length (a member with 2+ active providers) — see
+        // attachRealOptionCounts, which adds that separately rather than
+        // ever resizing this array (that would corrupt the price data
+        // callers read off it).
+        variants: sorted.map((m) => ({
+          code: m.code,
+          name: m.name,
+          priceCents: m.basePriceCents,
+        })),
+        memberIds: members.map((m) => m.id),
+      };
+    });
+
+    return [...standalone, ...grouped];
+  }
+
+  /**
+   * Attaches the real number of (member, active, unhidden provider) price
+   * options to every family-grouped item — the same thing GET
+   * /services/:code/price-options would actually list, which can exceed
+   * the family's own member count whenever any member carries more than
+   * one active provider (e.g. Facebook's own Tellabot mapping adds a 4th
+   * option on top of its 3 family members). PricingPageGrid's "{n}
+   * options" badge reads this instead of variants.length so it doesn't
+   * undercount. Strips the internal `memberIds` scaffolding
+   * collapseFamilies attached before the response leaves this file.
+   */
+  private async attachRealOptionCounts<
+    T extends { variants?: unknown[]; memberIds?: string[] },
+  >(
+    items: T[],
+  ): Promise<(Omit<T, 'memberIds'> & { priceOptionCount?: number })[]> {
+    const withFamily = items.filter(
+      (i): i is T & { memberIds: string[] } => !!i.memberIds,
+    );
+    if (withFamily.length === 0) {
+      return items.map(({ memberIds: _drop, ...rest }) => rest);
+    }
+
+    const allMemberIds = withFamily.flatMap((i) => i.memberIds);
+    const candidates = await this.providerRouter
+      .getAvailable()
+      .catch(() => [] as ProviderCandidate[]);
+    const mappings =
+      candidates.length > 0
+        ? await this.prisma.providerServiceMap.findMany({
+            where: {
+              serviceId: { in: allMemberIds },
+              providerAccountId: { in: candidates.map((c) => c.account.id) },
+              hiddenFromCustomers: false,
+            },
+            select: { serviceId: true },
+          })
+        : [];
+    const countByServiceId = new Map<string, number>();
+    for (const m of mappings) {
+      countByServiceId.set(m.serviceId, (countByServiceId.get(m.serviceId) ?? 0) + 1);
+    }
+
+    return items.map(({ memberIds, ...rest }) => {
+      if (!memberIds) return rest;
+      const realCount = memberIds.reduce(
+        (sum, id) => sum + (countByServiceId.get(id) ?? 0),
+        0,
+      );
+      // Never below the member count — a family whose every member's
+      // provider mapping is currently inactive/hidden still has that many
+      // real rows on the catalog, even if none are live-priced right now.
+      const memberCount = (rest.variants as unknown[] | undefined)?.length ?? 0;
+      return { ...rest, priceOptionCount: Math.max(realCount, memberCount) };
+    });
   }
 
   /**
@@ -89,6 +223,7 @@ export class ServicesService {
       where: { code, isActive: true },
     });
     if (!s) return null;
+
     return {
       code: s.code,
       name: s.name,
@@ -214,6 +349,117 @@ export class ServicesService {
   }
 
   /**
+   * One row per active, non-hidden provider mapping across this service's
+   * *entire family* (every Service sharing its familyKey — see that
+   * field's own schema comment — or just this one service if it isn't in a
+   * family) — powers the area-code rent flow (RentNumberModal):
+   *  - No state selected: every row is shown as a plain, unlabelled price
+   *    (no service name, no provider name — see this method's own history:
+   *    both were deliberately dropped from the customer-facing list). The
+   *    customer picks one directly, pinning BOTH its serviceCode and its
+   *    providerAccountId (CreateRentalDto), no auto-failover to a
+   *    different row.
+   *  - A state selected: the frontend filters this same list down to rows
+   *    with supportsAreaCode=true that belong to the *primary* family
+   *    member specifically (not just any sibling) and submits that row's
+   *    providerAccountId together with areaCode — same pinned path, just
+   *    pre-filtered to the one provider that can actually honour an area
+   *    code for the service customers actually searched for.
+   * Price per row is computed the same way the single price normally is —
+   * providerCostCents + SELL_MARGIN_CENTS — just per mapping instead of
+   * only for the cheapest one. Resolves to [] for an unknown code or a
+   * family no active, unhidden provider mapping carries at all.
+   */
+  async getFamilyPriceOptions(serviceCode: string) {
+    const service = await this.prisma.service.findUnique({
+      where: { code: serviceCode },
+    });
+    if (!service) return [];
+
+    const members = service.familyKey
+      ? await this.prisma.service.findMany({
+          where: { familyKey: service.familyKey, isActive: true },
+          select: { id: true, code: true },
+        })
+      : [{ id: service.id, code: service.code }];
+
+    const candidates = await this.providerRouter
+      .getAvailable()
+      .catch(() => [] as ProviderCandidate[]);
+    if (candidates.length === 0) return [];
+    const candidateByAccountId = new Map(
+      candidates.map((c) => [c.account.id, c]),
+    );
+
+    const mappings = await this.prisma.providerServiceMap.findMany({
+      where: {
+        serviceId: { in: members.map((m) => m.id) },
+        providerAccountId: { in: candidates.map((c) => c.account.id) },
+        hiddenFromCustomers: false,
+      },
+    });
+    const codeByServiceId = new Map(members.map((m) => [m.id, m.code]));
+
+    // Real per-(service, provider) success rate — same "success" definition
+    // and same "null, not a fabricated number, below a real sample" rule as
+    // findBrowse()'s own successRatePercent, just grouped one level finer
+    // (by providerAccountId too) since two rows for the same service can
+    // now sit side by side in one price list.
+    const groupWhere = { serviceId: { in: members.map((m) => m.id) } };
+    const [totalGrouped, successGrouped] = await Promise.all([
+      this.prisma.rental.groupBy({
+        by: ['serviceId', 'providerAccountId'],
+        where: groupWhere,
+        _count: { _all: true },
+      }),
+      this.prisma.rental.groupBy({
+        by: ['serviceId', 'providerAccountId'],
+        where: { ...groupWhere, status: SUCCESS_STATUSES },
+        _count: { _all: true },
+      }),
+    ]);
+    const rentalKey = (serviceId: string, providerAccountId: string) =>
+      `${serviceId}:${providerAccountId}`;
+    const totalByKey = new Map(
+      totalGrouped.map((g) => [
+        rentalKey(g.serviceId, g.providerAccountId),
+        g._count._all,
+      ]),
+    );
+    const successByKey = new Map(
+      successGrouped.map((g) => [
+        rentalKey(g.serviceId, g.providerAccountId),
+        g._count._all,
+      ]),
+    );
+
+    return mappings
+      .map((m) => {
+        const candidate = candidateByAccountId.get(m.providerAccountId);
+        const memberCode = codeByServiceId.get(m.serviceId);
+        if (!candidate || !memberCode) return null;
+        const key = rentalKey(m.serviceId, m.providerAccountId);
+        const total = totalByKey.get(key) ?? 0;
+        const success = successByKey.get(key) ?? 0;
+        return {
+          serviceCode: memberCode,
+          providerAccountId: m.providerAccountId,
+          priceCents: m.providerCostCents + SELL_MARGIN_CENTS,
+          // Null (not 0) when the provider has never reported a real stock
+          // figure — same "never invent" contract as getStockByService.
+          stockCount: m.stockCount,
+          supportsAreaCode: !!candidate.adapter.supportsAreaCode,
+          // Null (not a fabricated number) when this exact pair has no
+          // rental history yet — a young catalog's honest default.
+          successRatePercent:
+            total > 0 ? Math.round((success / total) * 100) : null,
+        };
+      })
+      .filter((row): row is NonNullable<typeof row> => row !== null)
+      .sort((a, b) => a.priceCents - b.priceCents);
+  }
+
+  /**
    * The Services page's real, paginated, stats-enriched view — kept
    * separate from findAllActive() above (which several other pages fetch
    * expecting the full flat array with no pagination) rather than changing
@@ -257,7 +503,14 @@ export class ServicesService {
       this.getDefaultRentMinutes(),
     ]);
 
-    const serviceIds = services.map((s) => s.id);
+    // Collapsed before computing this page's own stats/stock, so those are
+    // only ever fetched for the rows actually shown as cards — a grouped-
+    // away variant's own rental history is deliberately not merged in
+    // (see collapseFamilies' own comment); same reasoning as everywhere
+    // else here that chooses "approximate, honestly labelled" over
+    // fabricating a merged figure.
+    const collapsed = this.collapseFamilies(services);
+    const serviceIds = collapsed.map((s) => s.id);
 
     // Global (whole-catalog, not just this page) ranking, so "Popular"
     // means the same thing on every page rather than being relative to
@@ -289,8 +542,9 @@ export class ServicesService {
     );
     const popularServiceIds = new Set(globalVolume.map((g) => g.serviceId));
     const stockByService = await this.getStockByService(serviceIds);
+    const withCounts = await this.attachRealOptionCounts(collapsed);
 
-    const items = services.map((s) => {
+    const items = withCounts.map((s) => {
       const totalRentals = totalByService[s.id] ?? 0;
       const successCount = successByService[s.id] ?? 0;
       const stock = stockByService[s.id];
@@ -303,6 +557,8 @@ export class ServicesService {
         multipleSms: s.multipleSms,
         rentMinutes,
         iconUrl: s.iconUrl,
+        variants: s.variants,
+        priceOptionCount: s.priceOptionCount,
         totalRentals,
         successRatePercent:
           totalRentals > 0

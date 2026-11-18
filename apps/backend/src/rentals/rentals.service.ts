@@ -19,6 +19,7 @@ import type {
   RentedNumber,
 } from '../provider/interfaces/provider-adapter.interface';
 import { RENTAL_POLLING_QUEUE } from '../queue/queue.module';
+import { SELL_MARGIN_CENTS } from '../admin/service-pricing.service';
 import { CreateRentalDto } from './dto/create-rental.dto';
 import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
 import { isKnownCallingCodePrefix } from './calling-codes';
@@ -189,9 +190,17 @@ export class RentalsService {
     // LTR is billed a day at a time at ltrDailyPriceCents rather than the
     // usual pay-on-success basePriceCents — everywhere below that used to
     // read service.basePriceCents for pricing now reads this instead.
+    // Short-term with a pinned provider (dto.providerAccountId — the
+    // customer picked a specific row off GET /services/:code/price-options,
+    // which can cost more than this service's own cheapest-derived
+    // basePriceCents, e.g. a family sibling or a non-cheapest provider)
+    // charges that row's own real price instead — otherwise the customer
+    // would be charged the cheapest default while we actually pay whatever
+    // the pinned provider's wholesale cost is, a real loss on every rental
+    // through a pinned provider that isn't already the cheapest one.
     const unitCostCents = dto.isLtr
       ? service.ltrDailyPriceCents!
-      : service.basePriceCents;
+      : await this.resolvePinnedUnitCostCents(service, dto);
 
     // Defense in depth (docs/ARCHITECTURE_DECISIONS.md ADR-006): CreateRentalDto
     // itself already validates maxPriceCents (@IsInt() @IsPositive()) whenever
@@ -227,11 +236,50 @@ export class RentalsService {
   }
 
   /**
+   * The real price for dto.providerAccountId's own mapping
+   * (providerCostCents + SELL_MARGIN_CENTS — the exact figure GET
+   * /services/:code/price-options already showed the customer for this
+   * row), or service.basePriceCents when no provider is pinned (the
+   * original, unchanged default-price path). Falls back to
+   * basePriceCents too if the mapping has gone missing since the price
+   * list was fetched (provider deactivated, service unmapped) — harmless,
+   * since reserveNumberFromPinnedProvider's own check on the exact same
+   * mapping throws PROVIDER_NOT_AVAILABLE right after, aborting the whole
+   * rental before this figure is ever actually charged.
+   */
+  private async resolvePinnedUnitCostCents(
+    service: Service,
+    dto: CreateRentalDto,
+  ): Promise<number> {
+    if (!dto.providerAccountId) return service.basePriceCents;
+    const mapping = await this.prisma.providerServiceMap.findUnique({
+      where: {
+        serviceId_providerAccountId: {
+          serviceId: service.id,
+          providerAccountId: dto.providerAccountId,
+        },
+      },
+    });
+    return mapping
+      ? mapping.providerCostCents + SELL_MARGIN_CENTS
+      : service.basePriceCents;
+  }
+
+  /**
    * Automatic failover: try each active ProviderAccount newest-first (see
    * ProviderRouterService.getAvailable() — there's no admin-set priority),
    * moving to the next only if the current one's own getNumber() call
    * throws (network error, out of numbers, etc.) — a provider simply not
    * carrying this service is not a failure worth logging, just skip it.
+   *
+   * Two opt-in branches, both pinned on purpose (no failover once chosen —
+   * see each error code's own comment in rental-error.ts for why):
+   *  - dto.providerAccountId (customer picked a specific row off GET
+   *    /services/:code/price-options' flat price list): try only that one account.
+   *  - dto.areaCode with no providerAccountId (customer picked a state):
+   *    narrow the normal candidate list to adapters that actually honour
+   *    area-code-scoped reservation (ProviderAdapter.supportsAreaCode),
+   *    then fail over among just those as usual.
    */
   private async reserveNumber(
     service: Service,
@@ -241,7 +289,20 @@ export class RentalsService {
     usedAdapter: ProviderAdapter;
     usedProviderAccountId: string;
   }> {
-    const candidates = await this.providerRouter.getAvailable();
+    if (dto.providerAccountId) {
+      return this.reserveNumberFromPinnedProvider(service, dto);
+    }
+
+    const allCandidates = await this.providerRouter.getAvailable();
+    const candidates = dto.areaCode
+      ? allCandidates.filter((c) => c.adapter.supportsAreaCode)
+      : allCandidates;
+    if (dto.areaCode && candidates.length === 0) {
+      throw new RentalError(
+        RentalErrorCode.AREA_CODE_NOT_SUPPORTED,
+        'AREA_CODE_NOT_SUPPORTED: no active provider can reserve a number for a specific area code right now',
+      );
+    }
     // One batched query instead of one findUnique per candidate (ADR-007)
     // — candidates.length is small (the configured provider accounts, not
     // an unbounded table) and this whole loop runs synchronously within a
@@ -345,6 +406,66 @@ export class RentalsService {
     }
 
     return { rented, usedAdapter, usedProviderAccountId };
+  }
+
+  /**
+   * dto.providerAccountId path — the customer picked this exact row off the
+   * price list, so this tries only that one account and never substitutes a
+   * different provider on failure (that would silently charge/hand over a
+   * different price than the one the customer actually saw and chose).
+   */
+  private async reserveNumberFromPinnedProvider(
+    service: Service,
+    dto: CreateRentalDto,
+  ): Promise<{
+    rented: RentedNumber;
+    usedAdapter: ProviderAdapter;
+    usedProviderAccountId: string;
+  }> {
+    const providerAccountId = dto.providerAccountId!;
+    const [candidates, mapping] = await Promise.all([
+      this.providerRouter.getAvailable(),
+      this.prisma.providerServiceMap.findUnique({
+        where: { serviceId_providerAccountId: { serviceId: service.id, providerAccountId } },
+      }),
+    ]);
+    const candidate = candidates.find((c) => c.account.id === providerAccountId);
+
+    if (!candidate || !mapping) {
+      throw new RentalError(
+        RentalErrorCode.PROVIDER_NOT_AVAILABLE,
+        'PROVIDER_NOT_AVAILABLE: the selected provider is no longer active or no longer carries this service',
+      );
+    }
+    if (dto.isLtr && !candidate.adapter.supportsLongTerm) {
+      // Same fail-closed reasoning as the LTR check in reserveNumber() above.
+      throw new RentalError(
+        RentalErrorCode.LTR_NOT_AVAILABLE,
+        'LTR_NOT_AVAILABLE: the selected provider does not support long-term rentals',
+      );
+    }
+
+    try {
+      const rented = await candidate.adapter.getNumber(candidate.account.id, {
+        providerServiceCode: mapping.providerServiceCode,
+        areaCode: dto.areaCode,
+        carrier: dto.carrier,
+        countryCode: dto.countryCode,
+      });
+      return {
+        rented,
+        usedAdapter: candidate.adapter,
+        usedProviderAccountId: candidate.account.id,
+      };
+    } catch (err) {
+      this.logger.warn(
+        `Pinned provider "${candidate.adapter.name}" failed to fulfil a number (no failover, by design): ${err instanceof Error ? err.message : String(err)}`,
+      );
+      throw new RentalError(
+        RentalErrorCode.PROVIDER_NOT_AVAILABLE,
+        'PROVIDER_NOT_AVAILABLE: the selected provider could not fulfil this request right now',
+      );
+    }
   }
 
   private async persistRentalTx(params: {

@@ -79,6 +79,18 @@ export interface ProviderAdapter {
    */
   readonly supportsLongTerm?: boolean;
   /**
+   * True for a provider whose getNumber() actually honours RentNumberParams.areaCode
+   * by reserving a number from that specific area code — rather than silently
+   * ignoring the field and returning any available number. Defaults to false/
+   * undefined when unset, so a provider written before this flag existed is
+   * never assumed to support area-code selection just because its getNumber()
+   * happens to accept the field. Only set this true once the adapter's own
+   * provider API documents and actually enforces area-code-scoped reservation
+   * (today: Tell A Bot). Used by RentalsService.reserveNumber() to restrict
+   * candidates to area-code-capable providers when a customer requests one.
+   */
+  readonly supportsAreaCode?: boolean;
+  /**
    * Every method below takes `accountId` (a ProviderAccount.id) first —
    * since ProviderAccount.providerName is no longer unique (an admin can
    * add several accounts for the same coded provider, e.g. two Tell A Bot

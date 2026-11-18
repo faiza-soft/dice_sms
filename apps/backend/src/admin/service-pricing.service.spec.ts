@@ -115,6 +115,32 @@ describe('ServicePricingService', () => {
     expect(result).toEqual({ changed: true, basePriceCents: 22 });
   });
 
+  it('setProviderCost also sets hiddenFromCustomers when given, leaving it untouched when omitted', async () => {
+    prisma.providerServiceMap.findUnique.mockResolvedValue({ id: 'm1' });
+    prisma.service.findUnique.mockResolvedValue({
+      id: 's1',
+      name: 'WhatsApp',
+      basePriceCents: 17,
+    });
+    prisma.providerServiceMap.findFirst.mockResolvedValue({
+      providerCostCents: 12,
+    });
+
+    await svc.setProviderCost('s1', 'p1', 12, true);
+
+    expect(prisma.providerServiceMap.update).toHaveBeenCalledWith({
+      where: { id: 'm1' },
+      data: { providerCostCents: 12, hiddenFromCustomers: true },
+    });
+
+    await svc.setProviderCost('s1', 'p1', 12);
+
+    expect(prisma.providerServiceMap.update).toHaveBeenLastCalledWith({
+      where: { id: 'm1' },
+      data: { providerCostCents: 12 },
+    });
+  });
+
   it('setProviderCost rejects a provider that is not mapped to the service', async () => {
     prisma.providerServiceMap.findUnique.mockResolvedValue(null);
 

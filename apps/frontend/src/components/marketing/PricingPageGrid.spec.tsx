@@ -63,3 +63,60 @@ describe('PricingPageGrid', () => {
     expect(screen.queryByText('Get a Verification Number')).not.toBeInTheDocument();
   });
 });
+
+/**
+ * Service.familyKey grouping (ServicesService.collapseFamilies) — the
+ * variant choice itself lives inside RentNumberModal now (its Price
+ * section, alongside the per-provider/area-code choice), not a separate
+ * picker here. This card just shows the "From" price/options-count hint
+ * and otherwise behaves exactly like an ungrouped card: click opens
+ * RentNumberModal pre-selected with the card's own (primary) code.
+ */
+describe('PricingPageGrid — grouped (familyKey) card', () => {
+  const groupedService = {
+    code: 'facebook',
+    name: 'Facebook',
+    category: 'Social',
+    priceCents: 19,
+    rentMinutes: 7,
+    variants: [
+      { code: 'facebook', name: 'Facebook', priceCents: 19 },
+      { code: 'facebook-m-0521', name: 'Facebook-M', priceCents: 19 },
+      { code: 'facebook-0544', name: 'Facebook新', priceCents: 31 },
+    ],
+  };
+
+  let fetchMock: jest.Mock;
+
+  beforeEach(() => {
+    mockPush.mockClear();
+    fetchMock = jest.fn((url: string) => {
+      if (url === '/api/me') return Promise.resolve({ ok: false, json: async () => ({}) });
+      return Promise.resolve({ ok: false, json: async () => ({}) });
+    });
+    (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
+  });
+
+  it('shows a "From" price and an options count for a grouped card', () => {
+    render(<PricingPageGrid services={[groupedService]} />);
+
+    expect(screen.getByText('From $0.19')).toBeInTheDocument();
+    expect(screen.getByText('3 options')).toBeInTheDocument();
+  });
+
+  it('prefers the real priceOptionCount over variants.length when a member carries more than one provider', () => {
+    render(<PricingPageGrid services={[{ ...groupedService, priceOptionCount: 4 }]} />);
+
+    expect(screen.getByText('4 options')).toBeInTheDocument();
+    expect(screen.queryByText('3 options')).not.toBeInTheDocument();
+  });
+
+  it("clicking it proceeds with the card's own (primary) code, same as an ungrouped card", async () => {
+    render(<PricingPageGrid services={[groupedService]} />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/me', expect.anything()));
+
+    fireEvent.click(await screen.findByRole('button', { name: /Facebook/ }));
+
+    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('service%3Dfacebook'));
+  });
+});

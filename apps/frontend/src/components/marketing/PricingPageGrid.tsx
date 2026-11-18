@@ -17,6 +17,10 @@ interface ServiceOption {
   ltrDailyPriceCents?: number | null;
   rentMinutes: number;
   iconUrl?: string | null;
+  /** Set only when this card represents a Service.familyKey group (see ServicesService.collapseFamilies) — every real variant sharing that family, each with its own price. */
+  variants?: { code: string; name: string; priceCents: number }[];
+  /** Real count of (member, active, unhidden provider) price options — can exceed variants.length when a member carries more than one provider; see ServicesService.attachRealOptionCounts. */
+  priceOptionCount?: number;
 }
 
 // Per explicit request: "every page e 40 ta kore dekhabe" — 40 cards per page.
@@ -40,6 +44,10 @@ export function PricingPageGrid({ services, initialQuery = '' }: { services: Ser
       .catch(() => setLoggedIn(false));
   }, []);
 
+  // A grouped (familyKey) card's variant choice happens inside
+  // RentNumberModal itself now (its own Price section — see that
+  // component), same place the per-provider/area-code choice already
+  // happens — not a separate picker here.
   function handleSelect(code: string) {
     if (loggedIn) {
       setOpenCode(code);
@@ -121,7 +129,16 @@ export function PricingPageGrid({ services, initialQuery = '' }: { services: Ser
       )}
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {pageItems.map((s) => (
+        {pageItems.map((s) => {
+          // The primary's own price isn't always the group's cheapest (it's
+          // whichever variant's code matches familyKey, not necessarily the
+          // lowest-priced one) — "From" + the real cheapest avoids
+          // understating or overstating what's actually on offer behind
+          // this one card.
+          const cheapestVariantCents = s.variants?.length
+            ? Math.min(...s.variants.map((v) => v.priceCents))
+            : null;
+          return (
           <button
             key={s.code}
             type="button"
@@ -132,10 +149,16 @@ export function PricingPageGrid({ services, initialQuery = '' }: { services: Ser
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">United States</p>
               <p className="truncate font-medium text-slate-900 dark:text-slate-100">{s.name}</p>
+              {cheapestVariantCents !== null && (
+                <p className="text-[11px] text-slate-400 dark:text-slate-500">{s.priceOptionCount ?? s.variants!.length} options</p>
+              )}
             </div>
-            <span className="shrink-0 font-semibold tabular-nums text-indigo-600 dark:text-indigo-400">{formatPrice(s.priceCents)}</span>
+            <span className="shrink-0 font-semibold tabular-nums text-indigo-600 dark:text-indigo-400">
+              {cheapestVariantCents !== null ? `From ${formatPrice(cheapestVariantCents)}` : formatPrice(s.priceCents)}
+            </span>
           </button>
-        ))}
+          );
+        })}
         {filtered.length === 0 && (
           <p className="col-span-full py-16 text-center text-sm text-slate-400 dark:text-slate-500">No services match &quot;{search}&quot;.</p>
         )}
