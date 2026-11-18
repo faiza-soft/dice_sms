@@ -204,6 +204,21 @@ function FamilyPricingSection({ serviceId }: { serviceId: string }) {
 export function AdminServicesClient({ initialData }: { initialData: Paginated<AdminService> }) {
   const role = useCurrentRole();
   const canMutate = role !== 'staff';
+  // Independent from the "Add Service" modal's own `providers` state below
+  // (which only populates when that modal opens) — this one is needed as
+  // soon as the page loads, to fill the filter dropdown.
+  const [filterProviders, setFilterProviders] = useState<ActiveProvider[]>([]);
+  const [providerFilter, setProviderFilter] = useState('');
+  useEffect(() => {
+    fetch('/api/admin/providers?limit=50', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { items: ActiveProvider[] } | null) => {
+        if (data) setFilterProviders(data.items);
+      })
+      .catch(() => {
+        // Filter dropdown just stays at "All Providers" — not worth its own error UI.
+      });
+  }, []);
   const {
     items: services,
     total,
@@ -218,7 +233,7 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
     clearSearch,
     loading,
     refetch: fetchList,
-  } = usePaginatedList<AdminService>('/api/admin/services', initialData);
+  } = usePaginatedList<AdminService>('/api/admin/services', initialData, { providerAccountId: providerFilter });
   const [view, setView] = useState<'services' | 'families'>('services');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -483,7 +498,24 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
       />
 
       <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
-        <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search services..." />
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <SearchInput value={searchInput} onChange={setSearchInput} onSubmit={submitSearch} onClear={clearSearch} placeholder="Search services..." />
+          {view === 'services' && (
+            <select
+              value={providerFilter}
+              onChange={(e) => setProviderFilter(e.target.value)}
+              className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              aria-label="Filter by provider"
+            >
+              <option value="">All Providers</option>
+              {filterProviders.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label || p.providerName}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
         <div className="flex shrink-0 rounded-lg border border-slate-200 p-0.5 text-sm font-medium dark:border-slate-700">
           <button
             type="button"

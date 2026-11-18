@@ -23,20 +23,28 @@ export class AdminServicesService {
     limit = 20,
     search = '',
     status = '',
+    providerAccountId = '',
   }: ListQueryDto) {
     // Trimmed so a copy-pasted search with stray leading/trailing
     // whitespace still matches instead of silently returning nothing.
     const trimmedSearch = (search ?? '').trim();
     // baseWhere excludes isActive so the tab counts below reflect the
-    // current search across both states at once, not just the active tab.
-    const baseWhere: Prisma.ServiceWhereInput = trimmedSearch
-      ? {
-          OR: [
-            { name: { contains: trimmedSearch, mode: 'insensitive' } },
-            { code: { contains: trimmedSearch, mode: 'insensitive' } },
-          ],
-        }
-      : {};
+    // current search/provider filter across both states at once, not just
+    // the active tab. A service's own name/code rarely carries its
+    // provider's name (see the "searching tellabot only finds one service"
+    // confusion this filter was added to fix) — providerAccountId is a
+    // real relation filter, not more text search.
+    const baseWhere: Prisma.ServiceWhereInput = {
+      ...(trimmedSearch && {
+        OR: [
+          { name: { contains: trimmedSearch, mode: 'insensitive' } },
+          { code: { contains: trimmedSearch, mode: 'insensitive' } },
+        ],
+      }),
+      ...(providerAccountId && {
+        providerMappings: { some: { providerAccountId } },
+      }),
+    };
     const where: Prisma.ServiceWhereInput = {
       ...baseWhere,
       ...(status === 'active'

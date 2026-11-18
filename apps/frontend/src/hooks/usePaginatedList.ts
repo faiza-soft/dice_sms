@@ -36,6 +36,14 @@ interface UsePaginatedListResult<T> {
 export function usePaginatedList<T>(
   endpoint: string,
   initialData: Paginated<T>,
+  /**
+   * Extra filter params (e.g. the admin Services page's provider filter) —
+   * merged into the query string alongside page/limit/search. A fresh
+   * object literal every render is fine: the fetch effect keys off its
+   * JSON-serialized value (extraParamsKey below), not reference identity,
+   * so it only refetches when the actual values change.
+   */
+  extraParams?: Record<string, string>,
 ): UsePaginatedListResult<T> {
   const [items, setItems] = useState(initialData.items);
   const [total, setTotal] = useState(initialData.total);
@@ -51,11 +59,24 @@ export function usePaginatedList<T>(
   // later, faster one and silently overwrite the newer data with stale
   // results.
   const requestIdRef = useRef(0);
+  const extraParamsKey = extraParams ? JSON.stringify(extraParams) : '';
+  // Read via ref, not a fetchList dependency — extraParamsKey already
+  // drives its own dedicated effect below (reset-to-page-1-or-refetch);
+  // also depending on it here would fire a second, redundant fetch on
+  // every extraParams change (one from fetchList's own identity changing,
+  // one from the page-reset effect it triggers).
+  const extraParamsRef = useRef(extraParams);
+  extraParamsRef.current = extraParams;
 
   const fetchList = useCallback(async (opts?: { silent?: boolean }) => {
     const requestId = ++requestIdRef.current;
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (search) params.set('search', search);
+    if (extraParamsRef.current) {
+      for (const [key, value] of Object.entries(extraParamsRef.current)) {
+        if (value) params.set(key, value);
+      }
+    }
     if (!opts?.silent) setLoading(true);
     try {
       const res = await fetch(`${endpoint}?${params}`, { cache: 'no-store' });
@@ -90,6 +111,27 @@ export function usePaginatedList<T>(
   useEffect(() => {
     fetchList();
   }, [fetchList]);
+
+  // extraParams changed (e.g. the provider filter) — same "start back at
+  // page 1" behavior as submitSearch/clearSearch below. Exactly one fetch
+  // either way: if the page actually moves to 1, that state change alone
+  // reruns fetchList's own effect above (page is already in its deps); if
+  // we're already on page 1, setPage(1) is a no-op React won't re-render
+  // for, so fetchList is called directly instead — otherwise a filter
+  // change while already on page 1 would silently never refetch.
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    if (page === 1) {
+      fetchList();
+    } else {
+      setPage(1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally only reacts to extraParamsKey changing; page/fetchList are read from this render's closure, not tracked as triggers.
+  }, [extraParamsKey]);
 
   function setLimit(next: number) {
     setLimitState(next);

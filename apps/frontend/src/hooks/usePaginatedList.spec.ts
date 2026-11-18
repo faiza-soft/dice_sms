@@ -76,3 +76,60 @@ describe('usePaginatedList — empty-page correction', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
+
+/**
+ * extraParams — the admin Services page's provider filter is the first
+ * consumer: a generic merge-into-the-query-string filter, keyed off the
+ * serialized value (not object reference) so a fresh literal every render
+ * doesn't cause a refetch loop.
+ */
+describe('usePaginatedList — extraParams', () => {
+  let fetchMock: jest.Mock;
+
+  beforeEach(() => {
+    fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ items: [{ id: 'a' }], total: 1, page: 1, limit: 10, pageCount: 1 }),
+    });
+    (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
+  });
+
+  const initialData = { items: [], total: 0, page: 1, limit: 10, pageCount: 1 };
+
+  it('includes a non-empty extraParams entry in the query string', async () => {
+    renderHook(() => usePaginatedList<Item>('/api/things', initialData, { providerAccountId: 'acc-1' }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(fetchMock.mock.calls[0][0]).toContain('providerAccountId=acc-1');
+  });
+
+  it('omits an empty-string extraParams entry', async () => {
+    renderHook(() => usePaginatedList<Item>('/api/things', initialData, { providerAccountId: '' }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(fetchMock.mock.calls[0][0]).not.toContain('providerAccountId');
+  });
+
+  it('refetches and resets to page 1 when extraParams changes, without refetching on every re-render of an equivalent object', async () => {
+    const { rerender } = renderHook(
+      ({ providerAccountId }: { providerAccountId: string }) =>
+        usePaginatedList<Item>('/api/things', { ...initialData, page: 2 }, { providerAccountId }),
+      { initialProps: { providerAccountId: 'acc-1' } },
+    );
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    // Same value, new object/render — must NOT trigger a second fetch.
+    rerender({ providerAccountId: 'acc-1' });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Actually different value — must refetch, with page reset to 1.
+    rerender({ providerAccountId: 'acc-2' });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(fetchMock.mock.calls[1][0]).toContain('page=1');
+    expect(fetchMock.mock.calls[1][0]).toContain('providerAccountId=acc-2');
+  });
+});

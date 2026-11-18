@@ -43,6 +43,49 @@ describe('AdminServicesService', () => {
     service = new AdminServicesService(prisma, audit);
   });
 
+  describe('findAll', () => {
+    it('filters by providerAccountId via a providerMappings relation filter, not text search', async () => {
+      await service.findAll({ providerAccountId: 'acc-tellabot' });
+
+      expect(prisma.service.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            providerMappings: { some: { providerAccountId: 'acc-tellabot' } },
+          },
+        }),
+      );
+      expect(prisma.service.count).toHaveBeenCalledWith({
+        where: {
+          providerMappings: { some: { providerAccountId: 'acc-tellabot' } },
+        },
+      });
+    });
+
+    it('combines a text search with a provider filter', async () => {
+      await service.findAll({ search: 'facebook', providerAccountId: 'acc-tellabot' });
+
+      expect(prisma.service.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            OR: [
+              { name: { contains: 'facebook', mode: 'insensitive' } },
+              { code: { contains: 'facebook', mode: 'insensitive' } },
+            ],
+            providerMappings: { some: { providerAccountId: 'acc-tellabot' } },
+          },
+        }),
+      );
+    });
+
+    it('omits the provider filter entirely when none is given', async () => {
+      await service.findAll({});
+
+      expect(prisma.service.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: {} }),
+      );
+    });
+  });
+
   describe('create', () => {
     it('rejects a duplicate service code before ever looking up a provider', async () => {
       prisma.service.findUnique.mockResolvedValue({ id: 'existing' });

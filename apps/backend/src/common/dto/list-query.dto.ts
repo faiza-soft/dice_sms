@@ -37,6 +37,11 @@ export class ListQueryDto {
   @IsOptional()
   @IsString()
   type?: string;
+
+  /** ProviderAccount.id — admin Services page's provider filter, matches any service with at least one mapping to this provider. */
+  @IsOptional()
+  @IsString()
+  providerAccountId?: string;
 }
 
 export interface PaginatedResult<T> {
