@@ -85,6 +85,84 @@ export class ServicePricingService {
   }
 
   /**
+   * Recomputes basePriceCents for every active service in one pass —
+   * catches drift that bypassed syncSellPrice's own per-service path
+   * (e.g. a bulk `isActive` flip done directly in the database, or
+   * SELL_MARGIN_CENTS changing after a service's price was last synced)
+   * instead of needing it found one service at a time. Deliberately does
+   * NOT call notifyAdmins per service like syncSellPrice does — hundreds
+   * of individually-changed prices here would flood every admin's
+   * notification list with one row each; one summary notification at the
+   * end instead.
+   *
+   * dryRun computes and returns the exact same counts (and, for every row
+   * that would change, its old/new price) without writing or notifying
+   * anything — lets an admin see the real blast radius of a bulk price
+   * mutation before committing to it, rather than the only way to check
+   * being to run it for real.
+   */
+  async resyncAllPrices(
+    dryRun = false,
+  ): Promise<{
+    checked: number;
+    changed: number;
+    dryRun: boolean;
+    sample?: { code: string; name: string; oldCents: number; newCents: number }[];
+  }> {
+    const services = await this.prisma.service.findMany({
+      where: { isActive: true },
+      select: { id: true, code: true, name: true, basePriceCents: true },
+    });
+    const serviceIds = services.map((s) => s.id);
+    const mappings = await this.prisma.providerServiceMap.findMany({
+      where: { serviceId: { in: serviceIds }, providerAccount: { isActive: true } },
+      select: { serviceId: true, providerCostCents: true },
+    });
+    const cheapestCostByService = new Map<string, number>();
+    for (const m of mappings) {
+      const current = cheapestCostByService.get(m.serviceId);
+      if (current === undefined || m.providerCostCents < current) {
+        cheapestCostByService.set(m.serviceId, m.providerCostCents);
+      }
+    }
+
+    let changed = 0;
+    const sample: { code: string; name: string; oldCents: number; newCents: number }[] = [];
+    for (const s of services) {
+      const cheapestCost = cheapestCostByService.get(s.id);
+      if (cheapestCost === undefined) continue;
+      const target = cheapestCost + SELL_MARGIN_CENTS;
+      if (target === s.basePriceCents) continue;
+      if (dryRun) {
+        if (sample.length < 50) {
+          sample.push({ code: s.code, name: s.name, oldCents: s.basePriceCents, newCents: target });
+        }
+        changed++;
+        continue;
+      }
+      await this.prisma.service.update({
+        where: { id: s.id },
+        data: { basePriceCents: target },
+      });
+      changed++;
+    }
+
+    if (changed > 0 && !dryRun) {
+      await this.notifyAdmins('SERVICE_PRICE_CHANGED', {
+        title: 'Bulk price resync',
+        body: `${changed} of ${services.length} active service price(s) corrected to match their provider cost + margin.`,
+        meta: { checked: services.length, changed },
+      });
+    }
+    return {
+      checked: services.length,
+      changed,
+      dryRun,
+      ...(dryRun && { sample }),
+    };
+  }
+
+  /**
    * Sends one notification to every admin account. Deliberately never
    * throws: every caller here (syncSellPrice, applyStockRule, the balance
    * monitor) has already committed the real state change — a price, a

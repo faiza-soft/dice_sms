@@ -339,4 +339,90 @@ export class AdminServicesService {
     });
     return { familyKey: primary.code, updated: result.count };
   }
+
+  /**
+   * Bulk version of groupIntoFamily, run once across the whole catalog
+   * instead of one admin-picked group at a time — catches every active,
+   * same-name (case-insensitive) group that isn't already fully under one
+   * shared familyKey, the exact "visible duplicate Pricing-page card" bug
+   * the Facebook fix addressed for one name; a service bulk-activated
+   * directly in the database (bypassing the create()-time duplicate-name
+   * guard, which only ever runs on *new* rows) can reintroduce it at scale
+   * for names that were dormant while inactive. The primary in each group
+   * is whichever member has the shortest `code` (ties broken
+   * alphabetically) — the same "plain code, no provider-specific suffix"
+   * shape admin-picked primaries already have (e.g. "amazon" over
+   * "amazon-0004"), without needing a human to pick one for every group.
+   *
+   * dryRun mirrors ServicePricingService.resyncAllPrices' own contract:
+   * same counts and a sample, no writes — see that method's comment for
+   * why a bulk mutation like this should be checkable before committing.
+   */
+  async autoGroupDuplicateActiveNames(
+    adminId: string,
+    dryRun = false,
+  ): Promise<{
+    checked: number;
+    groupsCreated: number;
+    servicesGrouped: number;
+    dryRun: boolean;
+    sample?: { familyKey: string; memberCodes: string[] }[];
+  }> {
+    const services = await this.prisma.service.findMany({
+      where: { isActive: true },
+      select: { id: true, code: true, name: true, familyKey: true },
+    });
+    const byName = new Map<string, typeof services>();
+    for (const s of services) {
+      const key = s.name.trim().toLowerCase();
+      const arr = byName.get(key);
+      if (arr) arr.push(s);
+      else byName.set(key, [s]);
+    }
+
+    let groupsCreated = 0;
+    let servicesGrouped = 0;
+    const sample: { familyKey: string; memberCodes: string[] }[] = [];
+    for (const members of byName.values()) {
+      if (members.length < 2) continue;
+      const alreadyGrouped =
+        !!members[0].familyKey &&
+        members.every((m) => m.familyKey === members[0].familyKey);
+      if (alreadyGrouped) continue;
+
+      const sorted = [...members].sort(
+        (a, b) => a.code.length - b.code.length || a.code.localeCompare(b.code),
+      );
+      const primary = sorted[0];
+
+      if (!dryRun) {
+        await this.prisma.service.updateMany({
+          where: { id: { in: members.map((m) => m.id) } },
+          data: { familyKey: primary.code },
+        });
+      }
+      groupsCreated++;
+      servicesGrouped += members.length;
+      if (sample.length < 50) {
+        sample.push({
+          familyKey: primary.code,
+          memberCodes: sorted.map((m) => m.code),
+        });
+      }
+    }
+
+    if (groupsCreated > 0 && !dryRun) {
+      await this.audit.log(adminId, 'service.autoGroup', 'bulk', {
+        groupsCreated,
+        servicesGrouped,
+      });
+    }
+    return {
+      checked: services.length,
+      groupsCreated,
+      servicesGrouped,
+      dryRun,
+      ...(dryRun && { sample }),
+    };
+  }
 }

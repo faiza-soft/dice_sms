@@ -6,10 +6,11 @@ import {
 
 describe('ServicePricingService', () => {
   let prisma: {
-    service: { findUnique: jest.Mock; update: jest.Mock };
+    service: { findUnique: jest.Mock; findMany: jest.Mock; update: jest.Mock };
     providerServiceMap: {
       findUnique: jest.Mock;
       findFirst: jest.Mock;
+      findMany: jest.Mock;
       update: jest.Mock;
     };
     user: { findMany: jest.Mock };
@@ -21,11 +22,13 @@ describe('ServicePricingService', () => {
     prisma = {
       service: {
         findUnique: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         update: jest.fn().mockResolvedValue({}),
       },
       providerServiceMap: {
         findUnique: jest.fn(),
         findFirst: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         update: jest.fn().mockResolvedValue({}),
       },
       user: { findMany: jest.fn().mockResolvedValue([{ id: 'admin-1' }]) },
@@ -173,5 +176,91 @@ describe('ServicePricingService', () => {
 
     expect(result).toEqual({ changed: true, basePriceCents: 30 });
     expect(prisma.service.update).toHaveBeenCalled();
+  });
+
+  describe('resyncAllPrices', () => {
+    it('corrects only the services whose stored price no longer matches their cheapest active provider cost', async () => {
+      prisma.service.findMany.mockResolvedValue([
+        { id: 's1', basePriceCents: 13 }, // stale — real margin should be 10, not 7
+        { id: 's2', basePriceCents: 28 }, // already correct
+      ]);
+      prisma.providerServiceMap.findMany.mockResolvedValue([
+        { serviceId: 's1', providerCostCents: 6 },
+        { serviceId: 's2', providerCostCents: 18 },
+      ]);
+
+      const result = await svc.resyncAllPrices();
+
+      expect(prisma.service.update).toHaveBeenCalledTimes(1);
+      expect(prisma.service.update).toHaveBeenCalledWith({
+        where: { id: 's1' },
+        data: { basePriceCents: 16 },
+      });
+      expect(result).toEqual({ checked: 2, changed: 1, dryRun: false });
+    });
+
+    it('leaves a service with no active provider mapping untouched', async () => {
+      prisma.service.findMany.mockResolvedValue([{ id: 's1', basePriceCents: 50 }]);
+      prisma.providerServiceMap.findMany.mockResolvedValue([]);
+
+      const result = await svc.resyncAllPrices();
+
+      expect(prisma.service.update).not.toHaveBeenCalled();
+      expect(result).toEqual({ checked: 1, changed: 0, dryRun: false });
+    });
+
+    it('sends one summary notification instead of one per corrected service', async () => {
+      prisma.service.findMany.mockResolvedValue([
+        { id: 's1', basePriceCents: 13 },
+        { id: 's2', basePriceCents: 99 },
+      ]);
+      prisma.providerServiceMap.findMany.mockResolvedValue([
+        { serviceId: 's1', providerCostCents: 6 },
+        { serviceId: 's2', providerCostCents: 6 },
+      ]);
+
+      await svc.resyncAllPrices();
+
+      expect(prisma.notification.createMany).toHaveBeenCalledTimes(1);
+      expect(prisma.notification.createMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: [expect.objectContaining({ title: 'Bulk price resync' })],
+        }),
+      );
+    });
+
+    it('sends no notification when nothing needed correcting', async () => {
+      prisma.service.findMany.mockResolvedValue([{ id: 's1', basePriceCents: 16 }]);
+      prisma.providerServiceMap.findMany.mockResolvedValue([{ serviceId: 's1', providerCostCents: 6 }]);
+
+      await svc.resyncAllPrices();
+
+      expect(prisma.notification.createMany).not.toHaveBeenCalled();
+    });
+
+    it('dryRun reports the same counts and a sample, without writing or notifying anything', async () => {
+      prisma.service.findMany.mockResolvedValue([
+        { id: 's1', code: 'alipay', name: 'Alipay', basePriceCents: 13 },
+        { id: 's2', code: 'cleo', name: 'Cleo', basePriceCents: 25 },
+      ]);
+      prisma.providerServiceMap.findMany.mockResolvedValue([
+        { serviceId: 's1', providerCostCents: 6 },
+        { serviceId: 's2', providerCostCents: 18 },
+      ]);
+
+      const result = await svc.resyncAllPrices(true);
+
+      expect(prisma.service.update).not.toHaveBeenCalled();
+      expect(prisma.notification.createMany).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        checked: 2,
+        changed: 2,
+        dryRun: true,
+        sample: [
+          { code: 'alipay', name: 'Alipay', oldCents: 13, newCents: 16 },
+          { code: 'cleo', name: 'Cleo', oldCents: 25, newCents: 28 },
+        ],
+      });
+    });
   });
 });

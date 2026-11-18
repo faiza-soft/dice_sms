@@ -52,6 +52,23 @@ export class AdminServicesController {
     return this.adminServicesService.groupIntoFamily(admin.sub, dto);
   }
 
+  /**
+   * Bulk-groups every active, same-name duplicate on the whole catalog —
+   * see autoGroupDuplicateActiveNames' own comment. ?dryRun=true computes
+   * the same counts (plus a sample of the groups it would create) without
+   * writing anything.
+   */
+  @Post('families/auto-group')
+  autoGroupDuplicateActiveNames(
+    @CurrentUser() admin: JwtPayload,
+    @Query('dryRun') dryRun?: string,
+  ) {
+    return this.adminServicesService.autoGroupDuplicateActiveNames(
+      admin.sub,
+      dryRun === 'true',
+    );
+  }
+
   @Post()
   create(@CurrentUser() admin: JwtPayload, @Body() dto: CreateServiceDto) {
     return this.adminServicesService.create(admin.sub, dto);
@@ -86,5 +103,16 @@ export class AdminServicesController {
       dto.providerCostCents,
       dto.hiddenFromCustomers,
     );
+  }
+
+  /**
+   * Recomputes every active service's price from its own cheapest active
+   * provider — see resyncAllPrices' own comment for when this catches
+   * drift syncSellPrice alone wouldn't. ?dryRun=true computes the same
+   * counts (plus a sample of what would change) without writing anything.
+   */
+  @Post('resync-prices')
+  resyncAllPrices(@Query('dryRun') dryRun?: string) {
+    return this.servicePricing.resyncAllPrices(dryRun === 'true');
   }
 }
