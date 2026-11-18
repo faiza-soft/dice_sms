@@ -434,6 +434,15 @@ export class AdminProvidersService {
    * lets the whole Add Service flow be built and demoed now, and switches
    * to real data automatically the moment real credentials are set,
    * without any further changes here.
+   *
+   * Entries this provider already has a ProviderServiceMap for are dropped
+   * before returning — picking one again would always either hit the
+   * create()-time code conflict (the frontend derives the new service's
+   * code from the catalog entry itself, so re-picking the same entry always
+   * produces the same code) or, for a hand-typed code, silently produce a
+   * second mapping for a native service that already has one. There's no
+   * other place a ProviderServiceMap is created, so every already-mapped
+   * entry is always a mistake to show again, never a legitimate re-pick.
    */
   async getCatalog(
     providerId: string,
@@ -458,6 +467,14 @@ export class AdminProvidersService {
     }
 
     const entries = await adapter.getServiceCatalog(account.id);
-    return { isDemo: false, entries };
+    const mapped = await this.prisma.providerServiceMap.findMany({
+      where: { providerAccountId: account.id },
+      select: { providerServiceCode: true },
+    });
+    const mappedCodes = new Set(mapped.map((m) => m.providerServiceCode));
+    return {
+      isDemo: false,
+      entries: entries.filter((e) => !mappedCodes.has(e.providerServiceCode)),
+    };
   }
 }

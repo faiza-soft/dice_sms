@@ -64,3 +64,85 @@ describe('AdminProvidersService — update()', () => {
     expect(result).toMatchObject({ id: 'p1' });
   });
 });
+
+describe('AdminProvidersService — getCatalog()', () => {
+  let prisma: {
+    providerAccount: { findUnique: jest.Mock };
+    providerServiceMap: { findMany: jest.Mock };
+  };
+  let providerRouter: { getByProviderName: jest.Mock };
+  let svc: AdminProvidersService;
+
+  const account = {
+    id: 'p1',
+    providerName: 'tellabot',
+    label: 'Tell A Bot',
+  };
+
+  const catalogEntries = [
+    { providerServiceCode: 'facebook', shortTermAvailable: 260, wholesaleCostCents: 40 },
+    { providerServiceCode: 'whatsapp', shortTermAvailable: 500, wholesaleCostCents: 45 },
+  ];
+
+  beforeEach(() => {
+    prisma = {
+      providerAccount: { findUnique: jest.fn().mockResolvedValue(account) },
+      providerServiceMap: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    providerRouter = { getByProviderName: jest.fn() };
+    svc = new AdminProvidersService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      providerRouter as never,
+      {} as never,
+    );
+  });
+
+  it('drops catalog entries this provider already has a mapping for', async () => {
+    providerRouter.getByProviderName.mockReturnValue({
+      isCatalogLive: jest.fn().mockResolvedValue(true),
+      getServiceCatalog: jest.fn().mockResolvedValue(catalogEntries),
+    });
+    prisma.providerServiceMap.findMany.mockResolvedValue([
+      { providerServiceCode: 'facebook' },
+    ]);
+
+    const result = await svc.getCatalog('p1');
+
+    expect(result).toEqual({
+      isDemo: false,
+      entries: [catalogEntries[1]],
+    });
+    expect(prisma.providerServiceMap.findMany).toHaveBeenCalledWith({
+      where: { providerAccountId: 'p1' },
+      select: { providerServiceCode: true },
+    });
+  });
+
+  it('returns every entry unfiltered when none are mapped yet', async () => {
+    providerRouter.getByProviderName.mockReturnValue({
+      isCatalogLive: jest.fn().mockResolvedValue(true),
+      getServiceCatalog: jest.fn().mockResolvedValue(catalogEntries),
+    });
+
+    const result = await svc.getCatalog('p1');
+
+    expect(result).toEqual({ isDemo: false, entries: catalogEntries });
+  });
+
+  it('does not filter demo data (no real mappings apply to sample entries)', async () => {
+    providerRouter.getByProviderName.mockReturnValue({
+      isCatalogLive: jest.fn().mockResolvedValue(false),
+      getServiceCatalog: jest.fn().mockResolvedValue(catalogEntries),
+    });
+    prisma.providerServiceMap.findMany.mockResolvedValue([
+      { providerServiceCode: 'facebook' },
+    ]);
+
+    const result = await svc.getCatalog('p1');
+
+    expect(result.isDemo).toBe(true);
+    expect(prisma.providerServiceMap.findMany).not.toHaveBeenCalled();
+  });
+});
