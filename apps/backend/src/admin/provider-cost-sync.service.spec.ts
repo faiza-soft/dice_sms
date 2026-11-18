@@ -77,7 +77,7 @@ describe('ProviderCostSyncService', () => {
       where: { id: 'm1' },
       data: { providerCostCents: 12 },
     });
-    expect(pricing.syncSellPrice).toHaveBeenCalledWith('s1');
+    expect(pricing.syncSellPrice).toHaveBeenCalledWith('s1', { silent: true });
     expect(result.costsUpdated).toBe(1);
     expect(result.stockUpdated).toBe(0);
   });
@@ -149,7 +149,46 @@ describe('ProviderCostSyncService', () => {
       'SERVICE_STOCK_CHANGED',
       expect.anything(),
     );
+    // Exactly one summary call, not one per paused service — the real
+    // incident this regression-guards: applyStockRule's own per-service
+    // notifyAdmins is now silenced by runOnce() (silent: true), and only
+    // this one batch summary is sent.
+    expect(pricing.notifyAdmins).toHaveBeenCalledTimes(1);
     expect(result.servicesPaused).toBe(1);
+  });
+
+  it('sends one summary notification instead of one per repriced service', async () => {
+    setup(
+      [
+        { id: 'm1', serviceId: 's1', providerServiceCode: 'wa', providerCostCents: 10, stockCount: 5 },
+        { id: 'm2', serviceId: 's2', providerServiceCode: 'tg', providerCostCents: 10, stockCount: 5 },
+      ],
+      [
+        { providerServiceCode: 'wa', shortTermAvailable: 5, wholesaleCostCents: 12 },
+        { providerServiceCode: 'tg', shortTermAvailable: 5, wholesaleCostCents: 15 },
+      ],
+    );
+    pricing.syncSellPrice.mockResolvedValue({ changed: true, basePriceCents: 99 });
+
+    const result = await svc.runOnce();
+
+    expect(pricing.notifyAdmins).toHaveBeenCalledTimes(1);
+    expect(pricing.notifyAdmins).toHaveBeenCalledWith(
+      'SERVICE_PRICE_CHANGED',
+      expect.objectContaining({ title: 'Catalog sync: prices updated' }),
+    );
+    expect(result.servicesRepriced).toBe(2);
+  });
+
+  it('sends no notification when nothing actually changed', async () => {
+    setup(
+      [{ id: 'm1', serviceId: 's1', providerServiceCode: 'wa', providerCostCents: 10, stockCount: 5 }],
+      [{ providerServiceCode: 'wa', shortTermAvailable: 5, wholesaleCostCents: 10 }],
+    );
+
+    await svc.runOnce();
+
+    expect(pricing.notifyAdmins).not.toHaveBeenCalled();
   });
 
   it('resumes a paused service once stock returns', async () => {
@@ -282,6 +321,15 @@ describe('ProviderCostSyncService', () => {
       select: { serviceId: true },
     });
     expect(result).toEqual({ paused: 1, resumed: 1 });
+    // One summary covering both, not one notifyAdmins call per affected
+    // service — a provider with hundreds of mapped services (Durian has
+    // ~2850) would otherwise flood the admin notification list exactly
+    // like the catalog-sync incident this whole batching fix addresses.
+    expect(pricing.notifyAdmins).toHaveBeenCalledTimes(1);
+    expect(pricing.notifyAdmins).toHaveBeenCalledWith(
+      'SERVICE_STOCK_CHANGED',
+      expect.objectContaining({ title: 'Provider status change' }),
+    );
   });
 
   it('keeps processing the rest of a catalog when one entry fails to write', async () => {
@@ -327,7 +375,7 @@ describe('ProviderCostSyncService', () => {
     const result = await svc.runOnce();
 
     expect(prisma.providerServiceMap.update).toHaveBeenCalledTimes(2);
-    expect(pricing.syncSellPrice).toHaveBeenCalledWith('s2');
+    expect(pricing.syncSellPrice).toHaveBeenCalledWith('s2', { silent: true });
     expect(result.costsUpdated).toBe(1);
   });
 
@@ -484,6 +532,11 @@ describe('ProviderCostSyncService', () => {
         paused: 1,
         errors: 0,
       });
+      expect(pricing.notifyAdmins).toHaveBeenCalledTimes(1);
+      expect(pricing.notifyAdmins).toHaveBeenCalledWith(
+        'SERVICE_STOCK_CHANGED',
+        expect.objectContaining({ title: 'Stock sync' }),
+      );
     });
 
     it('keeps the last known stock when a single lookup fails', async () => {

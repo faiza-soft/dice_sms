@@ -153,7 +153,7 @@ export class ProviderCostSyncService {
     let resumed = 0;
     for (const serviceId of touchedServiceIds) {
       try {
-        const result = await this.applyStockRule(serviceId);
+        const result = await this.applyStockRule(serviceId, { silent: true });
         if (result === 'paused') paused++;
         if (result === 'resumed') resumed++;
       } catch (err) {
@@ -166,6 +166,13 @@ export class ProviderCostSyncService {
     this.logger.log(
       `Stock sync: ${checked} checked, ${updated} changed, ${paused} paused, ${resumed} resumed, ${errors} errors`,
     );
+    if (paused + resumed > 0) {
+      await this.pricing.notifyAdmins('SERVICE_STOCK_CHANGED', {
+        title: 'Stock sync',
+        body: `${paused} service(s) paused, ${resumed} resumed after a stock sync.`,
+        meta: { checked, updated, paused, resumed, errors },
+      });
+    }
     return { checked, updated, paused, resumed, errors };
   }
 
@@ -259,10 +266,10 @@ export class ProviderCostSyncService {
       // rest of the touched set from being processed this run — same
       // reasoning as the per-entry try/catch above.
       try {
-        const price = await this.pricing.syncSellPrice(serviceId);
+        const price = await this.pricing.syncSellPrice(serviceId, { silent: true });
         if (price.changed) servicesRepriced++;
 
-        const stock = await this.applyStockRule(serviceId);
+        const stock = await this.applyStockRule(serviceId, { silent: true });
         if (stock === 'paused') servicesPaused++;
         if (stock === 'resumed') servicesResumed++;
       } catch (err) {
@@ -277,6 +284,24 @@ export class ProviderCostSyncService {
         `Cost sync: ${costsUpdated} cost(s), ${stockUpdated} stock value(s) updated; ` +
           `${servicesRepriced} price(s) changed, ${servicesPaused} paused, ${servicesResumed} resumed`,
       );
+    }
+    // Two separate summaries, not one combined one — keeps each under the
+    // notification type its own badge/filtering logic expects, the same
+    // way resyncAllPrices' single SERVICE_PRICE_CHANGED summary does for
+    // price alone.
+    if (servicesRepriced > 0) {
+      await this.pricing.notifyAdmins('SERVICE_PRICE_CHANGED', {
+        title: 'Catalog sync: prices updated',
+        body: `${servicesRepriced} service price(s) changed from a provider catalog sync.`,
+        meta: { costsUpdated, stockUpdated, servicesRepriced },
+      });
+    }
+    if (servicesPaused + servicesResumed > 0) {
+      await this.pricing.notifyAdmins('SERVICE_STOCK_CHANGED', {
+        title: 'Catalog sync: stock changed',
+        body: `${servicesPaused} service(s) paused, ${servicesResumed} resumed from a provider catalog sync.`,
+        meta: { costsUpdated, stockUpdated, servicesPaused, servicesResumed },
+      });
     }
     return {
       costsUpdated,
@@ -298,9 +323,16 @@ export class ProviderCostSyncService {
    * reevaluateServicesForProvider, which calls this for every affected
    * service whenever a provider's isActive flag changes, so that gap can't
    * sit unnoticed until the next catalog sync.
+   *
+   * `silent: true` skips the per-service notifyAdmins call — every caller
+   * here loops over potentially many services in one pass (a catalog sync
+   * tick, or a provider with hundreds of mapped services toggled off) and
+   * sends its own single summary notification instead — see
+   * syncSellPrice's own comment for the flooding incident this mirrors.
    */
   async applyStockRule(
     serviceId: string,
+    options: { silent?: boolean } = {},
   ): Promise<'paused' | 'resumed' | null> {
     const service = await this.prisma.service.findUnique({
       where: { id: serviceId },
@@ -322,11 +354,13 @@ export class ProviderCostSyncService {
         where: { id: serviceId },
         data: { isActive: false, stockPaused: true },
       });
-      await this.pricing.notifyAdmins('SERVICE_STOCK_CHANGED', {
-        title: `Out of stock: ${service.name}`,
-        body: `No active provider has stock. The service was switched off.`,
-        meta: { serviceId },
-      });
+      if (!options.silent) {
+        await this.pricing.notifyAdmins('SERVICE_STOCK_CHANGED', {
+          title: `Out of stock: ${service.name}`,
+          body: `No active provider has stock. The service was switched off.`,
+          meta: { serviceId },
+        });
+      }
       return 'paused';
     }
 
@@ -335,11 +369,13 @@ export class ProviderCostSyncService {
         where: { id: serviceId },
         data: { isActive: true, stockPaused: false },
       });
-      await this.pricing.notifyAdmins('SERVICE_STOCK_CHANGED', {
-        title: `Back in stock: ${service.name}`,
-        body: `Stock returned. The service was switched back on.`,
-        meta: { serviceId },
-      });
+      if (!options.silent) {
+        await this.pricing.notifyAdmins('SERVICE_STOCK_CHANGED', {
+          title: `Back in stock: ${service.name}`,
+          body: `Stock returned. The service was switched back on.`,
+          meta: { serviceId },
+        });
+      }
       return 'resumed';
     }
 
@@ -380,7 +416,7 @@ export class ProviderCostSyncService {
       // should do as much of its job as it can rather than stopping at
       // the first bad row.
       try {
-        const result = await this.applyStockRule(serviceId);
+        const result = await this.applyStockRule(serviceId, { silent: true });
         if (result === 'paused') paused++;
         if (result === 'resumed') resumed++;
       } catch (err) {
@@ -388,6 +424,17 @@ export class ProviderCostSyncService {
           `Stock-rule re-check failed for service ${serviceId}: ${(err as Error).message}`,
         );
       }
+    }
+    // One summary instead of one notification per affected service — a
+    // provider with hundreds of mapped services (Durian has ~2850) would
+    // otherwise flood the admin notification list exactly like the catalog
+    // sync incident syncSellPrice/applyStockRule's own comments describe.
+    if (paused + resumed > 0) {
+      await this.pricing.notifyAdmins('SERVICE_STOCK_CHANGED', {
+        title: 'Provider status change',
+        body: `${paused} service(s) paused, ${resumed} resumed after a provider's Active status changed.`,
+        meta: { providerAccountId, paused, resumed },
+      });
     }
     return { paused, resumed };
   }

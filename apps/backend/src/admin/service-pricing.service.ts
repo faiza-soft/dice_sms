@@ -48,8 +48,24 @@ export class ServicePricingService {
     return this.syncSellPrice(serviceId);
   }
 
-  /** Recomputes basePriceCents from the cheapest active mapping. */
-  async syncSellPrice(serviceId: string): Promise<SyncSellPriceResult> {
+  /**
+   * Recomputes basePriceCents from the cheapest active mapping.
+   *
+   * `silent: true` skips the per-service notifyAdmins call — for a caller
+   * that loops over many services in one pass (today: ProviderCostSyncService's
+   * catalog-sync tick) and sends its own single summary notification
+   * instead, same reasoning as resyncAllPrices' own comment. A real
+   * incident caused this: the catalog-sync tick's first run called this
+   * non-silently once per touched service — ~741 Tell A Bot mappings —
+   * and flooded the admin notification list with tens of thousands of
+   * rows in under two minutes. The single-service admin action
+   * (setProviderCost) still wants its own notification, so this defaults
+   * to false.
+   */
+  async syncSellPrice(
+    serviceId: string,
+    options: { silent?: boolean } = {},
+  ): Promise<SyncSellPriceResult> {
     const service = await this.prisma.service.findUnique({
       where: { id: serviceId },
       select: { id: true, name: true, basePriceCents: true },
@@ -76,11 +92,13 @@ export class ServicePricingService {
       where: { id: serviceId },
       data: { basePriceCents: target },
     });
-    await this.notifyAdmins('SERVICE_PRICE_CHANGED', {
-      title: `Price changed: ${service.name}`,
-      body: `Sell price ${service.basePriceCents} → ${target} cents (provider cost + ${SELL_MARGIN_CENTS}).`,
-      meta: { oldCents: service.basePriceCents, newCents: target },
-    });
+    if (!options.silent) {
+      await this.notifyAdmins('SERVICE_PRICE_CHANGED', {
+        title: `Price changed: ${service.name}`,
+        body: `Sell price ${service.basePriceCents} → ${target} cents (provider cost + ${SELL_MARGIN_CENTS}).`,
+        meta: { oldCents: service.basePriceCents, newCents: target },
+      });
+    }
     return { changed: true, basePriceCents: target };
   }
 

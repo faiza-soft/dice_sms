@@ -67,6 +67,26 @@ describe('ServicePricingService', () => {
     });
   });
 
+  it('{ silent: true } still updates the price but skips notifyAdmins — for a caller batching many services into its own one summary', async () => {
+    prisma.service.findUnique.mockResolvedValue({
+      id: 's1',
+      name: 'WhatsApp',
+      basePriceCents: 17,
+    });
+    prisma.providerServiceMap.findFirst.mockResolvedValue({
+      providerCostCents: 20,
+    });
+
+    const result = await svc.syncSellPrice('s1', { silent: true });
+
+    expect(result).toEqual({ changed: true, basePriceCents: 30 });
+    expect(prisma.service.update).toHaveBeenCalledWith({
+      where: { id: 's1' },
+      data: { basePriceCents: 30 },
+    });
+    expect(prisma.notification.createMany).not.toHaveBeenCalled();
+  });
+
   it('does nothing when the price is already correct', async () => {
     prisma.service.findUnique.mockResolvedValue({
       id: 's1',

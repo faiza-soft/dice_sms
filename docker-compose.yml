@@ -84,6 +84,15 @@ services:
       # on top of the real API calls. Real stock monitoring is production's
       # job, not local dev's.
       PROVIDER_STOCK_SYNC_ENABLED: "false"
+      # Tell A Bot catalog sync (ProviderCostSyncService.tick) — one
+      # getServiceCatalog() call per catalog-capable provider account every
+      # 5 minutes (not per-mapping, so this doesn't have the stock-sync
+      # cron's connection-pool problem above), keeps providerCostCents
+      # current with Tell A Bot's own real wholesale price and re-derives
+      # basePriceCents (cost + SELL_MARGIN_CENTS) whenever it changes — see
+      # the "price staleness after a provider's cost changes" business-risk
+      # finding this was turned on to close.
+      PROVIDER_COST_SYNC_ENABLED: "true"
       ADMIN_EMAILS: admin@odosms.local
       CORS_ORIGIN: http://localhost:3001
       # Profile photo uploads — see CloudinaryService. Unset in local dev by
