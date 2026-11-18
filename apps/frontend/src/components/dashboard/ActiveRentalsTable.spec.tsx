@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { ActiveRentalsTable } from './ActiveRentalsTable';
 import type { Rental } from '@/lib/dashboardFormat';
 
@@ -68,5 +69,58 @@ describe('ActiveRentalsTable — Time Left column vs. the no-longer-clock-driven
 
     expect(screen.queryByText('Still checking…')).not.toBeInTheDocument();
     expect(screen.getByText(/^4:5\d|^5:00$/)).toBeInTheDocument();
+  });
+});
+
+/**
+ * Regression coverage: this table's own fetch to /api/rentals/history had
+ * no timeout — a hung request (anywhere between the browser and this
+ * app's own server, not just the backend proxy hop, which already has its
+ * own 15s bound) left `loading` stuck true forever, which keeps this
+ * table showing its spinner instead of ever falling back to "No active
+ * rentals" no matter how many rentals actually remain. Fixed by attaching
+ * an AbortSignal.timeout the same way serverApi.ts's backendFetch already
+ * does server-side.
+ */
+describe('ActiveRentalsTable — fetch is bounded by a timeout', () => {
+  function makeRental(overrides: Partial<Rental> = {}): Rental {
+    return {
+      id: 'rental-1',
+      serviceName: 'Discord',
+      serviceCode: 'discord',
+      phoneNumber: '+12095664707',
+      code: null,
+      smsCodes: [],
+      status: 'WAITING',
+      costCents: 19,
+      multipleSms: false,
+      isLtr: false,
+      autoRenew: false,
+      expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+      createdAt: new Date().toISOString(),
+      ...overrides,
+    };
+  }
+
+  it('attaches an AbortSignal to every refetch', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ items: [], total: 0, page: 1, limit: 6, pageCount: 1 }),
+    });
+    (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
+    const { findByPlaceholderText } = render(
+      <ActiveRentalsTable
+        initialRentals={[]}
+        initialHistory={{ items: [makeRental()], total: 1, page: 1, limit: 6, pageCount: 1 }}
+      />,
+    );
+
+    const search = await findByPlaceholderText('Search phone or service');
+    await userEvent.type(search, 'discord{Enter}');
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/rentals/history'),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 });

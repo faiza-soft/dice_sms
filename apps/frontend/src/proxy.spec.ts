@@ -134,3 +134,45 @@ describe('proxy — secure-by-default route protection', () => {
     expect(mockedVerify).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * Regression coverage: tryRefresh's own fetch to /auth/refresh had no
+ * timeout, unlike backendFetch/backendFetchRaw. tryRefresh only runs for
+ * protected *page* routes and /api/admin/** (plain /api/** routes return
+ * early before reaching it — see the isProtectedPageRoute branch above),
+ * but for those it does run on, a hung /auth/refresh previously stalled
+ * the whole page navigation indefinitely with no way out short of the
+ * browser's own timeout. Proven here by asserting the fetch call carries
+ * an AbortSignal, not by actually waiting out a real timeout (slow and not
+ * what regressed).
+ */
+describe('proxy — sliding-session refresh is bounded by a timeout', () => {
+  const soonToExpireSession = {
+    sub: 'user-1',
+    email: 'u@example.com',
+    role: 'user' as const,
+    // Inside REFRESH_WHEN_SECONDS_LEFT (24h) — triggers tryRefresh().
+    exp: Math.floor(Date.now() / 1000) + 3600,
+    emailVerified: true,
+  };
+
+  beforeEach(() => {
+    mockedVerify.mockReset();
+    mockedVerify.mockResolvedValue(soonToExpireSession);
+  });
+
+  it('attaches an AbortSignal to the /auth/refresh call so a hung backend can never stall the request indefinitely', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ accessToken: 'new-token' }),
+    });
+    (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
+
+    await proxy(req('/dashboard', { cookie: 'old-token' }));
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/auth/refresh'),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
+});

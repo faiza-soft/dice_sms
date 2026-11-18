@@ -21,7 +21,7 @@ export const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 // hangs every Route Handler indefinitely instead of failing fast with the
 // app's own "Could not reach the server" message. 15s comfortably covers a
 // slow real request while still bounding a truly stuck one.
-const BACKEND_TIMEOUT_MS = 15_000;
+export const BACKEND_TIMEOUT_MS = 15_000;
 
 /**
  * Calls the NestJS backend from a Route Handler/Server Component, attaching

@@ -12,6 +12,17 @@ import type { Paginated } from '@/lib/pagination';
 import { mutate } from '@/lib/mutate';
 
 const PAGE_SIZE = 6;
+// Slightly above the backend proxy's own 15s timeout (serverApi.ts's
+// BACKEND_TIMEOUT_MS) — that one almost always wins the race and returns a
+// clean 502 the .catch below already handles. This is the hard backstop
+// for the rarer case where even that doesn't arrive (a stalled connection
+// between the browser and this app's own server, not the backend) — a
+// real incident this guards against: without it, a hung fetch here left
+// `loading` stuck true, and with it true the table never falls back to its
+// own "No active rentals" empty state no matter how many rentals actually
+// remain — the spinner just sits there until a full page reload abandons
+// the stuck request and starts fresh.
+const FETCH_TIMEOUT_MS = 20_000;
 
 export function ActiveRentalsTable({
   initialRentals,
@@ -57,7 +68,10 @@ export function ActiveRentalsTable({
     if (s) params.set('search', s);
     if (!opts.silent) setLoading(true);
     const effectivePage = overrides.page ?? page;
-    return fetch(`/api/rentals/history?${params.toString()}`, { cache: 'no-store' })
+    return fetch(`/api/rentals/history?${params.toString()}`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: Paginated<Rental> | null) => {
         if (!data || requestIdRef.current !== requestId) return;

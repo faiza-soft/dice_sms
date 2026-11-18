@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
 import { setSessionCookie } from '@/lib/session';
+import { BACKEND_TIMEOUT_MS } from '@/lib/serverApi';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
@@ -17,12 +18,20 @@ const REFRESH_WHEN_SECONDS_LEFT = 24 * 60 * 60;
  * just re-signing the same claims). Returns null on any failure — the
  * request proceeds with the existing token either way, so a backend
  * hiccup here never blocks navigation, it just skips this refresh.
+ *
+ * Bounded by the same timeout backendFetch/backendFetchRaw use — this
+ * middleware matches nearly every route (including every /api/* call), so
+ * a hung backend call here (previously unbounded, unlike those two) stalled
+ * the *entire* request behind it indefinitely: a dashboard fetch like
+ * /api/rentals/history would never resolve, leaving its own loading
+ * spinner stuck forever until a full page reload started a fresh request.
  */
 async function tryRefresh(token: string): Promise<string | null> {
   try {
     const res = await fetch(`${CORE_API_URL}/auth/refresh`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
     });
     if (!res.ok) return null;
     const data = (await res.json()) as { accessToken?: string };
