@@ -307,7 +307,7 @@ export class ServicesService {
     const service = await this.prisma.service.findUnique({
       where: { code: serviceCode },
     });
-    if (!service) return [];
+    if (!service || !service.isActive) return [];
 
     const candidates = await this.providerRouter
       .getAvailable()
@@ -374,7 +374,7 @@ export class ServicesService {
     const service = await this.prisma.service.findUnique({
       where: { code: serviceCode },
     });
-    if (!service) return [];
+    if (!service || !service.isActive) return [];
 
     const members = service.familyKey
       ? await this.prisma.service.findMany({

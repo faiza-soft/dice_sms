@@ -1,4 +1,10 @@
 import { AdminProvidersService } from './admin-providers.service';
+import { invalidateProviderCredentialsCache } from '../provider/adapters/base-http-provider.adapter';
+
+jest.mock('../provider/adapters/base-http-provider.adapter', () => ({
+  ...jest.requireActual('../provider/adapters/base-http-provider.adapter'),
+  invalidateProviderCredentialsCache: jest.fn(),
+}));
 
 describe('AdminProvidersService — update()', () => {
   let prisma: {
@@ -62,6 +68,44 @@ describe('AdminProvidersService — update()', () => {
     // The Active toggle itself already committed — a housekeeping failure
     // on top of it must not turn into a 500 for the admin.
     expect(result).toMatchObject({ id: 'p1' });
+  });
+});
+
+describe('AdminProvidersService — update() credential cache invalidation', () => {
+  let prisma: { providerAccount: { update: jest.Mock } };
+  let svc: AdminProvidersService;
+  const row = { id: 'p1', apiKeyEncrypted: 'enc' };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    prisma = { providerAccount: { update: jest.fn().mockResolvedValue(row) } };
+    const audit = { log: jest.fn().mockResolvedValue(undefined) };
+    const config = { get: jest.fn().mockReturnValue('dev-key') };
+    svc = new AdminProvidersService(
+      prisma as never,
+      config as never,
+      audit as never,
+      {} as never,
+      {} as never,
+    );
+  });
+
+  it('invalidates the cache when apiKey changes', async () => {
+    await svc.update('admin-1', 'p1', { apiKey: 'new-key' });
+
+    expect(invalidateProviderCredentialsCache).toHaveBeenCalledWith('p1');
+  });
+
+  it('invalidates the cache when apiUsername changes', async () => {
+    await svc.update('admin-1', 'p1', { apiUsername: 'new-user' });
+
+    expect(invalidateProviderCredentialsCache).toHaveBeenCalledWith('p1');
+  });
+
+  it('does not touch the cache for an unrelated field like label', async () => {
+    await svc.update('admin-1', 'p1', { label: 'Renamed' });
+
+    expect(invalidateProviderCredentialsCache).not.toHaveBeenCalled();
   });
 });
 

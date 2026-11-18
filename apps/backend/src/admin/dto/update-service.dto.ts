@@ -3,7 +3,6 @@ import {
   IsBoolean,
   IsInt,
   IsOptional,
-  IsPositive,
   IsString,
   Max,
   MaxLength,
@@ -24,11 +23,15 @@ export class UpdateServiceDto {
   @MaxLength(200)
   code?: string;
 
-  @IsOptional()
-  @IsInt()
-  @IsPositive()
-  @Max(POSTGRES_INT_MAX)
-  basePriceCents?: number;
+  // basePriceCents is intentionally NOT editable here — it's a derived
+  // figure (cheapest active provider's cost + margin), kept in sync by
+  // ServicePricingService.syncSellPrice/resyncAllPrices whenever a
+  // provider's cost changes. A manual override here would silently get
+  // reverted by the next sync and never actually affects what a pinned-
+  // provider rental bills (see rentals.service.ts's resolvePinnedUnitCostCents)
+  // — see the "admin price edit has no effect on billing" audit finding.
+  // To change what customers pay for a service, edit the provider's own
+  // cost via PATCH :id/provider-cost instead.
 
   /** Daily price for long-term rental — 0 disables LTR for this service. */
   @IsOptional()

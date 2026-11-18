@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { DurianRcsAdapter } from './durianrcs.adapter';
+import { invalidateProviderCredentialsCache } from './base-http-provider.adapter';
 
 jest.mock('axios');
 
@@ -21,6 +22,7 @@ describe('DurianRcsAdapter', () => {
   let prisma: any;
 
   beforeEach(() => {
+    invalidateProviderCredentialsCache('acc-1');
     httpGet = jest.fn();
     (axios.create as jest.Mock).mockReturnValueOnce({ get: httpGet });
     const config = {

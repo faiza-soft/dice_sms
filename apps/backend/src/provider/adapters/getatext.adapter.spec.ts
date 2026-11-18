@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { GetatextAdapter } from './getatext.adapter';
+import { invalidateProviderCredentialsCache } from './base-http-provider.adapter';
 
 jest.mock('axios');
 
@@ -22,6 +23,7 @@ describe('GetatextAdapter', () => {
   let adapter: GetatextAdapter;
 
   beforeEach(() => {
+    invalidateProviderCredentialsCache('acc-1');
     httpGet = jest.fn();
     httpPost = jest.fn();
     legacyGet = jest.fn();

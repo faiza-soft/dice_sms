@@ -238,7 +238,6 @@ describe('AdminServicesService', () => {
       await expect(
         service.update('admin-1', 'svc-1', {
           code: 'craigslist',
-          basePriceCents: 20,
         }),
       ).resolves.toBeDefined();
     });

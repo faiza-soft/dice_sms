@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { TellabotAdapter } from './tellabot.adapter';
+import { invalidateProviderCredentialsCache } from './base-http-provider.adapter';
 
 jest.mock('axios');
 
@@ -22,6 +23,7 @@ describe('TellabotAdapter', () => {
   let adapter: TellabotAdapter;
 
   beforeEach(() => {
+    invalidateProviderCredentialsCache('acc-1');
     httpGet = jest.fn();
     (axios.create as jest.Mock).mockReturnValue({ get: httpGet });
     const config = {

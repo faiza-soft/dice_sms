@@ -18,6 +18,7 @@ import {
 import { CreateProviderDto } from './dto/create-provider.dto';
 import { UpdateProviderDto } from './dto/update-provider.dto';
 import { ProviderCostSyncService } from './provider-cost-sync.service';
+import { invalidateProviderCredentialsCache } from '../provider/adapters/base-http-provider.adapter';
 
 /**
  * Sample data for the admin "Add Service" catalog picker, used only while a
@@ -310,6 +311,11 @@ export class AdminProvidersService {
         dto.apiUsername,
         resolveCredentialsEncryptionKey(this.config),
       );
+    }
+    // Bounds credential-cache staleness to immediate instead of the cache's
+    // own 5-minute TTL — see resolveProviderCredentials' own comment.
+    if (dto.apiKey || dto.apiUsername) {
+      invalidateProviderCredentialsCache(providerId);
     }
 
     const provider = await this.prisma.providerAccount.update({

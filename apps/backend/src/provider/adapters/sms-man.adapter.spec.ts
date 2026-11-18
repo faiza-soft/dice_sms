@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { SmsManAdapter } from './sms-man.adapter';
+import { invalidateProviderCredentialsCache } from './base-http-provider.adapter';
 
 jest.mock('axios');
 
@@ -15,6 +16,7 @@ describe('SmsManAdapter', () => {
   let adapter: SmsManAdapter;
 
   beforeEach(() => {
+    invalidateProviderCredentialsCache('acc-1');
     httpGet = jest.fn();
     (axios.create as jest.Mock).mockReturnValue({ get: httpGet });
     const config = {

@@ -159,6 +159,59 @@ describe('AdminServicesClient — staff vs admin UI gating', () => {
 });
 
 /**
+ * Audit finding: an admin-edited "What the customer pays" had zero effect
+ * on billing (always overridden by the pinned provider's own cost + margin)
+ * and got silently reverted by the next price resync — so the field is now
+ * read-only in Edit mode (derived, not an editable input), and never sent
+ * in the PATCH body.
+ */
+describe('AdminServicesClient — retail price is read-only when editing', () => {
+  let fetchMock: jest.Mock;
+
+  beforeEach(() => {
+    mockUseCurrentRole.mockReturnValue('admin');
+    fetchMock = jest.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') {
+        return Promise.resolve({ ok: true, json: async () => ({ ...service }) });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ items: [service], total: 1, page: 1, limit: 20, pageCount: 1 }),
+      });
+    });
+    (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
+  });
+
+  it('shows the price as a disabled input instead of an editable one', async () => {
+    render(
+      <AdminServicesClient initialData={{ items: [service], total: 1, page: 1, limit: 20, pageCount: 1 }} />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+    const priceInput = await screen.findByDisplayValue('1.00');
+    expect(priceInput).toBeDisabled();
+  });
+
+  it('does not include basePriceCents in the PATCH body', async () => {
+    render(
+      <AdminServicesClient initialData={{ items: [service], total: 1, page: 1, limit: 20, pageCount: 1 }} />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await screen.findByDisplayValue('1.00');
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith('/api/admin/services/svc-1', expect.objectContaining({ method: 'PATCH' })),
+    );
+    const [, init] = fetchMock.mock.calls.find(([, i]) => i?.method === 'PATCH')!;
+    const body = JSON.parse((init as RequestInit).body as string);
+    expect(body).not.toHaveProperty('basePriceCents');
+  });
+});
+
+/**
  * Service.familyKey admin UI — "Edit Service" shows every sibling's own
  * provider pricing in one place (FamilyPricingSection), instead of making
  * the admin open each sibling's own modal in turn. Only when the service

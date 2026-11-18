@@ -30,8 +30,17 @@ describe('ServicesService', () => {
       expect(providerRouter.getAvailable).not.toHaveBeenCalled();
     });
 
+    it('returns [] for a disabled service without ever calling the provider router', async () => {
+      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', isActive: false });
+
+      const result = await service.getCountryOptions('wa');
+
+      expect(result).toEqual([]);
+      expect(providerRouter.getAvailable).not.toHaveBeenCalled();
+    });
+
     it('batches the provider-service-map lookup into one findMany instead of one findUnique per candidate', async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1' });
+      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', isActive: true });
       const adapterA = {
         getCountryList: jest.fn().mockRejectedValue(new Error('down')),
       };
@@ -62,7 +71,7 @@ describe('ServicesService', () => {
     });
 
     it('skips a candidate with no provider-service mapping instead of crashing on an undefined lookup', async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1' });
+      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', isActive: true });
       const adapter = { getCountryList: jest.fn() };
       providerRouter.getAvailable.mockResolvedValue([
         { adapter, account: { id: 'acc-unmapped' } },
@@ -112,8 +121,17 @@ describe('ServicesService', () => {
       expect(providerRouter.getAvailable).not.toHaveBeenCalled();
     });
 
+    it('returns [] for a disabled service without ever calling the provider router', async () => {
+      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', code: 'wa', familyKey: null, isActive: false });
+
+      const result = await service.getFamilyPriceOptions('wa');
+
+      expect(result).toEqual([]);
+      expect(providerRouter.getAvailable).not.toHaveBeenCalled();
+    });
+
     it('returns [] when no provider is active, without querying provider-service maps', async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', code: 'wa', familyKey: null });
+      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', code: 'wa', familyKey: null, isActive: true });
       providerRouter.getAvailable.mockResolvedValue([]);
 
       const result = await service.getFamilyPriceOptions('wa');
@@ -123,7 +141,7 @@ describe('ServicesService', () => {
     });
 
     it('treats a standalone (no familyKey) service as a family of one, pricing each mapping cheapest-first and flagging area-code support', async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', code: 'wa', familyKey: null });
+      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', code: 'wa', familyKey: null, isActive: true });
       providerRouter.getAvailable.mockResolvedValue([
         { adapter: { supportsAreaCode: true }, account: { id: 'acc-tellabot' } },
         { adapter: {}, account: { id: 'acc-durian' } },
@@ -151,7 +169,7 @@ describe('ServicesService', () => {
     });
 
     it('combines every family member\'s own mappings into one flat, cheapest-first list', async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-facebook', code: 'facebook', familyKey: 'facebook' });
+      prisma.service.findUnique.mockResolvedValue({ id: 'svc-facebook', code: 'facebook', familyKey: 'facebook', isActive: true });
       prisma.service.findMany.mockResolvedValue([
         { id: 'svc-facebook', code: 'facebook' },
         { id: 'svc-facebook-m', code: 'facebook-m-0521' },
@@ -179,7 +197,7 @@ describe('ServicesService', () => {
     });
 
     it("computes each row's own successRatePercent from real rentals for that exact (service, provider) pair", async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', code: 'wa', familyKey: null });
+      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', code: 'wa', familyKey: null, isActive: true });
       providerRouter.getAvailable.mockResolvedValue([
         { adapter: {}, account: { id: 'acc-durian' } },
         { adapter: {}, account: { id: 'acc-tellabot' } },
@@ -208,7 +226,7 @@ describe('ServicesService', () => {
     });
 
     it('skips a candidate with no provider-service mapping instead of crashing on an undefined lookup', async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', code: 'wa', familyKey: null });
+      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', code: 'wa', familyKey: null, isActive: true });
       providerRouter.getAvailable.mockResolvedValue([
         { adapter: {}, account: { id: 'acc-unmapped' } },
       ]);

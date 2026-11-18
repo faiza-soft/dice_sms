@@ -13,6 +13,27 @@ interface CredentialFieldSpec {
 }
 
 /**
+ * Short-TTL cache for resolveProviderCredentials(), keyed by ProviderAccount
+ * id and shared across every adapter instance (module-level, not a class
+ * field, so it survives regardless of how many adapter singletons exist).
+ * Without this, any code path that calls a provider method once per mapping
+ * in a loop (ProviderCostSyncService.stockTick's ~2850 Durian mappings, for
+ * one) issues one uncached providerAccount.findUnique per call — the actual
+ * cause of the shared dev Postgres server's "too many clients" incidents.
+ * invalidateProviderCredentialsCache() bounds staleness to immediate instead
+ * of the 5-minute TTL whenever an admin actually changes a credential.
+ */
+const CREDENTIAL_CACHE_TTL_MS = 5 * 60 * 1000;
+const credentialCache = new Map<
+  string,
+  { value: Record<string, string>; expiresAt: number }
+>();
+
+export function invalidateProviderCredentialsCache(accountId: string): void {
+  credentialCache.delete(accountId);
+}
+
+/**
  * Shared boilerplate for the HTTP-calling wholesale provider adapters
  * (sms-man, tellabot, getatext) — see docs/CODE_REVIEW.md H-2. Deliberately
  * does NOT try to unify error-*interpretation* (each provider's real API
@@ -63,6 +84,11 @@ export abstract class BaseHttpProviderAdapter {
     fields: Record<K, CredentialFieldSpec>,
     providerLabel: string,
   ): Promise<Record<K, string>> {
+    const cached = credentialCache.get(accountId);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value as Record<K, string>;
+    }
+
     const entries = Object.entries(fields) as [K, CredentialFieldSpec][];
 
     const select = Object.fromEntries(
@@ -75,19 +101,29 @@ export abstract class BaseHttpProviderAdapter {
 
     if (account && entries.every(([, spec]) => account[spec.dbField])) {
       const encryptionKey = resolveCredentialsEncryptionKey(this.config);
-      return Object.fromEntries(
+      const resolved = Object.fromEntries(
         entries.map(([key, spec]) => [
           key,
           decryptSecret(account[spec.dbField]!, encryptionKey),
         ]),
       ) as Record<K, string>;
+      credentialCache.set(accountId, {
+        value: resolved,
+        expiresAt: Date.now() + CREDENTIAL_CACHE_TTL_MS,
+      });
+      return resolved;
     }
 
     const envEntries = entries.map(
       ([key, spec]) => [key, this.config.get<string>(spec.envVar)] as const,
     );
     if (envEntries.every(([, value]) => !!value)) {
-      return Object.fromEntries(envEntries) as Record<K, string>;
+      const resolved = Object.fromEntries(envEntries) as Record<K, string>;
+      credentialCache.set(accountId, {
+        value: resolved,
+        expiresAt: Date.now() + CREDENTIAL_CACHE_TTL_MS,
+      });
+      return resolved;
     }
 
     const envVarNames = entries.map(([, spec]) => spec.envVar).join('/');

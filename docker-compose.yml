@@ -75,8 +75,15 @@ services:
       # a number from any country, not just US. See durianrcs.adapter.ts's
       # own class docstring: must be set before that provider is enabled.
       DURIANRCS_COUNTRY_CODE: us
-      # Durian US stock sync (ProviderCostSyncService.stockTick). Off unless true.
-      PROVIDER_STOCK_SYNC_ENABLED: "true"
+      # Durian US stock sync (ProviderCostSyncService.stockTick). Off unless
+      # true — left off here (unlike an earlier version of this file) since
+      # this cron was the main driver of the shared dev Postgres server's
+      # "too many clients" incidents: every 15-minute tick issued one
+      # uncached credential-resolve query per mapping (~2850 for Durian
+      # alone — see base-http-provider.adapter.ts's resolveProviderCredentials)
+      # on top of the real API calls. Real stock monitoring is production's
+      # job, not local dev's.
+      PROVIDER_STOCK_SYNC_ENABLED: "false"
       ADMIN_EMAILS: admin@odosms.local
       CORS_ORIGIN: http://localhost:3001
       # Profile photo uploads — see CloudinaryService. Unset in local dev by
