@@ -228,13 +228,20 @@ export function RentNumberModal({
     };
   }, [selectedOption, term]);
 
-  // Area-code selection only ever resolves through the *primary* service
-  // (the one actually picked in the dropdown) — a sibling family member's
-  // own area-code-capable provider doesn't count, since the customer
-  // searched for/selected the primary, not that sibling.
-  const areaCodeCapableOptions = priceOptions.filter(
-    (o) => o.supportsAreaCode && o.serviceCode === selectedOption?.value,
-  );
+  // Any area-code-capable row in this family qualifies — priceOptions is
+  // already scoped to the whole family the customer picked (see
+  // ServicesService.getFamilyPriceOptions), so every row in it is the same
+  // real product, just a different provider's price. Previously restricted
+  // to serviceCode === selectedOption?.value (the literal primary row)
+  // only because, before Service.familyKey's "one row per provider"
+  // convention was enforced everywhere, the area-code-capable provider
+  // happened to live on the primary row itself — once an admin migrates a
+  // family onto that convention (splitting a dual-mapped primary into two
+  // single-provider rows), the area-code-capable mapping moves to its own
+  // sibling row and that old check would wrongly hide the State picker,
+  // even though reserveNumberFromPinnedProvider's own pinned
+  // (serviceCode, providerAccountId) path has no such primary restriction.
+  const areaCodeCapableOptions = priceOptions.filter((o) => o.supportsAreaCode);
 
   function handleAreaCodeChange(areaCode: string) {
     setSelectedAreaCode(areaCode);
@@ -653,7 +660,7 @@ export function RentNumberModal({
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Select Country</label>
+          <label className="mb-1.5 block text-left text-sm font-medium text-slate-700 dark:text-slate-300">Select Country</label>
           {/* Not disabled — stays clickable like a normal select, but
               there's only one option, since every number here is
               US-issued and there's no real per-country catalog to switch
@@ -667,13 +674,12 @@ export function RentNumberModal({
         </div>
 
         {/* Only for short-term — see the priceOptions effect's own
-            comment. Hidden entirely when no provider mapped to this
-            service's primary row actually supports area-code-scoped
-            reservation, so a service with only Durian/Getatext mapped
-            looks exactly like it always did. */}
+            comment. Hidden entirely when no row in this family supports
+            area-code-scoped reservation, so a service with only
+            Durian/Getatext mapped looks exactly like it always did. */}
         {!activeLtr && selectedOption && areaCodeCapableOptions.length > 0 && (
           <div>
-            <label htmlFor="rent-number-area-code" className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">State (optional)</label>
+            <label htmlFor="rent-number-area-code" className="mb-1.5 block text-left text-sm font-medium text-slate-700 dark:text-slate-300">State (optional)</label>
             <select
               id="rent-number-area-code"
               value={selectedAreaCode}
@@ -696,12 +702,12 @@ export function RentNumberModal({
             getFamilyPriceOptions' own comment). Deliberately no service
             name and no provider name on any row — the customer picks a
             price, not an identity. Hidden once a state is chosen above
-            (area-code selection always resolves through the primary's own
-            area-code-capable provider) and whenever there's only one
-            option to begin with (nothing to choose between). */}
+            (handleAreaCodeChange pins the first area-code-capable row
+            instead) and whenever there's only one option to begin with
+            (nothing to choose between). */}
         {!activeLtr && selectedOption && !selectedAreaCode && priceOptions.length > 1 && (
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Price</label>
+            <label className="mb-1.5 block text-left text-sm font-medium text-slate-700 dark:text-slate-300">Price</label>
             <div className="flex flex-wrap gap-2">
               {priceOptions.map((o) => (
                 <button

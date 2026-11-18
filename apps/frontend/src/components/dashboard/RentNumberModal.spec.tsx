@@ -290,7 +290,14 @@ describe('RentNumberModal', () => {
       );
     });
 
-    it("does not show the State picker for a sibling's area-code-capable row — only the dropdown's own primary service counts", async () => {
+    it("shows the State picker for a sibling's area-code-capable row, and pins that sibling's own serviceCode when a state is picked", async () => {
+      // Regression coverage: a family that's been migrated onto the "one
+      // Service row per provider" convention (e.g. Facebook's Tell A Bot
+      // mapping split into its own sibling row, grouped by familyKey) must
+      // not lose its State picker just because the area-code-capable row
+      // isn't the literal primary — reserveNumberFromPinnedProvider has no
+      // such restriction, and priceOptions is already scoped to this one
+      // family, so every row in it is a valid pin target.
       mockRentalsPostWithPriceOptions(
         [
           { serviceCode: 'wa', providerAccountId: 'acc-durian', priceCents: 150, stockCount: null, supportsAreaCode: false, successRatePercent: null },
@@ -301,8 +308,18 @@ describe('RentNumberModal', () => {
       renderModal();
       await waitFor(() => expect(screen.getByRole('button', { name: /Get Number/ })).not.toBeDisabled());
 
-      await waitFor(() => expect(screen.getByText('$2.20')).toBeInTheDocument());
-      expect(screen.queryByText('State (optional)')).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByText('State (optional)')).toBeInTheDocument());
+      fireEvent.change(screen.getByRole('combobox', { name: 'State (optional)' }), { target: { value: '212' } });
+      fireEvent.click(screen.getByRole('button', { name: /Get Number/ }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/rentals',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ serviceCode: 'wa-business', providerAccountId: 'acc-tellabot', areaCode: '212' }),
+        }),
+      );
     });
 
     it('picking a state hides the price list and pins the primary service to its area-code-capable provider, ignoring any prior row choice', async () => {
