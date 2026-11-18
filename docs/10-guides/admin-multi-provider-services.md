@@ -31,6 +31,8 @@
 
 > টিপ: দুটোর বেশি provider map করতে চাইলে একই প্রসেস আবার রিপিট করুন — প্রতিটা নতুন provider-এর জন্য নতুন একটা Service row বানিয়ে, একই familyKey দিয়ে group করুন।
 
+> **State/area-code selector**: Tell A Bot-এর mapping যেই Service row-এই থাকুক (primary হোক বা sibling), rent করার সময় "State (optional)" dropdown ঠিকমতো দেখাবে এবং কাজ করবে — family-র ভেতরে কোন row-টা area-code সাপোর্ট করে সেটাই matter করে, সেটা primary কিনা তা না। (আগে একটা bug ছিল যেখানে Tell A Bot mapping sibling row-এ থাকলে State picker হাইড হয়ে যেত — এখন ঠিক করা হয়েছে।)
+
 ## ২. বিদ্যমান multi-provider family-র cost/visibility manage করা
 
 1. বাম পাশের menu থেকে **Services** এ যান
@@ -50,5 +52,13 @@
 ## ৪. "Families" tab দিয়ে পুরো list দেখতে
 
 1. Services পেজের উপরে "Services | Families" toggle আছে — "Families" এ ক্লিক করলে সব existing family এর list দেখবেন একসাথে
+
+## ৫. একটা নির্দিষ্ট provider-এর সব সার্ভিস দেখতে (Provider filter)
+
+1. Services পেজের Search box-এর পাশে একটা **Provider dropdown** আছে ("All Providers" ডিফল্ট)
+2. Durian বা Tell A Bot বাছলে শুধু সেই provider-এ map করা সার্ভিসগুলো দেখাবে, আর নিচে pagination-এ মোট সংখ্যাও (যেমন "Total: 770") দেখা যাবে
+3. Search box আর এই filter একসাথেও কাজ করে — কোনো একটা provider-এর ভেতরে নাম দিয়ে খুঁজতেও পারবেন
+
+এটা দরকার হয় কারণ সার্ভিসের নাম/code দিয়ে search করলে provider-এর নাম সেখানে থাকে না (যেমন "tellabot" লিখে search করলে Tell A Bot-এর বেশিরভাগ সার্ভিসই পাওয়া যাবে না, কারণ তাদের নামে "tellabot" শব্দটা নেই) — এই dropdown-ই একমাত্র সঠিক উপায় একটা provider-এর সব সার্ভিস এক সাথে দেখার।
 
 নিজে করে দেখুন, কোথাও আটকালে বলবেন।

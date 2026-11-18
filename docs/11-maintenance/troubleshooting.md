@@ -7,6 +7,13 @@
 **Solution:** In Docker Compose, `backend` already waits on `postgres`'s healthcheck (`depends_on: condition: service_healthy`) — a connection error usually means the URL itself is wrong, not a timing race. Check `docker compose exec backend env | grep DATABASE_URL` matches the running Postgres container's actual user/password/db name.
 **Verification:** `docker compose exec postgres pg_isready -U odosms` should return `accepting connections`.
 
+## Shared Postgres Server: Intermittent "too many clients already" (dev)
+
+**Problem:** Backend logs `PrismaClientInitializationError: Too many database connections opened: FATAL: sorry, too many clients already` — sometimes only on an ad-hoc script, sometimes on real app requests (`jwt.strategy.ts`, `wallet.service.ts`, etc.), and `GET /health` may flip `database: false` for a few seconds during the spike.
+**Cause:** Dev's `DATABASE_URL` points at a shared remote Postgres host (`sverals.com`) that also serves other workloads (production, other tools/people) — it has very little headroom above the dev backend's own `connection_limit=20`. Observed twice in one day from two different sources: (1) a recurring cron with an uncached, per-row credential-resolve query fired in a tight loop (fixed — see `base-http-provider.adapter.ts`'s credential cache, and keep `PROVIDER_STOCK_SYNC_ENABLED`/`PROVIDER_COST_SYNC_ENABLED` off in dev unless actively needed); (2) a burst with no identifiable cause in our own app, most likely something else sharing the same Postgres host.
+**Solution:** Nothing fixable from this codebase alone when the cause is external load — it's an infra-capacity problem (shared server's `max_connections` ceiling), not a code bug, every time it's been traced so far. If it's actively happening: do **not** open new ad-hoc Prisma/script connections to "check" anything (that adds to the pressure) — wait a minute and retry, or restart the `backend` container to force it to re-establish a clean connection once the server has room again. Any one-off diagnostic script should use a single connection (`connection_limit=1`), run once, and disconnect promptly — never loop/retry a failed connection attempt.
+**Verification:** `GET /health` — `database: true` means the app itself has recovered, independent of whether the underlying host-wide pressure has actually cleared.
+
 ## Migration Failure
 
 **Problem:** `npx prisma migrate dev`/`deploy` errors.

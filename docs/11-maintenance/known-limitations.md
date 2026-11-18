@@ -20,11 +20,15 @@ Sending balance was gated by `User.transfersEnabled` (default `false`) with noth
 
 `LtrBillingCron` (`apps/backend/src/rentals/ltr-billing.cron.ts`, hourly) now bills every `isLtr` rental a day at a time: charges another 24h and pushes `expiresAt` forward when `autoRenew` is on and the balance covers it, otherwise lets it lapse to `EXPIRED`. Race-safe against overlapping cron ticks / multiple replicas (claims the billing cycle via a conditional `updateMany` before charging, same pattern `WalletService`'s transfer/deposit guards use).
 
-## No Multi-Provider Failover in Practice
+## ~~No Multi-Provider Failover in Practice~~ (Tell A Bot now a real, live second provider)
 
-**Limitation:** The `ProviderRouterService` architecture supports multiple simultaneously-active providers with automatic failover, but only one provider is realistically configured active in any given environment today (dev uses `mock`; a real deployment would use `sms-man`).
-**Impact:** If the single active provider goes down, rentals fail — there is no second live provider to fail over to in practice, even though the code path for it exists and is exercised in `RentalsService`'s tests.
-**Recommended fix:** Configure and activate a second real provider account (`tellabot` already has adapter code) before relying on failover operationally.
+Durian RCS and Tell A Bot are both real, active `ProviderAccount`s in dev today (~2850 and ~770 mapped services respectively), with every multi-provider product (e.g. "Facebook") represented as sibling `Service` rows sharing a `familyKey` — see `docs/COMPLETE_SOFTWARE_DOCUMENTATION.md` §24.6's 2026-11-18 update. Failover between them is exercised by real rentals, not just `RentalsService`'s tests.
+
+## Tell A Bot's "Unlimited" Catalog Entry Is Unmapped
+
+**Limitation:** Tell A Bot's live catalog reports a $0.00 short-term wholesale cost for one entry (`Unlimited`) — `shortTermAvailable`/`wholesaleCostCents` are both 0, while `ltrWholesaleCostCents` is populated ($27.00), suggesting it's actually a long-term-only offering that the catalog represents oddly rather than a genuinely free service. `CreateServiceDto.providerCostCents` requires a positive value, so it was deliberately left unmapped (2026-11-18) rather than faked with a placeholder cost.
+**Impact:** This one Tell A Bot service isn't purchasable through odoSMS; every other catalog entry (770 of 771) is.
+**Recommended fix:** A human pricing decision on what "Unlimited" actually is and what it should cost — then map it through the normal Add Service flow like any other entry.
 
 ## ~~No Fraud/Risk Automation~~ (basic flagging built)
 
