@@ -34,7 +34,7 @@ describe('ProviderBalanceMonitorService', () => {
     );
   });
 
-  it('leaves a provider with enough balance untouched', async () => {
+  it('persists the fresh live balance for a healthy provider, without disabling it', async () => {
     router.getAvailable.mockResolvedValue([
       {
         account: { id: 'acc-1', providerName: 'tellabot', label: null },
@@ -48,7 +48,15 @@ describe('ProviderBalanceMonitorService', () => {
 
     const result = await svc.runOnce();
 
-    expect(prisma.providerAccount.update).not.toHaveBeenCalled();
+    // Previously this tick never wrote anything for a healthy provider —
+    // the admin Providers page's "Live Balance" column only ever changed
+    // via its own manual sync button, even though a real check already
+    // happened here every 5 minutes.
+    expect(prisma.providerAccount.update).toHaveBeenCalledWith({
+      where: { id: 'acc-1' },
+      data: { liveBalanceCents: LOW_BALANCE_THRESHOLD_CENTS, healthStatus: 'healthy' },
+    });
+    expect(prisma.providerAccount.update).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ checked: 1, disabled: 0 });
   });
 
@@ -62,6 +70,10 @@ describe('ProviderBalanceMonitorService', () => {
 
     const result = await svc.runOnce();
 
+    expect(prisma.providerAccount.update).toHaveBeenCalledWith({
+      where: { id: 'acc-1' },
+      data: { liveBalanceCents: 199, healthStatus: 'healthy' },
+    });
     expect(prisma.providerAccount.update).toHaveBeenCalledWith({
       where: { id: 'acc-1' },
       data: { isActive: false },
@@ -124,7 +136,9 @@ describe('ProviderBalanceMonitorService', () => {
 
   it('keeps checking later providers when disabling an earlier one fails partway through', async () => {
     prisma.providerAccount.update
+      .mockResolvedValueOnce({}) // acc-1's live-balance persist succeeds
       .mockRejectedValueOnce(new Error('db down')) // acc-1's disable write fails
+      .mockResolvedValueOnce({}) // acc-2's live-balance persist succeeds
       .mockResolvedValueOnce({}); // acc-2's disable write succeeds
     router.getAvailable.mockResolvedValue([
       {
@@ -139,7 +153,7 @@ describe('ProviderBalanceMonitorService', () => {
 
     const result = await svc.runOnce();
 
-    expect(prisma.providerAccount.update).toHaveBeenCalledTimes(2);
+    expect(prisma.providerAccount.update).toHaveBeenCalledTimes(4);
     // acc-1 failed mid-disable (not counted), acc-2 fully succeeded.
     expect(result).toEqual({ checked: 2, disabled: 1 });
   });

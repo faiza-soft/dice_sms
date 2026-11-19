@@ -97,6 +97,24 @@ export class ProviderBalanceMonitorService {
       }
       checked++;
 
+      // Persist the fresh read regardless of outcome — previously this tick
+      // only ever wrote to the DB when disabling a provider for low
+      // balance, so the admin Providers page's "Live Balance" column only
+      // ever changed when someone clicked its own manual sync button, even
+      // though a real check was already happening here every 5 minutes.
+      // Best-effort: a failure here shouldn't stop the low-balance check
+      // below, which is this tick's actual safety purpose.
+      try {
+        await this.prisma.providerAccount.update({
+          where: { id: account.id },
+          data: { liveBalanceCents: balanceCents, healthStatus: 'healthy' },
+        });
+      } catch (err) {
+        this.logger.warn(
+          `Failed to persist the live balance for ${account.providerName}: ${(err as Error).message}`,
+        );
+      }
+
       if (balanceCents >= thresholdCents) continue;
 
       // One provider's disable sequence failing (DB hiccup mid-way) must
