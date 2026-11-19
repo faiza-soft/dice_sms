@@ -9,8 +9,10 @@ const prisma = new PrismaClient();
  * locally: a "mock" provider account (matches MockProviderAdapter.name) and
  * a handful of real DaisySMS-reference services mapped to it. Swap/extend
  * once a real SMS-Man provider account + PROVIDER_MODE=live is configured.
+ *
+ * Dev-only — see main()'s own NODE_ENV guard before calling this.
  */
-async function main() {
+async function seedMockProviderAndServices(): Promise<number> {
   // providerName is no longer @unique (multiple accounts per provider are
   // allowed — see the ProviderAccount schema comment), so this seed's own
   // idempotency now has to do its own find-or-create instead of relying on
@@ -119,6 +121,24 @@ async function main() {
     });
   }
 
+  return services.length;
+}
+
+async function main() {
+  // The mock-provider block above is dev-only bootstrap data (see its own
+  // docstring: "locally"). It was never gated on environment, so every
+  // production boot (the same Dockerfile CMD runs `prisma db seed` there
+  // too) silently find-or-created a "mock" ProviderAccount with
+  // isActive: true and ~241 real ProviderServiceMap rows pointed at it — a
+  // live incident found 2026-11-19: an earlier cleanup had deleted
+  // production's leftover mock provider, and the very next redeploy's seed
+  // step quietly recreated it, active, with every mapping restored, which
+  // would have routed a real customer's rental through the fake
+  // MockProviderAdapter (no real number, no real SMS) had one landed on it
+  // before it was caught and deleted again.
+  const seededMockCount =
+    process.env.NODE_ENV === 'production' ? 0 : await seedMockProviderAndServices();
+
   // Structural row only — no real credentials, no service mappings, and
   // isActive stays false. Activating this provider for real traffic
   // requires: real TELLABOT_USER/TELLABOT_API_KEY, PROVIDER_MODE=tellabot,
@@ -164,7 +184,9 @@ async function main() {
   }
 
   console.log(
-    `Seeded ${services.length} services against provider "${mockProvider.providerName}" and ${blogPosts.length} blog posts.`,
+    process.env.NODE_ENV === 'production'
+      ? `Production boot — skipped mock-provider seeding. Seeded ${blogPosts.length} blog posts.`
+      : `Seeded ${seededMockCount} services against the mock provider and ${blogPosts.length} blog posts.`,
   );
 }
 
