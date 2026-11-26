@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AddFundsModal } from './AddFundsModal';
+import { ManualDepositHistoryModal } from './ManualDepositHistoryModal';
 import { StatCard } from './StatCard';
 import { TablePagination } from './TablePagination';
 import { DashboardPageHeader } from './DashboardPageHeader';
@@ -10,7 +11,7 @@ import { SearchInput } from './SearchInput';
 import { LoadingOverlay } from './LoadingOverlay';
 import { TabBar } from './TabBar';
 import { CountrySelect } from './CountrySelect';
-import { ArrowDownCircleIcon, ArrowUpCircleIcon, CopyIcon, PlusIcon, WalletIcon } from './icons';
+import { ArrowDownCircleIcon, ArrowUpCircleIcon, CopyIcon, HistoryIcon, PlusIcon, WalletIcon } from './icons';
 import { formatPrice } from '@/lib/format';
 import { TX_LABELS, type Transaction, type TransactionCounts, type WalletData } from '@/lib/dashboardFormat';
 import { useWalletPolling, useWalletStore } from '@/stores/walletStore';
@@ -124,6 +125,7 @@ export function WalletClient({
   }
 
   const [addFundsOpen, setAddFundsOpen] = useState(false);
+  const [manualHistoryOpen, setManualHistoryOpen] = useState(false);
 
   const [tab, setTab] = useState<TabKey>('all');
   const [history, setHistory] = useState<PaginatedTransactions>(initialHistory);
@@ -200,12 +202,21 @@ export function WalletClient({
         subtitle="Manage your balance, deposits, and full transaction history."
         className="mb-5"
         action={
-          <button
-            onClick={() => setAddFundsOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
-          >
-            <PlusIcon width={16} height={16} /> Add Funds
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setManualHistoryOpen(true)}
+              title="My manual deposit requests"
+              className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <HistoryIcon width={16} height={16} /> My Requests
+            </button>
+            <button
+              onClick={() => setAddFundsOpen(true)}
+              className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+            >
+              <PlusIcon width={16} height={16} /> Add Funds
+            </button>
+          </div>
         }
       />
 
@@ -353,12 +364,10 @@ export function WalletClient({
         <AddFundsModal
           onClose={() => setAddFundsOpen(false)}
           onDeposited={refreshSummary}
-          onTransferred={() => {
-            refreshSummary();
-            fetchHistory();
-          }}
         />
       )}
+
+      {manualHistoryOpen && <ManualDepositHistoryModal onClose={() => setManualHistoryOpen(false)} />}
     </div>
   );
 }

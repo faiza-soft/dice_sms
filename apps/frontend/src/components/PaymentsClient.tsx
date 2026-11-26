@@ -253,7 +253,6 @@ export function PaymentsClient({
 
       {addFundsOpen && (
         <AddFundsModal
-          showTransferTab={false}
           onClose={() => setAddFundsOpen(false)}
           onDeposited={() => {
             useWalletStore.getState().refresh();

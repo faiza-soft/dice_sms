@@ -24,6 +24,7 @@ const settings = {
   providerLowBalanceThresholdCents: 500,
   durianCreditsPerDollar: 680,
   defaultRentMinutes: 20,
+  depositMode: 'automatic',
   admins: [otherAdmin],
 };
 

@@ -126,7 +126,7 @@ describe('WalletClient', () => {
       render(<WalletClient initialWallet={wallet} initialHistory={history} />);
 
       fireEvent.click(screen.getByRole('button', { name: /Add Funds/ }));
-      fireEvent.click(screen.getByRole('button', { name: /Deposit \$25/ }));
+      fireEvent.click(await screen.findByRole('button', { name: /Deposit \$25/ }));
       await waitFor(() => expect(openMock).toHaveBeenCalled());
 
       popup.closed = true;

@@ -12,6 +12,7 @@ export default async function AdminSettingsPage() {
         providerLowBalanceThresholdCents: 500,
         durianCreditsPerDollar: 680,
         defaultRentMinutes: 20,
+        depositMode: 'automatic',
         admins: [],
       };
   const me = meRes.ok ? await meRes.json() : null;

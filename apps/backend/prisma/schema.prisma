@@ -64,6 +64,9 @@ enum NotificationType {
   SERVICE_PRICE_CHANGED
   SERVICE_STOCK_CHANGED
   PROVIDER_BALANCE_LOW
+  MANUAL_DEPOSIT_SUBMITTED
+  MANUAL_DEPOSIT_APPROVED
+  MANUAL_DEPOSIT_REJECTED
 }
 
 enum DepositStatus {
@@ -72,6 +75,12 @@ enum DepositStatus {
   FINISHED
   FAILED
   EXPIRED
+}
+
+enum ManualDepositStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 // Lowercase members (unlike every enum above) so the exact existing string
@@ -142,6 +151,7 @@ model User {
   notifications           Notification[]
   fraudFlags              FraudFlag[]
   pendingDeposits         PendingDeposit[]
+  manualDeposits          ManualDeposit[]
   referralsAsReferrer     Referral[]               @relation("ReferrerRelation")
   referralAsReferred      Referral?                @relation("ReferredRelation")
   passwordResetTokens     PasswordResetToken[]
@@ -506,6 +516,70 @@ model PendingDeposit {
   @@map("pending_deposits")
 }
 
+/// Admin-managed crypto deposit address shown when depositMode = "manual" —
+/// one row per (coin, network) combination, e.g. (USDT, Tron TRC20). A
+/// given coin can have several rows, one per network it supports.
+model ManualDepositNetwork {
+  id           String          @id @default(uuid())
+  coin         String
+  network      String
+  address      String
+  qrImageUrl   String?
+  isActive     Boolean         @default(true)
+  displayOrder Int             @default(0)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  deposits     ManualDeposit[]
+
+  @@map("manual_deposit_networks")
+}
+
+/// A customer's self-reported manual crypto deposit, pending admin review —
+/// no automated confirmation exists for this flow (that's the whole point
+/// of "manual"), so nothing credits the user's balance until an admin
+/// explicitly approves it (see AdminManualDepositsService.approve()).
+model ManualDeposit {
+  id                String               @id @default(uuid())
+  userId            String
+  user              User                 @relation(fields: [userId], references: [id])
+  networkId         String
+  network           ManualDepositNetwork @relation(fields: [networkId], references: [id])
+  /// Snapshot of the network's coin/label/address AT SUBMISSION TIME — the
+  /// live `network` relation above still exists for reference, but an admin
+  /// editing that row's address/label later must never retroactively change
+  /// what an already-submitted request appears to show. Only these three
+  /// are ever read for display; `network` is kept for referential integrity
+  /// only (e.g. which account to look at for bulk stats).
+  networkCoin       String
+  networkLabel      String
+  networkAddress    String
+  claimedAmountCents Int
+  /// The on-chain transaction hash/ID the customer says this payment is —
+  /// lets an admin look it up directly on a block explorer, alongside the
+  /// screenshot below.
+  txId              String
+  /// Screenshot of the completed payment (Cloudinary URL) — uploaded via
+  /// the dedicated customer-facing upload endpoint before this row is
+  /// created, same two-step pattern as the admin's own QR-image upload.
+  proofImageUrl     String
+  status            ManualDepositStatus  @default(PENDING)
+  /// What was ACTUALLY credited on approval — may differ from
+  /// claimedAmountCents (the customer's own, unverified figure) when an
+  /// admin corrects it during review, e.g. the real on-chain amount was
+  /// lower. Null until approved; claimedAmountCents itself is never
+  /// overwritten, so the original claim stays on record either way.
+  approvedAmountCents Int?
+  reviewedByAdminId String?
+  reviewNote        String?
+  reviewedAt        DateTime?
+  createdAt         DateTime             @default(now())
+
+  /// Covers the admin review list's default filter (status, newest first).
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("manual_deposits")
+}
+
 /// One row per public Contact page submission. `adminReply`/`repliedAt`/
 /// `repliedByAdminId` stay null until an admin actually sends a reply
 /// (AdminContactService.reply()) — that's also what "New" vs "Replied"
@@ -684,6 +758,11 @@ model SiteSetting {
   /// `expiresInSeconds`), and for LTR rentals (their own 24h cycle).
   /// Admin-tunable from Settings > General.
   defaultRentMinutes               Int     @default(20)
+  /// "automatic" (Plisio/CoinGate hosted checkout, via the merchant payment
+  /// gateway) or "manual" (admin-managed crypto addresses — customer sends
+  /// funds themselves, an admin reviews and approves). Controls which flow
+  /// AddFundsModal shows. Admin-tunable from Settings > General.
+  depositMode                     String   @default("automatic")
   updatedAt                       DateTime @updatedAt
 
   @@map("site_settings")

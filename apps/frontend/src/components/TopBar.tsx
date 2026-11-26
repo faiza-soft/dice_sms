@@ -141,7 +141,6 @@ export function TopBar() {
         <AddFundsModal
           onClose={() => setAddFundsOpen(false)}
           onDeposited={() => useWalletStore.getState().refresh()}
-          onTransferred={() => useWalletStore.getState().refresh()}
         />
       )}
     </header>

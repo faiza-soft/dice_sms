@@ -56,7 +56,7 @@ describe('AddFundsModal', () => {
     openMock.mockReturnValue(popup as unknown as Window);
 
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: /Deposit \$25/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Deposit \$25/ }));
 
     // Called with '', not the checkout URL — before the deposit request even
     // starts, since that's what keeps the browser treating this as directly
@@ -75,7 +75,7 @@ describe('AddFundsModal', () => {
     jest.useFakeTimers();
     try {
       renderModal();
-      fireEvent.click(screen.getByRole('button', { name: /Deposit \$25/ }));
+      fireEvent.click(await screen.findByRole('button', { name: /Deposit \$25/ }));
       await waitFor(() =>
         expect(fetchMock).toHaveBeenCalledWith(
           '/api/wallet/deposit',
@@ -126,7 +126,7 @@ describe('AddFundsModal', () => {
     // (returned null) is the closest equivalent short of that.
     renderModal();
 
-    fireEvent.click(screen.getByRole('button', { name: /Deposit \$25/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Deposit \$25/ }));
 
     await waitFor(() => expect(openMock).toHaveBeenCalled());
   });
@@ -138,7 +138,7 @@ describe('AddFundsModal', () => {
     });
     renderModal();
 
-    fireEvent.click(screen.getByRole('button', { name: /Deposit \$25/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Deposit \$25/ }));
 
     expect(
       await screen.findByText('Deposits are temporarily unavailable.'),
@@ -150,7 +150,7 @@ describe('AddFundsModal', () => {
     fetchMock.mockRejectedValue(new Error('network down'));
     renderModal();
 
-    fireEvent.click(screen.getByRole('button', { name: /Deposit \$25/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Deposit \$25/ }));
 
     expect(
       await screen.findByText('Could not start a deposit right now.'),
@@ -158,36 +158,16 @@ describe('AddFundsModal', () => {
     expect(onDeposited).not.toHaveBeenCalled();
   });
 
-  it('does not submit a deposit below the $5 minimum', () => {
+  it('does not submit a deposit below the $5 minimum', async () => {
+    // Resolves the mount-time deposit-options check (automatic vs manual
+    // mode) below — unrelated to the $5-minimum assertion this test makes.
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ mode: 'automatic' }) });
     renderModal();
-    const input = screen.getByPlaceholderText(/Or enter custom amount/);
+    const input = await screen.findByPlaceholderText(/Or enter custom amount/);
     fireEvent.change(input, { target: { value: '2' } });
 
     expect(screen.getByText('Minimum deposit is $5.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Deposit \$2/ })).toBeDisabled();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('sends the transfer request and shows a confirmation on success', async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) });
-    renderModal();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Transfer' }));
-    fireEvent.change(screen.getByRole('textbox'), {
-      target: { value: 'friend@example.com' },
-    });
-    fireEvent.change(screen.getByRole('spinbutton'), {
-      target: { value: '10' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Transfer money' }));
-
-    expect(await screen.findByText('Transfer sent.')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/wallet/transfer',
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({ toEmail: 'friend@example.com', amountCents: 1000 }),
-      }),
-    );
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/wallet/deposit', expect.anything());
   });
 });
