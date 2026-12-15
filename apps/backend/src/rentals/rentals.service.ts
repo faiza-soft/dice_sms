@@ -19,7 +19,7 @@ import type {
   RentedNumber,
 } from '../provider/interfaces/provider-adapter.interface';
 import { RENTAL_POLLING_QUEUE } from '../queue/queue.module';
-import { SELL_MARGIN_CENTS } from '../admin/service-pricing.service';
+import { sellPriceCents } from '../admin/service-pricing.service';
 import { CreateRentalDto } from './dto/create-rental.dto';
 import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
 import { isKnownCallingCodePrefix } from './calling-codes';
@@ -237,7 +237,7 @@ export class RentalsService {
 
   /**
    * The real price for dto.providerAccountId's own mapping
-   * (providerCostCents + SELL_MARGIN_CENTS — the exact figure GET
+   * (sellPriceCents() — the exact figure GET
    * /services/:code/price-options already showed the customer for this
    * row), or service.basePriceCents when no provider is pinned (the
    * original, unchanged default-price path). Falls back to
@@ -260,9 +260,7 @@ export class RentalsService {
         },
       },
     });
-    return mapping
-      ? mapping.providerCostCents + SELL_MARGIN_CENTS
-      : service.basePriceCents;
+    return mapping ? sellPriceCents(mapping) : service.basePriceCents;
   }
 
   /**

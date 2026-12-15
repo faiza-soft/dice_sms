@@ -37,6 +37,8 @@ interface AdminService {
   providerMappings: {
     providerAccount: ActiveProvider;
     providerCostCents?: number;
+    /** Fixed sell price; null means automatic (cost + margin). */
+    customPriceCents?: number | null;
     hiddenFromCustomers?: boolean;
   }[];
 }
@@ -49,10 +51,14 @@ interface CatalogEntry {
   ltrWholesaleCostCents?: number;
 }
 
+/** Mirrors the backend's SELL_MARGIN_CENTS — only used to preview the automatic price. */
+const SELL_MARGIN_CENTS = 10;
+
 const EMPTY_FORM = { name: '', code: '', basePriceCents: '', ltrDailyPriceCents: '', iconUrl: '', displayOrder: '', providerServiceCode: '', providerCostCents: '', familyKey: '' };
 
 /**
- * One provider's cost for a service, editable in place, plus whether that
+ * One provider's cost and optional fixed sell price for a service, editable
+ * in place, plus whether that
  * one (service, provider) price option is hidden from the customer-facing
  * price list (see ProviderServiceMap.hiddenFromCustomers' schema comment).
  * Saving re-prices the service and/or applies the hidden flag together,
@@ -63,6 +69,7 @@ function ProviderCostEditor({
   providerAccountId,
   label,
   costCents,
+  customPriceCents,
   hidden,
   onSaved,
 }: {
@@ -70,16 +77,23 @@ function ProviderCostEditor({
   providerAccountId: string;
   label: string;
   costCents?: number;
+  customPriceCents?: number | null;
   hidden?: boolean;
   onSaved: () => void;
 }) {
   const [value, setValue] = useState(costCents !== undefined ? (costCents / 100).toFixed(2) : '');
+  const [price, setPrice] = useState(customPriceCents ? (customPriceCents / 100).toFixed(2) : '');
   const [hiddenValue, setHiddenValue] = useState(!!hidden);
   const [saving, setSaving] = useState(false);
 
+  const cents = Math.round(Number(value) * 100);
+  const costValid = value.trim() !== '' && Number.isFinite(cents) && cents >= 0;
+  const customCents = price.trim() === '' ? null : Math.round(Number(price) * 100);
+  const priceValid = customCents === null || (Number.isFinite(customCents) && customCents > 0);
+  const losesMoney = costValid && customCents !== null && priceValid && customCents < cents;
+
   async function save() {
-    const cents = Math.round(Number(value) * 100);
-    if (!Number.isFinite(cents) || cents < 0) return;
+    if (!costValid || !priceValid) return;
     setSaving(true);
     try {
       await mutate(
@@ -87,7 +101,13 @@ function ProviderCostEditor({
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ providerAccountId, providerCostCents: cents, hiddenFromCustomers: hiddenValue }),
+          body: JSON.stringify({
+            providerAccountId,
+            // Only when edited — the automatic sync may have updated it since this page loaded.
+            ...(cents !== costCents && { providerCostCents: cents }),
+            customPriceCents: customCents,
+            hiddenFromCustomers: hiddenValue,
+          }),
         },
         { loading: 'Saving…', success: 'Saved.' },
       );
@@ -100,17 +120,34 @@ function ProviderCostEditor({
   }
 
   return (
-    <div className="flex items-center gap-2 text-xs">
+    <div className="flex flex-wrap items-center gap-2 text-xs">
       <span className="min-w-0 truncate">{label}</span>
-      <input
-        type="number"
-        min="0"
-        step="0.01"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        aria-label={`Cost for ${label}`}
-        className="w-20 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-right text-xs dark:border-slate-700 dark:bg-slate-800"
-      />
+      <label className="flex shrink-0 items-center gap-1 text-slate-500 dark:text-slate-400">
+        Cost
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          aria-label={`Cost for ${label}`}
+          className="w-20 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-right text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+        />
+      </label>
+      <label className="flex shrink-0 items-center gap-1 text-slate-500 dark:text-slate-400">
+        Custom price
+        <input
+          type="number"
+          min="0.01"
+          step="0.01"
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+          placeholder={costValid ? `Auto ${((cents + SELL_MARGIN_CENTS) / 100).toFixed(2)}` : 'Auto'}
+          title="Leave empty to sell at cost + $0.10"
+          aria-label={`Custom price for ${label}`}
+          className="w-24 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-right text-xs text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+        />
+      </label>
       <label className="flex shrink-0 items-center gap-1 text-slate-500 dark:text-slate-400">
         <input
           type="checkbox"
@@ -123,11 +160,14 @@ function ProviderCostEditor({
       <button
         type="button"
         onClick={save}
-        disabled={saving}
+        disabled={saving || !costValid || !priceValid}
         className="rounded bg-indigo-600 px-2 py-0.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
       >
         Save
       </button>
+      {losesMoney && (
+        <span className="w-full text-amber-600 dark:text-amber-400">This price is below the provider&apos;s cost — every rental loses money.</span>
+      )}
     </div>
   );
 }
@@ -187,6 +227,7 @@ function FamilyPricingSection({ serviceId }: { serviceId: string }) {
                   providerAccountId={pm.providerAccount.id}
                   label={pm.providerAccount.label ? `${pm.providerAccount.label} (${pm.providerAccount.providerName})` : pm.providerAccount.providerName}
                   costCents={pm.providerCostCents}
+                  customPriceCents={pm.customPriceCents}
                   hidden={pm.hiddenFromCustomers}
                   onSaved={load}
                 />
@@ -578,6 +619,7 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
                             providerAccountId={m.providerAccount.id}
                             label={m.providerAccount.label ? `${m.providerAccount.label} (${m.providerAccount.providerName})` : m.providerAccount.providerName}
                             costCents={m.providerCostCents}
+                            customPriceCents={m.customPriceCents}
                             hidden={m.hiddenFromCustomers}
                             onSaved={() => fetchList({ silent: true })}
                           />
@@ -840,8 +882,8 @@ export function AdminServicesClient({ initialData }: { initialData: Paginated<Ad
                       className="w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
                     />
                     <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-                      Auto-derived from the cheapest active provider&apos;s cost below, plus margin — not directly
-                      editable. To change this, edit a provider&apos;s cost instead.
+                      The lowest price among active providers. To change it, set a custom price next to the provider in the
+                      services list.
                     </p>
                   </>
                 ) : (

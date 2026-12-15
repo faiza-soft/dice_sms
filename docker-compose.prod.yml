@@ -119,6 +119,9 @@ services:
       # unless true. Was also missing from this file until this commit;
       # dev's docker-compose.yml has had it enabled since it was added.
       PROVIDER_STOCK_SYNC_ENABLED: ${PROVIDER_STOCK_SYNC_ENABLED:-false}
+      # Keeps prices at provider cost + margin as Tell A Bot / Get A Text change
+      # theirs (every 5 minutes), and pauses/resumes services by their stock.
+      PROVIDER_COST_SYNC_ENABLED: ${PROVIDER_COST_SYNC_ENABLED:-true}
       # Optional integrations — the app degrades gracefully (503 / dev-log)
       # when these are unset, EXCEPT mail: with NODE_ENV=production and no
       # Postmark/Resend creds, any email send throws. Set at least one pair.

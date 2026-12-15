@@ -2,8 +2,18 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
-/** Sell price = cheapest active provider's cost + this margin, in cents. */
+/** Automatic sell price = provider cost + this margin, in cents. */
 export const SELL_MARGIN_CENTS = 10;
+
+/** What a customer pays for one (service, provider) option: the admin's fixed price when set, otherwise cost + margin. */
+export function sellPriceCents(mapping: {
+  providerCostCents: number;
+  customPriceCents?: number | null;
+}): number {
+  return (
+    mapping.customPriceCents ?? mapping.providerCostCents + SELL_MARGIN_CENTS
+  );
+}
 
 export interface SyncSellPriceResult {
   changed: boolean;
@@ -11,8 +21,8 @@ export interface SyncSellPriceResult {
 }
 
 /**
- * Keeps a service's customer price tied to its provider cost: sell price is
- * the cheapest active provider's providerCostCents plus SELL_MARGIN_CENTS.
+ * Keeps a service's customer price tied to its providers: it is the lowest
+ * sellPriceCents() among the active ones.
  * Every real change notifies all admins (see notifyAdmins).
  */
 @Injectable()
@@ -22,15 +32,16 @@ export class ServicePricingService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Sets a provider's cost for a service (and, optionally, its
-   * hiddenFromCustomers flag — see that field's own schema comment),
-   * then re-derives the sell price.
+   * Sets a provider's cost, hiddenFromCustomers flag and/or fixed sell price
+   * for a service (each left alone when undefined), then re-derives the
+   * service's price.
    */
   async setProviderCost(
     serviceId: string,
     providerAccountId: string,
-    providerCostCents: number,
+    providerCostCents?: number,
     hiddenFromCustomers?: boolean,
+    customPriceCents?: number | null,
   ): Promise<SyncSellPriceResult> {
     const mapping = await this.prisma.providerServiceMap.findUnique({
       where: { serviceId_providerAccountId: { serviceId, providerAccountId } },
@@ -41,7 +52,8 @@ export class ServicePricingService {
     await this.prisma.providerServiceMap.update({
       where: { id: mapping.id },
       data: {
-        providerCostCents,
+        ...(providerCostCents !== undefined && { providerCostCents }),
+        ...(customPriceCents !== undefined && { customPriceCents }),
         ...(hiddenFromCustomers !== undefined && { hiddenFromCustomers }),
       },
     });
@@ -49,7 +61,7 @@ export class ServicePricingService {
   }
 
   /**
-   * Recomputes basePriceCents from the cheapest active mapping.
+   * Recomputes basePriceCents from the lowest-priced active mapping.
    *
    * `silent: true` skips the per-service notifyAdmins call — for a caller
    * that loops over many services in one pass (today: ProviderCostSyncService's
@@ -74,16 +86,16 @@ export class ServicePricingService {
       throw new NotFoundException('Service not found');
     }
 
-    const cheapest = await this.prisma.providerServiceMap.findFirst({
+    const mappings = await this.prisma.providerServiceMap.findMany({
       where: { serviceId, providerAccount: { isActive: true } },
-      orderBy: { providerCostCents: 'asc' },
+      select: { providerCostCents: true, customPriceCents: true },
     });
-    if (!cheapest) {
+    if (mappings.length === 0) {
       // No active provider carries this service — leave the price alone.
       return { changed: false, basePriceCents: service.basePriceCents };
     }
 
-    const target = cheapest.providerCostCents + SELL_MARGIN_CENTS;
+    const target = Math.min(...mappings.map(sellPriceCents));
     if (target === service.basePriceCents) {
       return { changed: false, basePriceCents: service.basePriceCents };
     }
@@ -95,7 +107,7 @@ export class ServicePricingService {
     if (!options.silent) {
       await this.notifyAdmins('SERVICE_PRICE_CHANGED', {
         title: `Price changed: ${service.name}`,
-        body: `Sell price ${service.basePriceCents} → ${target} cents (provider cost + ${SELL_MARGIN_CENTS}).`,
+        body: `Sell price ${service.basePriceCents} → ${target} cents.`,
         meta: { oldCents: service.basePriceCents, newCents: target },
       });
     }
@@ -134,23 +146,26 @@ export class ServicePricingService {
     const serviceIds = services.map((s) => s.id);
     const mappings = await this.prisma.providerServiceMap.findMany({
       where: { serviceId: { in: serviceIds }, providerAccount: { isActive: true } },
-      select: { serviceId: true, providerCostCents: true },
+      select: {
+        serviceId: true,
+        providerCostCents: true,
+        customPriceCents: true,
+      },
     });
-    const cheapestCostByService = new Map<string, number>();
+    const lowestPriceByService = new Map<string, number>();
     for (const m of mappings) {
-      const current = cheapestCostByService.get(m.serviceId);
-      if (current === undefined || m.providerCostCents < current) {
-        cheapestCostByService.set(m.serviceId, m.providerCostCents);
+      const price = sellPriceCents(m);
+      const current = lowestPriceByService.get(m.serviceId);
+      if (current === undefined || price < current) {
+        lowestPriceByService.set(m.serviceId, price);
       }
     }
 
     let changed = 0;
     const sample: { code: string; name: string; oldCents: number; newCents: number }[] = [];
     for (const s of services) {
-      const cheapestCost = cheapestCostByService.get(s.id);
-      if (cheapestCost === undefined) continue;
-      const target = cheapestCost + SELL_MARGIN_CENTS;
-      if (target === s.basePriceCents) continue;
+      const target = lowestPriceByService.get(s.id);
+      if (target === undefined || target === s.basePriceCents) continue;
       if (dryRun) {
         if (sample.length < 50) {
           sample.push({ code: s.code, name: s.name, oldCents: s.basePriceCents, newCents: target });
@@ -168,7 +183,7 @@ export class ServicePricingService {
     if (changed > 0 && !dryRun) {
       await this.notifyAdmins('SERVICE_PRICE_CHANGED', {
         title: 'Bulk price resync',
-        body: `${changed} of ${services.length} active service price(s) corrected to match their provider cost + margin.`,
+        body: `${changed} of ${services.length} active service price(s) corrected to match their providers' prices.`,
         meta: { checked: services.length, changed },
       });
     }

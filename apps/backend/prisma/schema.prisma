@@ -267,6 +267,9 @@ model ProviderServiceMap {
   providerAccount     ProviderAccount @relation(fields: [providerAccountId], references: [id])
   providerServiceCode String
   providerCostCents   Int
+  /// Admin-set sell price for this one mapping. Null means automatic (cost +
+  /// margin). Catalog syncs update the cost above but never touch this.
+  customPriceCents    Int?
   /// Provider's short-term stock from its catalog; null when the provider
   /// reports none (e.g. Durian), which the stock rule treats as "available".
   stockCount          Int?

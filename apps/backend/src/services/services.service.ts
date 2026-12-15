@@ -6,7 +6,7 @@ import {
   ProviderRouterService,
   ProviderCandidate,
 } from '../provider/provider-router.service';
-import { SELL_MARGIN_CENTS } from '../admin/service-pricing.service';
+import { sellPriceCents } from '../admin/service-pricing.service';
 
 // Real rentals that actually produced a code — the same "success" definition
 // DashboardStats already uses client-side (r.code !== null), just computed
@@ -366,7 +366,7 @@ export class ServicesService {
    *    pre-filtered to the one provider that can actually honour an area
    *    code for the service customers actually searched for.
    * Price per row is computed the same way the single price normally is —
-   * providerCostCents + SELL_MARGIN_CENTS — just per mapping instead of
+   * sellPriceCents() — just per mapping instead of
    * only for the cheapest one. Resolves to [] for an unknown code or a
    * family no active, unhidden provider mapping carries at all.
    */
@@ -444,7 +444,7 @@ export class ServicesService {
         return {
           serviceCode: memberCode,
           providerAccountId: m.providerAccountId,
-          priceCents: m.providerCostCents + SELL_MARGIN_CENTS,
+          priceCents: sellPriceCents(m),
           // Null (not 0) when the provider has never reported a real stock
           // figure — same "never invent" contract as getStockByService.
           stockCount: m.stockCount,

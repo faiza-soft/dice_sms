@@ -9,7 +9,6 @@ describe('ServicePricingService', () => {
     service: { findUnique: jest.Mock; findMany: jest.Mock; update: jest.Mock };
     providerServiceMap: {
       findUnique: jest.Mock;
-      findFirst: jest.Mock;
       findMany: jest.Mock;
       update: jest.Mock;
     };
@@ -27,7 +26,6 @@ describe('ServicePricingService', () => {
       },
       providerServiceMap: {
         findUnique: jest.fn(),
-        findFirst: jest.fn(),
         findMany: jest.fn().mockResolvedValue([]),
         update: jest.fn().mockResolvedValue({}),
       },
@@ -43,9 +41,11 @@ describe('ServicePricingService', () => {
       name: 'WhatsApp',
       basePriceCents: 17,
     });
-    prisma.providerServiceMap.findFirst.mockResolvedValue({
-      providerCostCents: 20,
-    });
+    prisma.providerServiceMap.findMany.mockResolvedValue([
+      {
+        providerCostCents: 20,
+      },
+    ]);
 
     const result = await svc.syncSellPrice('s1');
 
@@ -73,9 +73,11 @@ describe('ServicePricingService', () => {
       name: 'WhatsApp',
       basePriceCents: 17,
     });
-    prisma.providerServiceMap.findFirst.mockResolvedValue({
-      providerCostCents: 20,
-    });
+    prisma.providerServiceMap.findMany.mockResolvedValue([
+      {
+        providerCostCents: 20,
+      },
+    ]);
 
     const result = await svc.syncSellPrice('s1', { silent: true });
 
@@ -87,15 +89,33 @@ describe('ServicePricingService', () => {
     expect(prisma.notification.createMany).not.toHaveBeenCalled();
   });
 
+  it('uses the admin custom price instead of cost + margin, and the lowest of several providers', async () => {
+    prisma.service.findUnique.mockResolvedValue({
+      id: 's1',
+      name: 'WhatsApp',
+      basePriceCents: 17,
+    });
+    prisma.providerServiceMap.findMany.mockResolvedValue([
+      { providerCostCents: 20, customPriceCents: 75 },
+      { providerCostCents: 50, customPriceCents: null },
+    ]);
+
+    const result = await svc.syncSellPrice('s1');
+
+    expect(result).toEqual({ changed: true, basePriceCents: 60 });
+  });
+
   it('does nothing when the price is already correct', async () => {
     prisma.service.findUnique.mockResolvedValue({
       id: 's1',
       name: 'WhatsApp',
       basePriceCents: 30,
     });
-    prisma.providerServiceMap.findFirst.mockResolvedValue({
-      providerCostCents: 20,
-    });
+    prisma.providerServiceMap.findMany.mockResolvedValue([
+      {
+        providerCostCents: 20,
+      },
+    ]);
 
     const result = await svc.syncSellPrice('s1');
 
@@ -110,7 +130,7 @@ describe('ServicePricingService', () => {
       name: 'WhatsApp',
       basePriceCents: 17,
     });
-    prisma.providerServiceMap.findFirst.mockResolvedValue(null);
+    prisma.providerServiceMap.findMany.mockResolvedValue([]);
 
     const result = await svc.syncSellPrice('s1');
 
@@ -125,9 +145,11 @@ describe('ServicePricingService', () => {
       name: 'WhatsApp',
       basePriceCents: 17,
     });
-    prisma.providerServiceMap.findFirst.mockResolvedValue({
-      providerCostCents: 12,
-    });
+    prisma.providerServiceMap.findMany.mockResolvedValue([
+      {
+        providerCostCents: 12,
+      },
+    ]);
 
     const result = await svc.setProviderCost('s1', 'p1', 12);
 
@@ -145,9 +167,11 @@ describe('ServicePricingService', () => {
       name: 'WhatsApp',
       basePriceCents: 17,
     });
-    prisma.providerServiceMap.findFirst.mockResolvedValue({
-      providerCostCents: 12,
-    });
+    prisma.providerServiceMap.findMany.mockResolvedValue([
+      {
+        providerCostCents: 12,
+      },
+    ]);
 
     await svc.setProviderCost('s1', 'p1', 12, true);
 
@@ -187,9 +211,11 @@ describe('ServicePricingService', () => {
       name: 'WhatsApp',
       basePriceCents: 17,
     });
-    prisma.providerServiceMap.findFirst.mockResolvedValue({
-      providerCostCents: 20,
-    });
+    prisma.providerServiceMap.findMany.mockResolvedValue([
+      {
+        providerCostCents: 20,
+      },
+    ]);
     prisma.notification.createMany.mockRejectedValue(new Error('db down'));
 
     const result = await svc.syncSellPrice('s1');
@@ -220,7 +246,9 @@ describe('ServicePricingService', () => {
     });
 
     it('leaves a service with no active provider mapping untouched', async () => {
-      prisma.service.findMany.mockResolvedValue([{ id: 's1', basePriceCents: 50 }]);
+      prisma.service.findMany.mockResolvedValue([
+        { id: 's1', basePriceCents: 50 },
+      ]);
       prisma.providerServiceMap.findMany.mockResolvedValue([]);
 
       const result = await svc.resyncAllPrices();
@@ -250,8 +278,12 @@ describe('ServicePricingService', () => {
     });
 
     it('sends no notification when nothing needed correcting', async () => {
-      prisma.service.findMany.mockResolvedValue([{ id: 's1', basePriceCents: 16 }]);
-      prisma.providerServiceMap.findMany.mockResolvedValue([{ serviceId: 's1', providerCostCents: 6 }]);
+      prisma.service.findMany.mockResolvedValue([
+        { id: 's1', basePriceCents: 16 },
+      ]);
+      prisma.providerServiceMap.findMany.mockResolvedValue([
+        { serviceId: 's1', providerCostCents: 6 },
+      ]);
 
       await svc.resyncAllPrices();
 

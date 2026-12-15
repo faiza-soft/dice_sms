@@ -94,7 +94,7 @@ export class AdminServicesController {
     return this.adminServicesService.findFamily(id);
   }
 
-  /** Sets one provider's cost (and, optionally, whether it's hidden from customers); the sell price follows (cost + margin). */
+  /** Sets one provider's cost, fixed sell price and/or hidden flag; the service's price follows. */
   @Patch(':id/provider-cost')
   setProviderCost(@Param('id') id: string, @Body() dto: SetProviderCostDto) {
     return this.servicePricing.setProviderCost(
@@ -102,6 +102,7 @@ export class AdminServicesController {
       dto.providerAccountId,
       dto.providerCostCents,
       dto.hiddenFromCustomers,
+      dto.customPriceCents,
     );
   }
 

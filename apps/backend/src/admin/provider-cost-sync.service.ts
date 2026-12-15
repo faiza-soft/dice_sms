@@ -181,6 +181,7 @@ export class ProviderCostSyncService {
     const touchedServiceIds = new Set<string>();
     let costsUpdated = 0;
     let stockUpdated = 0;
+    const soldAtLoss: string[] = [];
 
     for (const { adapter, account } of candidates) {
       if (!adapter.getServiceCatalog) continue;
@@ -208,6 +209,7 @@ export class ProviderCostSyncService {
             serviceId: true,
             providerServiceCode: true,
             providerCostCents: true,
+            customPriceCents: true,
             stockCount: true,
           },
         });
@@ -239,6 +241,14 @@ export class ProviderCostSyncService {
             });
             costsUpdated++;
             touchedServiceIds.add(mapping.serviceId);
+            // Only when it crosses the line, so it isn't repeated every tick.
+            if (
+              mapping.customPriceCents != null &&
+              newCost > mapping.customPriceCents &&
+              mapping.providerCostCents <= mapping.customPriceCents
+            ) {
+              soldAtLoss.push(entry.providerServiceCode);
+            }
           }
 
           const newStock = entry.shortTermAvailable;
@@ -284,6 +294,13 @@ export class ProviderCostSyncService {
         `Cost sync: ${costsUpdated} cost(s), ${stockUpdated} stock value(s) updated; ` +
           `${servicesRepriced} price(s) changed, ${servicesPaused} paused, ${servicesResumed} resumed`,
       );
+    }
+    if (soldAtLoss.length > 0) {
+      await this.pricing.notifyAdmins('SERVICE_PRICE_CHANGED', {
+        title: 'Custom price below provider cost',
+        body: `${soldAtLoss.length} service(s) now cost more than the custom price you set, so each rental loses money: ${soldAtLoss.slice(0, 10).join(', ')}${soldAtLoss.length > 10 ? ', …' : ''}.`,
+        meta: { codes: soldAtLoss.slice(0, 100) },
+      });
     }
     // Two separate summaries, not one combined one — keeps each under the
     // notification type its own badge/filtering logic expects, the same
