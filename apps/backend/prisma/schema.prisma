@@ -67,6 +67,7 @@ enum NotificationType {
   MANUAL_DEPOSIT_SUBMITTED
   MANUAL_DEPOSIT_APPROVED
   MANUAL_DEPOSIT_REJECTED
+  DEPOSIT_NEEDS_REVIEW
 }
 
 enum DepositStatus {
@@ -75,6 +76,8 @@ enum DepositStatus {
   FINISHED
   FAILED
   EXPIRED
+  /// Money arrived but not the full invoiced amount — an admin decides what to credit.
+  REVIEW
 }
 
 enum ManualDepositStatus {
@@ -501,19 +504,44 @@ model FraudFlag {
 
 /// Tracks a crypto payment from creation until the gateway's IPN webhook confirms it.
 model PendingDeposit {
-  id               String        @id @default(uuid())
-  userId           String
-  user             User          @relation(fields: [userId], references: [id])
-  gatewayPaymentId String        @unique
-  amountCents      Int
-  status           DepositStatus @default(WAITING)
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  id                  String        @id @default(uuid())
+  userId              String
+  user                User          @relation(fields: [userId], references: [id])
+  /// Cryptomus rows store the order_id we generate ourselves, so the row can
+  /// be saved BEFORE the invoice exists and a paid invoice always has an owner.
+  gatewayPaymentId    String        @unique
+  /// "merchant" (the retired Plisio/CoinGate gateway) or "cryptomus".
+  gateway             String        @default("merchant")
+  checkoutUrl         String?
+  amountCents         Int
+  /// What the gateway says was actually paid — only set on a REVIEW row.
+  reportedAmountCents Int?
+  status              DepositStatus @default(WAITING)
+  /// Set once an admin has decided a REVIEW row — final, the gateway can't reopen it.
+  reviewedAt          DateTime?
+  reviewedByAdminId   String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
 
   /// Covers PendingDepositExpiryCron's exact where clause (status: WAITING,
   /// createdAt: lt) — otherwise a full-table scan every hour.
   @@index([status, createdAt])
   @@map("pending_deposits")
+}
+
+/// Admin-entered credentials for a payment gateway — one row per gateway, id
+/// is the gateway's own name ("cryptomus"). Managed from Admin > Payment Gateways.
+model PaymentGatewayConfig {
+  id              String    @id
+  isActive        Boolean   @default(false)
+  merchantId      String?
+  /// Encrypted with CREDENTIALS_ENCRYPTION_KEY — see common/crypto/secret-cipher.ts.
+  apiKeyEncrypted String?
+  /// Last successful connection test of the CURRENT credentials; reset to null whenever they change.
+  verifiedAt      DateTime?
+  updatedAt       DateTime  @updatedAt
+
+  @@map("payment_gateway_configs")
 }
 
 /// Admin-managed crypto deposit address shown when depositMode = "manual" —
@@ -539,40 +567,40 @@ model ManualDepositNetwork {
 /// of "manual"), so nothing credits the user's balance until an admin
 /// explicitly approves it (see AdminManualDepositsService.approve()).
 model ManualDeposit {
-  id                String               @id @default(uuid())
-  userId            String
-  user              User                 @relation(fields: [userId], references: [id])
-  networkId         String
-  network           ManualDepositNetwork @relation(fields: [networkId], references: [id])
+  id                  String               @id @default(uuid())
+  userId              String
+  user                User                 @relation(fields: [userId], references: [id])
+  networkId           String
+  network             ManualDepositNetwork @relation(fields: [networkId], references: [id])
   /// Snapshot of the network's coin/label/address AT SUBMISSION TIME — the
   /// live `network` relation above still exists for reference, but an admin
   /// editing that row's address/label later must never retroactively change
   /// what an already-submitted request appears to show. Only these three
   /// are ever read for display; `network` is kept for referential integrity
   /// only (e.g. which account to look at for bulk stats).
-  networkCoin       String
-  networkLabel      String
-  networkAddress    String
-  claimedAmountCents Int
+  networkCoin         String
+  networkLabel        String
+  networkAddress      String
+  claimedAmountCents  Int
   /// The on-chain transaction hash/ID the customer says this payment is —
   /// lets an admin look it up directly on a block explorer, alongside the
   /// screenshot below.
-  txId              String
+  txId                String
   /// Screenshot of the completed payment (Cloudinary URL) — uploaded via
   /// the dedicated customer-facing upload endpoint before this row is
   /// created, same two-step pattern as the admin's own QR-image upload.
-  proofImageUrl     String
-  status            ManualDepositStatus  @default(PENDING)
+  proofImageUrl       String
+  status              ManualDepositStatus  @default(PENDING)
   /// What was ACTUALLY credited on approval — may differ from
   /// claimedAmountCents (the customer's own, unverified figure) when an
   /// admin corrects it during review, e.g. the real on-chain amount was
   /// lower. Null until approved; claimedAmountCents itself is never
   /// overwritten, so the original claim stays on record either way.
   approvedAmountCents Int?
-  reviewedByAdminId String?
-  reviewNote        String?
-  reviewedAt        DateTime?
-  createdAt         DateTime             @default(now())
+  reviewedByAdminId   String?
+  reviewNote          String?
+  reviewedAt          DateTime?
+  createdAt           DateTime             @default(now())
 
   /// Covers the admin review list's default filter (status, newest first).
   @@index([status, createdAt])
@@ -627,7 +655,6 @@ model Testimonial {
   @@map("testimonials")
 }
 
-
 model PasswordResetToken {
   id        String    @id @default(uuid())
   userId    String
@@ -667,19 +694,19 @@ model EmailVerificationToken {
 /// since these are meant to be used within the same browser session that
 /// requested them.
 model TwoFactorCode {
-  id        String    @id @default(uuid())
-  userId    String
-  user      User      @relation(fields: [userId], references: [id])
-  codeHash  String
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
+  id             String    @id @default(uuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id])
+  codeHash       String
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime  @default(now())
   /// Wrong guesses against this exact code — once it hits
   /// MAX_TWO_FACTOR_ATTEMPTS (two-factor.service.ts), the code is excluded
   /// from further matching, forcing a resend. Bounds brute force per issued
   /// code, independent of the per-IP @Throttle on the controller, which a
   /// distributed attacker can spread across many source IPs.
-  failedAttempts Int @default(0)
+  failedAttempts Int       @default(0)
 
   /// Looked up by userId on every 2FA login attempt — the highest-churn
   /// query against this table.
@@ -738,32 +765,30 @@ model AnnouncementBanner {
 
 /// General site settings — same fixed-PK singleton pattern as AnnouncementBanner.
 model SiteSetting {
-  id                              String   @id @default("singleton")
-  siteName                        String   @default("DiceSMS")
-  supportEmail                    String   @default("")
+  id                               String   @id @default("singleton")
+  siteName                         String   @default("DiceSMS")
+  supportEmail                     String   @default("")
   /// Extra percentage charged when a customer requests another code on an
   /// already-active short-term rental (Service.multipleSms only) — e.g. 60
   /// means 160% of the rental's original costCents. Never applies to LTR,
   /// which keeps renewing at its plain daily price (RentalsService.resend).
-  shortTermResendSurchargePercent Int      @default(60)
+  shortTermResendSurchargePercent  Int      @default(60)
   /// Below this, ProviderBalanceMonitorService auto-disables a provider —
   /// see that class's own docstring. Admin-tunable from Settings > General.
-  providerLowBalanceThresholdCents Int     @default(500)
+  providerLowBalanceThresholdCents Int      @default(500)
   /// Durian RCS prices services in "credits". This many credits buy one US dollar — used to turn a credit price into a wholesale cost (cents = credits × 100 ÷ this). Admin-tunable from Settings > General.
-  durianCreditsPerDollar           Int     @default(680)
+  durianCreditsPerDollar           Int      @default(680)
   /// How long a freshly-rented (non-LTR) number waits for an SMS before it
   /// auto-expires, applied uniformly across every service — RentalsService
   /// reads this instead of Service.rentMinutes. Ignored for a provider that
   /// reports its own expiry per rental (e.g. Tell A Bot's
   /// `expiresInSeconds`), and for LTR rentals (their own 24h cycle).
   /// Admin-tunable from Settings > General.
-  defaultRentMinutes               Int     @default(20)
-  /// "automatic" (Plisio/CoinGate hosted checkout, via the merchant payment
-  /// gateway) or "manual" (admin-managed crypto addresses — customer sends
-  /// funds themselves, an admin reviews and approves). Controls which flow
-  /// AddFundsModal shows. Admin-tunable from Settings > General.
-  depositMode                     String   @default("automatic")
-  updatedAt                       DateTime @updatedAt
+  defaultRentMinutes               Int      @default(20)
+  /// Retired — Add Funds is Cryptomus-only now (see PaymentGatewayConfig).
+  /// Nothing reads it; the column stays so an older running build keeps working.
+  depositMode                      String   @default("automatic")
+  updatedAt                        DateTime @updatedAt
 
   @@map("site_settings")
 }

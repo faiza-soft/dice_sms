@@ -2,7 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 
-const STALE_AFTER_MS = 24 * 60 * 60 * 1000; // 24 hours
+const DAY_MS = 24 * 60 * 60 * 1000;
+const STALE_AFTER_MS = DAY_MS;
+/** Cryptomus expires its own invoices and we follow that; this only catches rows it doesn't know about. */
+const CRYPTOMUS_STALE_AFTER_MS = 7 * DAY_MS;
 
 /**
  * A deposit a user never actually pays for used to sit in WAITING forever
@@ -20,15 +23,25 @@ export class PendingDepositExpiryCron {
 
   @Cron(CronExpression.EVERY_HOUR)
   async expireStaleDeposits(): Promise<void> {
-    const cutoff = new Date(Date.now() - STALE_AFTER_MS);
+    const now = Date.now();
     const result = await this.prisma.pendingDeposit.updateMany({
-      where: { status: 'WAITING', createdAt: { lt: cutoff } },
+      where: {
+        status: 'WAITING',
+        OR: [
+          {
+            gateway: { not: 'cryptomus' },
+            createdAt: { lt: new Date(now - STALE_AFTER_MS) },
+          },
+          {
+            gateway: 'cryptomus',
+            createdAt: { lt: new Date(now - CRYPTOMUS_STALE_AFTER_MS) },
+          },
+        ],
+      },
       data: { status: 'EXPIRED' },
     });
     if (result.count > 0) {
-      this.logger.log(
-        `Expired ${result.count} stale pending deposit(s) older than 24h`,
-      );
+      this.logger.log(`Expired ${result.count} stale pending deposit(s)`);
     }
   }
 }

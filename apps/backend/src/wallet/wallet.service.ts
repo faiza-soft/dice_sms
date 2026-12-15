@@ -1,6 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { DepositStatus, Prisma, TransactionType } from '@prisma/client';
-import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
 import { PAYMENT_GATEWAY } from './interfaces/payment-gateway.interface';
@@ -201,99 +200,7 @@ export class WalletService {
     return paginate(items, total, page, limit);
   }
 
-  async createDeposit(
-    userId: string,
-    amountCents: number,
-    payCurrency?: string,
-  ) {
-    // No idempotency key is forwarded to the gateway's createInvoice call
-    // (createPayment's own orderId is freshly regenerated on every call
-    // anyway, so even forwarding it wouldn't let the gateway recognize a
-    // retry as one) — a network blip causing this method to be called twice
-    // for what the user experiences as one click could otherwise create two
-    // independent, separately-payable invoices. Guarded here instead, fully
-    // within our own control: a WAITING deposit for the exact same amount
-    // created by this user in the last minute is almost certainly that same
-    // retried attempt, not a genuine second, deliberate deposit.
-    const DUPLICATE_WINDOW_MS = 60_000;
-    const recentDuplicate = await this.prisma.pendingDeposit.findFirst({
-      where: {
-        userId,
-        amountCents,
-        status: 'WAITING',
-        createdAt: { gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) },
-      },
-    });
-    if (recentDuplicate) {
-      throw new WalletError(
-        WalletErrorCode.DUPLICATE_DEPOSIT_ATTEMPT,
-        'A deposit for this amount was just started — check your pending deposits before starting another.',
-      );
-    }
-
-    const orderId = randomUUID();
-    const payment = await this.gateway.createPayment(
-      orderId,
-      amountCents,
-      payCurrency,
-    );
-
-    // There's no distributed transaction spanning the gateway's own HTTP API
-    // and our DB, so a failure here (DB blip, constraint violation) leaves a
-    // real invoice at the gateway with no local row pointing back to this
-    // user — handleDepositWebhook()'s findUnique() will find nothing when
-    // that invoice is eventually paid and silently ignore the webhook
-    // (unknown payment id), permanently losing the credit.
-    // createPendingDepositWithRetry absorbs the common transient-blip case;
-    // log loudly and let the failure propagate so the caller sees the
-    // request failed rather than a false success if it still fails.
-    try {
-      await this.createPendingDepositWithRetry({
-        userId,
-        gatewayPaymentId: payment.gatewayPaymentId,
-        amountCents,
-      });
-    } catch (err) {
-      this.logger.error(
-        `Orphaned gateway deposit invoice — gateway created payment ${payment.gatewayPaymentId} (order ${orderId}, user ${userId}, ${amountCents} cents) but the local PendingDeposit row failed to save: ${err instanceof Error ? err.message : String(err)}`,
-      );
-      throw err;
-    }
-
-    return payment;
-  }
-
-  /**
-   * A transient DB hiccup (connection reset, pool exhaustion) right after
-   * the gateway already created a real, payable invoice is the common case
-   * behind "orphaned gateway deposit invoice" — there's no distributed
-   * transaction spanning the gateway's HTTP API and our DB, so without this
-   * retry a single blip permanently lost the credit (handleDepositWebhook's
-   * findUnique() finds no row when that invoice is eventually paid). A few
-   * short retries absorb the common transient case; a genuinely broken DB
-   * still fails the same way as before, loudly, after exhausting them.
-   */
-  private async createPendingDepositWithRetry(data: {
-    userId: string;
-    gatewayPaymentId: string;
-    amountCents: number;
-  }): Promise<void> {
-    const MAX_ATTEMPTS = 3;
-    const RETRY_DELAY_MS = 300;
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      try {
-        await this.prisma.pendingDeposit.create({ data });
-        return;
-      } catch (err) {
-        if (attempt === MAX_ATTEMPTS) throw err;
-        this.logger.warn(
-          `PendingDeposit save failed (attempt ${attempt}/${MAX_ATTEMPTS}) for gateway payment ${data.gatewayPaymentId} — retrying: ${err instanceof Error ? err.message : String(err)}`,
-        );
-        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-      }
-    }
-  }
-
+  /** Retired merchant gateway only — new deposits go through CryptomusDepositsService. */
   async handleDepositWebhook(
     rawBody: string,
     signatureHeader: string | undefined,
@@ -303,6 +210,7 @@ export class WalletService {
     const deposit = await this.prisma.pendingDeposit.findUnique({
       where: { gatewayPaymentId: result.gatewayPaymentId },
     });
+    if (deposit?.gateway === 'cryptomus') return; // not this gateway's to settle
     if (!deposit) return; // unknown payment id — ignore rather than error, gateways retry IPNs
 
     if (deposit.status === 'FINISHED') return; // fast-path skip — the conditional update below is the real guard

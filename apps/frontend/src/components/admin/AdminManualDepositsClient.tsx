@@ -66,8 +66,8 @@ const STATUS_STYLES: Record<ManualDeposit['status'], string> = {
 
 /**
  * Two independent sections on one page: the admin-managed address book
- * (ManualDepositNetwork — what AddFundsModal shows a customer when
- * SiteSetting.depositMode === 'manual') and the review queue for the
+ * (ManualDepositNetwork — no longer shown to customers, since Add Funds is
+ * Cryptomus-only) and the review queue for the
  * self-reported claims that flow produces (ManualDeposit — no webhook
  * exists for this, so approving here IS the only balance credit).
  */
@@ -193,7 +193,7 @@ export function AdminManualDepositsClient({
     <div>
       <DashboardPageHeader
         title="Manual Deposits"
-        subtitle="Admin-managed crypto addresses shown when Settings > General > Deposit mode is set to Manual, and the review queue for what customers claim they sent."
+        subtitle="Closed to new requests — customers now pay through Cryptomus. Requests sent before that can still be reviewed here."
       />
 
       <div className="mb-4 flex gap-4 border-b border-slate-200 text-sm dark:border-slate-700">

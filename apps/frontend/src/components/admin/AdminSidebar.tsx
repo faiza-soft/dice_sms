@@ -50,7 +50,8 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: '/admin/users', label: 'Users', icon: UsersIcon, staffVisible: true },
       { href: '/admin/payments', label: 'Payments', icon: WalletIcon, staffVisible: true },
-      { href: '/admin/manual-deposits', label: 'Manual Deposits', icon: CreditCardIcon, staffVisible: true },
+      { href: '/admin/payment-gateways', label: 'Payment Gateways', icon: CreditCardIcon },
+      { href: '/admin/manual-deposits', label: 'Manual Deposits', icon: FileIcon, staffVisible: true },
       { href: '/admin/referrals', label: 'Referral Payouts', icon: TrendingUpIcon, staffVisible: true },
     ],
   },

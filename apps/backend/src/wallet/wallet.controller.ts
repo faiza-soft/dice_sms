@@ -1,26 +1,26 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
+  GoneException,
   Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
   Post,
   Query,
   Req,
-  UploadedFile,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { JwtPayload } from '../auth/jwt-payload';
+import { CryptomusDepositsService } from './cryptomus-deposits.service';
 import { CreateDepositDto } from './dto/create-deposit.dto';
-import { CreateManualDepositDto } from './dto/create-manual-deposit.dto';
 import { GetTransactionsQueryDto } from './dto/get-transactions-query.dto';
 import { TransferDto } from './dto/transfer.dto';
 import { ManualDepositsService } from './manual-deposits.service';
@@ -32,6 +32,7 @@ export class WalletController {
   constructor(
     private readonly walletService: WalletService,
     private readonly manualDepositsService: ManualDepositsService,
+    private readonly cryptomusDeposits: CryptomusDepositsService,
   ) {}
 
   @Get()
@@ -61,11 +62,33 @@ export class WalletController {
     @CurrentUser() user: JwtPayload,
     @Body() dto: CreateDepositDto,
   ) {
-    return this.walletService.createDeposit(user.sub, dto.amountCents);
+    return this.cryptomusDeposits.createDeposit(user.sub, dto.amountCents);
+  }
+
+  /** Called by Cryptomus — no JWT; the signature is checked in the service. */
+  @Post('cryptomus/webhook')
+  @HttpCode(200)
+  async handleCryptomusWebhook(@Req() req: RawBodyRequest<Request>) {
+    await this.cryptomusDeposits.handleWebhook(
+      req.rawBody?.toString('utf8') ?? '',
+    );
+    return { ok: true };
+  }
+
+  /** Polled by AddFundsModal while the customer is paying. */
+  @Get('deposit/:id')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  getDepositStatus(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.cryptomusDeposits.getDepositStatus(user.sub, id);
   }
 
   /**
-   * Called by the payment gateway itself, not the frontend — no JWT guard.
+   * The retired merchant gateway's webhook, kept so invoices created before
+   * the switch to Cryptomus still credit when paid — no JWT guard.
    * Requires `rawBody: true` in main.ts's NestFactory.create() options so
    * the signature can be verified against the exact bytes the gateway sent.
    */
@@ -78,12 +101,12 @@ export class WalletController {
     return this.walletService.handleDepositWebhook(rawBody, signature);
   }
 
-  /** What AddFundsModal needs up front to decide automatic-vs-manual rendering — see ManualDepositsService.getDepositOptions. */
+  /** Lets AddFundsModal say up front when deposits are unavailable. */
   @Get('deposit-options')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  getDepositOptions() {
-    return this.manualDepositsService.getDepositOptions();
+  async getDepositOptions() {
+    return { available: await this.cryptomusDeposits.isAvailable() };
   }
 
   @Get('manual-deposits')
@@ -93,27 +116,12 @@ export class WalletController {
     return this.manualDepositsService.listOwn(user.sub);
   }
 
-  @Post('manual-deposits/upload-proof')
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
-  @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }),
-  )
-  uploadProof(@UploadedFile() file?: Express.Multer.File) {
-    if (!file) throw new BadRequestException('No file uploaded');
-    return this.manualDepositsService.uploadProofImage(file);
-  }
-
-  // Same rationale as deposit() above — a real, reviewable claim per call.
+  /** Closed: Cryptomus is the only way to deposit. Requests already submitted are still reviewed in the admin panel. */
   @Post('manual-deposits')
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  createManualDeposit(
-    @CurrentUser() user: JwtPayload,
-    @Body() dto: CreateManualDepositDto,
-  ) {
-    return this.manualDepositsService.create(user.sub, dto);
+  createManualDeposit() {
+    throw new GoneException('Manual deposits are no longer accepted.');
   }
 
   // Tighter than the app-wide 120/min default (docs/12-reference/roadmap.md

@@ -21,7 +21,6 @@ interface Settings {
   providerLowBalanceThresholdCents: number;
   durianCreditsPerDollar: number;
   defaultRentMinutes: number;
-  depositMode: string;
   admins: Admin[];
 }
 
@@ -82,7 +81,6 @@ export function AdminSettingsClient({
   );
   const [durianCredits, setDurianCredits] = useState(String(initialSettings.durianCreditsPerDollar));
   const [defaultRentMinutes, setDefaultRentMinutes] = useState(String(initialSettings.defaultRentMinutes));
-  const [depositMode, setDepositMode] = useState(initialSettings.depositMode);
   const [savingGeneral, setSavingGeneral] = useState(false);
   const [generalStatus, setGeneralStatus] = useState<string | null>(null);
 
@@ -107,7 +105,6 @@ export function AdminSettingsClient({
           providerLowBalanceThresholdCents: Math.round(Number(lowBalanceThreshold) * 100),
           durianCreditsPerDollar: Number(durianCredits),
           defaultRentMinutes: Number(defaultRentMinutes),
-          depositMode,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -304,24 +301,6 @@ export function AdminSettingsClient({
                 />
                 <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
                   How long a freshly-rented number (short-term, not long-term) waits for an SMS before it auto-expires — applies to every service uniformly, not set per service.
-                </p>
-              </div>
-              <div className="max-w-sm">
-                <label className="mb-1 block text-sm text-slate-600 dark:text-slate-400">Deposit mode</label>
-                <select
-                  value={depositMode}
-                  onChange={(e) => setDepositMode(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                >
-                  <option value="automatic">Automatic (Plisio/CoinGate hosted checkout)</option>
-                  <option value="manual">Manual (admin-managed crypto addresses)</option>
-                </select>
-                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-                  Manual mode shows customers the active addresses from{' '}
-                  <a href="/admin/manual-deposits" className="text-indigo-600 hover:underline dark:text-indigo-400">
-                    Manual Deposits
-                  </a>{' '}
-                  instead of the automatic checkout — every claimed deposit then needs an admin to approve it there before the balance is credited.
                 </p>
               </div>
               {generalStatus && <p className="text-sm text-slate-600 dark:text-slate-400">{generalStatus}</p>}

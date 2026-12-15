@@ -1,5 +1,4 @@
 import {
-  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -47,9 +46,4 @@ export class UpdateSiteSettingsDto {
   @Min(1)
   @Max(1440)
   defaultRentMinutes?: number;
-
-  /** "automatic" (Plisio/CoinGate hosted checkout) or "manual" (admin-managed crypto addresses) — see AddFundsModal. */
-  @IsOptional()
-  @IsIn(['automatic', 'manual'])
-  depositMode?: string;
 }
