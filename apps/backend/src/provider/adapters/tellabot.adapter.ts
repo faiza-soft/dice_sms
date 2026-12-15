@@ -158,7 +158,10 @@ export class TellabotAdapter
       return { status: 'cancelled', code: null };
     }
 
-    const entry = data.message[0];
+    // A single request's status comes back as a bare object, not the
+    // one-element array every other command uses (confirmed live
+    // 2026-12-15). Indexing it threw on every poll, so no code ever arrived.
+    const entry = Array.isArray(data.message) ? data.message[0] : data.message;
 
     if (entry.status === 'Completed') {
       const sms = await this.http.get('', {

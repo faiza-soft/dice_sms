@@ -117,7 +117,8 @@ describe('TellabotAdapter', () => {
     it('fetches and returns the code via read_sms only once status is Completed', async () => {
       httpGet
         .mockResolvedValueOnce({
-          data: { status: 'ok', message: [{ status: 'Completed' }] },
+          // A bare object, exactly as the live API answers — not an array.
+          data: { status: 'ok', message: { status: 'Completed' } },
         })
         .mockResolvedValueOnce({
           data: {
