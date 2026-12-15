@@ -32,7 +32,7 @@ const PRIMARY =
 const SECONDARY =
   'rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800';
 
-/** Cryptomus credentials + on/off, and the queue of deposits that arrived with the wrong amount. */
+/** Cryptomus credentials + on/off, and the queue of deposits whose received amount couldn't be confirmed. */
 export function AdminPaymentGatewaysClient({
   initialConfig,
   initialReviews,
@@ -201,7 +201,8 @@ export function AdminPaymentGatewaysClient({
         <div className={CARD}>
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Deposits to review</h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Payments where the customer sent less than they should have. Nothing is credited until you decide.
+            Customers are normally credited what reaches your Cryptomus balance. Payments land here when that amount could
+            not be confirmed automatically.
           </p>
           {reviews === null ? (
             <p className="mt-4 text-sm text-rose-600">Could not load this list. Refresh the page to try again.</p>
@@ -213,8 +214,8 @@ export function AdminPaymentGatewaysClient({
                 <thead className="text-left text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500">
                   <tr>
                     <th className="pb-2 font-medium">Customer</th>
-                    <th className="pb-2 font-medium">Expected</th>
-                    <th className="pb-2 font-medium">Received</th>
+                    <th className="pb-2 font-medium">Requested</th>
+                    <th className="pb-2 font-medium">Sent (before fee)</th>
                     <th className="pb-2 font-medium">Date</th>
                     <th className="pb-2 text-right font-medium">Action</th>
                   </tr>
@@ -290,7 +291,7 @@ function ReviewModal({
         className="space-y-4"
       >
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Expected {formatPrice(review.amountCents)}, received{' '}
+          Requested {formatPrice(review.amountCents)}, customer sent{' '}
           {review.reportedAmountCents === null ? 'an unknown amount' : formatPrice(review.reportedAmountCents)}. Check the
           payment in your Cryptomus account before crediting.
         </p>

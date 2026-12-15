@@ -516,6 +516,8 @@ model PendingDeposit {
   amountCents         Int
   /// What the gateway says was actually paid — only set on a REVIEW row.
   reportedAmountCents Int?
+  /// What was actually added to the balance — the amount received minus the gateway's fee.
+  creditedAmountCents Int?
   status              DepositStatus @default(WAITING)
   /// Set once an admin has decided a REVIEW row — final, the gateway can't reopen it.
   reviewedAt          DateTime?

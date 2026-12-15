@@ -22,7 +22,13 @@ export interface CryptomusInvoice {
   currency: string;
   payment_status?: string;
   status?: string;
+  /** What the customer actually sent, in the coin they paid with. */
+  payment_amount?: string | number | null;
+  /** The same, in USD — before Cryptomus' commission. */
   payment_amount_usd?: string | number | null;
+  /** What reaches our Cryptomus balance after commission, in that coin. */
+  merchant_amount?: string | number | null;
+  commission?: string | number | null;
   payer_currency?: string | null;
   txid?: string | null;
   url?: string;
@@ -51,9 +57,9 @@ export class CryptomusClient {
       amount: (input.amountCents / 100).toFixed(2),
       currency: 'USD',
       order_id: input.orderId,
-      // The customer covers Cryptomus' commission on top, so a $25 deposit
-      // credits $25.
-      subtract: 100,
+      // Nothing added on top: the customer pays exactly what they typed, and
+      // is credited what's left after Cryptomus' commission.
+      subtract: 0,
       ...(input.callbackUrl && { url_callback: input.callbackUrl }),
       ...(input.returnUrl && {
         url_return: input.returnUrl,

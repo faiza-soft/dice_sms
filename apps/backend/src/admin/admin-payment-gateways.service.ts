@@ -156,6 +156,7 @@ export class AdminPaymentGatewaysService {
         where: { id, status: 'REVIEW' },
         data: {
           status: creditCents > 0 ? 'FINISHED' : 'FAILED',
+          creditedAmountCents: creditCents || null,
           reviewedAt: new Date(),
           reviewedByAdminId: adminId,
         },

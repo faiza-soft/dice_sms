@@ -39,7 +39,12 @@ describe('AddFundsModal', () => {
         return Promise.resolve({ ok: true, json: async () => ({ available }) });
       }
       if (url === '/api/wallet/deposit') return depositResponse();
-      return Promise.resolve({ ok: true, json: async () => ({ id: 'dep-1', status: depositStatus }) });
+      return Promise.resolve({ ok: true, json: async () => ({
+          id: 'dep-1',
+          status: depositStatus,
+          creditedAmountCents: depositStatus === 'FINISHED' ? 2450 : null,
+        }),
+      });
     });
     (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
     popup = makeMockPopup();
@@ -76,7 +81,8 @@ describe('AddFundsModal', () => {
 
       depositStatus = 'FINISHED';
       await act(() => jest.advanceTimersByTimeAsync(5000));
-      expect(screen.getByText('Deposit successful')).toBeInTheDocument();
+      expect(screen.getByText('Added to your balance')).toBeInTheDocument();
+      expect(screen.getByText('$24.50')).toBeInTheDocument();
       expect(onDeposited).toHaveBeenCalledTimes(1);
     } finally {
       jest.useRealTimers();

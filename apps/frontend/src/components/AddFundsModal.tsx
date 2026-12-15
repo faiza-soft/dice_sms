@@ -36,6 +36,7 @@ export function AddFundsModal({
   const [available, setAvailable] = useState<boolean | null>(null);
   const [started, setStarted] = useState<StartedDeposit | null>(null);
   const [status, setStatus] = useState<DepositStatus>('WAITING');
+  const [creditedCents, setCreditedCents] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,8 +71,9 @@ export function AddFundsModal({
       try {
         const res = await fetch(`/api/wallet/deposit/${depositId}`, { cache: 'no-store' });
         if (!res.ok || cancelled) return;
-        const data: { status: DepositStatus } = await res.json();
+        const data: { status: DepositStatus; creditedAmountCents: number | null } = await res.json();
         if (cancelled) return;
+        setCreditedCents(data.creditedAmountCents);
         setStatus(data.status);
         if (data.status === 'FINISHED') onDepositedRef.current?.();
       } catch {
@@ -143,6 +145,7 @@ export function AddFundsModal({
         <DepositProgress
           deposit={started}
           status={status}
+          creditedCents={creditedCents}
           onRetry={() => setStarted(null)}
           onClose={onClose}
         />
@@ -218,15 +221,11 @@ export function AddFundsModal({
 
           <div className="space-y-1.5 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800">
             <div className="flex justify-between">
-              <span className="text-slate-500 dark:text-slate-400">Processing fee:</span>
-              <span className="font-medium text-slate-700 dark:text-slate-300">Added at checkout</span>
-            </div>
-            <div className="flex justify-between border-t border-slate-200 pt-1.5 dark:border-slate-700">
-              <span className="font-medium text-slate-900 dark:text-slate-100">Credited to balance:</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100">You pay:</span>
               <span className="font-semibold text-indigo-600 dark:text-indigo-400">{formatPrice(depositAmountCents)}</span>
             </div>
-            <p className="text-xs text-slate-400 dark:text-slate-500">
-              Send the exact amount shown at checkout. If you send less, the payment has to be reviewed before it is credited.
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              The payment provider&apos;s fee is deducted from the amount credited to your balance.
             </p>
           </div>
 
@@ -264,23 +263,25 @@ const PROGRESS_TEXT: Record<DepositStatus, { title: string; body: string }> = {
     title: 'Payment seen, not complete yet',
     body: 'The network is still confirming it, or part of the amount is missing — the checkout tab shows which. You can close this window meanwhile.',
   },
-  FINISHED: { title: 'Deposit successful', body: 'Your balance has been updated.' },
+  FINISHED: { title: 'Added to your balance', body: 'This is what we received after the payment provider\'s fee.' },
   FAILED: { title: 'The payment did not go through', body: 'Nothing was added to your balance. If you did send money, please contact support.' },
   EXPIRED: { title: 'This checkout expired', body: 'No payment arrived in time. Start a new deposit to try again.' },
   REVIEW: {
     title: 'Your payment needs a review',
-    body: 'The amount we received does not match this deposit. Our team will check it and credit your balance.',
+    body: 'We could not confirm the amount automatically. Our team will check it and credit your balance.',
   },
 };
 
 function DepositProgress({
   deposit,
   status,
+  creditedCents,
   onRetry,
   onClose,
 }: {
   deposit: StartedDeposit;
   status: DepositStatus;
+  creditedCents: number | null;
   onRetry: () => void;
   onClose: () => void;
 }) {
@@ -300,7 +301,7 @@ function DepositProgress({
       )}
       <div>
         <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</p>
-        <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">{formatPrice(deposit.amountCents)}</p>
+        <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">{formatPrice(status === 'FINISHED' && creditedCents !== null ? creditedCents : deposit.amountCents)}</p>
         <p className="mx-auto mt-2 max-w-sm text-sm text-slate-500 dark:text-slate-400">{body}</p>
       </div>
       <div className="flex justify-center gap-2">

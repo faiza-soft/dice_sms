@@ -28,13 +28,14 @@ const DUPLICATE_WINDOW_MS = 60_000;
 const RECONCILE_INTERVAL_MS = 60_000;
 const RECONCILE_BATCH = 20;
 
-type Outcome = 'paid' | 'underpaid' | DepositStatus;
+type Outcome = 'received' | DepositStatus;
 
 /** https://doc.cryptomus.com/merchant-api/payments/payment-statuses */
 const STATUS_MAP: Record<string, Outcome> = {
-  paid: 'paid',
-  paid_over: 'paid',
-  wrong_amount: 'underpaid',
+  // Final, whatever the amount: the customer is credited what arrived.
+  paid: 'received',
+  paid_over: 'received',
+  wrong_amount: 'received',
   // Underpaid, but the invoice is still open for the customer to top up.
   wrong_amount_waiting: 'CONFIRMING',
   process: 'CONFIRMING',
@@ -54,6 +55,9 @@ const STATUS_MAP: Record<string, Outcome> = {
  * solely on what Cryptomus' own API answers for an order (syncDeposit) — the
  * webhook is just a hint to go and ask, so a forged or replayed one can't
  * credit anything, and a lost one is picked up by reconcile().
+ *
+ * The customer gets what actually reached our Cryptomus balance: the amount
+ * they sent (more or less than they typed) minus the commission.
  */
 @Injectable()
 export class CryptomusDepositsService {
@@ -171,7 +175,12 @@ export class CryptomusDepositsService {
   async getDepositStatus(userId: string, id: string) {
     const deposit = await this.prisma.pendingDeposit.findFirst({
       where: { id, userId },
-      select: { id: true, status: true, amountCents: true },
+      select: {
+        id: true,
+        status: true,
+        amountCents: true,
+        creditedAmountCents: true,
+      },
     });
     if (!deposit) throw new NotFoundException('Deposit not found');
     return deposit;
@@ -257,21 +266,16 @@ export class CryptomusDepositsService {
       return;
     }
 
-    if (outcome === 'paid') {
-      const invoicedCents = Math.round(Number(invoice.amount) * 100);
-      // NaN fails this comparison too, so an unreadable amount is never credited.
-      if (invoice.currency === 'USD' && invoicedCents >= deposit.amountCents) {
-        await this.credit(deposit, invoice, status === 'paid_over');
+    if (outcome === 'received') {
+      const creditCents = netCents(invoice, status, deposit.amountCents);
+      if (creditCents !== null) {
+        await this.credit(deposit, invoice, creditCents);
       } else {
         this.logger.error(
-          `Deposit ${deposit.id}: Cryptomus invoice is ${invoice.amount} ${invoice.currency}, expected ${deposit.amountCents}¢ — not crediting`,
+          `Deposit ${deposit.id}: can't tell how much was received (status ${status}, payment ${invoice.payment_amount} = ${invoice.payment_amount_usd} USD, merchant ${invoice.merchant_amount}, commission ${invoice.commission}) — not crediting`,
         );
         await this.sendToReview(deposit, invoice);
       }
-      return;
-    }
-    if (outcome === 'underpaid') {
-      await this.sendToReview(deposit, invoice);
       return;
     }
     // Never moves a deposit that already reached a decision.
@@ -288,9 +292,9 @@ export class CryptomusDepositsService {
   private async credit(
     deposit: PendingDeposit,
     invoice: CryptomusInvoice,
-    overpaid: boolean,
+    creditCents: number,
   ): Promise<void> {
-    const credited = await this.prisma.$transaction(async (tx) => {
+    await this.prisma.$transaction(async (tx) => {
       // The conditional claim is what makes this exactly-once: a webhook and
       // reconcile() racing each other can't both get past it.
       const claimed = await tx.pendingDeposit.updateMany({
@@ -299,28 +303,18 @@ export class CryptomusDepositsService {
           reviewedAt: null,
           status: { not: 'FINISHED' },
         },
-        data: { status: 'FINISHED' },
+        data: { status: 'FINISHED', creditedAmountCents: creditCents },
       });
-      if (claimed.count === 0) return false;
-      await creditDeposit(tx, deposit, deposit.amountCents, {
+      if (claimed.count === 0) return;
+      await creditDeposit(tx, deposit, creditCents, {
+        requestedAmountCents: deposit.amountCents,
+        grossAmountCents: paidCents(invoice),
         ...(invoice.payer_currency && {
           payCurrency: invoice.payer_currency.toLowerCase(),
         }),
         ...(invoice.txid && { txId: invoice.txid }),
-        ...(overpaid && {
-          overpaid: true,
-          reportedAmountCents: paidCents(invoice),
-        }),
       });
-      return true;
     });
-    if (credited && overpaid) {
-      await this.notifyAdmins(
-        deposit.id,
-        'A customer overpaid a deposit',
-        `They were credited the ${usd(deposit.amountCents)} they asked for, but Cryptomus received ${usdOrUnknown(paidCents(invoice))}.`,
-      );
-    }
   }
 
   private async sendToReview(
@@ -402,6 +396,39 @@ export async function creditDeposit(
 function paidCents(invoice: CryptomusInvoice): number | null {
   const cents = Math.round(Number(invoice.payment_amount_usd ?? NaN) * 100);
   return cents >= 0 && cents <= 2_147_483_647 ? cents : null;
+}
+
+/**
+ * What we received in USD cents after commission, or null when Cryptomus'
+ * figures don't add up. Only the USD value of the GROSS payment is given, so
+ * the commission is applied as the ratio between the two coin amounts.
+ */
+function netCents(
+  invoice: CryptomusInvoice,
+  status: string,
+  requestedCents: number,
+): number | null {
+  const grossCents = paidCents(invoice);
+  const paid = Number(invoice.payment_amount ?? NaN);
+  const received = Number(invoice.merchant_amount ?? NaN);
+  if (!grossCents || !(paid > 0) || !(received > 0) || received > paid) {
+    return null;
+  }
+  if (status === 'paid') {
+    // "Paid exactly": a USD value far from the request means a misread field.
+    if (Math.abs(grossCents - requestedCents) > requestedCents * 0.1) {
+      return null;
+    }
+    if (received < paid * 0.9) return null;
+  } else {
+    // merchant_amount can still hold the PLANNED figure rather than what
+    // arrived, so here it must reconcile with the commission.
+    const fee = Number(invoice.commission ?? NaN);
+    if (!(Math.abs(received + fee - paid) <= paid * 0.001)) return null;
+  }
+  // The epsilon keeps 490 from becoming 489 through float error.
+  const cents = Math.floor(grossCents * (received / paid) + 1e-6);
+  return cents > 0 ? cents : null;
 }
 
 function usd(cents: number): string {
