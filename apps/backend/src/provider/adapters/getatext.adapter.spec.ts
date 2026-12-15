@@ -4,6 +4,11 @@ import { invalidateProviderCredentialsCache } from './base-http-provider.adapter
 
 jest.mock('axios');
 
+/** "YYYY-MM-DD HH:mm:ss" in US Eastern time — how the live API writes end_time. */
+function easternTime(ms: number): string {
+  return new Date(ms).toLocaleString('sv-SE', { timeZone: 'America/New_York' });
+}
+
 /**
  * Covers the highest-risk logic in this adapter: mapping Getatext's own
  * status/code shape into the ProviderAdapter contract the rest of the
@@ -66,10 +71,7 @@ describe('GetatextAdapter', () => {
 
   describe('getNumber', () => {
     it('returns the assigned number and provider-reported expiry on success', async () => {
-      const futureTime = new Date(Date.now() + 5 * 60_000)
-        .toISOString()
-        .slice(0, 19)
-        .replace('T', ' ');
+      const futureTime = easternTime(Date.now() + 5 * 60_000);
       httpPost.mockResolvedValue({
         data: {
           status: 'success',
@@ -86,6 +88,16 @@ describe('GetatextAdapter', () => {
       expect(result.costCents).toBe(0);
       expect(result.expiresInSeconds).toBeGreaterThan(0);
       expect(result.expiresInSeconds).toBeLessThanOrEqual(300);
+    });
+
+    it('adds the US country code the provider leaves out', async () => {
+      httpPost.mockResolvedValue({
+        data: { status: 'success', id: 1, number: '8062249251' },
+      });
+      const result = await adapter.getNumber('acc-1', {
+        providerServiceCode: 'walmart',
+      });
+      expect(result.phoneNumber).toBe('18062249251');
     });
 
     it('sends carrier/area-code params only when provided', async () => {
@@ -132,10 +144,7 @@ describe('GetatextAdapter', () => {
 
   describe('getStatus', () => {
     it('reports waiting when still active with no code and not yet expired', async () => {
-      const futureTime = new Date(Date.now() + 60_000)
-        .toISOString()
-        .slice(0, 19)
-        .replace('T', ' ');
+      const futureTime = easternTime(Date.now() + 60_000);
       httpPost.mockResolvedValue({
         data: { status: 'active', code: null, end_time: futureTime },
       });
@@ -154,10 +163,7 @@ describe('GetatextAdapter', () => {
     });
 
     it('treats a past end_time with no code as cancelled (undocumented transition, see class docstring)', async () => {
-      const pastTime = new Date(Date.now() - 60_000)
-        .toISOString()
-        .slice(0, 19)
-        .replace('T', ' ');
+      const pastTime = easternTime(Date.now() - 60_000);
       httpPost.mockResolvedValue({
         data: { status: 'active', code: null, end_time: pastTime },
       });

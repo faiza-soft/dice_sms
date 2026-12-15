@@ -17,6 +17,8 @@ export interface BrowseService {
   name: string;
   category: string;
   priceCents: number;
+  /** Every provider's version of this service — only present when there's more than one. */
+  variants?: { priceCents: number }[];
   ltrDailyPriceCents: number | null;
   multipleSms: boolean;
   rentMinutes: number;
@@ -194,7 +196,9 @@ export function ServicesClient({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {history.items.map((s) => {
               const isLtr = findTab(tab).isLtr;
-              const unitPriceCents = isLtr ? s.ltrDailyPriceCents! : s.priceCents;
+              const unitPriceCents = isLtr
+                ? s.ltrDailyPriceCents!
+                : Math.min(s.priceCents, ...(s.variants ?? []).map((v) => v.priceCents));
               return (
                 <div key={s.code} className="flex flex-col rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
                   <div className="flex items-start justify-between gap-2">

@@ -1,5 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { Service } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { pickFamilyPrimary } from '../services/family';
 
 export interface BookmarkedService {
   code: string;
@@ -38,11 +40,30 @@ export class BookmarksService {
         create: { id: 'singleton' },
       }),
     ]);
-    return rows.map((r) => ({
-      code: r.service.code,
-      name: r.service.name,
-      priceCents: r.service.basePriceCents,
-      ltrDailyPriceCents: r.service.ltrDailyPriceCents,
+    // One entry per brand, under the code the catalog currently shows for it:
+    // which member stands for a family changes as providers come and go, and
+    // a bookmark on one that's switched off couldn't be rented from.
+    const familyKeys = rows
+      .map((r) => r.service.familyKey)
+      .filter((key): key is string => key !== null);
+    const members = familyKeys.length
+      ? await this.prisma.service.findMany({
+          where: { familyKey: { in: familyKeys }, isActive: true },
+        })
+      : [];
+    const shown = new Map<string, Service>();
+    for (const { service } of rows) {
+      const family = members.filter(
+        (m) => service.familyKey !== null && m.familyKey === service.familyKey,
+      );
+      const current = family.length ? pickFamilyPrimary(family) : service;
+      if (current.isActive) shown.set(current.id, current);
+    }
+    return [...shown.values()].map((service) => ({
+      code: service.code,
+      name: service.name,
+      priceCents: service.basePriceCents,
+      ltrDailyPriceCents: service.ltrDailyPriceCents,
       rentMinutes: settings.defaultRentMinutes,
     }));
   }
@@ -71,7 +92,13 @@ export class BookmarksService {
     });
     if (service) {
       await this.prisma.serviceBookmark.deleteMany({
-        where: { userId, serviceId: service.id },
+        // The whole brand — the bookmark may be stored on another member.
+        where: {
+          userId,
+          ...(service.familyKey
+            ? { service: { familyKey: service.familyKey } }
+            : { serviceId: service.id }),
+        },
       });
     }
     return this.findForUser(userId);

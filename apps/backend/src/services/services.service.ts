@@ -7,6 +7,7 @@ import {
   ProviderCandidate,
 } from '../provider/provider-router.service';
 import { sellPriceCents } from '../admin/service-pricing.service';
+import { pickFamilyPrimary } from './family';
 
 // Real rentals that actually produced a code — the same "success" definition
 // DashboardStats already uses client-side (r.code !== null), just computed
@@ -90,8 +91,9 @@ export class ServicesService {
    * query, e.g. by search) carries none, so callers can branch on
    * `variants` being present rather than always checking length separately.
    * If a group's designated primary isn't in this result set (filtered out,
-   * renamed, or deactivated), the cheapest remaining member stands in for
-   * it instead of the whole family silently vanishing from the catalog.
+   * renamed, or deactivated), pickFamilyPrimary() chooses a stand-in instead
+   * of the whole family silently vanishing from the catalog. Each family
+   * keeps the position of its first member, so the caller's order survives.
    */
   private collapseFamilies<
     T extends {
@@ -100,6 +102,7 @@ export class ServicesService {
       name: string;
       familyKey: string | null;
       basePriceCents: number;
+      ltrDailyPriceCents: number | null;
     },
   >(
     rows: T[],
@@ -109,23 +112,24 @@ export class ServicesService {
     memberIds?: string[];
   })[] {
     const byKey = new Map<string, T[]>();
-    const standalone: T[] = [];
+    const groups: T[][] = [];
     for (const row of rows) {
-      if (!row.familyKey) {
-        standalone.push(row);
+      const existing = row.familyKey ? byKey.get(row.familyKey) : undefined;
+      if (existing) {
+        existing.push(row);
         continue;
       }
-      const group = byKey.get(row.familyKey);
-      if (group) group.push(row);
-      else byKey.set(row.familyKey, [row]);
+      const group = [row];
+      groups.push(group);
+      if (row.familyKey) byKey.set(row.familyKey, group);
     }
 
-    const grouped = [...byKey.values()].map((members) => {
+    return groups.map((members) => {
       if (members.length === 1) return members[0];
       const sorted = [...members].sort(
         (a, b) => a.basePriceCents - b.basePriceCents,
       );
-      const primary = members.find((m) => m.code === m.familyKey) ?? sorted[0];
+      const primary = pickFamilyPrimary(members);
       return {
         ...primary,
         // Real per-member price (cheapest-derived, same as the single
@@ -146,7 +150,6 @@ export class ServicesService {
       };
     });
 
-    return [...standalone, ...grouped];
   }
 
   /**
@@ -489,27 +492,28 @@ export class ServicesService {
       ...(isLtrFilter === true ? { ltrDailyPriceCents: { not: null } } : {}),
     };
 
-    const [services, total, rentMinutes] = await Promise.all([
+    const [services, rentMinutes] = await Promise.all([
       this.prisma.service.findMany({
         where,
         orderBy: [
           { displayOrder: { sort: 'asc', nulls: 'last' } },
           { name: 'asc' },
         ],
-        skip: (page - 1) * limit,
-        take: limit,
       }),
-      this.prisma.service.count({ where }),
       this.getDefaultRentMinutes(),
     ]);
 
-    // Collapsed before computing this page's own stats/stock, so those are
+    // Collapsed over the whole result before cutting out this page — paging
+    // the raw rows split families across pages, showing one brand twice.
+    // Also collapsed before computing this page's own stats/stock, so those are
     // only ever fetched for the rows actually shown as cards — a grouped-
     // away variant's own rental history is deliberately not merged in
     // (see collapseFamilies' own comment); same reasoning as everywhere
     // else here that chooses "approximate, honestly labelled" over
     // fabricating a merged figure.
-    const collapsed = this.collapseFamilies(services);
+    const families = this.collapseFamilies(services);
+    const total = families.length;
+    const collapsed = families.slice((page - 1) * limit, page * limit);
     const serviceIds = collapsed.map((s) => s.id);
 
     // Global (whole-catalog, not just this page) ranking, so "Popular"

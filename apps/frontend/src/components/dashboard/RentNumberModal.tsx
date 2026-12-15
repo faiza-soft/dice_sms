@@ -49,6 +49,8 @@ interface BrowseServiceItem {
   priceCents: number;
   ltrDailyPriceCents?: number | null;
   rentMinutes: number;
+  /** Every provider's version of this service — only present when there's more than one. */
+  variants?: { priceCents: number }[];
 }
 
 interface BrowseResponse {
@@ -84,12 +86,14 @@ function priceOptionKey(o: PriceOption): string {
 // 20-item page load.
 const PAGE_SIZE = 20;
 
-function toWebsiteOption(s: BrowseServiceItem | ServiceOption, term: 'short' | 'long'): WebsiteOption {
+function toWebsiteOption(s: BrowseServiceItem, term: 'short' | 'long'): WebsiteOption {
+  // The cheapest option, which is also the one preselected once this is picked.
+  const lowestPriceCents = Math.min(s.priceCents, ...(s.variants ?? []).map((v) => v.priceCents));
   return {
     value: s.code,
     label: s.name,
     service: { code: s.code, name: s.name, priceCents: s.priceCents, ltrDailyPriceCents: s.ltrDailyPriceCents, rentMinutes: s.rentMinutes },
-    priceCents: term === 'long' ? (s.ltrDailyPriceCents ?? 0) : s.priceCents,
+    priceCents: term === 'long' ? (s.ltrDailyPriceCents ?? 0) : lowestPriceCents,
     perDay: term === 'long',
   };
 }
