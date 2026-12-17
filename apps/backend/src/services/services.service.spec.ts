@@ -181,6 +181,7 @@ describe('ServicesService', () => {
       prisma.providerServiceMap.findMany.mockResolvedValue([
         { serviceId: 'svc-facebook', providerAccountId: 'acc-durian', providerCostCents: 9, stockCount: null },
         { serviceId: 'svc-facebook', providerAccountId: 'acc-tellabot', providerCostCents: 35, stockCount: 10 },
+        // Same provider, same price as the first row — offered only once.
         { serviceId: 'svc-facebook-m', providerAccountId: 'acc-durian', providerCostCents: 9, stockCount: null },
       ]);
 
@@ -191,7 +192,6 @@ describe('ServicesService', () => {
       );
       expect(result).toEqual([
         { serviceCode: 'facebook', providerAccountId: 'acc-durian', priceCents: 19, stockCount: null, supportsAreaCode: false, successRatePercent: null },
-        { serviceCode: 'facebook-m-0521', providerAccountId: 'acc-durian', priceCents: 19, stockCount: null, supportsAreaCode: false, successRatePercent: null },
         { serviceCode: 'facebook', providerAccountId: 'acc-tellabot', priceCents: 45, stockCount: 10, supportsAreaCode: true, successRatePercent: null },
       ]);
     });
@@ -318,9 +318,9 @@ describe('ServicesService', () => {
       // Facebook itself carries two active providers; Facebook-M only one —
       // 3 real price options total, one more than the 2 family members.
       prisma.providerServiceMap.findMany.mockResolvedValue([
-        { serviceId: 'svc-facebook' },
-        { serviceId: 'svc-facebook' },
-        { serviceId: 'svc-facebook-m' },
+        { serviceId: 'svc-facebook', providerAccountId: 'acc-durian', providerCostCents: 9 },
+        { serviceId: 'svc-facebook', providerAccountId: 'acc-tellabot', providerCostCents: 35 },
+        { serviceId: 'svc-facebook-m', providerAccountId: 'acc-durian', providerCostCents: 21 },
       ]);
 
       const result = await service.findAllActive();

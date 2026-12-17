@@ -188,25 +188,33 @@ export class ServicesService {
               providerAccountId: { in: candidates.map((c) => c.account.id) },
               hiddenFromCustomers: false,
             },
-            select: { serviceId: true },
+            select: {
+              serviceId: true,
+              providerAccountId: true,
+              providerCostCents: true,
+              customPriceCents: true,
+            },
           })
         : [];
-    const countByServiceId = new Map<string, number>();
+    const optionsByServiceId = new Map<string, string[]>();
     for (const m of mappings) {
-      countByServiceId.set(m.serviceId, (countByServiceId.get(m.serviceId) ?? 0) + 1);
+      const option = `${m.providerAccountId}:${sellPriceCents(m)}`;
+      const options = optionsByServiceId.get(m.serviceId);
+      if (options) options.push(option);
+      else optionsByServiceId.set(m.serviceId, [option]);
     }
 
     return items.map(({ memberIds, ...rest }) => {
       if (!memberIds) return rest;
-      const realCount = memberIds.reduce(
-        (sum, id) => sum + (countByServiceId.get(id) ?? 0),
-        0,
-      );
-      // Never below the member count — a family whose every member's
-      // provider mapping is currently inactive/hidden still has that many
-      // real rows on the catalog, even if none are live-priced right now.
+      // Distinct (provider, price) pairs — the same rows getFamilyPriceOptions
+      // lists, which shows a provider's identically-priced listings once.
+      const realCount = new Set(
+        memberIds.flatMap((id) => optionsByServiceId.get(id) ?? []),
+      ).size;
+      // A family whose every mapping is currently inactive/hidden still has
+      // its member rows on the catalog, even if none are live-priced now.
       const memberCount = (rest.variants as unknown[] | undefined)?.length ?? 0;
-      return { ...rest, priceOptionCount: Math.max(realCount, memberCount) };
+      return { ...rest, priceOptionCount: realCount || memberCount };
     });
   }
 
@@ -464,7 +472,22 @@ export class ServicesService {
         };
       })
       .filter((row): row is NonNullable<typeof row> => row !== null)
-      .sort((a, b) => a.priceCents - b.priceCents);
+      .sort(
+        (a, b) =>
+          a.priceCents - b.priceCents ||
+          (b.stockCount ?? 0) - (a.stockCount ?? 0),
+      )
+      // A provider can list one brand several times at the same price
+      // (Durian's Facebook). Two identical buttons say nothing to a customer,
+      // so only the one with the most stock is offered.
+      .filter(
+        (row, i, rows) =>
+          rows.findIndex(
+            (r) =>
+              r.providerAccountId === row.providerAccountId &&
+              r.priceCents === row.priceCents,
+          ) === i,
+      );
   }
 
   /**
