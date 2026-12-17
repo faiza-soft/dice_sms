@@ -8,6 +8,7 @@ import { CustomerTestimonials, type Testimonial } from '@/components/marketing/C
 import { CheckIcon, SearchIcon } from '@/components/icons';
 import { formatPrice } from '@/lib/format';
 import { SITE_IMAGES } from '@/lib/siteImages';
+import { visitorHeaders } from '@/lib/visitorHeaders';
 
 interface ServiceOption {
   code: string;
@@ -42,10 +43,11 @@ const HOW_IT_WORKS = [
 ];
 
 export default async function LandingPage() {
+  const visitor = await visitorHeaders();
   const [servicesRes, testimonialsRes, faqRes] = await Promise.all([
-    fetch(`${CORE_API_URL}/services`, { cache: 'no-store' }).catch(() => null),
-    fetch(`${CORE_API_URL}/testimonials`, { cache: 'no-store' }).catch(() => null),
-    fetch(`${CORE_API_URL}/faq`, { cache: 'no-store' }).catch(() => null),
+    fetch(`${CORE_API_URL}/services`, { cache: 'no-store', headers: visitor }).catch(() => null),
+    fetch(`${CORE_API_URL}/testimonials`, { cache: 'no-store', headers: visitor }).catch(() => null),
+    fetch(`${CORE_API_URL}/faq`, { cache: 'no-store', headers: visitor }).catch(() => null),
   ]);
   const allServices: ServiceOption[] = servicesRes?.ok ? await servicesRes.json() : [];
   const testimonials: Testimonial[] = testimonialsRes?.ok ? await testimonialsRes.json() : [];

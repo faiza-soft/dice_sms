@@ -1,5 +1,6 @@
 import { PricingPageGrid } from '@/components/marketing/PricingPageGrid';
 import { SITE_IMAGES } from '@/lib/siteImages';
+import { visitorHeaders } from '@/lib/visitorHeaders';
 
 interface ServiceOption {
   code: string;
@@ -13,8 +14,9 @@ interface ServiceOption {
 const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
 export default async function PricingPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const visitor = await visitorHeaders();
   const [res, { q }] = await Promise.all([
-    fetch(`${CORE_API_URL}/services`, { cache: 'no-store' }).catch(() => null),
+    fetch(`${CORE_API_URL}/services`, { cache: 'no-store', headers: visitor }).catch(() => null),
     searchParams,
   ]);
   const services: ServiceOption[] = res?.ok ? await res.json() : [];

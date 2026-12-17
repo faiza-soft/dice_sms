@@ -17,9 +17,8 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { ApiTags } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
-import { timingSafeEqual } from 'crypto';
 import { ApiKeyService } from './api-key.service';
-import { resolveInternalProxySecret } from './internal-proxy-secret';
+import { trustedClientIp } from './internal-proxy-secret';
 import { EmailVerificationService } from './email-verification.service';
 import { PasswordResetService } from './password-reset.service';
 import { ProfileService } from './profile.service';
@@ -58,32 +57,6 @@ export class AuthController {
     private readonly config: ConfigService,
   ) {}
 
-  /**
-   * X-Client-IP is only trustworthy when it came from this app's own
-   * Next.js proxy, which sends X-Internal-Proxy-Secret alongside it — a
-   * caller hitting this backend directly (it's reachable on its own port,
-   * not solely through the frontend) could otherwise set an arbitrary
-   * X-Client-IP to dodge SessionService.resolveReferral()'s self-referral
-   * check. A missing/mismatched secret means "treat as unknown", the same
-   * as a direct-against-the-API dev call already does — not a hard
-   * rejection of the signup/login itself.
-   */
-  private resolveTrustedClientIp(
-    clientIp: string | undefined,
-    proxySecret: string | undefined,
-  ): string | undefined {
-    if (!clientIp || !proxySecret) return undefined;
-    const expected = Buffer.from(resolveInternalProxySecret(this.config));
-    const actual = Buffer.from(proxySecret);
-    if (
-      expected.length !== actual.length ||
-      !timingSafeEqual(expected, actual)
-    ) {
-      return undefined;
-    }
-    return clientIp;
-  }
-
   // Tighter than the app-wide 120/min default (docs/12-reference/roadmap.md
   // called this endpoint group out specifically) — mass account creation
   // is otherwise cheap at 120/min per IP.
@@ -96,7 +69,7 @@ export class AuthController {
   ) {
     return this.session.signup(
       dto,
-      this.resolveTrustedClientIp(clientIp, proxySecret),
+      trustedClientIp(this.config, clientIp, proxySecret),
     );
   }
 

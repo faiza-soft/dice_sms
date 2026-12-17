@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { SESSION_COOKIE_NAME } from './auth';
+import { visitorHeaders } from './visitorHeaders';
 
 /**
  * Server-side (host network) address for the NestJS backend — this is what
@@ -36,6 +37,7 @@ export async function backendFetch(path: string, init: RequestInit = {}): Promis
     ...init,
     headers: {
       'Content-Type': 'application/json',
+      ...(await visitorHeaders()),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init.headers,
     },
@@ -75,11 +77,11 @@ export async function proxyToBackend(path: string, init: RequestInit = {}): Prom
  * (to read accessToken and set the cookie), rather than proxyToBackend's
  * "just forward the JSON+status" shape.
  */
-export function backendFetchRaw(path: string, init: RequestInit = {}): Promise<Response> {
+export async function backendFetchRaw(path: string, init: RequestInit = {}): Promise<Response> {
   const timeoutSignal = AbortSignal.timeout(BACKEND_TIMEOUT_MS);
   return fetch(`${CORE_API_URL}${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init.headers },
+    headers: { 'Content-Type': 'application/json', ...(await visitorHeaders()), ...init.headers },
     cache: 'no-store',
     signal: init.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal,
   });

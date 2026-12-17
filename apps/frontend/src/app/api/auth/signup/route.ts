@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { setSessionCookie } from '@/lib/session';
 import { backendFetchRaw, readJsonBody } from '@/lib/serverApi';
-import { getClientIp } from '@/lib/clientIp';
-import { internalProxySecretHeader } from '@/lib/internalProxyAuth';
 
 export async function POST(request: NextRequest) {
   const body = await readJsonBody(request);
@@ -10,18 +8,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: 'Invalid request body' }, { status: 400 });
   }
 
-  // Forwarded on to auth.service.ts's self-referral check — see its own
-  // comment for why this can't just be read from the request socket on
-  // the backend (every browser signup is proxied through this server).
-  const clientIp = getClientIp(request);
-
   let backendRes: Response;
   try {
     backendRes = await backendFetchRaw('/auth/signup', {
       method: 'POST',
-      headers: clientIp
-        ? { 'X-Client-IP': clientIp, ...internalProxySecretHeader() }
-        : {},
       body: JSON.stringify(body),
     });
   } catch {

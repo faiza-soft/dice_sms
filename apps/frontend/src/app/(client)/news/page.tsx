@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { DashboardPageHeader } from '@/components/DashboardPageHeader';
 import { CalendarIcon, ClockIcon } from '@/components/icons';
 import { categoryColor } from '@/lib/categoryColor';
+import { visitorHeaders } from '@/lib/visitorHeaders';
 
 interface BlogPostSummary {
   id: string;
@@ -21,7 +22,8 @@ const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
 /** Same published-posts data as the public /blog page, shown in the logged-in dashboard chrome instead of bouncing out to the marketing site. */
 export default async function NewsPage() {
-  const res = await fetch(`${CORE_API_URL}/blog`, { cache: 'no-store' }).catch(() => null);
+  const visitor = await visitorHeaders();
+  const res = await fetch(`${CORE_API_URL}/blog`, { cache: 'no-store', headers: visitor }).catch(() => null);
   const posts: BlogPostSummary[] = res?.ok ? await res.json() : [];
 
   return (

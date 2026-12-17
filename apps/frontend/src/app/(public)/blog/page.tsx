@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Reveal } from '@/components/Reveal';
 import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon } from '@/components/icons';
+import { visitorHeaders } from '@/lib/visitorHeaders';
 
 interface BlogPostSummary {
   id: string;
@@ -15,8 +16,9 @@ const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 const POSTS_PER_PAGE = 6;
 
 export default async function BlogPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const visitor = await visitorHeaders();
   const [res, { page: pageParam }] = await Promise.all([
-    fetch(`${CORE_API_URL}/blog`, { cache: 'no-store' }).catch(() => null),
+    fetch(`${CORE_API_URL}/blog`, { cache: 'no-store', headers: visitor }).catch(() => null),
     searchParams,
   ]);
   const posts: BlogPostSummary[] = res?.ok ? await res.json() : [];

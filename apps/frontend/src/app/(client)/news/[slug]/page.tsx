@@ -4,6 +4,7 @@ import DOMPurify from 'isomorphic-dompurify';
 import { ShareLinkButton } from '@/components/ShareLinkButton';
 import { CalendarIcon, ClockIcon } from '@/components/icons';
 import { categoryColor } from '@/lib/categoryColor';
+import { visitorHeaders } from '@/lib/visitorHeaders';
 
 interface BlogPost {
   title: string;
@@ -30,9 +31,10 @@ const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
 export default async function NewsDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  const visitor = await visitorHeaders();
   const [postRes, relatedRes] = await Promise.all([
-    fetch(`${CORE_API_URL}/blog/${slug}`, { cache: 'no-store' }).catch(() => null),
-    fetch(`${CORE_API_URL}/blog/${slug}/related`, { cache: 'no-store' }).catch(() => null),
+    fetch(`${CORE_API_URL}/blog/${slug}`, { cache: 'no-store', headers: visitor }).catch(() => null),
+    fetch(`${CORE_API_URL}/blog/${slug}/related`, { cache: 'no-store', headers: visitor }).catch(() => null),
   ]);
   if (!postRes?.ok) notFound();
 

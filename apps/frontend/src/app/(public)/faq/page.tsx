@@ -3,6 +3,7 @@ import { PageHeader } from '@/components/marketing/PageHeader';
 import { FaqAccordion } from '@/components/marketing/FaqAccordion';
 import { Reveal } from '@/components/Reveal';
 import { SITE_IMAGES } from '@/lib/siteImages';
+import { visitorHeaders } from '@/lib/visitorHeaders';
 
 interface FaqItem {
   id: string;
@@ -14,7 +15,8 @@ interface FaqItem {
 const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
 export default async function FaqPage() {
-  const res = await fetch(`${CORE_API_URL}/faq`, { cache: 'no-store' }).catch(() => null);
+  const visitor = await visitorHeaders();
+  const res = await fetch(`${CORE_API_URL}/faq`, { cache: 'no-store', headers: visitor }).catch(() => null);
   const items: FaqItem[] = res?.ok ? await res.json() : [];
 
   const categories = Array.from(new Set(items.map((i) => i.category))).map((name) => ({

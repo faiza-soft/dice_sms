@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
 import { setSessionCookie } from '@/lib/session';
 import { BACKEND_TIMEOUT_MS } from '@/lib/serverApi';
+import { getClientIp } from '@/lib/clientIp';
+import { internalProxySecretHeader } from '@/lib/internalProxyAuth';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
@@ -26,11 +28,15 @@ const REFRESH_WHEN_SECONDS_LEFT = 24 * 60 * 60;
  * /api/rentals/history would never resolve, leaving its own loading
  * spinner stuck forever until a full page reload started a fresh request.
  */
-async function tryRefresh(token: string): Promise<string | null> {
+async function tryRefresh(token: string, request: NextRequest): Promise<string | null> {
+  const clientIp = getClientIp(request);
   try {
     const res = await fetch(`${CORE_API_URL}/auth/refresh`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(clientIp && { 'X-Client-IP': clientIp, ...internalProxySecretHeader() }),
+      },
       signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
     });
     if (!res.ok) return null;
@@ -196,7 +202,7 @@ export async function proxy(request: NextRequest) {
   // refreshed cookie attached — token is non-null here since session was
   // only derived from a present, valid one.
   const refreshedToken =
-    session.exp - Math.floor(Date.now() / 1000) < REFRESH_WHEN_SECONDS_LEFT ? await tryRefresh(token!) : null;
+    session.exp - Math.floor(Date.now() / 1000) < REFRESH_WHEN_SECONDS_LEFT ? await tryRefresh(token!, request) : null;
 
   // staff is a lower-privilege, read-only sibling of admin (Role.staff) —
   // it belongs in the same admin area, just without mutate access, which

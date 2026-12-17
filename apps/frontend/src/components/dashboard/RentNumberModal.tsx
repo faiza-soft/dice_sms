@@ -191,6 +191,8 @@ export function RentNumberModal({
   const [longDuration, setLongDuration] = useState(LONG_TERM_DURATIONS[0]);
   const [selectedOption, setSelectedOption] = useState<WebsiteOption | null>(null);
   const [renting, setRenting] = useState(false);
+  // The last attempt to load the list failed — "no match" would be a lie then.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [bookmarks, setBookmarks] = useState<WebsiteOption[]>([]);
   const balanceCents = useWalletStore((s) => s.balanceCents);
 
@@ -381,14 +383,19 @@ export function RentNumberModal({
     });
     try {
       const res = await fetch(`/api/services/browse?${params.toString()}`, { cache: 'no-store' });
-      const data: BrowseResponse = res.ok ? await res.json() : { items: [], page: 1, pageCount: 1 };
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data: BrowseResponse = await res.json();
+      setLoadFailed(false);
       return {
         options: data.items.map((s) => toWebsiteOption(s, term)),
         hasMore: data.page < data.pageCount,
         additional: { page: page + 1 },
       };
-    } catch {
-      return { options: [], hasMore: false, additional: { page } };
+    } catch (err) {
+      // Rethrown, not returned as an empty page: the dropdown would remember
+      // that as the real answer. This way it asks again (reloadOnErrorTimeout).
+      setLoadFailed(true);
+      throw err;
     }
   }
 
@@ -571,6 +578,7 @@ export function RentNumberModal({
             // never be served stale from cache after switching tabs.
             cacheUniqs={[term]}
             debounceTimeout={300}
+            reloadOnErrorTimeout={3000}
             defaultOptions
             placeholder="Select a website or service..."
             // Opens downward when there is room and flips up when there isn't,
@@ -587,7 +595,11 @@ export function RentNumberModal({
             maxMenuHeight={176}
             isClearable
             noOptionsMessage={({ inputValue }) =>
-              term === 'long' && !inputValue ? 'No services currently offer long-term rentals.' : 'No services match'
+              loadFailed
+                ? 'Could not load services. Trying again…'
+                : term === 'long' && !inputValue
+                  ? 'No services currently offer long-term rentals.'
+                  : 'No services match'
             }
             loadingMessage={() => 'Loading…'}
             components={{ Option: makeWebsiteOptionRow(bookmarks.map((b) => b.service.code), toggleBookmark) }}

@@ -1,4 +1,5 @@
 import type { ConfigService } from '@nestjs/config';
+import { timingSafeEqual } from 'crypto';
 
 const DEV_INTERNAL_PROXY_SECRET = 'dev-internal-secret-change-me';
 const MIN_PRODUCTION_SECRET_LENGTH = 32;
@@ -29,4 +30,23 @@ export function resolveInternalProxySecret(config: ConfigService): string {
     }
   }
   return secret;
+}
+
+/**
+ * The visitor's address as reported by this app's own Next.js proxy, or
+ * undefined when the secret sent with it is missing or wrong — this backend
+ * is reachable directly too, where anyone could set X-Client-IP.
+ */
+export function trustedClientIp(
+  config: ConfigService,
+  clientIp: string | undefined,
+  proxySecret: string | undefined,
+): string | undefined {
+  if (!clientIp || !proxySecret) return undefined;
+  const expected = Buffer.from(resolveInternalProxySecret(config));
+  const actual = Buffer.from(proxySecret);
+  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
+    return undefined;
+  }
+  return clientIp;
 }

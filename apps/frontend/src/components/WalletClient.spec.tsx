@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { WalletClient } from './WalletClient';
 import { useWalletStore } from '@/stores/walletStore';
 import type { Transaction, WalletData } from '@/lib/dashboardFormat';
@@ -89,11 +89,14 @@ describe('WalletClient', () => {
     expect(screen.getByText('Add Funds to Wallet')).toBeInTheDocument();
   });
 
-  it('re-fetches the summary once the deposit popup closes, updating the stat cards from the fresh response', async () => {
+  it('re-fetches the summary once the server reports the deposit as paid, updating the stat cards from the fresh response', async () => {
     const updatedWallet: WalletData = { ...wallet, balanceCents: 7500, totalDepositedCents: 12500 };
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {
       if (url === '/api/wallet/deposit' && init?.method === 'POST') {
-        return Promise.resolve({ ok: true, json: async () => ({ checkoutUrl: 'https://pay.example/gw-2' }) });
+        return Promise.resolve({ ok: true, json: async () => ({ depositId: 'dep-1', checkoutUrl: 'https://pay.example/gw-2' }) });
+      }
+      if (url === '/api/wallet/deposit/dep-1') {
+        return Promise.resolve({ ok: true, json: async () => ({ status: 'FINISHED', creditedAmountCents: 2450 }) });
       }
       if (url === '/api/wallet') {
         return Promise.resolve({ ok: true, json: async () => updatedWallet });
@@ -104,17 +107,9 @@ describe('WalletClient', () => {
     // covers that flow's own mechanics in detail, including the blank-tab-
     // opened-synchronously-then-navigated pattern this mock also needs to
     // satisfy) — only what matters here is that WalletClient's
-    // refreshSummary (passed as onDeposited) actually runs once that tab
-    // closes and the stat cards reflect the fresh data. Kept as its own
-    // mutable type (not `Window`, whose `closed` is declared read-only) so
-    // the test can flip it below; only cast to `Window` where
-    // mockReturnValue needs it.
-    const popup: {
-      closed: boolean;
-      close: jest.Mock;
-      location: { href: string };
-      document: { write: jest.Mock };
-    } = {
+    // refreshSummary (passed as onDeposited) actually runs once the deposit
+    // is credited and the stat cards reflect the fresh data.
+    const popup = {
       closed: false,
       close: jest.fn(),
       location: { href: '' },
@@ -127,10 +122,10 @@ describe('WalletClient', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /Add Funds/ }));
       fireEvent.click(await screen.findByRole('button', { name: /Deposit \$25/ }));
-      await waitFor(() => expect(openMock).toHaveBeenCalled());
+      expect(openMock).toHaveBeenCalled();
+      await screen.findByText('Waiting for your payment');
 
-      popup.closed = true;
-      await jest.advanceTimersByTimeAsync(1000);
+      await act(() => jest.advanceTimersByTimeAsync(5000));
 
       expect(await screen.findByText('$75.00')).toBeInTheDocument();
       expect(screen.getByText('$125.00')).toBeInTheDocument();

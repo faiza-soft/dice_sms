@@ -16,7 +16,7 @@ function resolveInternalProxySecret(): string {
   return secret;
 }
 
-/** Spread into the headers of any backendFetchRaw call that also sends X-Client-IP. */
+/** Sent alongside X-Client-IP — see visitorHeaders. */
 export function internalProxySecretHeader(): Record<string, string> {
   return { 'X-Internal-Proxy-Secret': resolveInternalProxySecret() };
 }

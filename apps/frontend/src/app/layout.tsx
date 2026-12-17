@@ -6,6 +6,7 @@ import { SiteBanner } from "@/components/SiteBanner";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { TawkToWidget } from "@/components/TawkToWidget";
 import "./globals.css";
+import { visitorHeaders } from "@/lib/visitorHeaders";
 
 // Runs before React hydrates, so the page never paints the wrong theme and
 // then flips (FOUC) — reads the same "theme" localStorage key
@@ -26,8 +27,9 @@ const GA_MEASUREMENT_ID = "G-09QDVRGBGK";
 const CORE_API_URL = process.env.CORE_API_URL ?? "http://backend:3000";
 
 async function getBanner(): Promise<{ message: string; isEnabled: boolean }> {
+  const visitor = await visitorHeaders();
   try {
-    const res = await fetch(`${CORE_API_URL}/banner`, { cache: "no-store" });
+    const res = await fetch(`${CORE_API_URL}/banner`, { cache: "no-store", headers: visitor });
     if (!res.ok) return { message: "", isEnabled: false };
     return await res.json();
   } catch {

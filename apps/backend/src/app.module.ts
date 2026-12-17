@@ -2,7 +2,7 @@ import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis'
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { AdminModule } from './admin/admin.module';
 import { AppController } from './app.controller';
@@ -10,6 +10,7 @@ import { AuthModule } from './auth/auth.module';
 import { BannerModule } from './banner/banner.module';
 import { BlogModule } from './blog/blog.module';
 import { BookmarksModule } from './bookmarks/bookmarks.module';
+import { VisitorThrottlerGuard } from './common/visitor-throttler.guard';
 import { ContactModule } from './contact/contact.module';
 import { EventsModule } from './events/events.module';
 import { FaqModule } from './faq/faq.module';
@@ -67,6 +68,6 @@ import { WebhooksModule } from './webhooks/webhooks.module';
     ContactModule,
   ],
   controllers: [AppController],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [{ provide: APP_GUARD, useClass: VisitorThrottlerGuard }],
 })
 export class AppModule {}

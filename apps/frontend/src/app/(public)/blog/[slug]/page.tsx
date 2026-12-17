@@ -3,12 +3,14 @@ import { notFound } from 'next/navigation';
 import DOMPurify from 'isomorphic-dompurify';
 import { Reveal } from '@/components/Reveal';
 import { ArrowRightIcon } from '@/components/icons';
+import { visitorHeaders } from '@/lib/visitorHeaders';
 
 const CORE_API_URL = process.env.CORE_API_URL ?? 'http://backend:3000';
 
 export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const res = await fetch(`${CORE_API_URL}/blog/${slug}`, { cache: 'no-store' }).catch(() => null);
+  const visitor = await visitorHeaders();
+  const res = await fetch(`${CORE_API_URL}/blog/${slug}`, { cache: 'no-store', headers: visitor }).catch(() => null);
   if (!res?.ok) notFound();
 
   const post = await res.json();
