@@ -21,7 +21,7 @@ const user = {
   email: 'user1@example.com',
   balanceCents: 5000,
   rentalLimit: 20,
-  isBanned: false,
+  isBanned: false, showProviderCode: false,
   createdAt: '2026-09-01T00:00:00.000Z',
 };
 

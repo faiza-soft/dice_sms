@@ -119,6 +119,8 @@ model User {
   referredBy        User?     @relation("Referrals", fields: [referredById], references: [id])
   referredUsers     User[]    @relation("Referrals")
   transfersEnabled  Boolean   @default(false)
+  /// Admin-set — lets this one user see each provider's shortCode next to its price and on their rentals.
+  showProviderCode  Boolean   @default(false)
   newIpConfirmation Boolean   @default(true)
   /// Client IP at signup (from the frontend's X-Client-IP header — see
   /// auth.controller.ts; null for anything that never went through that
@@ -240,6 +242,8 @@ model ProviderAccount {
   /// Admin-given nickname to tell apart multiple accounts of the same
   /// provider (e.g. "Tell A Bot — Reseller 2") — optional, purely cosmetic.
   label                String?
+  /// Short code (e.g. "G") shown in place of the provider's name, only to users with showProviderCode.
+  shortCode            String?
   /// AES-256-GCM ciphertext (see common/crypto/secret-cipher.ts), never
   /// plaintext — null means no credential is configured for this provider
   /// via the admin panel, in which case its adapter falls back to the

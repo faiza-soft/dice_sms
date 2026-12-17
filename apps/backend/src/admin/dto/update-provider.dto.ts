@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 
 /** Every field an admin can actually change about a provider account after
  * creation — see AdminProvidersService.create() for why providerName/
@@ -25,4 +25,10 @@ export class UpdateProviderDto {
   @IsOptional()
   @IsString()
   label?: string;
+
+  /** Shown next to prices, only to users allowed to see it — blank clears it. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  shortCode?: string;
 }

@@ -27,4 +27,9 @@ export class AdjustUserDto {
   @IsOptional()
   @IsBoolean()
   transfersEnabled?: boolean;
+
+  /** Lets this user see which provider is behind each price — see visibleProviderCodes. */
+  @IsOptional()
+  @IsBoolean()
+  showProviderCode?: boolean;
 }

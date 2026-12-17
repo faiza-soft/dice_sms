@@ -7,6 +7,7 @@ import {
   ProviderCandidate,
 } from '../provider/provider-router.service';
 import { sellPriceCents } from '../admin/service-pricing.service';
+import { visibleProviderCodes } from '../provider/provider-codes';
 import { pickFamilyPrimary } from './family';
 
 // Real rentals that actually produced a code — the same "success" definition
@@ -373,7 +374,7 @@ export class ServicesService {
    * only for the cheapest one. Resolves to [] for an unknown code or a
    * family no active, unhidden provider mapping carries at all.
    */
-  async getFamilyPriceOptions(serviceCode: string) {
+  async getFamilyPriceOptions(serviceCode: string, viewerId?: string) {
     const service = await this.prisma.service.findUnique({
       where: { code: serviceCode },
     });
@@ -402,6 +403,7 @@ export class ServicesService {
       },
     });
     const codeByServiceId = new Map(members.map((m) => [m.id, m.code]));
+    const providerCodes = await visibleProviderCodes(this.prisma, viewerId);
 
     // Real per-(service, provider) success rate — same "success" definition
     // and same "null, not a fabricated number, below a real sample" rule as
@@ -452,6 +454,9 @@ export class ServicesService {
           // figure — same "never invent" contract as getStockByService.
           stockCount: m.stockCount,
           supportsAreaCode: !!candidate.adapter.supportsAreaCode,
+          ...(providerCodes && {
+            providerCode: providerCodes.get(m.providerAccountId) ?? null,
+          }),
           // Null (not a fabricated number) when this exact pair has no
           // rental history yet — a young catalog's honest default.
           successRatePercent:

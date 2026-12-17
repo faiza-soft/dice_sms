@@ -19,6 +19,7 @@ import type {
   RentedNumber,
 } from '../provider/interfaces/provider-adapter.interface';
 import { RENTAL_POLLING_QUEUE } from '../queue/queue.module';
+import { visibleProviderCodes } from '../provider/provider-codes';
 import { sellPriceCents } from '../admin/service-pricing.service';
 import { CreateRentalDto } from './dto/create-rental.dto';
 import { ListQueryDto, paginate } from '../common/dto/list-query.dto';
@@ -653,7 +654,8 @@ export class RentalsService {
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
-    return rentals.map((r) => this.toDto(r));
+    const codes = await visibleProviderCodes(this.prisma, userId);
+    return rentals.map((r) => this.toDto(r, codes));
   }
 
   /** Real pagination for the Rentals page (docs C-09: previously no way to page further back than the fixed 50-row cap). */
@@ -719,8 +721,9 @@ export class RentalsService {
       this.prisma.rental.count({ where }),
     ]);
 
+    const codes = await visibleProviderCodes(this.prisma, userId);
     return paginate(
-      rentals.map((r) => this.toDto(r)),
+      rentals.map((r) => this.toDto(r, codes)),
       total,
       page,
       limit,
@@ -999,6 +1002,7 @@ export class RentalsService {
     rental: Prisma.RentalGetPayload<{
       include: { service: true; smsCodes: true };
     }>,
+    providerCodes: Map<string, string> | null = null,
   ) {
     return {
       id: rental.id,
@@ -1029,6 +1033,9 @@ export class RentalsService {
       autoRenew: rental.autoRenew,
       expiresAt: rental.expiresAt,
       createdAt: rental.createdAt,
+      ...(providerCodes && {
+        providerCode: providerCodes.get(rental.providerAccountId) ?? null,
+      }),
     };
   }
 }

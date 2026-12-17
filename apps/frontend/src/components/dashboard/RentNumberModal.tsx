@@ -6,6 +6,7 @@ import { components, type GroupBase, type OptionProps, type OptionsOrGroups } fr
 import { AsyncPaginate } from 'react-select-async-paginate';
 import { HiBookmark, HiOutlineBookmark } from 'react-icons/hi2';
 import { Modal } from '@/components/Modal';
+import { ProviderCodeBadge } from '@/components/ProviderCodeBadge';
 import { ServiceAvatar } from '@/components/marketing/ServiceAvatar';
 import { formatPrice, type ServiceOption } from '@/lib/dashboardFormat';
 import { US_STATE_AREA_CODES } from '@/lib/usStateAreaCodes';
@@ -73,6 +74,8 @@ interface PriceOption {
   supportsAreaCode: boolean;
   /** Real RECEIVED/FINISHED rate for this exact (service, provider) pair — null when it has no rental history yet, never a fabricated number. */
   successRatePercent: number | null;
+  /** Which provider this is — only sent to users an admin allowed to see it. */
+  providerCode?: string | null;
 }
 
 function priceOptionKey(o: PriceOption): string {
@@ -709,7 +712,7 @@ export function RentNumberModal({
             (handleAreaCodeChange pins the first area-code-capable row
             instead) and whenever there's only one option to begin with
             (nothing to choose between). */}
-        {!activeLtr && selectedOption && !selectedAreaCode && priceOptions.length > 1 && (
+        {!activeLtr && selectedOption && !selectedAreaCode && (priceOptions.length > 1 || priceOptions[0]?.providerCode) && (
           <div>
             <label className="mb-1.5 block text-left text-sm font-medium text-slate-700 dark:text-slate-300">Price</label>
             <div className="flex flex-wrap gap-2">
@@ -718,12 +721,13 @@ export function RentNumberModal({
                   key={priceOptionKey(o)}
                   type="button"
                   onClick={() => setSelectedPriceKey(priceOptionKey(o))}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                     selectedPriceKey === priceOptionKey(o)
                       ? 'border-indigo-500 bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400'
                       : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-600'
                   }`}
                 >
+                  <ProviderCodeBadge code={o.providerCode} />
                   {formatPrice(o.priceCents)}
                 </button>
               ))}
@@ -742,7 +746,8 @@ export function RentNumberModal({
           </div>
           <div className="flex justify-between border-t border-slate-200 pt-2 dark:border-slate-700">
             <span className="text-slate-500 dark:text-slate-400">{activeLtr ? 'Price / day:' : 'Total Rental Cost:'}</span>
-            <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+            <span className="flex items-center gap-1.5 font-semibold text-indigo-600 dark:text-indigo-400">
+              {!activeLtr && <ProviderCodeBadge code={selectedPriceOption?.providerCode} />}
               {selectedOption ? formatPrice(priceCents) : '—'}
             </span>
           </div>

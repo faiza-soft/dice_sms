@@ -21,6 +21,8 @@ interface AdminProvider {
   providerName: string;
   /** Admin-given nickname distinguishing this account from another account of the same providerName (e.g. two Tell A Bot accounts) — null until set. */
   label: string | null;
+  /** Shown next to prices, only to users with "Show provider code" on. */
+  shortCode: string | null;
   liveBalanceCents: number;
   isActive: boolean;
   healthStatus: string;
@@ -166,6 +168,7 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
   // "clear it".
   const [editingProvider, setEditingProvider] = useState<AdminProvider | null>(null);
   const [editLabel, setEditLabel] = useState('');
+  const [editShortCode, setEditShortCode] = useState('');
   const [editCredentials, setEditCredentials] = useState<CredentialDraft>(EMPTY_CREDENTIALS);
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -173,6 +176,7 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
   function openEdit(provider: AdminProvider) {
     setEditingProvider(provider);
     setEditLabel(provider.label ?? '');
+    setEditShortCode(provider.shortCode ?? '');
     setEditCredentials(EMPTY_CREDENTIALS);
     setEditError(null);
   }
@@ -190,6 +194,7 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             ...(editLabel !== (editingProvider.label ?? '') && { label: editLabel }),
+            ...(editShortCode !== (editingProvider.shortCode ?? '') && { shortCode: editShortCode }),
             ...(editCredentials.apiKey && { apiKey: editCredentials.apiKey }),
             ...(editCredentials.apiUsername && { apiUsername: editCredentials.apiUsername }),
           }),
@@ -281,6 +286,7 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
                 <tr>
                   <th className="pb-2 font-medium">Account Name</th>
                   <th className="pb-2 font-medium">Provider</th>
+                  <th className="pb-2 font-medium">Short code</th>
                   <th className="pb-2 font-medium">Live balance</th>
                   <th className="pb-2 font-medium">Health</th>
                   <th className="pb-2 font-medium">Active</th>
@@ -292,6 +298,7 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
                   <tr key={p.id} className="border-t border-slate-100 dark:border-slate-800">
                     <td className="py-2 font-medium text-slate-900 dark:text-slate-100">{p.label || <span className="italic text-slate-400 dark:text-slate-500">Unnamed</span>}</td>
                     <td className="py-2 capitalize text-slate-600 dark:text-slate-400">{p.providerName}</td>
+                    <td className="py-2 font-medium text-slate-900 dark:text-slate-100">{p.shortCode || '—'}</td>
                     <td className="py-2 text-slate-600 dark:text-slate-400">{formatPrice(p.liveBalanceCents)}</td>
                     <td className="py-2">
                       <span
@@ -471,6 +478,23 @@ export function AdminProvidersClient({ initialData }: { initialData: Paginated<A
                   onChange={(e) => setEditLabel(e.target.value)}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 />
+              </div>
+              <div>
+                <label htmlFor="provider-short-code" className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Short code
+                </label>
+                <input
+                  id="provider-short-code"
+                  type="text"
+                  maxLength={10}
+                  value={editShortCode}
+                  onChange={(e) => setEditShortCode(e.target.value)}
+                  placeholder="e.g. G"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+                  Shown next to prices, only to users you turn &quot;Show provider code&quot; on for in Users.
+                </p>
               </div>
               <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
                 <span className="capitalize text-slate-700 dark:text-slate-300">{editingProvider.providerName}</span>

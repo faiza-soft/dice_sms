@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { CheckIcon, ClockIcon, CopyIcon, MessageSquareIcon, RefreshIcon, XIcon } from './icons';
+import { ProviderCodeBadge } from './ProviderCodeBadge';
 import { TablePagination } from './TablePagination';
 import { SearchInput } from './SearchInput';
 import { LoadingOverlay } from './LoadingOverlay';
@@ -371,6 +372,7 @@ export function RentalsClient({
                   <td className="py-3 font-medium text-slate-900 dark:text-slate-100">
                     <span className="inline-flex items-center gap-1.5">
                       {r.serviceName}
+                      <ProviderCodeBadge code={r.providerCode} />
                       {r.isLtr && (
                         <span className="rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">LTR</span>
                       )}

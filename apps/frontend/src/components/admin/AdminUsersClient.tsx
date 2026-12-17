@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { BanIcon, CheckIcon } from '../icons';
 import { TablePagination } from '../TablePagination';
+import { ToggleSwitch } from '../ToggleSwitch';
 import { SearchInput } from '../SearchInput';
 import { LoadingOverlay } from '../LoadingOverlay';
 import { DashboardPageHeader } from '../DashboardPageHeader';
@@ -18,6 +19,7 @@ interface AdminUser {
   balanceCents: number;
   rentalLimit: number;
   isBanned: boolean;
+  showProviderCode: boolean;
   createdAt: string;
 }
 
@@ -55,6 +57,24 @@ export function AdminUsersClient({ initialData }: { initialData: Paginated<Admin
           loading: user.isBanned ? 'Unbanning…' : 'Banning…',
           success: user.isBanned ? 'Unbanned.' : 'Banned.',
         },
+      );
+    } catch {
+      return;
+    }
+    fetchList({ silent: true });
+  }
+
+  async function toggleProviderCode(user: AdminUser) {
+    const next = !user.showProviderCode;
+    try {
+      await mutate(
+        `/api/admin/users/${user.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ showProviderCode: next }),
+        },
+        { loading: 'Saving…', success: next ? 'This user now sees provider codes.' : 'Provider codes hidden from this user.' },
       );
     } catch {
       return;
@@ -107,6 +127,7 @@ export function AdminUsersClient({ initialData }: { initialData: Paginated<Admin
                 <th className="pb-2 font-medium">Balance</th>
                 <th className="pb-2 font-medium">Rental limit</th>
                 <th className="pb-2 font-medium">Status</th>
+                <th className="pb-2 font-medium">Show provider code</th>
                 <th className="pb-2 font-medium">Adjust balance</th>
                 <th className="pb-2 font-medium" />
               </tr>
@@ -127,6 +148,14 @@ export function AdminUsersClient({ initialData }: { initialData: Paginated<Admin
                     >
                       {u.isBanned ? 'Banned' : 'Active'}
                     </span>
+                  </td>
+                  <td className="py-2">
+                    <ToggleSwitch
+                      checked={u.showProviderCode}
+                      disabled={!canMutate}
+                      onChange={() => toggleProviderCode(u)}
+                      label={`Show provider code to ${u.email}`}
+                    />
                   </td>
                   <td className="py-2">
                     {canMutate ? (

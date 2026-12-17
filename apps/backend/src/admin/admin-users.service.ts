@@ -16,6 +16,7 @@ const LIST_SELECT = {
   balanceCents: true,
   rentalLimit: true,
   isBanned: true,
+  showProviderCode: true,
   deletedAt: true,
   createdAt: true,
 } as const;
@@ -144,6 +145,9 @@ export class AdminUsersService {
           ...(dto.transfersEnabled !== undefined && {
             transfersEnabled: dto.transfersEnabled,
           }),
+          ...(dto.showProviderCode !== undefined && {
+            showProviderCode: dto.showProviderCode,
+          }),
           ...(dto.balanceAdjustmentCents && {
             balanceCents: { increment: dto.balanceAdjustmentCents },
           }),
@@ -167,6 +171,7 @@ export class AdminUsersService {
           rentalLimit: true,
           isBanned: true,
           transfersEnabled: true,
+          showProviderCode: true,
           createdAt: true,
         },
       });

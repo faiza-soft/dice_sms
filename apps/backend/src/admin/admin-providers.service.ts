@@ -130,6 +130,7 @@ export class AdminProvidersService {
     id: true,
     providerName: true,
     label: true,
+    shortCode: true,
     liveBalanceCents: true,
     isActive: true,
     healthStatus: true,
@@ -141,6 +142,7 @@ export class AdminProvidersService {
     id: string;
     providerName: string;
     label: string | null;
+    shortCode: string | null;
     liveBalanceCents: number;
     isActive: boolean;
     healthStatus: string;
@@ -151,6 +153,7 @@ export class AdminProvidersService {
       id: row.id,
       providerName: row.providerName,
       label: row.label,
+      shortCode: row.shortCode,
       liveBalanceCents: row.liveBalanceCents,
       isActive: row.isActive,
       healthStatus: row.healthStatus,
@@ -300,6 +303,9 @@ export class AdminProvidersService {
     const data: Prisma.ProviderAccountUpdateInput = {};
     if (dto.isActive !== undefined) data.isActive = dto.isActive;
     if (dto.label !== undefined) data.label = dto.label || null;
+    if (dto.shortCode !== undefined) {
+      data.shortCode = dto.shortCode.trim() || null;
+    }
     if (dto.apiKey) {
       data.apiKeyEncrypted = encryptSecret(
         dto.apiKey,
@@ -326,6 +332,7 @@ export class AdminProvidersService {
     await this.audit.log(adminId, 'provider.update', providerId, {
       ...(dto.isActive !== undefined && { isActive: dto.isActive }),
       ...(dto.label !== undefined && { label: dto.label || null }),
+      ...(dto.shortCode !== undefined && { shortCode: provider.shortCode }),
       ...(dto.apiKey && { apiKeyChanged: true }),
       ...(dto.apiUsername && { apiUsernameChanged: true }),
     });

@@ -1,5 +1,8 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
+import type { JwtPayload } from '../auth/jwt-payload';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { ServicesService } from './services.service';
 
@@ -40,7 +43,8 @@ export class ServicesController {
 
   /** Flat, unlabelled price-per-(service,provider) list for the Rent Number modal's "no state selected" branch — see getFamilyPriceOptions' own comment. */
   @Get(':code/price-options')
-  priceOptions(@Param('code') code: string) {
-    return this.servicesService.getFamilyPriceOptions(code);
+  @UseGuards(OptionalJwtAuthGuard)
+  priceOptions(@Param('code') code: string, @CurrentUser() user?: JwtPayload) {
+    return this.servicesService.getFamilyPriceOptions(code, user?.sub);
   }
 }

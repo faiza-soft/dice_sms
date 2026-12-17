@@ -28,6 +28,8 @@ export interface Rental {
   serviceName: string;
   /** Lets a row's "Renew" action re-POST /rentals for the exact same service without a name→code lookup. */
   serviceCode: string;
+  /** Only sent to users an admin allowed to see provider codes. */
+  providerCode?: string | null;
   phoneNumber: string;
   code: string | null;
   /** Every code received on this rental, oldest first — usually 0 or 1 entry today. */
