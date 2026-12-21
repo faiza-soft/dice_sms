@@ -54,7 +54,10 @@ describe('ProviderBalanceMonitorService', () => {
     // happened here every 5 minutes.
     expect(prisma.providerAccount.update).toHaveBeenCalledWith({
       where: { id: 'acc-1' },
-      data: { liveBalanceCents: LOW_BALANCE_THRESHOLD_CENTS, healthStatus: 'healthy' },
+      data: {
+        liveBalanceCents: LOW_BALANCE_THRESHOLD_CENTS,
+        healthStatus: 'healthy',
+      },
     });
     expect(prisma.providerAccount.update).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ checked: 1, disabled: 0 });

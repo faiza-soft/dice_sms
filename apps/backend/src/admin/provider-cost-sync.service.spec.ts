@@ -160,15 +160,38 @@ describe('ProviderCostSyncService', () => {
   it('sends one summary notification instead of one per repriced service', async () => {
     setup(
       [
-        { id: 'm1', serviceId: 's1', providerServiceCode: 'wa', providerCostCents: 10, stockCount: 5 },
-        { id: 'm2', serviceId: 's2', providerServiceCode: 'tg', providerCostCents: 10, stockCount: 5 },
+        {
+          id: 'm1',
+          serviceId: 's1',
+          providerServiceCode: 'wa',
+          providerCostCents: 10,
+          stockCount: 5,
+        },
+        {
+          id: 'm2',
+          serviceId: 's2',
+          providerServiceCode: 'tg',
+          providerCostCents: 10,
+          stockCount: 5,
+        },
       ],
       [
-        { providerServiceCode: 'wa', shortTermAvailable: 5, wholesaleCostCents: 12 },
-        { providerServiceCode: 'tg', shortTermAvailable: 5, wholesaleCostCents: 15 },
+        {
+          providerServiceCode: 'wa',
+          shortTermAvailable: 5,
+          wholesaleCostCents: 12,
+        },
+        {
+          providerServiceCode: 'tg',
+          shortTermAvailable: 5,
+          wholesaleCostCents: 15,
+        },
       ],
     );
-    pricing.syncSellPrice.mockResolvedValue({ changed: true, basePriceCents: 99 });
+    pricing.syncSellPrice.mockResolvedValue({
+      changed: true,
+      basePriceCents: 99,
+    });
 
     const result = await svc.runOnce();
 
@@ -182,8 +205,22 @@ describe('ProviderCostSyncService', () => {
 
   it('sends no notification when nothing actually changed', async () => {
     setup(
-      [{ id: 'm1', serviceId: 's1', providerServiceCode: 'wa', providerCostCents: 10, stockCount: 5 }],
-      [{ providerServiceCode: 'wa', shortTermAvailable: 5, wholesaleCostCents: 10 }],
+      [
+        {
+          id: 'm1',
+          serviceId: 's1',
+          providerServiceCode: 'wa',
+          providerCostCents: 10,
+          stockCount: 5,
+        },
+      ],
+      [
+        {
+          providerServiceCode: 'wa',
+          shortTermAvailable: 5,
+          wholesaleCostCents: 10,
+        },
+      ],
     );
 
     await svc.runOnce();

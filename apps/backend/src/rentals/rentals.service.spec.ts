@@ -71,11 +71,19 @@ describe('RentalsService', () => {
         // to a matching mapping for whichever account id is asked about,
         // same "always resolves" convention as findMany above; the "not
         // mapped" test overrides this to null explicitly.
-        findUnique: jest.fn(({ where }: { where: { serviceId_providerAccountId: { providerAccountId: string } } }) =>
-          Promise.resolve({
-            ...mapping,
-            providerAccountId: where.serviceId_providerAccountId.providerAccountId,
-          }),
+        findUnique: jest.fn(
+          ({
+            where,
+          }: {
+            where: {
+              serviceId_providerAccountId: { providerAccountId: string };
+            };
+          }) =>
+            Promise.resolve({
+              ...mapping,
+              providerAccountId:
+                where.serviceId_providerAccountId.providerAccountId,
+            }),
         ),
       },
       outboxEvent: {
@@ -381,7 +389,10 @@ describe('RentalsService', () => {
         prisma.rental.count.mockResolvedValue(0);
 
         await expect(
-          service.create('user-1', { serviceCode: 'craigslist', areaCode: '212' }),
+          service.create('user-1', {
+            serviceCode: 'craigslist',
+            areaCode: '212',
+          }),
         ).rejects.toThrow(
           new RentalError(
             RentalErrorCode.AREA_CODE_NOT_SUPPORTED,
@@ -397,7 +408,10 @@ describe('RentalsService', () => {
           getNumber: jest.fn(),
           cancel: jest.fn(),
         };
-        const cheapAccount = { id: 'provider-cheap', providerName: 'durian-rcs' };
+        const cheapAccount = {
+          id: 'provider-cheap',
+          providerName: 'durian-rcs',
+        };
         const tellabotAdapter = {
           name: 'tellabot',
           supportsAreaCode: true,
@@ -408,14 +422,27 @@ describe('RentalsService', () => {
           }),
           cancel: jest.fn(),
         };
-        const tellabotAccount = { id: 'provider-tellabot', providerName: 'tellabot' };
+        const tellabotAccount = {
+          id: 'provider-tellabot',
+          providerName: 'tellabot',
+        };
         providerRouter.getAvailable.mockResolvedValue([
           { adapter: cheapAdapter, account: cheapAccount },
           { adapter: tellabotAdapter, account: tellabotAccount },
         ]);
         prisma.providerServiceMap.findMany.mockResolvedValue([
-          { serviceId: service_.id, providerAccountId: cheapAccount.id, providerServiceCode: 'x', providerCostCents: 4 },
-          { serviceId: service_.id, providerAccountId: tellabotAccount.id, providerServiceCode: 'y', providerCostCents: 18 },
+          {
+            serviceId: service_.id,
+            providerAccountId: cheapAccount.id,
+            providerServiceCode: 'x',
+            providerCostCents: 4,
+          },
+          {
+            serviceId: service_.id,
+            providerAccountId: tellabotAccount.id,
+            providerServiceCode: 'y',
+            providerCostCents: 18,
+          },
         ]);
         prisma.service.findUnique.mockResolvedValue(service_);
         prisma.user.findUniqueOrThrow.mockResolvedValue(user);
@@ -430,7 +457,10 @@ describe('RentalsService', () => {
           smsCodes: [],
         });
 
-        await service.create('user-1', { serviceCode: 'craigslist', areaCode: '212' });
+        await service.create('user-1', {
+          serviceCode: 'craigslist',
+          areaCode: '212',
+        });
 
         expect(cheapAdapter.getNumber).not.toHaveBeenCalled();
         expect(tellabotAdapter.getNumber).toHaveBeenCalledWith(
@@ -447,7 +477,10 @@ describe('RentalsService', () => {
           getNumber: jest.fn(),
           cancel: jest.fn(),
         };
-        const cheapAccount = { id: 'provider-cheap', providerName: 'durian-rcs' };
+        const cheapAccount = {
+          id: 'provider-cheap',
+          providerName: 'durian-rcs',
+        };
         providerRouter.getAvailable.mockResolvedValue([
           { adapter: cheapAdapter, account: cheapAccount },
           { adapter, account: providerAccount },

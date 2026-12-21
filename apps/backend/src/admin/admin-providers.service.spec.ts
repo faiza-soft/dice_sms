@@ -124,8 +124,16 @@ describe('AdminProvidersService — getCatalog()', () => {
   };
 
   const catalogEntries = [
-    { providerServiceCode: 'facebook', shortTermAvailable: 260, wholesaleCostCents: 40 },
-    { providerServiceCode: 'whatsapp', shortTermAvailable: 500, wholesaleCostCents: 45 },
+    {
+      providerServiceCode: 'facebook',
+      shortTermAvailable: 260,
+      wholesaleCostCents: 40,
+    },
+    {
+      providerServiceCode: 'whatsapp',
+      shortTermAvailable: 500,
+      wholesaleCostCents: 45,
+    },
   ];
 
   beforeEach(() => {

@@ -66,7 +66,10 @@ export function usePaginatedList<T>(
   // every extraParams change (one from fetchList's own identity changing,
   // one from the page-reset effect it triggers).
   const extraParamsRef = useRef(extraParams);
-  extraParamsRef.current = extraParams;
+  // Declared above the fetching effects, so it has always run before them.
+  useEffect(() => {
+    extraParamsRef.current = extraParams;
+  });
 
   const fetchList = useCallback(async (opts?: { silent?: boolean }) => {
     const requestId = ++requestIdRef.current;

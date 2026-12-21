@@ -62,7 +62,10 @@ describe('AdminServicesService', () => {
     });
 
     it('combines a text search with a provider filter', async () => {
-      await service.findAll({ search: 'facebook', providerAccountId: 'acc-tellabot' });
+      await service.findAll({
+        search: 'facebook',
+        providerAccountId: 'acc-tellabot',
+      });
 
       expect(prisma.service.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -117,7 +120,10 @@ describe('AdminServicesService', () => {
       ).rejects.toThrow(ConflictException);
       expect(prisma.service.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { isActive: true, name: { equals: 'FACEBOOK', mode: 'insensitive' } },
+          where: {
+            isActive: true,
+            name: { equals: 'FACEBOOK', mode: 'insensitive' },
+          },
         }),
       );
       expect(prisma.providerAccount.findUnique).not.toHaveBeenCalled();
@@ -129,7 +135,10 @@ describe('AdminServicesService', () => {
       prisma.service.findUnique.mockResolvedValue(null);
       prisma.service.findFirst.mockResolvedValue({ code: 'facebook' });
       prisma.providerAccount.findFirst.mockResolvedValue({ id: 'provider-1' });
-      prisma.service.create.mockResolvedValue({ id: 'new-1', code: 'facebook-m-0999' });
+      prisma.service.create.mockResolvedValue({
+        id: 'new-1',
+        code: 'facebook-m-0999',
+      });
 
       await service.create('admin-1', {
         name: 'Facebook',
@@ -373,7 +382,10 @@ describe('AdminServicesService', () => {
     });
 
     it('returns [] for a service with no familyKey, without ever querying for siblings', async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', familyKey: null });
+      prisma.service.findUnique.mockResolvedValue({
+        id: 'svc-1',
+        familyKey: null,
+      });
 
       const result = await service.findFamily('svc-1');
 
@@ -382,10 +394,23 @@ describe('AdminServicesService', () => {
     });
 
     it('fetches every service sharing the same familyKey', async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', familyKey: 'facebook' });
+      prisma.service.findUnique.mockResolvedValue({
+        id: 'svc-1',
+        familyKey: 'facebook',
+      });
       prisma.service.findMany.mockResolvedValue([
-        { id: 'svc-1', code: 'facebook', name: 'Facebook', providerMappings: [] },
-        { id: 'svc-2', code: 'facebook-m-0521', name: 'Facebook-M', providerMappings: [] },
+        {
+          id: 'svc-1',
+          code: 'facebook',
+          name: 'Facebook',
+          providerMappings: [],
+        },
+        {
+          id: 'svc-2',
+          code: 'facebook-m-0521',
+          name: 'Facebook-M',
+          providerMappings: [],
+        },
       ]);
 
       const result = await service.findFamily('svc-1');
@@ -412,8 +437,22 @@ describe('AdminServicesService', () => {
         { familyKey: 'facebook', _count: { _all: 3 } },
       ]);
       prisma.service.findMany.mockResolvedValue([
-        { id: 'svc-1', code: 'facebook', name: 'Facebook', basePriceCents: 19, isActive: true, familyKey: 'facebook' },
-        { id: 'svc-2', code: 'facebook-m', name: 'Facebook-M', basePriceCents: 19, isActive: true, familyKey: 'facebook' },
+        {
+          id: 'svc-1',
+          code: 'facebook',
+          name: 'Facebook',
+          basePriceCents: 19,
+          isActive: true,
+          familyKey: 'facebook',
+        },
+        {
+          id: 'svc-2',
+          code: 'facebook-m',
+          name: 'Facebook-M',
+          basePriceCents: 19,
+          isActive: true,
+          familyKey: 'facebook',
+        },
       ]);
 
       const result = await service.findAllFamilies();
@@ -423,8 +462,22 @@ describe('AdminServicesService', () => {
           familyKey: 'facebook',
           primaryName: 'Facebook',
           members: [
-            { id: 'svc-1', code: 'facebook', name: 'Facebook', basePriceCents: 19, isActive: true, familyKey: 'facebook' },
-            { id: 'svc-2', code: 'facebook-m', name: 'Facebook-M', basePriceCents: 19, isActive: true, familyKey: 'facebook' },
+            {
+              id: 'svc-1',
+              code: 'facebook',
+              name: 'Facebook',
+              basePriceCents: 19,
+              isActive: true,
+              familyKey: 'facebook',
+            },
+            {
+              id: 'svc-2',
+              code: 'facebook-m',
+              name: 'Facebook-M',
+              basePriceCents: 19,
+              isActive: true,
+              familyKey: 'facebook',
+            },
           ],
         },
       ]);
@@ -454,7 +507,10 @@ describe('AdminServicesService', () => {
     });
 
     it("sets every given service's familyKey to the primary's own code, and audit-logs it", async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', code: 'facebook' });
+      prisma.service.findUnique.mockResolvedValue({
+        id: 'svc-1',
+        code: 'facebook',
+      });
       prisma.service.updateMany.mockResolvedValue({ count: 2 });
 
       const result = await service.groupIntoFamily('admin-1', {
@@ -466,10 +522,15 @@ describe('AdminServicesService', () => {
         where: { id: { in: ['svc-1', 'svc-2'] } },
         data: { familyKey: 'facebook' },
       });
-      expect(audit.log).toHaveBeenCalledWith('admin-1', 'service.group', 'facebook', {
-        serviceIds: ['svc-1', 'svc-2'],
-        familyKey: 'facebook',
-      });
+      expect(audit.log).toHaveBeenCalledWith(
+        'admin-1',
+        'service.group',
+        'facebook',
+        {
+          serviceIds: ['svc-1', 'svc-2'],
+          familyKey: 'facebook',
+        },
+      );
       expect(result).toEqual({ familyKey: 'facebook', updated: 2 });
     });
   });
@@ -489,10 +550,15 @@ describe('AdminServicesService', () => {
         where: { id: { in: ['s1', 's2', 's3'] } },
         data: { familyKey: 'amazon' },
       });
-      expect(audit.log).toHaveBeenCalledWith('admin-1', 'service.autoGroup', 'bulk', {
-        groupsCreated: 1,
-        servicesGrouped: 3,
-      });
+      expect(audit.log).toHaveBeenCalledWith(
+        'admin-1',
+        'service.autoGroup',
+        'bulk',
+        {
+          groupsCreated: 1,
+          servicesGrouped: 3,
+        },
+      );
       expect(result).toEqual({
         checked: 3,
         groupsCreated: 1,
@@ -504,19 +570,34 @@ describe('AdminServicesService', () => {
     it('skips a group already fully grouped under one shared familyKey', async () => {
       prisma.service.findMany.mockResolvedValue([
         { id: 's1', code: 'facebook', name: 'Facebook', familyKey: 'facebook' },
-        { id: 's2', code: 'facebook-m', name: 'Facebook', familyKey: 'facebook' },
+        {
+          id: 's2',
+          code: 'facebook-m',
+          name: 'Facebook',
+          familyKey: 'facebook',
+        },
       ]);
 
       const result = await service.autoGroupDuplicateActiveNames('admin-1');
 
       expect(prisma.service.updateMany).not.toHaveBeenCalled();
-      expect(result).toEqual({ checked: 2, groupsCreated: 0, servicesGrouped: 0, dryRun: false });
+      expect(result).toEqual({
+        checked: 2,
+        groupsCreated: 0,
+        servicesGrouped: 0,
+        dryRun: false,
+      });
     });
 
     it('re-groups a partially/inconsistently grouped duplicate under one consistent primary', async () => {
       prisma.service.findMany.mockResolvedValue([
         { id: 's1', code: 'aws', name: 'AWS', familyKey: null },
-        { id: 's2', code: 'aws-0209', name: 'AWS', familyKey: 'something-stale' },
+        {
+          id: 's2',
+          code: 'aws-0209',
+          name: 'AWS',
+          familyKey: 'something-stale',
+        },
       ]);
       prisma.service.updateMany.mockResolvedValue({ count: 2 });
 
@@ -535,7 +616,10 @@ describe('AdminServicesService', () => {
         { id: 's2', code: 'amazon', name: 'Amazon', familyKey: null },
       ]);
 
-      const result = await service.autoGroupDuplicateActiveNames('admin-1', true);
+      const result = await service.autoGroupDuplicateActiveNames(
+        'admin-1',
+        true,
+      );
 
       expect(prisma.service.updateMany).not.toHaveBeenCalled();
       expect(audit.log).not.toHaveBeenCalled();
@@ -544,7 +628,9 @@ describe('AdminServicesService', () => {
         groupsCreated: 1,
         servicesGrouped: 2,
         dryRun: true,
-        sample: [{ familyKey: 'amazon', memberCodes: ['amazon', 'amazon-0004'] }],
+        sample: [
+          { familyKey: 'amazon', memberCodes: ['amazon', 'amazon-0004'] },
+        ],
       });
     });
 
@@ -556,7 +642,12 @@ describe('AdminServicesService', () => {
       const result = await service.autoGroupDuplicateActiveNames('admin-1');
 
       expect(prisma.service.updateMany).not.toHaveBeenCalled();
-      expect(result).toEqual({ checked: 1, groupsCreated: 0, servicesGrouped: 0, dryRun: false });
+      expect(result).toEqual({
+        checked: 1,
+        groupsCreated: 0,
+        servicesGrouped: 0,
+        dryRun: false,
+      });
     });
   });
 });

@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ManualDepositStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CloudinaryService } from '../uploads/cloudinary.service';
@@ -34,10 +38,7 @@ export class AdminManualDepositsService {
     });
   }
 
-  async createNetwork(
-    adminId: string,
-    dto: CreateManualDepositNetworkDto,
-  ) {
+  async createNetwork(adminId: string, dto: CreateManualDepositNetworkDto) {
     const network = await this.prisma.manualDepositNetwork.create({
       data: dto,
     });

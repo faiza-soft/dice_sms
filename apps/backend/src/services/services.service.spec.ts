@@ -31,7 +31,10 @@ describe('ServicesService', () => {
     });
 
     it('returns [] for a disabled service without ever calling the provider router', async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', isActive: false });
+      prisma.service.findUnique.mockResolvedValue({
+        id: 'svc-1',
+        isActive: false,
+      });
 
       const result = await service.getCountryOptions('wa');
 
@@ -40,7 +43,10 @@ describe('ServicesService', () => {
     });
 
     it('batches the provider-service-map lookup into one findMany instead of one findUnique per candidate', async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', isActive: true });
+      prisma.service.findUnique.mockResolvedValue({
+        id: 'svc-1',
+        isActive: true,
+      });
       const adapterA = {
         getCountryList: jest.fn().mockRejectedValue(new Error('down')),
       };
@@ -71,7 +77,10 @@ describe('ServicesService', () => {
     });
 
     it('skips a candidate with no provider-service mapping instead of crashing on an undefined lookup', async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', isActive: true });
+      prisma.service.findUnique.mockResolvedValue({
+        id: 'svc-1',
+        isActive: true,
+      });
       const adapter = { getCountryList: jest.fn() };
       providerRouter.getAvailable.mockResolvedValue([
         { adapter, account: { id: 'acc-unmapped' } },
@@ -122,7 +131,12 @@ describe('ServicesService', () => {
     });
 
     it('returns [] for a disabled service without ever calling the provider router', async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', code: 'wa', familyKey: null, isActive: false });
+      prisma.service.findUnique.mockResolvedValue({
+        id: 'svc-1',
+        code: 'wa',
+        familyKey: null,
+        isActive: false,
+      });
 
       const result = await service.getFamilyPriceOptions('wa');
 
@@ -131,7 +145,12 @@ describe('ServicesService', () => {
     });
 
     it('returns [] when no provider is active, without querying provider-service maps', async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', code: 'wa', familyKey: null, isActive: true });
+      prisma.service.findUnique.mockResolvedValue({
+        id: 'svc-1',
+        code: 'wa',
+        familyKey: null,
+        isActive: true,
+      });
       providerRouter.getAvailable.mockResolvedValue([]);
 
       const result = await service.getFamilyPriceOptions('wa');
@@ -141,14 +160,32 @@ describe('ServicesService', () => {
     });
 
     it('treats a standalone (no familyKey) service as a family of one, pricing each mapping cheapest-first and flagging area-code support', async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', code: 'wa', familyKey: null, isActive: true });
+      prisma.service.findUnique.mockResolvedValue({
+        id: 'svc-1',
+        code: 'wa',
+        familyKey: null,
+        isActive: true,
+      });
       providerRouter.getAvailable.mockResolvedValue([
-        { adapter: { supportsAreaCode: true }, account: { id: 'acc-tellabot' } },
+        {
+          adapter: { supportsAreaCode: true },
+          account: { id: 'acc-tellabot' },
+        },
         { adapter: {}, account: { id: 'acc-durian' } },
       ]);
       prisma.providerServiceMap.findMany.mockResolvedValue([
-        { serviceId: 'svc-1', providerAccountId: 'acc-tellabot', providerCostCents: 18, stockCount: 50 },
-        { serviceId: 'svc-1', providerAccountId: 'acc-durian', providerCostCents: 4, stockCount: null },
+        {
+          serviceId: 'svc-1',
+          providerAccountId: 'acc-tellabot',
+          providerCostCents: 18,
+          stockCount: 50,
+        },
+        {
+          serviceId: 'svc-1',
+          providerAccountId: 'acc-durian',
+          providerCostCents: 4,
+          stockCount: null,
+        },
       ]);
 
       const result = await service.getFamilyPriceOptions('wa');
@@ -163,70 +200,172 @@ describe('ServicesService', () => {
         }),
       );
       expect(result).toEqual([
-        { serviceCode: 'wa', providerAccountId: 'acc-durian', priceCents: 14, stockCount: null, supportsAreaCode: false, successRatePercent: null },
-        { serviceCode: 'wa', providerAccountId: 'acc-tellabot', priceCents: 28, stockCount: 50, supportsAreaCode: true, successRatePercent: null },
+        {
+          serviceCode: 'wa',
+          providerAccountId: 'acc-durian',
+          priceCents: 14,
+          stockCount: null,
+          supportsAreaCode: false,
+          successRatePercent: null,
+        },
+        {
+          serviceCode: 'wa',
+          providerAccountId: 'acc-tellabot',
+          priceCents: 28,
+          stockCount: 50,
+          supportsAreaCode: true,
+          successRatePercent: null,
+        },
       ]);
     });
 
-    it('combines every family member\'s own mappings into one flat, cheapest-first list', async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-facebook', code: 'facebook', familyKey: 'facebook', isActive: true });
+    it("combines every family member's own mappings into one flat, cheapest-first list", async () => {
+      prisma.service.findUnique.mockResolvedValue({
+        id: 'svc-facebook',
+        code: 'facebook',
+        familyKey: 'facebook',
+        isActive: true,
+      });
       prisma.service.findMany.mockResolvedValue([
         { id: 'svc-facebook', code: 'facebook' },
         { id: 'svc-facebook-m', code: 'facebook-m-0521' },
       ]);
       providerRouter.getAvailable.mockResolvedValue([
         { adapter: {}, account: { id: 'acc-durian' } },
-        { adapter: { supportsAreaCode: true }, account: { id: 'acc-tellabot' } },
+        {
+          adapter: { supportsAreaCode: true },
+          account: { id: 'acc-tellabot' },
+        },
       ]);
       prisma.providerServiceMap.findMany.mockResolvedValue([
-        { serviceId: 'svc-facebook', providerAccountId: 'acc-durian', providerCostCents: 9, stockCount: null },
-        { serviceId: 'svc-facebook', providerAccountId: 'acc-tellabot', providerCostCents: 35, stockCount: 10 },
+        {
+          serviceId: 'svc-facebook',
+          providerAccountId: 'acc-durian',
+          providerCostCents: 9,
+          stockCount: null,
+        },
+        {
+          serviceId: 'svc-facebook',
+          providerAccountId: 'acc-tellabot',
+          providerCostCents: 35,
+          stockCount: 10,
+        },
         // Same provider, same price as the first row — offered only once.
-        { serviceId: 'svc-facebook-m', providerAccountId: 'acc-durian', providerCostCents: 9, stockCount: null },
+        {
+          serviceId: 'svc-facebook-m',
+          providerAccountId: 'acc-durian',
+          providerCostCents: 9,
+          stockCount: null,
+        },
       ]);
 
       const result = await service.getFamilyPriceOptions('facebook');
 
       expect(prisma.service.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { familyKey: 'facebook', isActive: true } }),
+        expect.objectContaining({
+          where: { familyKey: 'facebook', isActive: true },
+        }),
       );
       expect(result).toEqual([
-        { serviceCode: 'facebook', providerAccountId: 'acc-durian', priceCents: 19, stockCount: null, supportsAreaCode: false, successRatePercent: null },
-        { serviceCode: 'facebook', providerAccountId: 'acc-tellabot', priceCents: 45, stockCount: 10, supportsAreaCode: true, successRatePercent: null },
+        {
+          serviceCode: 'facebook',
+          providerAccountId: 'acc-durian',
+          priceCents: 19,
+          stockCount: null,
+          supportsAreaCode: false,
+          successRatePercent: null,
+        },
+        {
+          serviceCode: 'facebook',
+          providerAccountId: 'acc-tellabot',
+          priceCents: 45,
+          stockCount: 10,
+          supportsAreaCode: true,
+          successRatePercent: null,
+        },
       ]);
     });
 
     it("computes each row's own successRatePercent from real rentals for that exact (service, provider) pair", async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', code: 'wa', familyKey: null, isActive: true });
+      prisma.service.findUnique.mockResolvedValue({
+        id: 'svc-1',
+        code: 'wa',
+        familyKey: null,
+        isActive: true,
+      });
       providerRouter.getAvailable.mockResolvedValue([
         { adapter: {}, account: { id: 'acc-durian' } },
         { adapter: {}, account: { id: 'acc-tellabot' } },
       ]);
       prisma.providerServiceMap.findMany.mockResolvedValue([
-        { serviceId: 'svc-1', providerAccountId: 'acc-durian', providerCostCents: 4, stockCount: null },
-        { serviceId: 'svc-1', providerAccountId: 'acc-tellabot', providerCostCents: 18, stockCount: null },
+        {
+          serviceId: 'svc-1',
+          providerAccountId: 'acc-durian',
+          providerCostCents: 4,
+          stockCount: null,
+        },
+        {
+          serviceId: 'svc-1',
+          providerAccountId: 'acc-tellabot',
+          providerCostCents: 18,
+          stockCount: null,
+        },
       ]);
-      prisma.rental.groupBy.mockImplementation(({ where }: { where: { status?: unknown } }) =>
-        Promise.resolve(
-          where.status
-            ? [{ serviceId: 'svc-1', providerAccountId: 'acc-durian', _count: { _all: 3 } }] // only Durian has any successes
-            : [
-                { serviceId: 'svc-1', providerAccountId: 'acc-durian', _count: { _all: 4 } },
-                { serviceId: 'svc-1', providerAccountId: 'acc-tellabot', _count: { _all: 5 } }, // rented, but zero successes
-              ],
-        ),
+      prisma.rental.groupBy.mockImplementation(
+        ({ where }: { where: { status?: unknown } }) =>
+          Promise.resolve(
+            where.status
+              ? [
+                  {
+                    serviceId: 'svc-1',
+                    providerAccountId: 'acc-durian',
+                    _count: { _all: 3 },
+                  },
+                ] // only Durian has any successes
+              : [
+                  {
+                    serviceId: 'svc-1',
+                    providerAccountId: 'acc-durian',
+                    _count: { _all: 4 },
+                  },
+                  {
+                    serviceId: 'svc-1',
+                    providerAccountId: 'acc-tellabot',
+                    _count: { _all: 5 },
+                  }, // rented, but zero successes
+                ],
+          ),
       );
 
       const result = await service.getFamilyPriceOptions('wa');
 
       expect(result).toEqual([
-        { serviceCode: 'wa', providerAccountId: 'acc-durian', priceCents: 14, stockCount: null, supportsAreaCode: false, successRatePercent: 75 },
-        { serviceCode: 'wa', providerAccountId: 'acc-tellabot', priceCents: 28, stockCount: null, supportsAreaCode: false, successRatePercent: 0 },
+        {
+          serviceCode: 'wa',
+          providerAccountId: 'acc-durian',
+          priceCents: 14,
+          stockCount: null,
+          supportsAreaCode: false,
+          successRatePercent: 75,
+        },
+        {
+          serviceCode: 'wa',
+          providerAccountId: 'acc-tellabot',
+          priceCents: 28,
+          stockCount: null,
+          supportsAreaCode: false,
+          successRatePercent: 0,
+        },
       ]);
     });
 
     it('skips a candidate with no provider-service mapping instead of crashing on an undefined lookup', async () => {
-      prisma.service.findUnique.mockResolvedValue({ id: 'svc-1', code: 'wa', familyKey: null, isActive: true });
+      prisma.service.findUnique.mockResolvedValue({
+        id: 'svc-1',
+        code: 'wa',
+        familyKey: null,
+        isActive: true,
+      });
       providerRouter.getAvailable.mockResolvedValue([
         { adapter: {}, account: { id: 'acc-unmapped' } },
       ]);
@@ -253,7 +392,9 @@ describe('ServicesService', () => {
       prisma = {
         service: { findMany: jest.fn() },
         siteSetting: {
-          upsert: jest.fn().mockResolvedValue({ id: 'singleton', defaultRentMinutes: 15 }),
+          upsert: jest
+            .fn()
+            .mockResolvedValue({ id: 'singleton', defaultRentMinutes: 15 }),
         },
         // Only read by attachRealOptionCounts' own real-price-option-count
         // pass — defaults to "no active provider" so every test here keeps
@@ -266,9 +407,39 @@ describe('ServicesService', () => {
 
     it('collapses a family down to its primary (code === familyKey), attaching every member as variants sorted cheapest-first', async () => {
       prisma.service.findMany.mockResolvedValue([
-        { code: 'facebook-0544', name: 'Facebook新', category: 'Social', basePriceCents: 31, ltrDailyPriceCents: null, multipleSms: false, iconUrl: null, displayOrder: null, familyKey: 'facebook' },
-        { code: 'facebook', name: 'Facebook', category: 'Social', basePriceCents: 19, ltrDailyPriceCents: null, multipleSms: false, iconUrl: null, displayOrder: null, familyKey: 'facebook' },
-        { code: 'facebook-m-0521', name: 'Facebook-M', category: 'Social', basePriceCents: 19, ltrDailyPriceCents: null, multipleSms: false, iconUrl: null, displayOrder: null, familyKey: 'facebook' },
+        {
+          code: 'facebook-0544',
+          name: 'Facebook新',
+          category: 'Social',
+          basePriceCents: 31,
+          ltrDailyPriceCents: null,
+          multipleSms: false,
+          iconUrl: null,
+          displayOrder: null,
+          familyKey: 'facebook',
+        },
+        {
+          code: 'facebook',
+          name: 'Facebook',
+          category: 'Social',
+          basePriceCents: 19,
+          ltrDailyPriceCents: null,
+          multipleSms: false,
+          iconUrl: null,
+          displayOrder: null,
+          familyKey: 'facebook',
+        },
+        {
+          code: 'facebook-m-0521',
+          name: 'Facebook-M',
+          category: 'Social',
+          basePriceCents: 19,
+          ltrDailyPriceCents: null,
+          multipleSms: false,
+          iconUrl: null,
+          displayOrder: null,
+          familyKey: 'facebook',
+        },
       ]);
 
       const result = await service.findAllActive();
@@ -284,7 +455,17 @@ describe('ServicesService', () => {
 
     it('leaves a standalone service (no familyKey) with no variants field', async () => {
       prisma.service.findMany.mockResolvedValue([
-        { code: 'wa', name: 'WhatsApp', category: 'Messaging', basePriceCents: 25, ltrDailyPriceCents: null, multipleSms: false, iconUrl: null, displayOrder: null, familyKey: null },
+        {
+          code: 'wa',
+          name: 'WhatsApp',
+          category: 'Messaging',
+          basePriceCents: 25,
+          ltrDailyPriceCents: null,
+          multipleSms: false,
+          iconUrl: null,
+          displayOrder: null,
+          familyKey: null,
+        },
       ]);
 
       const result = await service.findAllActive();
@@ -295,8 +476,28 @@ describe('ServicesService', () => {
 
     it("falls back to the cheapest member when the group's designated primary isn't in the result set", async () => {
       prisma.service.findMany.mockResolvedValue([
-        { code: 'winzo-gold', name: 'Winzo gold', category: 'Gaming', basePriceCents: 25, ltrDailyPriceCents: null, multipleSms: false, iconUrl: null, displayOrder: null, familyKey: 'winzo' },
-        { code: 'winzo-2', name: 'Winzo 2', category: 'Gaming', basePriceCents: 19, ltrDailyPriceCents: null, multipleSms: false, iconUrl: null, displayOrder: null, familyKey: 'winzo' },
+        {
+          code: 'winzo-gold',
+          name: 'Winzo gold',
+          category: 'Gaming',
+          basePriceCents: 25,
+          ltrDailyPriceCents: null,
+          multipleSms: false,
+          iconUrl: null,
+          displayOrder: null,
+          familyKey: 'winzo',
+        },
+        {
+          code: 'winzo-2',
+          name: 'Winzo 2',
+          category: 'Gaming',
+          basePriceCents: 19,
+          ltrDailyPriceCents: null,
+          multipleSms: false,
+          iconUrl: null,
+          displayOrder: null,
+          familyKey: 'winzo',
+        },
         // Note: no row with code === 'winzo' here — e.g. deactivated separately.
       ]);
 
@@ -306,10 +507,32 @@ describe('ServicesService', () => {
       expect(result[0].code).toBe('winzo-2');
     });
 
-    it("reports priceOptionCount higher than the member count when a member carries more than one active provider", async () => {
+    it('reports priceOptionCount higher than the member count when a member carries more than one active provider', async () => {
       prisma.service.findMany.mockResolvedValue([
-        { id: 'svc-facebook', code: 'facebook', name: 'Facebook', category: 'Social', basePriceCents: 19, ltrDailyPriceCents: null, multipleSms: false, iconUrl: null, displayOrder: null, familyKey: 'facebook' },
-        { id: 'svc-facebook-m', code: 'facebook-m', name: 'Facebook-M', category: 'Social', basePriceCents: 19, ltrDailyPriceCents: null, multipleSms: false, iconUrl: null, displayOrder: null, familyKey: 'facebook' },
+        {
+          id: 'svc-facebook',
+          code: 'facebook',
+          name: 'Facebook',
+          category: 'Social',
+          basePriceCents: 19,
+          ltrDailyPriceCents: null,
+          multipleSms: false,
+          iconUrl: null,
+          displayOrder: null,
+          familyKey: 'facebook',
+        },
+        {
+          id: 'svc-facebook-m',
+          code: 'facebook-m',
+          name: 'Facebook-M',
+          category: 'Social',
+          basePriceCents: 19,
+          ltrDailyPriceCents: null,
+          multipleSms: false,
+          iconUrl: null,
+          displayOrder: null,
+          familyKey: 'facebook',
+        },
       ]);
       providerRouter.getAvailable.mockResolvedValue([
         { adapter: {}, account: { id: 'acc-durian' } },
@@ -318,9 +541,21 @@ describe('ServicesService', () => {
       // Facebook itself carries two active providers; Facebook-M only one —
       // 3 real price options total, one more than the 2 family members.
       prisma.providerServiceMap.findMany.mockResolvedValue([
-        { serviceId: 'svc-facebook', providerAccountId: 'acc-durian', providerCostCents: 9 },
-        { serviceId: 'svc-facebook', providerAccountId: 'acc-tellabot', providerCostCents: 35 },
-        { serviceId: 'svc-facebook-m', providerAccountId: 'acc-durian', providerCostCents: 21 },
+        {
+          serviceId: 'svc-facebook',
+          providerAccountId: 'acc-durian',
+          providerCostCents: 9,
+        },
+        {
+          serviceId: 'svc-facebook',
+          providerAccountId: 'acc-tellabot',
+          providerCostCents: 35,
+        },
+        {
+          serviceId: 'svc-facebook-m',
+          providerAccountId: 'acc-durian',
+          providerCostCents: 21,
+        },
       ]);
 
       const result = await service.findAllActive();

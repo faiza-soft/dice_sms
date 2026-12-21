@@ -131,13 +131,16 @@ export class ServicePricingService {
    * mutation before committing to it, rather than the only way to check
    * being to run it for real.
    */
-  async resyncAllPrices(
-    dryRun = false,
-  ): Promise<{
+  async resyncAllPrices(dryRun = false): Promise<{
     checked: number;
     changed: number;
     dryRun: boolean;
-    sample?: { code: string; name: string; oldCents: number; newCents: number }[];
+    sample?: {
+      code: string;
+      name: string;
+      oldCents: number;
+      newCents: number;
+    }[];
   }> {
     const services = await this.prisma.service.findMany({
       where: { isActive: true },
@@ -145,7 +148,10 @@ export class ServicePricingService {
     });
     const serviceIds = services.map((s) => s.id);
     const mappings = await this.prisma.providerServiceMap.findMany({
-      where: { serviceId: { in: serviceIds }, providerAccount: { isActive: true } },
+      where: {
+        serviceId: { in: serviceIds },
+        providerAccount: { isActive: true },
+      },
       select: {
         serviceId: true,
         providerCostCents: true,
@@ -162,13 +168,23 @@ export class ServicePricingService {
     }
 
     let changed = 0;
-    const sample: { code: string; name: string; oldCents: number; newCents: number }[] = [];
+    const sample: {
+      code: string;
+      name: string;
+      oldCents: number;
+      newCents: number;
+    }[] = [];
     for (const s of services) {
       const target = lowestPriceByService.get(s.id);
       if (target === undefined || target === s.basePriceCents) continue;
       if (dryRun) {
         if (sample.length < 50) {
-          sample.push({ code: s.code, name: s.name, oldCents: s.basePriceCents, newCents: target });
+          sample.push({
+            code: s.code,
+            name: s.name,
+            oldCents: s.basePriceCents,
+            newCents: target,
+          });
         }
         changed++;
         continue;

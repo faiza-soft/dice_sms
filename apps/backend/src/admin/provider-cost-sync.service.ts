@@ -276,7 +276,9 @@ export class ProviderCostSyncService {
       // rest of the touched set from being processed this run — same
       // reasoning as the per-entry try/catch above.
       try {
-        const price = await this.pricing.syncSellPrice(serviceId, { silent: true });
+        const price = await this.pricing.syncSellPrice(serviceId, {
+          silent: true,
+        });
         if (price.changed) servicesRepriced++;
 
         const stock = await this.applyStockRule(serviceId, { silent: true });

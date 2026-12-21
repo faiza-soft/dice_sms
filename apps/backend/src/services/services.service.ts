@@ -150,7 +150,6 @@ export class ServicesService {
         memberIds: members.map((m) => m.id),
       };
     });
-
   }
 
   /**
@@ -213,7 +212,7 @@ export class ServicesService {
       ).size;
       // A family whose every mapping is currently inactive/hidden still has
       // its member rows on the catalog, even if none are live-priced now.
-      const memberCount = (rest.variants as unknown[] | undefined)?.length ?? 0;
+      const memberCount = rest.variants?.length ?? 0;
       return { ...rest, priceOptionCount: realCount || memberCount };
     });
   }
@@ -446,48 +445,50 @@ export class ServicesService {
       ]),
     );
 
-    return mappings
-      .map((m) => {
-        const candidate = candidateByAccountId.get(m.providerAccountId);
-        const memberCode = codeByServiceId.get(m.serviceId);
-        if (!candidate || !memberCode) return null;
-        const key = rentalKey(m.serviceId, m.providerAccountId);
-        const total = totalByKey.get(key) ?? 0;
-        const success = successByKey.get(key) ?? 0;
-        return {
-          serviceCode: memberCode,
-          providerAccountId: m.providerAccountId,
-          priceCents: sellPriceCents(m),
-          // Null (not 0) when the provider has never reported a real stock
-          // figure — same "never invent" contract as getStockByService.
-          stockCount: m.stockCount,
-          supportsAreaCode: !!candidate.adapter.supportsAreaCode,
-          ...(providerCodes && {
-            providerCode: providerCodes.get(m.providerAccountId) ?? null,
-          }),
-          // Null (not a fabricated number) when this exact pair has no
-          // rental history yet — a young catalog's honest default.
-          successRatePercent:
-            total > 0 ? Math.round((success / total) * 100) : null,
-        };
-      })
-      .filter((row): row is NonNullable<typeof row> => row !== null)
-      .sort(
-        (a, b) =>
-          a.priceCents - b.priceCents ||
-          (b.stockCount ?? 0) - (a.stockCount ?? 0),
-      )
-      // A provider can list one brand several times at the same price
-      // (Durian's Facebook). Two identical buttons say nothing to a customer,
-      // so only the one with the most stock is offered.
-      .filter(
-        (row, i, rows) =>
-          rows.findIndex(
-            (r) =>
-              r.providerAccountId === row.providerAccountId &&
-              r.priceCents === row.priceCents,
-          ) === i,
-      );
+    return (
+      mappings
+        .map((m) => {
+          const candidate = candidateByAccountId.get(m.providerAccountId);
+          const memberCode = codeByServiceId.get(m.serviceId);
+          if (!candidate || !memberCode) return null;
+          const key = rentalKey(m.serviceId, m.providerAccountId);
+          const total = totalByKey.get(key) ?? 0;
+          const success = successByKey.get(key) ?? 0;
+          return {
+            serviceCode: memberCode,
+            providerAccountId: m.providerAccountId,
+            priceCents: sellPriceCents(m),
+            // Null (not 0) when the provider has never reported a real stock
+            // figure — same "never invent" contract as getStockByService.
+            stockCount: m.stockCount,
+            supportsAreaCode: !!candidate.adapter.supportsAreaCode,
+            ...(providerCodes && {
+              providerCode: providerCodes.get(m.providerAccountId) ?? null,
+            }),
+            // Null (not a fabricated number) when this exact pair has no
+            // rental history yet — a young catalog's honest default.
+            successRatePercent:
+              total > 0 ? Math.round((success / total) * 100) : null,
+          };
+        })
+        .filter((row): row is NonNullable<typeof row> => row !== null)
+        .sort(
+          (a, b) =>
+            a.priceCents - b.priceCents ||
+            (b.stockCount ?? 0) - (a.stockCount ?? 0),
+        )
+        // A provider can list one brand several times at the same price
+        // (Durian's Facebook). Two identical buttons say nothing to a customer,
+        // so only the one with the most stock is offered.
+        .filter(
+          (row, i, rows) =>
+            rows.findIndex(
+              (r) =>
+                r.providerAccountId === row.providerAccountId &&
+                r.priceCents === row.priceCents,
+            ) === i,
+        )
+    );
   }
 
   /**

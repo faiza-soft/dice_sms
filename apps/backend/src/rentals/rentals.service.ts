@@ -425,10 +425,17 @@ export class RentalsService {
     const [candidates, mapping] = await Promise.all([
       this.providerRouter.getAvailable(),
       this.prisma.providerServiceMap.findUnique({
-        where: { serviceId_providerAccountId: { serviceId: service.id, providerAccountId } },
+        where: {
+          serviceId_providerAccountId: {
+            serviceId: service.id,
+            providerAccountId,
+          },
+        },
       }),
     ]);
-    const candidate = candidates.find((c) => c.account.id === providerAccountId);
+    const candidate = candidates.find(
+      (c) => c.account.id === providerAccountId,
+    );
 
     if (!candidate || !mapping) {
       throw new RentalError(

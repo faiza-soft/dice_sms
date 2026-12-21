@@ -86,7 +86,7 @@ export abstract class BaseHttpProviderAdapter {
   ): Promise<Record<K, string>> {
     const cached = credentialCache.get(accountId);
     if (cached && cached.expiresAt > Date.now()) {
-      return cached.value as Record<K, string>;
+      return cached.value;
     }
 
     const entries = Object.entries(fields) as [K, CredentialFieldSpec][];
