@@ -259,6 +259,27 @@ describe('RentalPollingProcessor', () => {
       expect(prisma.transaction.create).not.toHaveBeenCalled();
     });
 
+    it('drops a NUL from the SMS before saving it — Postgres rejects one, which used to lose the code', async () => {
+      prisma.rental.findUnique.mockResolvedValue(baseRental);
+      adapter.getStatus.mockResolvedValue({
+        status: 'received',
+        code: 'FB-43305',
+        fullText:
+          'FB-43305 is your Facebook confirmation code \n\0m.facebook.com #43305',
+      });
+
+      await processor.process(job());
+
+      expect(prisma.smsCode.create).toHaveBeenCalledWith({
+        data: {
+          rentalId: 'rental-1',
+          code: 'FB-43305',
+          fullText:
+            'FB-43305 is your Facebook confirmation code \nm.facebook.com #43305',
+        },
+      });
+    });
+
     it('creates the SMS code, marks RECEIVED, debits the balance, and ledgers a RENTAL_CHARGE transaction', async () => {
       prisma.rental.findUnique.mockResolvedValue(baseRental);
       adapter.getStatus.mockResolvedValue({

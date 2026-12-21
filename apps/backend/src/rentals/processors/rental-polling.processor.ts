@@ -25,6 +25,10 @@ export const LTR_POLL_INTERVAL_MS = 5 * 60_000;
 // 2026-10-08) without being unbounded.
 const CEILING_GRACE_MS = 30 * 60_000;
 
+function withoutNul(text: string): string {
+  return text.replaceAll('\0', '');
+}
+
 interface PollJobData {
   rentalId: string;
 }
@@ -122,6 +126,14 @@ export class RentalPollingProcessor extends WorkerHost {
         rental.providerAccountId,
         rental.providerActivationId,
       );
+      // Facebook's SMS can carry a NUL before its "#12345" line (seen live
+      // 2026-12-21). Postgres refuses to store one in text, so the save threw
+      // on every retry and the rental stayed WAITING with its code lost.
+      result = {
+        ...result,
+        code: result.code && withoutNul(result.code),
+        fullText: result.fullText && withoutNul(result.fullText),
+      };
     } catch (err) {
       // No retry/backoff policy previously existed here (docs C-15) — a
       // single transient provider error would throw out of process(),
